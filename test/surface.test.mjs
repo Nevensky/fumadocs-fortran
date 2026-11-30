@@ -69,14 +69,31 @@ export default async function ({ ok, eq, here, out }) {
 
   // ---- each entry point exports what its types declare
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
-  const declared = (file) => {
-    const text = fs.readFileSync(path.join(root, file), 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
+  // the values a .d.ts file declares: its own, and those it re-exports with export * and export { … } from, read from
+  // the files they name (types/index.d.ts re-exports types/{extract,pages,model,config}.d.ts); an interface or a type
+  // is no export of the module
+  const declared = (file, seen = new Set()) => {
+    const abs = path.resolve(root, file);
+    if (seen.has(abs)) return [];
+    seen.add(abs);
+    const text = fs.readFileSync(abs, 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
+    const target = (from) => path.join(path.dirname(abs), from.replace(/\.js$/, '.d.ts'));
     const names = [...text.matchAll(/^export (?:declare )?(?:const|function|class|let|var) (\w+)/gm)].map((m) => m[1]);
-    for (const m of text.matchAll(/^export \{([^}]*)\} from/gm)) {
-      names.push(...m[1].split(',').map((x) => x.trim().split(/\s+as\s+/).pop()).filter(Boolean));
+    for (const m of text.matchAll(/^export \* from ['"]([^'"]+)['"]/gm)) names.push(...declared(target(m[1]), seen));
+    for (const m of text.matchAll(/^export \{([^}]*)\} from ['"]([^'"]+)['"]/gm)) {
+      const there = new Set(declared(target(m[2])));
+      for (const spec of m[1].split(',').map((x) => x.trim()).filter(Boolean)) {
+        const [name, as = name] = spec.split(/\s+as\s+/);
+        if (there.has(name)) names.push(as);
+      }
     }
     return [...new Set(names)].sort();
   };
+  const own = declared('types/index.d.ts');
+  ok(['extract', 'buildPages', 'IR_VERSION', 'defineConfig', 'katexMacros'].every((n) => own.includes(n))
+    && !own.includes('ExtractOptions') && !own.includes('Config'),
+  'types/index.d.ts declares, through the files it re-exports, the reading, the pages, the model, the config and the '
+    + 'maths helpers, and no interface as a value');
   for (const [entry, target] of Object.entries(pkg.exports)) {
     if (typeof target !== 'object' || !target.types) continue;
     let mod;

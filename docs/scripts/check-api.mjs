@@ -104,9 +104,11 @@ export const tight = (t) => String(t).replace(/\s+/g, '').replace(/;(?=[}\]])/g,
 
 /**
  * The declarations of a .d.ts file: interfaces (with their members), functions, consts and type aliases (with their
- * text as written, `export` and `declare` taken off), and re-exports.
+ * text as written, `export` and `declare` taken off), and re-exports. The exported declarations of a file it
+ * re-exports with `export * from` are its own (types/index.d.ts re-exports types/{extract,pages,model,config}.d.ts),
+ * and so are the re-exports of that file; `export { … } from` names its re-exports, each with the file it is from.
  */
-export function parseDts(file) {
+export function parseDts(file, seen = new Set([path.resolve(file)])) {
   const text = fs.readFileSync(file, 'utf8');
   const { code, docs } = uncomment(text);
   const decls = new Map();
@@ -131,8 +133,17 @@ export function parseDts(file) {
   }
   for (const m of code.matchAll(/export\s*\{([^}]*)\}\s*from\s*'([^']+)'/g)) {
     const names = m[1].split(',').map((x) => x.trim()).filter(Boolean);
-    reexports.push({ names, from: m[2] });
+    reexports.push({ names, from: m[2], file: path.resolve(path.dirname(file), m[2].replace(/\.js$/, '.d.ts')) });
     for (const n of names) exported.add(n);
+  }
+  for (const m of code.matchAll(/export\s*\*\s*from\s*'([^']+)'/g)) {
+    const sub = path.resolve(path.dirname(file), m[1].replace(/\.js$/, '.d.ts'));
+    if (seen.has(sub)) continue;
+    seen.add(sub);
+    const d = parseDts(sub, seen);
+    for (const [name, decl] of d.decls) if (decl.exported && !decls.has(name)) decls.set(name, decl);
+    for (const n of d.exported) exported.add(n);
+    reexports.push(...d.reexports);
   }
   return { file, decls, exported, reexports };
 }
@@ -277,8 +288,7 @@ async function main() {
     if (entry.dts.decls.has(name)) return entry.dts.decls.get(name);
     for (const r of entry.dts.reexports) {
       if (!r.names.includes(name)) continue;
-      const file = path.resolve(path.dirname(entry.dts.file), r.from.replace(/\.js$/, '.d.ts'));
-      return parseDts(file).decls.get(name);
+      return parseDts(r.file).decls.get(name);
     }
     return null;
   };
