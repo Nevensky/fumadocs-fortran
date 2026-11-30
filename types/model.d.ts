@@ -1,0 +1,201 @@
+// fumadocs-fortran: the intermediate model (IR) that extract() returns and the pages are built from. Its types are
+// re-exported by types/index.d.ts.
+
+/** The intermediate model's version. Readers refuse a major version they do not know. */
+export declare const IR_VERSION: string;
+
+export interface FortranIR {
+  irVersion: string;
+  generator: { name: string; version: string };
+  options?: { macros?: Record<string, string | number | boolean>; keepAllBranches?: boolean };
+  files: SourceFile[];
+  /** Every entity under its ID, in source order. */
+  entities: Record<string, Entity>;
+  diagnostics: Diagnostic[];
+}
+
+export interface SourceFile {
+  path: string;
+  form?: 'free' | 'fixed';
+  lines?: number;
+  /** The file has preprocessor directives. */
+  cpp?: boolean;
+  includes?: string[];
+  /** Lines in `#if` branches that are switched off. */
+  inactiveLines?: number;
+  /** Why the file was not parsed, such as `fypp`. */
+  skipped?: string;
+  directives?: Directive[];
+}
+
+export interface Diagnostic {
+  code: string;
+  severity: 'error' | 'warning' | 'info';
+  file: string;
+  line: number;
+  message: string;
+}
+
+export type EntityKind =
+  | 'module' | 'submodule' | 'program' | 'blockdata' | 'procedure' | 'interface' | 'type' | 'component' | 'binding'
+  | 'variable' | 'enum';
+
+export interface FortranType {
+  /** integer, real, complex, logical, character, double precision, double complex, byte, type, class, procedure, typeof, classof */
+  base: string;
+  /** The kind as written (`dp`, `c_int`, `8`), or the derived type, or the procedure's interface. */
+  kind: string | null;
+  /** The character length (`*`, `:`, `10`), the one written after the name when there is one. */
+  len: string | null;
+  /** The type parameters of a parameterised derived type: `k=dp,kl=*` in `class(banded_matrix(k=dp,kl=*))`. */
+  params?: string;
+  /**
+   * The type specification as written, without blanks: `real(dp)`, `character(len=*)`. A length written after the
+   * name is the type's, written as Fortran would declare the entity alone: after the type for `character` and
+   * `character*…` (`character*(*)` for `character :: a*(*)`, `character*(n)`, `character*10`, and `character*16` for
+   * `character*8 :: e*16`), and in the selector, with its kind, for a type that has one (`character(len=20)` for
+   * `character(len=10) :: d*20`, `character(len=n,kind=ucs4)` for `character(kind=ucs4) :: d*(n)`).
+   */
+  text: string;
+  /** Typed by the implicit rules, not declared. */
+  implicit?: boolean;
+}
+
+export interface DocBlock {
+  /** Which way the block points: it documents the item after it (`!>`) or before it (`!!`, `!<`). */
+  dir: 'before' | 'after';
+  line: number;
+  /** The last line, when the block spans more than one (lines cpp removed may lie inside it). */
+  end?: number;
+  /** The comment lines after their mark, unprocessed. */
+  lines: string[];
+  /** A comment trailing the statement on its own line. */
+  inline?: boolean;
+}
+
+export interface Doc {
+  blocks: DocBlock[];
+}
+
+export interface Variable {
+  name: string;
+  type?: FortranType | null;
+  intent?: 'in' | 'out' | 'inout';
+  optional?: boolean;
+  value?: boolean;
+  dims?: string[];
+  codims?: string[];
+  init?: string;
+  pointerInit?: boolean;
+  /** Other attributes as written: pointer, allocatable, target, contiguous, … */
+  attrs?: string[];
+  /** The cpp conditions it sits under, when they differ from its procedure's. */
+  cond?: string[];
+  doc?: Doc;
+}
+
+export interface Use {
+  module: string;
+  line: number;
+  nature?: 'intrinsic' | 'non_intrinsic';
+  only?: Array<{ name: string; local?: string }>;
+  renames?: Array<{ name: string; local?: string }>;
+  cond?: string[];
+}
+
+export interface Call {
+  name: string;
+  line: number;
+  cond?: string[];
+  /**
+   * The call goes through a procedure pointer the caller declares: in a BLOCK construct, in its own specification part
+   * or in its host's (`procedure(i), pointer :: dgemm`, or POINTER with EXTERNAL, `procedure(i)` or an interface
+   * body). It calls the project's target, not the routine of that name, so it gets no library card and the call graph
+   * draws nothing for it.
+   */
+  local?: true;
+}
+
+export interface Directive {
+  /** omp, acc, cuf, cond (an OpenMP `!$` line), or vendor */
+  family: string;
+  /** `parallel do`, `declare target`, `routine`, … */
+  construct: string;
+  line: number;
+  lineEnd?: number;
+  end?: boolean;
+  clauses?: string;
+  sentinel?: string;
+  cond?: string[];
+}
+
+export interface Entity {
+  id: string;
+  kind: EntityKind;
+  /** As spelled in the source; empty for unnamed interfaces, enums and main programs. */
+  name: string;
+  parent?: string;
+  children?: string[];
+  file: string;
+  line: number;
+  lineEnd?: number;
+  /** The cpp conditions it sits under, such as `defined(USE_MPI)`. */
+  cond?: string[];
+  access?: 'public' | 'private';
+  doc?: Doc;
+
+  // procedures
+  proc?: 'subroutine' | 'function' | 'procedure';
+  /** external, module, internal, interface (an interface body), or separate (a separate module procedure) */
+  scope?: 'external' | 'module' | 'internal' | 'interface' | 'separate';
+  prefix?: string[];
+  bind?: string;
+  /** Absent for a separate module procedure that takes its arguments from its interface. */
+  args?: Variable[];
+  result?: Variable;
+  separate?: boolean;
+  uses?: Use[];
+  calls?: Call[];
+  /**
+   * Names referenced with parentheses that are not local arrays: candidate procedure references. A reference through
+   * components, such as a type-bound function's `a%b%f(…)`, is kept as its path, `a%b%f`.
+   */
+  refs?: string[];
+  hpc?: { directives?: Directive[]; coarray?: boolean };
+  commons?: Array<{ name: string; members: string[]; line: number }>;
+  namelists?: Array<{ name: string; members: string[]; line: number }>;
+
+  // interfaces
+  ikind?: 'generic' | 'operator' | 'assignment' | 'dtio' | 'abstract' | 'explicit';
+  procedures?: string[];
+
+  // types
+  extends?: string;
+  abstract?: boolean;
+  params?: Array<Variable & { attr?: 'kind' | 'len' }>;
+  finals?: string[];
+  sequence?: boolean;
+
+  // bindings
+  binding?: 'procedure' | 'generic';
+  impl?: string;
+  iface?: string;
+  deferred?: boolean;
+  nopass?: boolean;
+  pass?: string | true;
+
+  // submodules
+  ancestor?: string;
+  parentSubmodule?: string;
+
+  // variables and components
+  type?: FortranType | null;
+  dims?: string[];
+  codims?: string[];
+  init?: string;
+  parameter?: boolean;
+  attrs?: string[];
+
+  // enums
+  enumerators?: Array<{ name: string; init?: string; access?: 'public' | 'private'; doc?: Doc }>;
+}

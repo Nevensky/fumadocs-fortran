@@ -15,3 +15,4 @@ export { buildPages, anchorOf, prettyType, prettyCond } from './emit/pages.js';
 export { generate, writePages } from './emit/generate.js';
 export { buildGraphs } from './emit/graphs.js';
 export { escapeText, safeMarkdown } from './emit/mdx.js';
+export { defineConfig, loadConfig } from './config/index.js';
