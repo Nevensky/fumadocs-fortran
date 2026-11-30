@@ -15,8 +15,8 @@
 // - the versions: the sentences that give this site's own Fumadocs and Next.js versions say docs/package.json's, the
 //   one that gives the grammars' tested versions says those of ci.yml's Shiki job, and every create-fumadocs-app
 //   version is the one Start a new site runs;
-// - the status: statusSentence of docs/lib/shared.ts, word for word, in the Pre-release callouts of the Introduction
-//   and Get started (check-readme.mjs holds the README to it); the root meta.json's description is appDescription;
+// - the status: statusSentence of docs/lib/shared.ts, word for word, in the Status callouts of the Introduction and
+//   Get started (check-readme.mjs holds the README to it); the root meta.json's description is appDescription;
 // - Get started's steps end, by their cd commands, in the top folder they start in, where the guides' commands run;
 // - every hand-written page: a title without code font; a description of at most 107 characters, quoted when it holds
 //   ': '; no heading of depth 1, as the title is the page's h1 (lib/source.ts drops those of the files a page
@@ -449,10 +449,10 @@ export function checkDocs(root = ROOT) {
   const status = constant(shared, 'statusSentence');
   if (shared !== null && !status) say(SHARED, 'no statusSentence constant');
   for (const p of ['index.mdx', 'get-started.mdx']) {
-    const said = callout(texts.get(p), 'Pre-release');
-    if (said === null) say(`${CONTENT}/${p}`, 'no Callout titled Pre-release, which carries the status sentence');
+    const said = callout(texts.get(p), 'Status');
+    if (said === null) say(`${CONTENT}/${p}`, 'no Callout titled Status, which carries the status sentence');
     else if (status && !said.includes(words(status))) {
-      say(`${CONTENT}/${p}`, `its Pre-release callout lacks the status sentence of ${SHARED}: ${status}`);
+      say(`${CONTENT}/${p}`, `its Status callout lacks the status sentence of ${SHARED}: ${status}`);
     }
   }
   const description = constant(shared, 'appDescription');

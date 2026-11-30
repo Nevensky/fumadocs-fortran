@@ -1,14 +1,17 @@
 # Changelog
 
 All notable changes to fumadocs-fortran are listed here, in a section for each release. The project follows
-[semantic versioning](https://semver.org/): before 1.0.0, any release can change the generated pages, the options and
-the components' props, so pin the version you use.
+[semantic versioning](https://semver.org/): before 1.0.0, any release can change the generated pages, the model that
+`dump` prints, the options and the components' props, so pin the version you use.
 
-## 0.1.0 (unreleased)
+## 0.1.0 (2026-11-30)
 
-The first release: a Fortran parser in plain JavaScript; a doc-comment engine for FORD, Doxygen and LAPACK comments;
-the MDX pages that `fumadocs-fortran generate` writes, with the React components and the stylesheet they use; the HPC
-registry behind their library cards and graph colours; and Shiki grammars for Fortran code blocks.
+The first release: a Fortran parser in plain JavaScript; a doc-comment engine for FORD, Doxygen and LAPACK comments; the
+MDX pages that `fumadocs-fortran generate` writes, with the React components and the stylesheet they use; the HPC
+registry behind their library cards and graph colours; Shiki grammars for Fortran code blocks; and the MDX options,
+loader plugin and Mermaid component with which a Fumadocs site takes them in.
+
+The 0.0.0 that npm lists, published on 23 November 2026 to hold the package's name, has no section here.
 
 - **Parser.** A statement-level Fortran parser in plain JavaScript, with no dependencies:
   - free and fixed form, decided from the extension or, for `.F` and `.fpp`, from the text; continuation lines,
@@ -18,7 +21,7 @@ registry behind their library cards and graph colours; and Shiki grammars for Fo
     `#include`, line markers, and an option to keep every branch;
   - Fortran `include` lines, resolved from the including file's folder and then the include directories;
   - OpenMP, OpenACC, CUDA Fortran and vendor directives, with continuation lines; `!$` lines count as code only when
-    `_OPENMP` is defined;
+    `_OPENMP` is defined or every branch is kept;
   - modules, submodules, programs, block data, external, module, internal and separate module procedures, interface
     blocks of every kind, derived types with components, type parameters, bindings, generics and finalisers, enums,
     module variables and parameters, `use` with `only` and renames, access, common blocks and namelists; a module
@@ -42,34 +45,36 @@ registry behind their library cards and graph colours; and Shiki grammars for Fo
   counts per file with `--summary`; `fumadocs-fortran generate` writes the API reference into the content folder `-o`
   names. Both take `-D`, `-I`, `--all-branches`, `--form`, `--fixed-length` and `--exclude`; generate also takes
   `--base-url`, `--title`, `--display`, `--repo`, `--rev`, `--math`, `--source`, `--graphs`, `--library-cards` and
-  `--links`, and `--help` lists them all. `--repo` links each entity to its lines in GitHub's form
-  (`URL/blob/REV/FILE#L10-L20`). An unknown command, `init`, `check` and `doctor` among them, ends with
-  `unknown command init; the commands are dump and generate` and exit code 2. The counts take the singular for one:
-  `1 file`, `1 source`, `1 line`, `1 entity`, `1 diagnostic`.
-- **Doc comments.** The engine reads each entity's comments in the style they were written in: FORD (Markdown,
-  metadata lines, `@note`…`@endnote`, `[[links]]`, `\( \)` maths), Doxygen (`\brief`, `\param[in]`, `\return`,
-  `\note`, `\see`, `\verbatim`, `\f$` maths) or LAPACK (argument docs in `\verbatim` blocks, intents from
-  `\param[in]` for F77 code that declares none). Doxygen and LAPACK text is escaped as plain text, so `B(LDB,*)`
-  never turns into emphasis, while an underscore inside a name stays as written: Markdown never takes one for
-  emphasis, and search then finds `norm2_parallel` as one word, in a heading as in the text.
+  `--links`; `--help` lists them all, and `--version` prints the version. `--repo` links each entity to its lines in
+  GitHub's form (`URL/blob/REV/FILE#L10-L20`). A mistake on the command line ends with a message and exit code 2, such
+  as `unknown command NAME; the commands are dump and generate` for an unknown command; diagnostics are warnings, which
+  leave the exit code 0. The counts take the singular for one: `1 file`, `1 source`, `1 line`, `1 entity`,
+  `1 diagnostic`.
+- **Doc comments.** The engine reads each entity's comments in the style they were written in: FORD (Markdown, metadata
+  lines, `@note`…`@endnote`, `[[links]]`, `\( \)` maths and `{!file!}` includes, which `generate` reads only from under
+  the folder it runs in), Doxygen (`\brief`, `\param[in]`, `\return`, `\note`, `\see`, `\verbatim`, `\f$` maths) or
+  LAPACK (argument docs in `\verbatim` blocks, intents from `\param[in]` for F77 code that declares none). Doxygen and
+  LAPACK text is escaped as plain text, so `B(LDB,*)` never turns into emphasis, while an underscore inside a name stays
+  as written: Markdown never takes one for emphasis, and search then finds `norm2_parallel` as one word, in a heading as
+  in the text.
 - **Maths.** LaTeX in doc comments renders with KaTeX, in every notation Fortran codes use: `$…$`, `$$…$$`, `\( \)`,
   `\[ \]`, `\begin{equation}` and the other environments, bare `\begin{array}`-style environments, Doxygen's
   `\f$ \f[ \f{env}{`, and reStructuredText's `:math:` and `.. math::`. Dollars that are not maths (money, shell
   variables, `!$omp`, `$Id$`) stay text. TeX that MathJax accepts and KaTeX does not is rewritten (`eqnarray`,
   `multline`, `_` in `\text{…}`), and `katexMacros` (from `fumadocs-fortran/math`) defines the physics-package and
   other commands KaTeX lacks. `generate --math code` shows maths as code, for a site without remark-math.
-- **Pages.** `fumadocs-fortran generate` writes one MDX page per module, submodule, program and block data unit,
-  groups external procedures by `\ingroup`, or else by file, and writes `meta.json` for the sidebar. Every entity gets
-  a `###` heading with a stable ID, its signature, badges (OpenMP regions, OpenACC, offload, MPI, coarrays, cpp
-  conditions), its documentation, its arguments and, with `--repo`, a link to its lines. A manifest makes regeneration
-  delete only stale generated files. On
-  20 November 2026, all 2,105 pages generated from LAPACK, ScaLAPACK, json-fortran, stdlib, Quantum ESPRESSO,
-  Wannier90 and miniWeather compiled as MDX. Units that share a name get the name, then the name and kind, then a
-  number after an underscore (`miniweather`, `miniweather-program`, `miniweather-program_2`, …), and a slug that
-  holds its kind takes the number alone (`module-index_2`, `blockdata_2`). No page's URL ends in `-` and a number,
-  the form Fumadocs' search gives the IDs of a page's records, so that no page shares its ID with another page's
-  record, which would stop a site's search index from building. A group of external procedures named so, as a file
-  `fft-2.f90` makes one, takes its kind (`fft-2-procedures`).
+- **Pages.** `fumadocs-fortran generate` writes one MDX page per module, submodule, program and block data unit, groups
+  external procedures by `\ingroup`, or else by file, and writes an overview page, with a card for each page and a graph
+  of the modules, submodules and programs and the HPC libraries they use (none for more than 80 of them), and
+  `meta.json` for the sidebar. Each type, interface, procedure, variable and enumeration gets a `###` heading with a
+  stable ID, its signature, badges (OpenMP regions, OpenACC, offload, CUDA Fortran, MPI, coarrays, cpp conditions), its
+  documentation, its arguments and, with `--repo`, a link to its lines. A manifest makes regeneration delete only stale
+  generated files. Units that share a name get the name, then the name and kind, then a number after an underscore
+  (`miniweather`, `miniweather-program`, `miniweather-program_2`, …), and a slug that holds its kind takes the number
+  alone (`module-index_2`, `blockdata_2`). No page's URL ends in `-` and a number, the form Fumadocs' search gives the
+  IDs of a page's records, so that no page shares its ID with another page's record, which would stop a site's search
+  index from building. A group of external procedures named so, as a file `fft-2.f90` makes one, takes its kind
+  (`fft-2-procedures`).
 - **Tables, cards and source.** Arguments, results, components, type parameters, type-bound procedures and
   enumerators are tables in the manner of Fumadocs' `TypeTable`, with only the columns some row fills (name, type,
   shape, intent, attributes); a row opens to its documentation, its declaration as Fortran, its intent and each
@@ -83,10 +88,10 @@ registry behind their library cards and graph colours; and Shiki grammars for Fo
   meaning and the `use` statement that renames them (`dp ⇒ real64`). A card sits inside its name, a link or, with
   nowhere to link, a button; it shows on hover and keyboard focus, describes the name to screen readers, and is
   placed against the screen where the browser has CSS anchor positioning. Each procedure's, type's, interface's,
-  variable's and enum's source is a block that opens, numbered from its first line and read from the files parsed
-  wherever they lie (`--source link` only links). The Fortran in tables and cards reads left to right on
-  right-to-left pages. Each page's front matter lists its headings' kinds, for the letters `fortranToc()` puts in
-  Fumadocs' table of contents.
+  variable's and enum's source, when it spans 400 lines or fewer, is a block that opens, numbered from its first line
+  and read from the files parsed wherever they lie (`--source link` only links). The Fortran in tables and cards reads
+  left to right on right-to-left pages. Each page but the overview has `fortran` front matter, with its kind and its
+  headings' kinds, from which `fortranPlugin()` (below) gives Fumadocs' sidebar and tables of contents their letters.
 - **Meanings.** Every badge, intent, attribute and condition pill, shape, `*` or `:` of a character length, and
   `kind` or `len` of a type parameter's type (`integer, kind`) says what it means in a card on hover, in the look of
   the hover cards: `allocatable`, `pass(self)`, `default dp`, `when USE_MPI`, `(:,:)` ("rank 2, assumed shape"),
@@ -103,8 +108,8 @@ registry behind their library cards and graph colours; and Shiki grammars for Fo
   (`--graphs none` leaves them out; `buildGraphs` exports them), with calls and function references resolved through
   `use`, renames, host association, generics, type-bound procedures and submodules. Routines from outside the project
   are coloured by library, from the registry (below) or a site's `graphs.classify`, and by name for MPI, OpenMP,
-  OpenACC, CUDA, the coarray collectives and BLAS. `style.css` gives graphs drawn by Pele the theme's colours, their
-  lines and labels included.
+  OpenACC, CUDA, the coarray collectives and BLAS. `style.css` gives graphs drawn by Pele, which
+  `fumadocs-fortran/mermaid` (below) uses, the theme's colours, their lines and labels included.
 - **HPC registry.** `registry/` holds the build-time data of the HPC layer: 4,602 entries, and 533 more of vendor
   data, in 1.21 MB (0.23 MB gzipped). It covers BLAS and LAPACK 3.12.1 (2,265 routines in 584 precision families,
   taken from `\ingroup`, the 155 of BLAS marked as BLAS), ScaLAPACK 2.2.2 with its tools, PBLAS, REDIST and BLACS
@@ -184,58 +189,62 @@ registry behind their library cards and graph colours; and Shiki grammars for Fo
   `fortran-free-form` and the rest) as aliases, so every Fortran fence uses them in whichever order the grammars
   load. `fortranRehypeCode()` adds them to Fumadocs' `rehypeCode` with two transformers: one marks directive lines,
   which `style.css` tints in the colours of the badges, and one makes Fumadocs' `[!code …]` notations work in `!`
-  comments. `scripts/build-grammars.mjs` builds them from tm-grammars 1.32.22 (MIT), checking every upstream rule it
-  patches. `npm run test:shiki` checks scope snapshots on both of Shiki's regex engines, load orders in Shiki and
-  through `fumadocs-core` 16.19, the transformers, and the cost of the directives and fypp: under 10% more
-  tokenising time on Shiki's JavaScript engine and 15–20% on Oniguruma, within a budget of 25% (6% and 18% on
-  22 November 2026). The documentation site uses them, and its Highlighting page describes them.
-- **JavaScript API.** The main entry exports what `types/index.d.ts` declares, and `fumadocs-fortran/math` exports
-  `katexMacros` and `normaliseTex`; the stages of the pipeline (`preprocess`, `macroTable`, `CondTable`, `readEvents`
-  and `parseEvents`) and the maths helpers of the generator are internal. The types declare `renderDoc`'s options
-  (`RenderDocOptions`: `ns`, `include` and `aliases` among them), `escapeText`'s `links`, `safeMarkdown`'s `math` and
-  the `defaultOpen` of the sidebar's `meta.json`, and describe each doc-comment mark as the character after a
-  comment's `!`: `docmark: '!'` reads `!!` comments.
+  comments. `scripts/build-grammars.mjs` builds them from the Fortran grammars of vscode-fortran-support (MIT), as
+  tm-grammars 1.32.22 publishes them, checking every upstream rule it patches. `npm run test:shiki` checks scope
+  snapshots on both of Shiki's regex engines, load orders in Shiki and through `fumadocs-core` 16.19, the transformers,
+  and the cost of the directives and fypp, at most 25% more tokenising time (6% on Shiki's JavaScript engine and 18% on
+  Oniguruma on 22 November 2026). The documentation site uses them, and its Highlighting page describes them.
+- **JavaScript API.** Each JavaScript entry point has its type declarations. The main entry, for Node.js, exports what
+  `types/index.d.ts` declares, `generate`, `extract`, `parseSource` and `buildPages` among them; the stages of the
+  pipeline (`preprocess`, `macroTable`, `CondTable`, `readEvents` and `parseEvents`) and the maths helpers of the
+  generator are internal. `fumadocs-fortran/react` exports the components, as `fortranComponents` for a site's MDX
+  components, with `createFortranComponents` and `fortranToc`; `fumadocs-fortran/style.css` is their stylesheet, plain
+  CSS on Fumadocs' colour variables, which needs no Tailwind `@source` line and whose own colours are `--fdf-*` custom
+  properties a site can set; and `fumadocs-fortran/math` exports `katexMacros` and `normaliseTex`. The types declare
+  `renderDoc`'s options (`RenderDocOptions`: `ns`, `include` and `aliases` among them), `escapeText`'s `links`,
+  `safeMarkdown`'s `math` and the `defaultOpen` of the sidebar's `meta.json`, and describe each doc-comment mark as the
+  character after a comment's `!`: `docmark: '!'` reads `!!` comments.
 - **Fumadocs integration.** A site takes the package as it takes Fumadocs' own integrations, with a few lines in the
   files it has. `fumadocs-fortran/mdx`'s `withFortran()` gives a docs collection's MDX options the Fortran grammars in
-  Fumadocs' code blocks and the components' text, rather than their tags, in the search records, and on request maths
-  (remark-math and rehype-katex, KaTeX before the code blocks, with `katexMacros`) and graphs (`remarkMdxMermaid`);
-  `fortranPageSchema()` keeps the generated pages' `fortran` front matter on any Standard Schema, such as Fumadocs'
-  `pageSchema`. `fumadocs-fortran/source`'s `fortranPlugin()`, a loader plugin, gives the generated pages' tables of
-  contents the letters of their entries' kinds, and their sidebar entries the letters of their own, with no change to
-  the page template. `fumadocs-fortran/mermaid` draws ` ```mermaid ` blocks with Pele, at build time, in Fumadocs'
-  colours, with a second layout for phones on request, and `createFortranComponents({ href })` passes the components'
-  links to the site's pages through a function, such as one that adds the base path a site is served under.
-  `fumadocs-core` and `pele` are optional peer dependencies, as React is.
-- **Documentation.** [The documentation site](https://nevensky.github.io/fumadocs-fortran/) has Get started, which
-  adds the reference to a Fumadocs site, and Start a new site, which makes one from Fumadocs' static template, both
-  of which a workflow runs as a reader would before every deploy; guides to maths and graphs, generating the
-  reference, moving from FORD or Doxygen, publishing on GitHub Pages and large references; the references, How it
-  works, and the Showcase, generated from `examples/modern`. Keeping the components' tags out of the search index, as
+  Fumadocs' code blocks and the components' text, rather than their tags, in the search records, and on request maths,
+  with the site's remark-math and rehype-katex (KaTeX before the code blocks, with `katexMacros`), and graphs
+  (`remarkMdxMermaid`); `fortranPageSchema()` keeps the generated pages' `fortran` front matter on any Standard Schema,
+  such as Fumadocs' `pageSchema`. `fumadocs-fortran/source`'s `fortranPlugin()`, a loader plugin, gives the generated
+  pages' tables of contents the letters of their entries' kinds, and their sidebar entries the letters of their own,
+  with no change to the page template. `fumadocs-fortran/mermaid`'s `Mermaid` component draws ` ```mermaid ` blocks with
+  Pele where the page renders, with no script in the browser, in Fumadocs' colours, with a second layout for phones on
+  request, and shows a diagram Pele cannot draw as its code; `createFortranComponents({ href })` passes the components'
+  links to the site's pages through a function, such as one that adds the base path a site is served under. The package
+  needs Node.js 18 or later; `fumadocs-core` 16 or later, `pele` 1.13 or later and React 18 or later are optional peer
+  dependencies, which only the entry points that use them need.
+- **Documentation.** [The documentation site](https://nevensky.github.io/fumadocs-fortran/) has Get started, which adds
+  the reference to a Fumadocs site, and Start a new site, which makes one from Fumadocs' static template, both of which
+  a workflow runs as a reader would before every deploy; guides to maths and graphs, generating the reference, moving
+  from FORD or Doxygen, publishing on GitHub Pages, large references and troubleshooting; the references, How it works,
+  and the Showcase, generated from `examples/modern`. Keeping the components' tags out of the search index, as
   `withFortran` does, made the site's index 24% smaller (18% gzipped) on 22 November 2026, and that of stdlib's pages
-  73% smaller (64% gzipped). The guides also say when to turn off the sidebar's prefetch for large references. They
-  name the static search route `search.json`, as the site's own route is (`app/api/search.json/route.ts`), so that a
-  server that compresses by type, such as nginx or `serve`, sends the index compressed, as GitHub Pages does under
-  either name: on 22 November 2026, with nginx and a phone on slow 4G, the site's first result came 3.7 s after the
-  first key, and 13.1 s with the index uncompressed. Large references gives the page template the table of contents'
-  column from the first paint, with a hidden element of the table of contents' class, as the site's docs pages have
-  it: without it, a long page moved on a desktop screen when its table of contents arrived, a layout shift of up to
-  0.44.
-  The site's build checks the pages against the code first: Command line against the command's help, messages,
-  diagnostics and exit codes, JavaScript API against the entry points' exports and types, the examples of Doc
-  comments against what `generate()` writes for them, and Components against the components' props and the
-  stylesheet.
-- **The parser gate** (`scripts/gate.mjs`) checks the parser against oracles that share no code with it: a golden file
-  of 41 argument attributes, the signatures documented in Reference-LAPACK (2,300 of 2,300 routines), and a census of
-  program units in gcc's preprocessor output for LAPACK, ScaLAPACK, json-fortran, Quantum ESPRESSO, stdlib, Wannier90
-  and miniWeather (none lost). It fails below 200,000 lines a second; on 22 November 2026 it parsed the 2.16 million
-  lines of those codes at 1.09 million lines a second, with the sources in memory.
-- **FORD as an oracle**, on demand: across all of LAPACK, json-fortran and Wannier90, FORD 7.0.13 agreed with the
-  parser on the type, kind, length, intent, `optional`, `value` and dimensions of all 32,728 dummy arguments when
-  this was checked, on 19 November 2026. The 24 differences it showed are FORD's errors, listed with their reasons
-  in `scripts/oracle/ford-allow.json`.
+  73% smaller (64% gzipped). The guides also say when to turn off the sidebar's prefetch for large references. They name
+  the static search route `search.json`, as the site's own route is (`app/api/search.json/route.ts`), so that a server
+  that compresses by type, such as nginx or `serve`, sends the index compressed, as GitHub Pages does under either name:
+  on 22 November 2026, with nginx and a phone on slow 4G, the site's first result came 3.7 s after the first key, and
+  13.1 s with the index uncompressed. Large references gives the page template the table of contents' column from the
+  first paint, with a hidden element of the table of contents' class, as the site's docs pages have it: without it, on
+  22 November 2026, a long page of the site moved on a desktop screen when its table of contents arrived, a layout shift
+  of up to 0.44. The site's build checks the pages against the code first: Command line against the command's help,
+  messages, diagnostics and exit codes, JavaScript API against the entry points' exports and types, the examples of Doc
+  comments against what `generate()` writes for them, and Components against the components' props and the stylesheet.
+- **Parser gate.** `scripts/gate.mjs` checks the parser against oracles that share no code with it: a golden file of the
+  attributes of 41 dummy arguments, the signatures documented in Reference-LAPACK (it needs 99% to match; on 30 November
+  2026, 2,300 of 2,300 routines did), and a census of program units in gcc's preprocessor output for LAPACK, ScaLAPACK,
+  json-fortran, Quantum ESPRESSO, stdlib, Wannier90 and miniWeather (none lost). It fails below 200,000 lines a second;
+  on 22 November 2026 it parsed the 2.16 million lines of those codes at 1.09 million lines a second, with the sources
+  in memory.
+- **FORD as an oracle.** Run on demand on 19 November 2026, FORD 7.0.13 and the parser gave the same type, kind, length,
+  intent, `optional`, `value` and dimensions for all 32,728 dummy arguments of LAPACK, json-fortran and Wannier90, apart
+  from 24 values that FORD gets wrong, which `scripts/oracle/ford-allow.json` lists with their reasons.
 - **Tests.** `npm test` gives each run a scratch folder of its own under `test/out`, removed when every check passes
   and kept, with its path printed, when one fails or the run stops with an error, so that runs side by side do not
   disturb each other.
-- **Releases** go to npm from a tag: pushing a tag such as `v0.1.0` runs `.github/workflows/release.yml`, which tests
-  the tagged commit and stages its version by trusted publishing, with no npm token, and npm publishes the version
-  once a maintainer approves it with two-factor authentication. Contributing gives the routine.
+- **Releases.** A version goes to npm from a tag: pushing a tag such as `v0.1.0` runs `.github/workflows/release.yml`,
+  which tests the tagged commit and stages its version by trusted publishing, with no npm token, and npm publishes the
+  version once a maintainer approves it with two-factor authentication. Contributing gives the routine.

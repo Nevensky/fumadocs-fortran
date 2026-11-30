@@ -7,7 +7,7 @@
 //   the repository names one that exists, and a link to an issue form one of .github/ISSUE_TEMPLATE; a same-page
 //   anchor names a heading of the file;
 // - the README's install line is Get started's, and the README carries Get started's status sentence (its Callout
-//   titled Pre-release, or else its first) and the site's (statusSentence in docs/lib/shared.ts), so that a reader
+//   titled Status, or else its first) and the site's (statusSentence in docs/lib/shared.ts), so that a reader
 //   gets the same install and the same status on GitHub and on the site;
 // - the guide's map of the code to its pages (the section "The code and its pages") names every top folder of the
 //   package (package.json's files).
@@ -206,10 +206,10 @@ function checkLink(root, file, href, { repoUrl, site }, ownIds) {
   return '';
 }
 
-/** The text of a page's status Callout (titled Pre-release, or else its first Callout), as plain words. */
+/** The text of a page's status Callout (titled Status, or else its first Callout), as plain words. */
 function statusCallout(text) {
   const all = [...text.matchAll(/<Callout\b([^>]*)>([\s\S]*?)<\/Callout>/g)];
-  const m = all.find((c) => /\btitle=["']Pre-release["']/.test(c[1])) ?? all[0];
+  const m = all.find((c) => /\btitle=["']Status["']/.test(c[1])) ?? all[0];
   return m ? words(m[2]) : '';
 }
 

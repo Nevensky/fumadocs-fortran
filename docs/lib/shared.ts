@@ -9,11 +9,11 @@ export const appDescription =
 export const appTitle = `${appName}: Fortran API reference for Fumadocs`;
 /**
  * The package's status, in one sentence: on the home page, under its buttons, and in every page's footer. The
- * Introduction's callout, Get started's Pre-release callout and the README carry it word for word; the release routine
+ * Introduction's callout, Get started's Status callout and the README carry it word for word; the release routine
  * (docs/CONTRIBUTING.md) changes them together.
  */
 export const statusSentence =
-  'fumadocs-fortran installs from GitHub, and its pages, options and components can change in any 0.x version.';
+  'fumadocs-fortran 0.1.0 installs from GitHub, and its pages, options and components can change in any 0.x version.';
 export const docsRoute = '/docs';
 // a sub-path the site is served from (GitHub Pages), for URLs that do not go through next/link
 export const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? '';

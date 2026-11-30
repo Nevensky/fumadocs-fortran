@@ -6,7 +6,7 @@ its hand-written pages. It reads the doc comments that projects write in FORD, D
 understands high-performance computing (HPC) code: OpenMP and OpenACC directives, MPI and coarrays, the conditions of
 the C preprocessor (cpp), and calls into BLAS, LAPACK and ScaLAPACK.
 
-**Pre-release.** fumadocs-fortran installs from GitHub, and its pages, options and components can change in any 0.x
+**Status.** fumadocs-fortran 0.1.0 installs from GitHub, and its pages, options and components can change in any 0.x
 version.
 
 The documentation is at [nevensky.github.io/fumadocs-fortran](https://nevensky.github.io/fumadocs-fortran/).

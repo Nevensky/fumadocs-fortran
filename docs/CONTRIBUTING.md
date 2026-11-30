@@ -268,18 +268,16 @@ npm tokens from publishing and leaves the trusted publisher working.
 
 ### Release a version
 
-1. In `CHANGELOG.md`, read the section `## 0.1.0 (unreleased)` against the code, and give it the date of the release
-   in place of `unreleased`: `## 0.1.0 (YYYY-MM-DD)`. Changes after the release go into a section above it, headed
-   `## Unreleased` until the next release names it.
-2. Set the version in `package.json` (`"version": "0.1.0"`), and add it and the date to `CITATION.cff`:
-   `version: 0.1.0` and `date-released: "YYYY-MM-DD"`. Give the version, too, where a page quotes what
+1. In `CHANGELOG.md`, read the section `## Unreleased` against the code, and give it the version and the date of the
+   release in place of `Unreleased`, in the form `## 0.1.0 (YYYY-MM-DD)`. Changes after the release go into a section
+   above it, headed `## Unreleased` until the next release names it.
+2. Set the version in `package.json` (`"version": "0.1.0"`) and, with the date, in `CITATION.cff`: `version: 0.1.0`
+   and `date-released: "YYYY-MM-DD"`. Give the version, too, where a page quotes what
    `npx fumadocs-fortran --version` prints: on Get started, which the Get started test checks against the command's
    output, and in the `--version` entry of Command line.
 3. Reword the status sentence for the release: `statusSentence` in `docs/lib/shared.ts`, which the home page and the
-   footer show, and its copies in Get started's Pre-release callout, the Introduction and the README. check-docs
-   fails when a callout lacks the constant's, and check-readme when the README lacks Get started's or the
-   constant's. At the first release, reword the Introduction callout's other sentence as well, which says that the
-   site describes the main branch until a release is tagged; no check reads it.
+   footer show, and its copies in Get started's Status callout, the Introduction and the README. check-docs fails
+   when a callout lacks the constant's, and check-readme when the README lacks Get started's or the constant's.
 4. Keep the install line, in the README and on Get started, as the GitHub install
    (`npm install github:Nevensky/fumadocs-fortran --allow-git=root`): the Get started test replaces that line, and
    no other, with the packed commit, and a line that names the tag fails at step 6, before the tag exists. Moving the

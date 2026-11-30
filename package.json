@@ -1,6 +1,6 @@
 {
   "name": "fumadocs-fortran",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Fortran API reference for fumadocs: its own parser, FORD, Doxygen and LAPACK doc comments, and HPC awareness (OpenMP, OpenACC, MPI, BLAS, LAPACK, ScaLAPACK)",
   "keywords": [
     "fumadocs",
