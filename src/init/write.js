@@ -254,7 +254,8 @@ export function configText(plan) {
     out.push(`${I}pages: {`, `${II}out: ${str(plan.pages.out)},`, `${II}baseUrl: ${str(plan.pages.baseUrl)},`, `${I}},`);
   }
   if (plan.media) {
-    out.push(...comment(I, `FORD's media_dir (${plan.media.dir}): copied into the reference's folder, ${plan.media.to}`));
+    const { dir, to } = plan.media;
+    out.push(...comment(I, `FORD's media_dir (${dir}): copied into the reference's folder, ${to}`));
   }
   out.push('};');
   return `${out.join('\n')}\n`;
