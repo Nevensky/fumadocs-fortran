@@ -40,6 +40,7 @@
     "bin",
     "src",
     "fumadocs",
+    "remark",
     "react",
     "registry",
     "shiki",
@@ -69,6 +70,10 @@
     "./source": {
       "types": "./types/source.d.ts",
       "default": "./fumadocs/source.js"
+    },
+    "./remark": {
+      "types": "./types/remark.d.ts",
+      "default": "./remark/index.js"
     },
     "./math": {
       "types": "./types/math.d.ts",

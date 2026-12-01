@@ -3,6 +3,7 @@
 
 import { fortranRehypeCode } from '../shiki/index.js';
 import { katexMacros } from '../src/docs/math.js';
+import { remarkFortran } from '../remark/index.js';
 
 // The elements of the generated pages' components (FortranArg, FortranBadge, FortranRef, …), whose search records
 // take their text rather than their tags
@@ -20,14 +21,18 @@ const usable = (p) => typeof p === 'function' || (Array.isArray(p) && typeof p[0
 
 /**
  * The MDX options of withFortran: `options` as fumadocs-mdx's applyMdxPreset takes them, with `math`, `graphs`,
- * `grammars` and `search`, and `plugins`, from fumadocs-core/mdx-plugins: { rehypeCode, rehypeCodeDefaultOptions,
- * remarkMdxMermaid, remarkStructure, remarkStructureDefaultOptions }.
+ * `grammars`, `search` and `api`, and `plugins`, from fumadocs-core/mdx-plugins: { rehypeCode,
+ * rehypeCodeDefaultOptions, remarkMdxMermaid, remarkStructure, remarkStructureDefaultOptions }.
  */
 export function composeMdx(options = {}, plugins = {}) {
   if (!options || typeof options !== 'object') throw new TypeError('withFortran: options must be an object');
-  const { math, graphs, grammars, search, ...rest } = options;
+  const { math, graphs, grammars, search, api, ...rest } = options;
   if (search !== undefined && !SEARCH_LEVELS.includes(search)) {
     throw new TypeError("withFortran: search must be 'full', 'arguments' or 'entities'");
+  }
+  if (api !== undefined && !(typeof api === 'string' && api)
+    && !(Array.isArray(api) && api.every((f) => typeof f === 'string' && f))) {
+    throw new TypeError('withFortran: api must be a folder or a list of folders, those generate wrote');
   }
   const minimal = rest.preset === 'minimal';
   const out = { ...rest };
@@ -54,7 +59,7 @@ export function composeMdx(options = {}, plugins = {}) {
   }
   if (remark.length) out.remarkPlugins = addRemark(rest.remarkPlugins, remark, plugins, minimal);
   if (katex) out.rehypePlugins = addKatex(rest.rehypePlugins, katex, plugins, minimal);
-  if (minimal) return out;
+  if (minimal) return firstFortran(out, api, plugins, true);
 
   // Fortran code blocks: the grammars and the two transformers, on fumadocs' options, as rehypeCode merges the ones it
   // is given over its defaults and would otherwise lose its own transformers
@@ -74,7 +79,49 @@ export function composeMdx(options = {}, plugins = {}) {
     };
     out.remarkPlugins = addSearch(out.remarkPlugins, [remarkFortranSearch, { level: search ?? 'full' }], plugins);
   }
-  return out;
+  return firstFortran(out, api, plugins, false);
+}
+
+/**
+ * The options with remarkFortran (fumadocs-fortran/remark) first among the remark plugins, after fumadocs-mdx's
+ * remarkInclude and before remarkHeading, remarkImage and remark-structure, which must see the headings, images and
+ * text it puts in: withFortran's, from `api`, or the site's own in a list of its remarkPlugins, moved there, with
+ * `api` for its folders unless it names its own. A list becomes a function form, which places the rest of it where
+ * applyMdxPreset places a list, before remarkStructure (before the export of valueToExport without remarkStructure);
+ * a function form gets remarkFortran before what it makes, unless that has one. With preset 'minimal', a list, with
+ * remarkFortran first.
+ */
+function firstFortran(out, api, plugins, minimal) {
+  const own = out.remarkPlugins;
+  const entry = api === undefined ? undefined : [remarkFortran, { api }];
+  if (typeof own === 'function') {
+    if (!entry) return out;
+    if (minimal) throw new TypeError("withFortran: with preset 'minimal', remarkPlugins must be a list");
+    return {
+      ...out,
+      remarkPlugins: (list) => {
+        const made = own(list);
+        return !Array.isArray(made) || hasPlugin(made, remarkFortran) ? made : [entry, ...made];
+      },
+    };
+  }
+  const list = own ?? [];
+  if (!Array.isArray(list)) throw new TypeError('withFortran: remarkPlugins must be a list or a function');
+  const theirs = list.find((e) => pluginOf(e) === remarkFortran);
+  if (!entry && !theirs) return out;
+  const options = { ...entry?.[1], ...(Array.isArray(theirs) ? theirs[1] : undefined) };
+  const first = [remarkFortran, options];
+  const rest = list.filter((e) => pluginOf(e) !== remarkFortran);
+  if (minimal) return { ...out, remarkPlugins: [first, ...rest] };
+  const exported = Array.isArray(out.valueToExport) && out.valueToExport.length > 0;
+  return {
+    ...out,
+    remarkPlugins: (fumadocs) => {
+      let at = fumadocs.findIndex((e) => pluginOf(e) === plugins.remarkStructure);
+      if (at < 0) at = exported ? fumadocs.length - 1 : fumadocs.length;
+      return [first, ...fumadocs.slice(0, at), ...rest, ...fumadocs.slice(at)];
+    },
+  };
 }
 
 /**

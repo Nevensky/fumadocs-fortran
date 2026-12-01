@@ -1,0 +1,38 @@
+{
+  "generator": "fumadocs-fortran",
+  "version": "0.9.0",
+  "baseUrl": "/docs/api",
+  "repo": { "url": "https://example.org/team/linalg", "rev": "v1.0" },
+  "files": [
+    "big/alpha.mdx",
+    "big/index.mdx",
+    "big/meta.json",
+    "gtsv.mdx",
+    "index.mdx",
+    "linalg.mdx",
+    "meta.json"
+  ],
+  "inventory": {
+    "version": 1,
+    "aliases": {
+      "media": "/docs/api/media",
+      "page": "/docs/guides"
+    },
+    "entities": [
+      { "ref": "linalg", "kind": "module", "name": "linalg", "url": "/docs/api/linalg", "file": "linalg.mdx", "anchor": "", "summary": "Dense linear algebra: points, solves and norms." },
+      { "ref": "linalg::point", "kind": "type", "name": "point", "url": "/docs/api/linalg#point", "file": "linalg.mdx", "anchor": "point", "summary": "A point of the plane." },
+      { "ref": "linalg::point%x", "kind": "component", "name": "x", "url": "/docs/api/linalg#point", "file": "linalg.mdx", "anchor": "point" },
+      { "ref": "linalg::point%norm", "kind": "binding", "name": "norm", "url": "/docs/api/linalg#point", "file": "linalg.mdx", "anchor": "point" },
+      { "ref": "linalg::point", "kind": "interface", "name": "point", "url": "/docs/api/linalg#point-interface", "file": "linalg.mdx", "anchor": "point-interface", "summary": "Makes a point from its coordinates." },
+      { "ref": "linalg::solve", "kind": "subroutine", "name": "solve", "url": "/docs/api/linalg#solve", "file": "linalg.mdx", "anchor": "solve", "summary": "Solves A x = b." },
+      { "ref": "linalg::norm2", "kind": "function", "name": "norm2", "url": "/docs/api/linalg#norm2", "file": "linalg.mdx", "anchor": "norm2", "summary": "The 2-norm of a vector." },
+      { "ref": "linalg::tol", "kind": "parameter", "name": "tol", "url": "/docs/api/linalg#tol", "file": "linalg.mdx", "anchor": "tol" },
+      { "ref": "big", "kind": "module", "name": "big", "url": "/docs/api/big", "file": "big/index.mdx", "anchor": "", "summary": "A unit split into parts." },
+      { "ref": "big::alpha", "kind": "subroutine", "name": "alpha", "url": "/docs/api/big/alpha#alpha", "file": "big/alpha.mdx", "anchor": "alpha", "summary": "The first of the big unit's procedures." },
+      { "ref": "big::tol", "kind": "parameter", "name": "tol", "url": "/docs/api/big/alpha#tol", "file": "big/alpha.mdx", "anchor": "tol" },
+      { "ref": "dtrids", "kind": "subroutine", "name": "DTRIDS", "url": "/docs/api/gtsv#dtrids", "file": "gtsv.mdx", "anchor": "dtrids", "summary": "DTRIDS solves a tridiagonal system." },
+      { "ref": "linalg::stale", "kind": "function", "name": "stale", "url": "/docs/api/linalg#stale", "file": "linalg.mdx", "anchor": "stale" },
+      { "ref": "linalg::away", "kind": "function", "name": "away", "url": "/docs/api/linalg#away", "file": "../../outside.mdx", "anchor": "away" }
+    ]
+  }
+}
