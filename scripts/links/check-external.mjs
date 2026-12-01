@@ -16,8 +16,8 @@
 //   connection): listed, not failing, as it says nothing of the link.
 // It prints the failures as they come and a line every 500 URLs; the summary, Markdown appended to --summary FILE (the
 // job summary), counts each verdict and lists the failed and the unchecked URLs by host, with a page or registry entry
-// that has each. --list prints the URLs, a line each with where one is from, and requests nothing. --skip leaves out the
-// URLs that start with PREFIX (the workflow skips the repository's own while it is private).
+// that has each. --list prints the URLs, a line each with where one is from, and requests nothing. --skip leaves out
+// the URLs that start with PREFIX (the workflow skips the repository's own while it is private).
 //
 // Exit 0: nothing failed; 1: a URL failed; 2: a mistake on the command line, or a pages folder that does not exist.
 
@@ -364,10 +364,10 @@ export function checkUrls(urls, { concurrency = LIMITS.concurrency, perHost = LI
 export function formatSummary(results, { from = new Map(), pages = 0, registry = 0, skipped = 0 } = {}) {
   const count = (v) => results.filter((r) => r.verdict === v).length;
   const lines = ['## External links', ''];
+  const left = skipped ? `; ${number(skipped)} skipped` : '';
   lines.push(`${number(results.length)} URLs (${number(pages)} from the showcases' pages, ${number(registry)} from the `
-    + `registry${skipped ? `; ${number(skipped)} skipped` : ''}): ${number(count('ok'))} ok, ${number(count('accepted'))} `
-    + `accepted (403 from ${ACCEPT_403.join(' or ')}), ${number(count('unchecked'))} unchecked, `
-    + `${number(count('failed'))} failed.`);
+    + `registry${left}): ${number(count('ok'))} ok, ${number(count('accepted'))} accepted (403 from `
+    + `${ACCEPT_403.join(' or ')}), ${number(count('unchecked'))} unchecked, ${number(count('failed'))} failed.`);
   for (const [v, title] of [['failed', 'Failed'], ['unchecked', 'Unchecked']]) {
     const these = results.filter((r) => r.verdict === v);
     if (!these.length) continue;
@@ -376,7 +376,9 @@ export function formatSummary(results, { from = new Map(), pages = 0, registry =
     lines.push('', `### ${title}, by host`, '');
     for (const [host, list] of [...byHost].sort((a, b) => b[1].length - a[1].length || byText(a[0], b[0]))) {
       lines.push(`- **${host}** (${number(list.length)})`);
-      for (const r of list.slice(0, 20)) lines.push(`  - ${r.reason}: ${r.url}${from.has(r.url) ? ` (${from.get(r.url)})` : ''}`);
+      for (const r of list.slice(0, 20)) {
+        lines.push(`  - ${r.reason}: ${r.url}${from.has(r.url) ? ` (${from.get(r.url)})` : ''}`);
+      }
       if (list.length > 20) lines.push(`  - … and ${number(list.length - 20)} more`);
     }
   }
@@ -421,7 +423,9 @@ function parseArgs(argv) {
  *   fetch?: typeof fetch, sleep?: (ms: number) => Promise<void> }} [io]
  * @returns {Promise<number>} the exit code
  */
-export async function main(argv, { cwd = process.cwd(), stdout = process.stdout, stderr = process.stderr, ...how } = {}) {
+export async function main(argv, {
+  cwd = process.cwd(), stdout = process.stdout, stderr = process.stderr, ...how
+} = {}) {
   let args;
   try {
     args = parseArgs(argv);
@@ -456,14 +460,16 @@ export async function main(argv, { cwd = process.cwd(), stdout = process.stdout,
     return 0;
   }
   const t0 = Date.now();
+  const left = skipped ? `; ${number(skipped)} skipped` : '';
   stdout.write(`checking ${number(urls.length)} URLs (${number(fromPages.size)} from ${dirs.map(shown).join(', ')}, `
-    + `${number(from.size - fromPages.size)} more from the registry${skipped ? `; ${number(skipped)} skipped` : ''})\n`);
+    + `${number(from.size - fromPages.size)} more from the registry${left})\n`);
   const results = await checkUrls(urls, {
     ...how,
     onResult: (r, done) => {
       if (r.verdict === 'failed') stderr.write(`check-external: failed: ${r.reason}: ${r.url} (${from.get(r.url)})\n`);
       if (done % 500 === 0 || done === urls.length) {
-        stdout.write(`checked ${number(done)} of ${number(urls.length)} in ${Math.round((Date.now() - t0) / 1000)} s\n`);
+        const s = Math.round((Date.now() - t0) / 1000);
+        stdout.write(`checked ${number(done)} of ${number(urls.length)} in ${s} s\n`);
       }
     },
   });

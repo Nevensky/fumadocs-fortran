@@ -126,15 +126,17 @@ export default async function ({ ok, eq, here, out }) {
   const summaryIo = io();
   const irFile = path.join(out, 'nightly-modern.json');
   const dumpIo = io();
-  eq(await cli(['dump', '--summary', '-DUSE_MPI', 'modern_ford.F90', 'modern_doxygen.f90'], summaryIo), 0, 'dump --summary runs');
-  eq(await cli(['dump', '-DUSE_MPI', 'modern_ford.F90', 'modern_doxygen.f90', '--out', irFile], dumpIo), 0, 'dump --out runs');
+  const sources = ['-DUSE_MPI', 'modern_ford.F90', 'modern_doxygen.f90'];
+  eq(await cli(['dump', '--summary', ...sources], summaryIo), 0, 'dump --summary runs');
+  eq(await cli(['dump', ...sources, '--out', irFile], dumpIo), 0, 'dump --out runs');
   const ir = JSON.parse(fs.readFileSync(irFile, 'utf8'));
   const counts = countsOf(ir);
   const rows = summaryIo.text.split('\n').filter((l) => /^(modern_ford\.F90|modern_doxygen\.f90)\s/.test(l))
     .map((l) => l.trim().split(/\s+/).slice(-6).map(Number));
   const col = (i) => rows.reduce((n, r) => n + r[i], 0);
   eq([counts.lines, counts.units, counts.procedures, counts.arguments, counts.types, counts.interfaces],
-    [0, 1, 2, 3, 4, 5].map(col), "run.mjs counts lines, units, procedures, arguments, types and interfaces as dump --summary's columns");
+    [0, 1, 2, 3, 4, 5].map(col),
+    "run.mjs counts lines, units, procedures, arguments, types and interfaces as dump --summary's columns");
   const total = /^(\d+) files?, (\d+) lines?, (\d+) entit(?:y|ies), (\d+) diagnostics?/m.exec(summaryIo.text);
   eq([counts.files, counts.lines, counts.entities, counts.errors + counts.warnings], total.slice(1, 5).map(Number),
     "and files, lines, entities and diagnostics as its totals'");
@@ -162,8 +164,8 @@ export default async function ({ ok, eq, here, out }) {
   fs.writeFileSync(badSchema, '{ "type": "object", "oneOf": [] }\n');
   eq(await schemaErrors(ir, { schemaFile: badSchema, validatorFile }), ['unsupported keyword oneOf'],
     'what the validator throws is an error');
-  ok((await schemaErrors(ir, { schemaFile: path.join(out, 'none.json'), validatorFile }))[0].endsWith('none.json is missing'),
-    'a schema file that is missing');
+  const none = await schemaErrors(ir, { schemaFile: path.join(out, 'none.json'), validatorFile });
+  ok(none.length === 1 && none[0].endsWith('none.json is missing'), 'a schema file that is missing');
 
   // the command line
   eq(parseArgs(['lapack']), { corpus: 'lapack', update: false, work: null, json: null, summary: null, labels: null,
@@ -186,7 +188,8 @@ export default async function ({ ok, eq, here, out }) {
 
   // the corpora, the pins and the workflow
   const pins = readPins();
-  const needed = Object.entries(CORPORA).flatMap(([name, c]) => [...(c.fetch ?? [name]), ...(c.modules ? [c.modules] : [])]);
+  const needed = Object.entries(CORPORA)
+    .flatMap(([name, c]) => [...(c.fetch ?? [name]), ...(c.modules ? [c.modules] : [])]);
   eq(needed.filter((n) => !pins.has(n)), [], 'every corpus a run needs has a pin in scripts/fetch-corpus.sh');
   eq(pins.get('fpm')?.dirs, ['src'], "fpm's pin: its src folder");
   ok(/^[0-9a-f]{40}$/.test(pins.get('fpm')?.commit ?? '') && /^v\d+\.\d+\.\d+$/.test(pins.get('fpm')?.ref ?? ''),
@@ -273,8 +276,11 @@ export default async function ({ ok, eq, here, out }) {
   };
   const slept = [];
   const sleep = async (ms) => { slept.push(ms); };
-  const dnsError = Object.assign(new TypeError('fetch failed'), { cause: Object.assign(new Error('getaddrinfo ENOTFOUND x'), { code: 'ENOTFOUND' }) });
-  const again = () => Object.assign(new TypeError('fetch failed'), { cause: Object.assign(new Error('EAI_AGAIN'), { code: 'EAI_AGAIN' }) });
+  // fetch's errors as Node gives them: `fetch failed`, its cause holding the code
+  const failing = (code) => Object.assign(new TypeError('fetch failed'),
+    { cause: Object.assign(new Error(`getaddrinfo ${code} x`), { code }) });
+  const dnsError = failing('ENOTFOUND');
+  const again = () => failing('EAI_AGAIN');
   const timeout = Object.assign(new Error('The operation was aborted due to timeout'), { name: 'TimeoutError' });
   const s = stand({
     'https://a.org/ok': [200],
@@ -341,7 +347,8 @@ export default async function ({ ok, eq, here, out }) {
   // the summary, and the command line
   const summary = formatSummary(results, { from: new Map([['https://h0.org/7', 'docs/x.mdx']]), pages: 40, registry: 8 });
   ok(summary.startsWith('## External links\n\n48 URLs (40 from the showcases\' pages, 8 from the registry): 42 ok, 0 '
-    + 'accepted (403 from intel.com or mpich.org), 0 unchecked, 6 failed.'), `the summary's counts: ${summary.split('\n')[2]}`);
+    + 'accepted (403 from intel.com or mpich.org), 0 unchecked, 6 failed.'),
+  `the summary's counts: ${summary.split('\n')[2]}`);
   ok(summary.includes('### Failed, by host\n\n- **h0.org** (1)\n  - 404: https://h0.org/7 (docs/x.mdx)'),
     'the failures by host, each with where it is from');
   ok(!summary.includes('Unchecked'), 'no unchecked section without one');

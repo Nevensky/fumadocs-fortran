@@ -62,7 +62,8 @@ const FILES = Object.freeze({
 
 /** What check --render renders the pages with, from the repository's node_modules. */
 export const RENDER_PACKAGES = Object.freeze(['react', 'react-dom', '@mdx-js/mdx', 'remark-gfm', 'remark-math']);
-const INSTALL = 'npm install --no-save --no-package-lock react@19 react-dom@19 @mdx-js/mdx@3 remark-gfm@4 remark-math@6';
+const INSTALL = 'npm install --no-save --no-package-lock react@19 react-dom@19 @mdx-js/mdx@3 remark-gfm@4 '
+  + 'remark-math@6';
 
 /** SPEC §1.5: the most bytes of rendered sidebar (aside#nd-sidebar) a page of the weekly LAPACK build may have. */
 export const SIDEBAR_BUDGET = 80000;
@@ -324,7 +325,8 @@ function cli(args, cwd) {
   const t0 = Date.now();
   const r = spawnSync(process.execPath, [BIN, ...args], { cwd, encoding: 'utf8', maxBuffer: 1 << 30 });
   return {
-    status: r.status, signal: r.signal, error: r.error, stdout: r.stdout ?? '', stderr: r.stderr ?? '', ms: Date.now() - t0,
+    status: r.status, signal: r.signal, error: r.error, stdout: r.stdout ?? '', stderr: r.stderr ?? '',
+    ms: Date.now() - t0,
   };
 }
 
@@ -399,7 +401,9 @@ async function runCorpus(name, { update = false, work: workArg = null, json = nu
   say(`${pin.ref} (${pin.commit.slice(0, 12)}), in ${work}`);
 
   const failures = []; // every check but the comparison: they keep --update from writing
-  const result = { corpus: name, ref: pin.ref, commit: pin.commit, gpl, counts: null, baseline: null, checks: {}, ms: {} };
+  const result = {
+    corpus: name, ref: pin.ref, commit: pin.commit, gpl, counts: null, baseline: null, checks: {}, ms: {},
+  };
   const quote = (a) => (/[\s"']/.test(a) ? JSON.stringify(a) : a);
   const step = (words, extra) => {
     const command = [...words, ...args, ...extra];
@@ -418,7 +422,14 @@ async function runCorpus(name, { update = false, work: workArg = null, json = nu
     failures.push(`dump ${ending(d)}${gpl ? '' : ': see its output above'}`);
     return finish();
   }
-  const ir = readJson(irFile);
+  let ir;
+  try {
+    ir = readJson(irFile);
+  } catch (e) {
+    // a parse error can quote the text it stopped at: for a GPL corpus, only that it failed
+    failures.push(`the model dump wrote cannot be read${gpl ? '' : `: ${firstLine(e)}`}`);
+    return finish();
+  }
   const counts = countsOf(ir);
   result.counts = counts;
   const codes = codesOf(ir);
@@ -452,7 +463,8 @@ async function runCorpus(name, { update = false, work: workArg = null, json = nu
     if (r.total) {
       counts.labels = r.correct;
       say(`labelled doc blocks: ${number(r.correct)} of ${number(r.total)} attached as labelled`);
-      list((r.misses ?? []).map((m) => `${m.file}:${m.line}: expected ${m.expect ?? 'nothing'}, got ${m.got ?? 'nothing'}`));
+      list((r.misses ?? []).map((m) => `${m.file}:${m.line}: expected ${m.expect ?? 'nothing'}, `
+        + `got ${m.got ?? 'nothing'}`));
     }
   } catch (e) {
     failures.push(`the labelled doc blocks: ${firstLine(e)}`);
@@ -483,7 +495,8 @@ async function runCorpus(name, { update = false, work: workArg = null, json = nu
     failures.push(`check --render ${ending(c)}${what.length ? `: ${what.join(', ')}` : ''}`);
   }
   if (rendered) {
-    say(`check --render: ${plural(num(rendered[1]), 'page')} rendered${rendered[2] ? `, ${number(num(rendered[2]))} failed` : ''}`);
+    const failed = rendered[2] ? `, ${number(num(rendered[2]))} failed` : '';
+    say(`check --render: ${plural(num(rendered[1]), 'page')} rendered${failed}`);
   }
 
   // 6. LAPACK's registry headings; stdlib-fypp's module set
@@ -504,13 +517,20 @@ async function runCorpus(name, { update = false, work: workArg = null, json = nu
       say(`module set: not compared, as ${why} (scripts/fetch-corpus.sh ${other})`);
     } else {
       const otherIr = path.join(work, `${other}.json`);
-      const r = cli(['dump', ...CORPORA[other].args(path.join(CORPUS, other)), '--out', otherIr], path.join(CORPUS, other));
-      if ((r.status !== 0 && r.status !== 1) || !fs.existsSync(otherIr)) {
-        failures.push(`dump of ${other}, for its module set, ${ending(r)}`);
+      const at = path.join(CORPUS, other);
+      const r = cli(['dump', ...CORPORA[other].args(at), '--out', otherIr], at);
+      let theirs = null;
+      try {
+        if (r.status === 0 || r.status === 1) theirs = modulesOf(readJson(otherIr));
+      } catch {
+        // no model: said below
+      }
+      if (!theirs) {
+        failures.push(`dump of ${other}, for its module set, ${ending(r)}${r.status === 0 || r.status === 1
+          ? ', and its model cannot be read' : ''}`);
         echo(r);
       } else {
-        const m = compareModules(modulesOf(ir), modulesOf(readJson(otherIr)), allow[name] ?? [],
-          { mine: name, theirs: other });
+        const m = compareModules(modulesOf(ir), theirs, allow[name] ?? [], { mine: name, theirs: other });
         result.checks.modules = m;
         say(`module set: ${plural(m.mine, 'module')} here, ${number(m.theirs)} in ${other}`
           + `${m.failures.length ? `; ${number(m.failures.length)} differ` : ''}`
@@ -534,7 +554,9 @@ async function runCorpus(name, { update = false, work: workArg = null, json = nu
 function finishRun(name, { result, failures, update, json, summary, work, keep, say }) {
   const cmp = result.compare;
   if (cmp) {
-    if (!cmp.baseline) say('no baseline for this corpus: nothing compared (run.mjs --update writes one)');
+    if (!cmp.baseline) {
+      say(`no baseline for this corpus: nothing compared${update ? '' : ' (run.mjs --update writes one)'}`);
+    }
     for (const d of cmp.failures) say(`lost: ${describe(d)}`);
     for (const d of cmp.changes) say(`changed: ${describe(d)}`);
     for (const d of cmp.allowed) say(`accepted: ${describe(d)}`);
@@ -568,7 +590,8 @@ function finishRun(name, { result, failures, update, json, summary, work, keep, 
 /** Writes a corpus's counts as its baseline, the corpora in name order and each count in FIELDS' order. */
 function writeBaseline(name, counts) {
   const all = fs.existsSync(FILES.baseline) ? readJson(FILES.baseline) : {};
-  const keys = [...FIELDS.filter((f) => counts[f] !== undefined), ...Object.keys(counts).filter((f) => !FIELDS.includes(f))];
+  const keys = [...FIELDS.filter((f) => counts[f] !== undefined),
+    ...Object.keys(counts).filter((f) => !FIELDS.includes(f))];
   all[name] = Object.fromEntries(keys.map((k) => [k, counts[k]]));
   const sorted = Object.fromEntries(Object.keys(all).sort().map((k) => [k, all[k]]));
   fs.writeFileSync(FILES.baseline, `${JSON.stringify(sorted, null, 2)}\n`);
@@ -592,12 +615,17 @@ export function corpusSummary(result) {
   if (c.schema) lines.push(`- schema: ${c.schema.errors ? `${plural(c.schema.errors, 'error')}` : 'valid'}`);
   if (c.labels?.total) lines.push(`- labelled doc blocks: ${number(c.labels.correct)} of ${number(c.labels.total)}`);
   if (c.render?.rendered !== null && c.render?.rendered !== undefined) {
-    lines.push(`- check --render: ${plural(c.render.rendered, 'page')} rendered${c.render.failed ? `, ${number(c.render.failed)} failed` : ''}`);
+    const failed = c.render.failed ? `, ${number(c.render.failed)} failed` : '';
+    lines.push(`- check --render: ${plural(c.render.rendered, 'page')} rendered${failed}`);
   }
   if (c.headings) {
-    lines.push(`- registry headings: ${number(c.headings.total - c.headings.missing.length)} of ${number(c.headings.total)}`);
+    const found = c.headings.total - c.headings.missing.length;
+    lines.push(`- registry headings: ${number(found)} of ${number(c.headings.total)}`);
   }
-  if (c.modules) lines.push(`- module set: ${number(c.modules.failures.length)} differences, ${number(c.modules.allowed.length)} accepted`);
+  if (c.modules) {
+    lines.push(`- module set: ${number(c.modules.failures.length)} differences, `
+      + `${number(c.modules.allowed.length)} accepted`);
+  }
   const cmp = result.compare;
   if (cmp && !cmp.baseline) lines.push('- no baseline: nothing compared');
   for (const d of cmp?.changes ?? []) lines.push(`- changed: ${describe(d)}`);
@@ -664,8 +692,8 @@ async function sidebarMode(dir) {
   }
   const over = pages.filter((p) => p.sidebar > SIDEBAR_BUDGET);
   for (const p of pages.slice(0, 5)) console.log(`sidebar: ${number(p.sidebar)} bytes  ${p.page}`);
-  const line = `the largest of ${plural(pages.length, 'sidebar')} is ${number(pages[0].sidebar)} bytes (${pages[0].page}), `
-    + `of at most ${number(SIDEBAR_BUDGET)}`;
+  const line = `the largest of ${plural(pages.length, 'sidebar')} is ${number(pages[0].sidebar)} bytes `
+    + `(${pages[0].page}), of at most ${number(SIDEBAR_BUDGET)}`;
   if (over.length) console.error(`sidebar: FAIL ${line}; ${plural(over.length, 'page')} over`);
   else console.log(`sidebar: ${line}`);
   return over.length ? 1 : 0;

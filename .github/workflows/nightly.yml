@@ -95,7 +95,8 @@ jobs:
         run: |
           result="$RUNNER_TEMP/nightly/result.json"
           [ -f "$result" ] || exit 0
-          count="$(node -p "const l = require(process.argv[1]).checks.labels; l && l.total ? l.correct + '/' + l.total : ''" "$result")"
+          count="$(node -p "const l = require(process.argv[1]).checks.labels;
+            l && l.total ? l.correct + '/' + l.total : ''" "$result")"
           if [ -n "$count" ]; then echo "labels-$CORPUS=$count" >> "$GITHUB_OUTPUT"; fi
         env:
           CORPUS: ${{ matrix.corpus }}

@@ -149,8 +149,8 @@ export function sumLabels(outputs) {
 export const number = (n) => (typeof n === 'number' ? n.toLocaleString('en-GB') : String(n));
 
 /**
- * A difference in words: `units: 1,234 → 1,230 (4 fewer)`, `labels: 8 (new)`, `pages: 12 → none`, with the reason of an
- * accepted one.
+ * A difference in words: `units: 1,234 → 1,230 (4 fewer)`, `labels: 8 (not in the baseline)`, `pages: 12 → not
+ * counted`, with the reason of an accepted one.
  * @param {Difference} d
  */
 export function describe(d) {
