@@ -610,8 +610,9 @@ export function buildPages(ir, opts = {}) {
         if (!now) {
           if (sized(wholePage(p, r)) <= budget) return;
         } else {
+          // a part of one entity over the budget is reported, not packed again: no packing makes it smaller
           const onParts = partPages(p, r, now);
-          if (onParts.every((d) => sized(d) <= budget)) return;
+          if (onParts.every((d) => d.items.length === 1 || sized(d) <= budget)) return;
           for (const d of onParts) reserve = Math.max(reserve, sized(d) - d.items.reduce((n, x) => n + share(x), 0));
         }
         const groups = pack(r.items.map(share), budget - reserve);

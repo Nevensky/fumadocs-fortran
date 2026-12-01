@@ -237,14 +237,16 @@ export default async function ({ ok, eq, here, out }) {
   // ---- an entity over the budget has a part of its own, and page-over-budget says so; the slugs of parts
   {
     const big = Array.from({ length: 300 }, (_, k) => `  !> Line ${k} of a long account of what big does, word after word.`);
-    const src = ['module m', 'contains', '  !> The first.', '  subroutine small_a()', '  end subroutine small_a',
-      ...big, '  subroutine big()', '  end subroutine big', '  !> The last.', '  subroutine small_b()', '  end subroutine small_b',
-      'end module m', ''].join('\n');
+    const small = (n) => [`  !> The ${n}.`, `  subroutine small_${n}()`, `  end subroutine small_${n}`];
+    const src = ['module m', 'contains', ...small('a'), ...small('c'), ...big, '  subroutine big()', '  end subroutine big',
+      ...small('b'), ...small('d'), 'end module m', ''].join('\n');
     const dir = write(path.join(out, 'split-big'), { 'm.f90': src });
     const bir = await extract({ root: dir });
     const r = buildPages(bir, { baseUrl: '/docs/m', split: { maxBytes: 8000 } });
     eq(r.pages.map((p) => p.path), ['index.mdx', 'm/index.mdx', 'm/small_a.mdx', 'm/big.mdx', 'm/small_b.mdx'],
       'the entity over the budget has a part of its own, between the others');
+    eq([r.split, frontOf(page(r, 'm/small_a.mdx'))[0]], [{ pages: 1, parts: 3, passes: 2 }, 'title: "m: small_a to small_c"'],
+      'a part of one entity over the budget is not packed again: two passes');
     const bigPage = r.pages.find((p) => p.path === 'm/big.mdx');
     const line = bir.entities['module:m/procedure:big'].line;
     eq(r.diagnostics, [{ code: 'page-over-budget', severity: 'info', file: 'm.f90', line,
