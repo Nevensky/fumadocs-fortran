@@ -3,7 +3,8 @@
 // withFortran follows). The levels, richest first:
 //
 //   full       every heading, the doc text, and the text of the components (the arguments' docs);
-//   arguments  every heading and the doc text, and one record per argument: its name and the first sentence of its doc;
+//   arguments  every heading and the doc text, and one record per documented argument: its name and the first
+//              sentence of its doc, as withFortran's search plugin (fumadocs/compose.js) takes it;
 //   entities   every heading and the doc text; the argument tables give nothing.
 //
 // At each level, source blocks, graphs, badges and index tables give nothing. `auto` picks the richest level whose
@@ -130,11 +131,57 @@ function contentOf(md) {
     .trim();
 }
 
-/** The first sentence of a doc's text: up to the first full stop, question or exclamation mark before a blank. */
+/**
+ * The first sentence of a doc's text: up to the first full stop, question or exclamation mark before a blank or the
+ * end, outside inline code, as withFortran's search plugin cuts it.
+ */
 export function firstSentence(text) {
   const t = text.replace(/\s+/g, ' ').trim();
-  const m = /^(.*?[.!?])(?=\s|$)/.exec(t);
-  return m ? m[1] : t;
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i];
+    if (c === '`') {
+      // a code span: up to the next run of as many backticks; without one, the backticks are text
+      let n = 1;
+      while (t[i + n] === '`') n++;
+      const close = new RegExp(`(?<!\`)\`{${n}}(?!\`)`, 'g');
+      close.lastIndex = i + n;
+      const m = close.exec(t);
+      i = (m ? m.index + n : i + n) - 1;
+    } else if ((c === '.' || c === '!' || c === '?') && (i + 1 === t.length || t[i + 1] === ' ')) {
+      return t.slice(0, i + 1);
+    }
+  }
+  return t;
+}
+
+/** A paragraph that is one run of emphasis, `*text*`, as the generator writes LAPACK's type line: its text, or null. */
+function emphasisOnly(raw) {
+  const m = /^\*(?!\*)([\s\S]*[^\\\s*])\*$/.exec(raw.trim());
+  return m && !/(?:^|[^\\])\*/.test(m[1]) ? m[1] : null;
+}
+
+/**
+ * The first sentence of an argument's doc, as withFortran's search plugin takes it (fumadocs/compose.js): from its
+ * first block of text, a paragraph, a list item, a quote, a heading or a code block's first line, in order; a paragraph
+ * in italics as its text. A first paragraph that is the line in italics the generator writes for LAPACK's "X is DOUBLE
+ * PRECISION array, dimension (N)" is passed over, and taken only when nothing follows it. '' for an argument without a
+ * doc.
+ * @param {string} name
+ * @param {Array<{ kind: string, content: string, raw?: string }>} blocks
+ */
+function argSentence(name, blocks) {
+  const typeLine = name ? new RegExp(`^\\s*${name.replace(/[^\w]/g, '\\$&')}\\s+is\\s`, 'i') : null;
+  let skipped = '';
+  for (const [k, b] of blocks.entries()) {
+    const inner = b.kind === 'paragraph' ? emphasisOnly(b.raw) : null;
+    const text = inner === null ? b.content : contentOf(inner);
+    if (k === 0 && inner !== null && typeLine?.test(text)) {
+      skipped = firstSentence(text);
+      continue;
+    }
+    return firstSentence(text);
+  }
+  return skipped;
 }
 
 /** The name a JSX tag's attributes give: name="…" or name={"…"}. */
@@ -152,15 +199,21 @@ function nameAttr(attrs) {
 /**
  * The records of a run of Markdown lines (a page's body, or an argument's doc): `heading` records and `text` records,
  * each `{ content, anchor }` (the anchor of the heading it stands under, '' before the first), and the FortranArg rows
- * of the argument tables as `args` (`{ name, doc: records of its doc, anchor }`).
+ * of the argument tables as `args` (`{ name, doc: records of its doc, anchor }`). `blocks` are its blocks of text in
+ * order, as the search plugin reads an argument's doc for its first sentence: each paragraph, list item and quote
+ * (`paragraph`, with its Markdown as `raw`), heading, and code block (`code`: its first line); not tables or maths.
  */
 function scan(lines, anchor = '') {
-  const out = { headings: [], text: [], args: [] };
+  const out = { headings: [], text: [], args: [], blocks: [] };
   let para = [];
   const flush = () => {
     if (!para.length) return;
-    const content = contentOf(para.join('\n'));
-    if (content) out.text.push({ content, anchor });
+    const raw = para.join('\n');
+    const content = contentOf(raw);
+    if (content) {
+      out.text.push({ content, anchor });
+      out.blocks.push({ kind: 'paragraph', content, raw });
+    }
     para = [];
   };
   for (let i = 0; i < lines.length; i++) {
@@ -173,8 +226,14 @@ function scan(lines, anchor = '') {
     if (fence && !(fence[1][0] === '`' && fence[2].includes('`'))) {
       flush();
       const close = new RegExp(`^ {0,3}\\${fence[1][0]}{${fence[1].length},}\\s*$`);
-      while (i + 1 < lines.length && !close.test(lines[i + 1])) i++;
+      let first = '';
+      while (i + 1 < lines.length && !close.test(lines[i + 1])) {
+        i++;
+        if (!first && lines[i].trim()) first = lines[i];
+      }
       i++;
+      // a code block gives no record, but its first line is a block of text for an argument's first sentence
+      if (first) out.blocks.push({ kind: 'code', content: first.replace(/\s+/g, ' ').trim() });
       continue;
     }
     if (line.trim() === '$$') {
@@ -198,7 +257,7 @@ function scan(lines, anchor = '') {
       }
       if (name === 'FortranArg') {
         if (selfClosing) {
-          out.args.push({ name: nameAttr(attrs), doc: { headings: [], text: [], args: [] }, anchor });
+          out.args.push({ name: nameAttr(attrs), doc: { headings: [], text: [], args: [], blocks: [] }, anchor });
           continue;
         }
         const end = closeOf(lines, i, name);
@@ -215,7 +274,10 @@ function scan(lines, anchor = '') {
       const id = HEADING_ID.exec(h[2]);
       const content = contentOf(h[2].replace(HEADING_ID, ''));
       anchor = id ? id[1] : content.toLowerCase().replace(/[^\w]+/g, '-');
-      if (content) out.headings.push({ content, anchor });
+      if (content) {
+        out.headings.push({ content, anchor });
+        out.blocks.push({ kind: 'heading', content });
+      }
       continue;
     }
     if (ROW.test(line) && DELIMITER.test(lines[i + 1] ?? '')) {
@@ -251,8 +313,9 @@ function closeOf(lines, at, name) {
 
 /**
  * The records a generated page gives the search index, by kind: its title and description (`page`), its headings,
- * its doc text outside the components (`text`), the arguments level's line per argument (`arguments`) and the full
- * level's records of the arguments' docs (`components`). Each is `{ content, anchor }`.
+ * its doc text outside the components (`text`), the arguments level's line per documented argument, `<name>: <first
+ * sentence of its doc>` (`arguments`), and the full level's records of the arguments' docs (`components`). Each is
+ * `{ content, anchor }`.
  * @param {{ title?: string, description?: string, mdx: string }} page the page's MDX, its front matter or only its body
  */
 export function pageRecords(page) {
@@ -264,10 +327,10 @@ export function pageRecords(page) {
     page: pageOwn,
     headings: found.headings,
     text: found.text,
-    arguments: found.args.map((a) => {
-      const doc = all(a.doc).map((r) => r.content).join(' ');
-      const first = firstSentence(doc);
-      return { content: first ? `${a.name}: ${first}` : a.name, anchor: a.anchor };
+    // as withFortran's search plugin records them: an argument without a doc gives none
+    arguments: found.args.flatMap((a) => {
+      const first = argSentence(a.name, a.doc.blocks);
+      return first ? [{ content: a.name ? `${a.name}: ${first}` : first, anchor: a.anchor }] : [];
     }),
     components: found.args.flatMap((a) => all(a.doc)),
   };
