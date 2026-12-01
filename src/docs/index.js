@@ -96,10 +96,8 @@ export function renderDoc(blocks, opts = {}) {
   const empty = { style: 'none', summary: '', body: '', params: {}, paramIntents: {}, paramTypes: {}, meta: {} };
   if (!blocks?.length) return empty;
   // a diagnostic, at the line of the block that holds the text (the first block's line when an include brought it)
-  if (opts.report) {
-    const report = opts.report;
-    opts = { ...opts, note: (code, severity, message, text) => report({ code, severity, message, line: lineOf(blocks, text) }) };
-  }
+  const report = opts.report;
+  opts = { ...opts, diag: report ? (code, severity, message, text) => report({ code, severity, message, line: lineOf(blocks, text) }) : () => {} };
   const raw = [];
   let end = -1;
   for (const b of blocks) {
@@ -265,7 +263,7 @@ function renderFord(lines, opts) {
   }
   let rest = lines.slice(i);
   while (rest.length && !rest[0].trim()) rest.shift();
-  if (opts.aliases) rest = fordAliases(rest, opts.aliases, opts.note);
+  if (opts.aliases) rest = fordAliases(rest, opts.aliases, opts.diag);
   if (opts.ns) rest = namespaceLabels(rest, opts.ns);
   // segments: Markdown, and @note…@endnote environments (Callouts); neither marker counts inside code
   const code = codeLines(rest);
@@ -338,7 +336,7 @@ function fordLinks(s, opts) {
     const hit = typeof r === 'string' ? { url: r } : r;
     const written = m.replace(/\s+/g, '');
     if (resolve && (!hit || hit.unresolved)) {
-      opts.note?.('link-unresolved', 'warning', hit?.unresolved ?? `${written} links to nothing: no ${name} is known`, m);
+      opts.diag('link-unresolved', 'warning', hit?.unresolved ?? `${written} links to nothing: no ${name} is known`, m);
     }
     const shown = inlineCode(hit?.label ?? label);
     return hit?.url ? `[${shown}](${hit.url})` : shown;
@@ -359,7 +357,7 @@ function outsideCode(s, f) {
  * `|page|/a/index.html` the folder's, `<page>/a`). A name that is no alias stays as written, and is reported
  * (alias-unknown) when it reads as a name, outside a table row.
  */
-function fordAliases(lines, aliases, note) {
+function fordAliases(lines, aliases, diag) {
   const code = codeLines(lines);
   return lines.map((l, i) => {
     if (code[i] || !l.includes('|')) return l;
@@ -371,7 +369,7 @@ function fordAliases(lines, aliases, note) {
         if (html && name === 'page') return `${aliases.page}${html.replace(/\.html$/, '').replace(/\/index$/, '')}`;
         return `${aliases[name]}${html ?? ''}`;
       }
-      if (!row && /^[A-Za-z_][\w.-]*$/.test(name)) note?.('alias-unknown', 'info', `|${name}| is no alias: it stays as written`, `|${name}|`);
+      if (!row && /^[A-Za-z_][\w.-]*$/.test(name)) diag('alias-unknown', 'info', `|${name}| is no alias: it stays as written`, `|${name}|`);
       return m;
     });
   });

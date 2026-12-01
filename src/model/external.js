@@ -139,7 +139,7 @@ const cacheName = (name) => `${String(name).replace(/[^\w.-]/g, '_') || '_'}.jso
 export async function loadExternal(external, { root = '.', fetch: get = globalThis.fetch } = {}) {
   const projects = [];
   const diagnostics = [];
-  const warn = (code, name, message) => diagnostics.push({ code, severity: 'warning', file: `external.${name}`, line: 0, message });
+  const diag = (code, name, message) => diagnostics.push({ code, severity: 'warning', file: `external.${name}`, line: 0, message });
   for (const [name, where] of Object.entries(external ?? {})) {
     if (typeof where !== 'string' || !where) continue;
     if (isUrl(where)) {
@@ -179,9 +179,9 @@ export async function loadExternal(external, { root = '.', fetch: get = globalTh
         if (kept?.url === url && isModules(kept.data)) {
           data = kept.data;
           const when = typeof kept.fetched === 'string' ? ` on ${kept.fetched.slice(0, 10)}` : '';
-          warn('external-cached', name, `${url} could not be fetched (${reason}): the copy kept${when} is used`);
+          diag('external-cached', name, `${url} could not be fetched (${reason}): the copy kept${when} is used`);
         } else {
-          warn('external-unreachable', name, `${url} could not be fetched (${reason}), and no copy is kept: `
+          diag('external-unreachable', name, `${url} could not be fetched (${reason}), and no copy is kept: `
             + `names from ${name} are not linked`);
           continue;
         }
@@ -195,12 +195,12 @@ export async function loadExternal(external, { root = '.', fetch: get = globalTh
     try {
       data = JSON.parse(fs.readFileSync(file, 'utf8'));
     } catch (e) {
-      warn('external-unreachable', name, `${file} cannot be read (${e.code ?? e.message}): names from ${name} are not linked`);
+      diag('external-unreachable', name, `${file} cannot be read (${e.code ?? e.message}): names from ${name} are not linked`);
       continue;
     }
     const site = data?.['ford-metadata']?.url;
     if (!isModules(data) || typeof site !== 'string' || !isUrl(site)) {
-      warn('external-unreachable', name, `${file} gives no address for its pages (fumadocs-fortran writes one when `
+      diag('external-unreachable', name, `${file} gives no address for its pages (fumadocs-fortran writes one when `
         + 'output.siteUrl is set): give the address of its site instead of the folder');
       continue;
     }
