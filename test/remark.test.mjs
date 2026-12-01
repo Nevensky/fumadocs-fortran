@@ -1,15 +1,17 @@
 // remarkFortran (fumadocs-fortran/remark): [[links]], |aliases|, {!file!} and <auto-fortran> in a site's own pages,
 // against a generated folder written by hand (test/fixtures/remark: a manifest whose inventory is in SPEC §2.6's
-// format, a module page, a split unit's index page and part, a page of external procedures). Its options, sections
-// and syntax are checked everywhere, the syntax with remark's parser where it can be imported; the rest through
-// fumadocs-mdx's pipeline, as test/fumadocs.test.mjs runs it (applyMdxPreset(withFortran(…)) and @mdx-js/mdx's
-// compile), where fumadocs-core, fumadocs-mdx and @mdx-js/mdx can be imported, as in the docs site's node_modules.
-// What cannot run is skipped with one line.
+// format, a module page, a split unit's index page and parts, a page of external procedures, a media folder) and
+// against the folder generate writes for examples/modern. Its options, sections, link kinds and syntax are checked
+// everywhere, the syntax with remark's parser where it can be imported; the rest through fumadocs-mdx's pipeline, as
+// test/fumadocs.test.mjs runs it (applyMdxPreset(withFortran(…)) and @mdx-js/mdx's compile), where fumadocs-core,
+// fumadocs-mdx and @mdx-js/mdx can be imported, as in the docs site's node_modules. What cannot run is skipped with
+// one line.
 import fs from 'node:fs';
 import path from 'node:path';
 import { remarkFortran } from '../remark/index.js';
-import { MANIFEST as READ, sectionOf } from '../remark/inventory.js';
+import { MANIFEST as READ, findLink, readInventory, sectionOf } from '../remark/inventory.js';
 import { MANIFEST } from '../src/emit/generate.js';
+import { generate, loadConfig } from '../src/index.js';
 
 const optional = async (spec) => {
   try {
@@ -71,6 +73,36 @@ export default async function ({ ok, eq, here, out }) {
       'no heading of the anchor: null; a page with no head: empty');
     eq(sectionOf('### a [#a]\n\nText.\n\n#### Not the end\n\nMore.\n\n# The end\n', 'a'),
       '### a [#a]\n\nText.\n\n#### Not the end\n\nMore.', 'a heading of level 4 is part of the section, one of level 1 ends it');
+  }
+
+  // ---------------------------------------------------------------- [[name(kind)]], as the generated pages read it
+  // LINK_KINDS (src/docs/index.js): FORD's kinds and synonyms, FORD's order between entities of one name, and its
+  // fallback from subroutine and function to any procedure, on an inventory in another order than FORD's
+  {
+    const dir = path.join(out, 'remark-kinds');
+    fs.mkdirSync(dir, { recursive: true });
+    const e = (ref, kind) => ({ ref, kind, name: ref.split(/::|%/).pop(), url: `/docs/k/${ref.replace(/::|%/g, '/')}`,
+      file: 'k.mdx', anchor: '' });
+    fs.writeFileSync(path.join(dir, MANIFEST), JSON.stringify({
+      generator: 'fumadocs-fortran', version: '0.9.0', baseUrl: '/docs/k', files: ['k.mdx'], inventory: {
+        version: 1, aliases: {}, entities: [e('a::x', 'variable'), e('b::x', 'type'), e('x', 'module'), e('a::cb', 'absinterface'),
+          e('a::run', 'subroutine'), e('a::t', 'type'), e('a::t%v', 'component'), e('a::t%go', 'binding'), e('a::e', 'enum'),
+          e('a::red', 'enumerator')],
+      },
+    }));
+    const inv = readInventory(dir);
+    const at = (name, kind, child, childKind) => findLink(inv, { name, kind, child, childKind })?.ref ?? null;
+    eq([at('x'), at('x', 'type'), at('x', 'variable'), at('x', 'module')], ['x', 'b::x', 'a::x', 'x'],
+      "FORD's order between entities of one name, a module before a type before a variable, whatever the inventory's order");
+    eq([at('cb', 'interface'), at('cb', 'procedure'), at('cb', 'proc'), at('cb', 'absinterface'), at('cb', 'subroutine')],
+      ['a::cb', 'a::cb', 'a::cb', 'a::cb', 'a::cb'], "an abstract interface's body is an interface and a procedure too, as on "
+        + 'the generated pages');
+    eq([at('run', 'proc'), at('run', 'modproc'), at('run', 'function'), at('run', 'type'), at('run', 'thing')],
+      ['a::run', 'a::run', 'a::run', null, null], "FORD's synonyms proc and modproc; a function that finds none takes any "
+        + 'procedure, as FORD does; another kind finds none');
+    eq([at('t', undefined, 'v', 'variable'), at('t', undefined, 'go', 'bound'), at('t', undefined, 'go', 'binding'),
+      at('red', 'variable'), at('red', 'enum')], ['a::t%v', 'a::t%go', 'a::t%go', 'a::red', 'a::red'],
+    "a component is a variable, bound is FORD's binding, and an enumerator is a variable and the enum's");
   }
 
   // ---------------------------------------------------------------- the syntax of {!file!}, with remark's parser
@@ -157,9 +189,16 @@ export default async function ({ ok, eq, here, out }) {
     const text = records(file);
     eq(text[0], 'See `solve`, `point`, `point`, `linalg%solve`, `point%norm`, `point%x`,\n`ALPHA`, `dtrids`, `big%tol`, `linalg`, '
       + '`nope`, `solve`, `solve` and `[[solve]]`.', 'the search records: each link as its name in code, code as it was');
-    eq(text.slice(1), ['The media are under /docs/api/media, the reference under /docs/v2, the code on '
+    eq(text.slice(1), ['The media are under ./api/media, the reference under /docs/v2, the code on '
       + 'https://github.com/team, and |unknown| stays.', 'a page, another and [[solve]] in a link.'],
     "aliases: the manifest's, the option's over them (url), one of no name as written; no [[link]] in a link's text");
+    // FORD's synonyms and kinds read as the generated pages read them (LINK_KINDS)
+    const kinds = await compile(own(), 'See [[solve(proc)]], [[point:norm(bound)]], [[solve(function)]], [[tol(variable)]] '
+      + 'and [[norm2(procedure)]].\n');
+    eq([hrefs(kinds), messages(kinds)], [['/docs/api/linalg#solve', '/docs/api/linalg#point', '/docs/api/linalg#solve',
+      '/docs/api/linalg#tol', '/docs/api/linalg#norm2'], []],
+    "a site's page reads [[name(kind)]] as the generated pages do: FORD's synonyms, and a function that finds none takes "
+      + 'the procedure');
     ok(String(file).includes('[[solve]] |media|'), 'a code block as it was');
     eq(messages(file), [
       'fumadocs-fortran:link-unresolved 3:1 [[nope]]: no entity nope in the references of '
@@ -184,7 +223,7 @@ export default async function ({ ok, eq, here, out }) {
     eq(toc(file), ['#guide', '#included'], "an included file's heading is in the table of contents");
     eq(file.data.structuredData.headings.map((h) => h.id), ['guide', 'included'], 'and in the search records');
     eq(records(file), [
-      'The included text links `solve` and names the /docs/api/media folder.',
+      'The included text links `solve` and names the ./api/media folder.',
       'Nested, relative to the file that includes it: `norm2`.',
       '{!snippets/missing.md!}', '{!../../outside.md!}', '{!/etc/hostname!}', 'Before the loop.', '{!loop.md!}',
     ], 'its content, without its front matter, with its links and aliases, and what it includes, relative to itself; '
@@ -299,6 +338,62 @@ export default async function ({ ok, eq, here, out }) {
       "fumadocs' <include>: its links and its embeds, as remarkInclude runs first");
   }
 
+  // ---- |media|: the inventory's alias is ./media, the media folder beside the manifest (SPEC §0.6), and each page gets
+  // the path from itself to there, which remark-image reads an image by; an embedded section's relative links and
+  // images, relative to its generated page, are made relative to the page that embeds it
+  {
+    const said = async (page) => records(await compile(own(), 'The media are under |media|.\n', { page }))[0];
+    eq([await said('content/guide.mdx'), await said('content/deep/er/page.mdx'), await said('content/api/notes.mdx'),
+      await said('top.mdx')], ['The media are under ./api/media.', 'The media are under ../../api/media.',
+      'The media are under ./media.', 'The media are under ./content/api/media.'],
+    "|media|: the path from each page to the manifest's media folder");
+    eq(await (async () => records(await compile(own({ aliases: { media: '../static/media' } }), 'Under |media|.\n')))(),
+      ['Under ../static/media.'], "the site's own |media|, an option, as written");
+    // remark-image finds the image there: it reads its size from the file (its width and height in the page)
+    const logo = String(await compile(own(), '![The logo](|media|/logo.png)\n'));
+    ok(logo.includes('src: "./api/media/logo.png"') && logo.includes('width: "3"') && logo.includes('height: "2"'),
+      `an image through |media|: remark-image reads the file the path names: ${logo.match(/src: "[^"]*"/)?.[0]}`);
+    const drawn = async (page) => {
+      const file = String(await compile(own(), '<auto-fortran entity="big::draw" />\n', { page }));
+      return [hrefs(file), file.match(/src: "([^"]*)"/)?.[1], file.includes('width: "4"') && file.includes('height: "3"')];
+    };
+    eq([await drawn('content/guide.mdx'), await drawn('content/deep/page.mdx')], [
+      [['./api/media/solution.csv#L2', '/docs/guides/plots'], './api/media/plot.png', true],
+      [['../api/media/solution.csv#L2', '/docs/guides/plots'], '../api/media/plot.png', true],
+    ], "an embedded section's relative link and image, relative to its part page (../media/), made relative to the page "
+      + 'that embeds it; a site path stays');
+  }
+
+  // ---- an embed from the folder generate writes for examples/modern (the Showcase's config), whose sections hold maths:
+  // remark-math in the processor, as withFortran's math puts it there
+  {
+    const remarkMath = (await optional('remark-math'))?.default;
+    const rehypeKatex = (await optional('rehype-katex'))?.default;
+    if (!remarkMath || !rehypeKatex) console.log('the embed from examples/modern skipped: remark-math or rehype-katex is not installed');
+    else {
+      const api = path.join(out, 'remark-modern', 'api');
+      const repo = path.resolve(here, '..');
+      const config = await loadConfig({ cwd: repo, config: 'docs/showcase.config.mjs', cli: { output: { dir: api } } });
+      await generate(config.generate);
+      const options = real.withFortran({ graphs: true, math: { remarkMath, rehypeKatex }, api });
+      const file = await compile(options, ['## Embedded [#embedded]', '',
+        '<auto-fortran entity="solver_kernels::norm2_parallel" />', '', '<auto-fortran entity="dense_matrix" />', '',
+        'See [[dense_matrix]], [[solve_dense(interface)]], [[solver_kernels(module)]], [[dense_matrix:matvec]] and [[nowhere]].',
+      ].join('\n'));
+      const page = fs.readFileSync(path.join(api, 'solver_kernels.mdx'), 'utf8');
+      const own = [...sectionOf(page, 'norm2_parallel').matchAll(/href[=:] ?"([^"]*)"/g)].map((m) => m[1]);
+      const base = '/docs/showcase/modern/solver_kernels';
+      ok(own.some((h) => /#L\d+-L\d+$/.test(h)) && own.every((h) => hrefs(file).includes(h)),
+        `examples/modern: the embedded section's links, its source block's among them: ${own.join(' ')}`);
+      eq([toc(file).slice(0, 3), hrefs(file).slice(-4)], [['#embedded', '#norm2_parallel', '#dense_matrix'],
+        [`${base}#dense_matrix`, `${base}#solve_dense`, base, `${base}#dense_matrix`]],
+      "examples/modern: the sections' headings in the table of contents, and the page's links to its entities");
+      ok(String(file).includes('katex') && /\$\$/.test(sectionOf(page, 'norm2_parallel') + sectionOf(page, '')),
+        'with remark-math in the processor, the maths of the embedded sections is set by KaTeX');
+      eq(messages(file).map((m) => m.split(' ')[0]), ['fumadocs-fortran:link-unresolved'], '[[nowhere]]: a warning');
+    }
+  }
+
   // ---- the manifests: read when a page needs them, again when one changes
   {
     const api = path.join(out, 'remark-api');
@@ -338,7 +433,7 @@ export default async function ({ ok, eq, here, out }) {
     const file = await compile(own(), 'See [[solve]] and [the media](|media|/x.png).\n\n{!snippets/nested.md!}\n\n<auto-fortran entity="norm2" />\n', {
       wrap: (p) => ({ ...p, remarkPlugins: [...p.remarkPlugins, [llms.remarkLLMs, { _data: true, output: 'string' }]] }),
     });
-    eq(file.data.markdown, 'See [`solve`](/docs/api/linalg#solve) and [the media](/docs/api/media/x.png).\n\n'
+    eq(file.data.markdown, 'See [`solve`](/docs/api/linalg#solve) and [the media](./api/media/x.png).\n\n'
       + 'Nested, relative to the file that includes it: [`norm2`](/docs/api/linalg#norm2).\n\n'
       + '### norm2 [#norm2]\n\n```f90\nfunction norm2(x) result(r)\n```\n\nThe 2-norm of a vector.\n',
     'the processed Markdown has the links, the aliases, the included text and the embedded section');

@@ -4,12 +4,14 @@
 // - [[name]], [[name(kind)]], [[name:child]] and [[name(kind):child(kind)]] in text, not code, a link to the entity,
 //   as the generated pages resolve them; unresolved, inline code and a warning (link-unresolved);
 // - FORD's |alias| in text and in link and image addresses the alias's value: the option's aliases, then each
-//   manifest's (|url| the reference's root; FORD's |page|/a/b.html becomes <|page|>/a/b);
+//   manifest's (|url| the reference's root; |media| the media folder beside the manifest, `./media`, which a relative
+//   alias is relative to, as the path from the page to it; FORD's |page|/a/b.html becomes <|page|>/a/b);
 // - {!file!} on a line of its own the file's content, parsed as the page is: relative to the page, and only from
 //   under `root`; a file that is missing, outside the root or included in itself is a warning, and the line stays;
 // - <auto-fortran entity="linalg::solve" /> (a readable reference, a bare name or type%binding, a FORD kind after it
 //   to choose among entities of one name) the entity's section of its generated page: its ### heading up to the next
-//   ## or ###; a unit's, the head of its page. An entity it cannot find fails the build, with its name and the page.
+//   ## or ###; a unit's, the head of its page; its relative links and images (the reference's media) made relative
+//   to the page. An entity it cannot find fails the build, with its name and the page.
 //
 // withFortran({ api }) of fumadocs-fortran/mdx places it at the start of fumadocs' remark plugins: after fumadocs-mdx's
 // remarkInclude, so that included files get the same, and before remarkHeading, remarkImage and remark-structure, so
@@ -19,10 +21,16 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { addIncludeSyntax } from './syntax.js';
-import { findEntities, findLink, fordKind, isUnder, KINDS, readInventory, readText, sectionOf } from './inventory.js';
+import {
+  findEntities, findLink, fordKind, isUnder, LINK_KINDS, readInventory, readText, sectionOf,
+} from './inventory.js';
 
 const OPTIONS = new Set(['api', 'aliases', 'root']);
 const SOURCE = 'fumadocs-fortran';
+// an alias that is a path relative to its manifest's folder: ./media, ../shared
+const RELATIVE = /^\.\.?(?:\/|$)/;
+// an address relative to its page: no scheme, no /, # or ? first, not empty
+const RELATIVE_URL = /^(?![a-z][a-z0-9+.-]*:|[/#?]|$)/i;
 // [[name]], [[name(kind)]], [[name:child]], [[name(kind):child(kind)]]: names of entities, or of files and pages
 const NAMED = String.raw`([A-Za-z_][\w.\-/]*)\s*(?:\(\s*([A-Za-z]+)\s*\))?`;
 const LINK = new RegExp(String.raw`\[\[\s*${NAMED}\s*(?::\s*${NAMED})?\s*\]\]`, 'g');
@@ -169,14 +177,30 @@ class Page {
     }
   }
 
-  /** The aliases: the option's over the manifests', the first folder's first. */
+  /**
+   * The aliases: the option's over the manifests', the first folder's first. A manifest's alias that is a relative
+   * path, as its |media| is (`./media`), is relative to the manifest's folder: it becomes the path from this page to
+   * there.
+   */
   aliases() {
     if (!this.aliasMap) {
       const map = {};
-      for (const inv of [...this.inventories()].reverse()) Object.assign(map, inv.aliases);
+      for (const inv of [...this.inventories()].reverse()) {
+        for (const [name, value] of Object.entries(inv.aliases)) {
+          map[name] = RELATIVE.test(value) ? this.fromPage(path.resolve(inv.folder, value), value.endsWith('/'))
+            : value;
+        }
+      }
       this.aliasMap = Object.assign(map, this.settings.aliases);
     }
     return this.aliasMap;
+  }
+
+  /** The path from this page's folder to a file or folder, as a relative address: `./api/media`, `../media`. */
+  fromPage(target, slash = false) {
+    const rel = path.relative(this.dir, target).split(path.sep).join('/');
+    const out = !rel ? '.' : rel === '..' || rel.startsWith('../') ? rel : `./${rel}`;
+    return slash && !out.endsWith('/') ? `${out}/` : out;
   }
 
   /** What the folders give, for a message: their names, and why one has nothing. */
@@ -275,7 +299,8 @@ class Page {
     const shown = `<auto-fortran entity="${spec}" />`;
     // a FORD kind after the name chooses among entities of one name: linalg::point(type)
     const m = /^(.*?)\s*\(\s*([A-Za-z]+)\s*\)$/.exec(spec);
-    const [name, kind] = m && Object.hasOwn(KINDS, m[2].toLowerCase()) ? [m[1], m[2].toLowerCase()] : [spec, undefined];
+    const [name, kind] = m && Object.hasOwn(LINK_KINDS, m[2].toLowerCase()) ? [m[1], m[2].toLowerCase()]
+      : [spec, undefined];
     let inventory;
     let hits = [];
     for (inventory of this.inventories()) {
@@ -312,8 +337,33 @@ class Page {
     const tree = this.parse(section, `${shown}: the section of ${entity.ref} in ${this.shown(target)}`, node, origin);
     prepare(tree, false);
     this.embedSource(node, section, tree.children);
+    this.rebase(tree, path.dirname(target));
     for (const child of tree.children) this.generated.add(child);
     return tree.children;
+  }
+
+  /**
+   * The relative addresses of a generated section's links, images and definitions, relative to its page's folder
+   * (`dir`), made relative to this page, so that they name the same files here (the reference's media: remark-image
+   * imports an image by its path from the page); and so in the processed Markdown.
+   */
+  rebase(parent, dir) {
+    for (const node of parent.children ?? []) {
+      if (typeof node.url === 'string' && RELATIVE_URL.test(node.url)) {
+        const at = node.url.search(/[?#]/);
+        const [file, rest] = at < 0 ? [node.url, ''] : [node.url.slice(0, at), node.url.slice(at)];
+        const url = this.fromPage(path.resolve(dir, file), file.endsWith('/')) + rest;
+        if (url !== node.url) {
+          const old = node.url;
+          node.url = url;
+          if (this.stringifier && node.position) {
+            this.stringifier.replaceSource(this.file, node, (s) => s.stringify(node).replace(`](${old}`, `](${url}`)
+              .replace(`](<${old}`, `](<${url}`).replace(`]: ${old}`, `]: ${url}`));
+          }
+        }
+      }
+      this.rebase(node, dir);
+    }
   }
 
   /**
@@ -402,7 +452,7 @@ class Page {
     const [, name, kind, child, childKind] = m;
     const label = child ? `${name}%${child}` : name;
     const kinds = [kind, childKind].filter(Boolean).map((k) => k.toLowerCase());
-    const unknown = kinds.find((k) => !Object.hasOwn(KINDS, k));
+    const unknown = kinds.find((k) => !Object.hasOwn(LINK_KINDS, k));
     if (unknown) return { entity: null, label, why: `${unknown} is no kind FORD knows` };
     const want = { name, child, kind: kind?.toLowerCase(), childKind: childKind?.toLowerCase() };
     for (const inv of this.inventories()) {
