@@ -36,8 +36,8 @@ const dump = {
     ...READING,
     ...CONFIG,
   ],
-  notes: ['--explain reads FILE alone when it is one of the sources, else the sources (FILE may be a file they '
-    + 'include), or the paths given. It exits 1 when no doc comment covers the line, naming the nearest.'],
+  notes: ['With --explain, the paths given are read; without them, FILE alone when it is one of the sources, else the '
+    + 'sources (FILE may be a file they include). It exits 1 when no doc comment covers the line, and names the nearest.'],
   /**
    * Exit 0: the model printed; 1: an error diagnostic, and with --strict a warning; 2: a setup error. With --explain:
    * 0 when a doc comment covers the line, 1 when none does, 2 on a usage or setup error.
@@ -167,7 +167,8 @@ async function explainLine({ file, line }, flags, config, io) {
   }
   const comments = commentsIn(ir, want);
   if (!comments.length) {
-    io.stdout.write(`no doc comment in ${want}\n`);
+    const skipped = ir.files.find((f) => f.path === want)?.skipped;
+    io.stdout.write(`no doc comment in ${want}${skipped ? `: the file was skipped (${skipped})` : ''}\n`);
     return 1;
   }
   const covering = comments.filter((c) => c.line <= line && line <= c.end);

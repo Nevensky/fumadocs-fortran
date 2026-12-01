@@ -266,6 +266,10 @@ export default async function ({ ok, eq, here, out }) {
       `an include file: read through the sources that include it: ${inc.stdout}${inc.stderr}`);
     const plainFile = await run(cli, 'dump', '--explain', 'src/main.f90:3');
     eq([plainFile.code, plainFile.stdout], [1, 'no doc comment in src/main.f90\n'], 'a file with no doc comment: exit 1');
+    fs.writeFileSync(path.join(cli, 'src/gen.fypp'), '#:set KINDS = ["sp", "dp"]\n!> a doc fypp hides\nmodule gen\nend module gen\n');
+    const fyppFile = await run(cli, 'dump', '--explain', 'src/gen.fypp:2');
+    eq([fyppFile.code, fyppFile.stdout], [1, 'no doc comment in src/gen.fypp: the file was skipped (fypp)\n'],
+      'a file outside the sources is read alone; a skipped file says so: exit 1');
     const usage = [
       [['dump', '--explain', 'src/blocks.f90'], '--explain takes FILE:LINE, such as src/solver.f90:42, not src/blocks.f90'],
       [['dump', '--explain', 'src/blocks.f90:0'], '--explain takes FILE:LINE, such as src/solver.f90:42, not src/blocks.f90:0'],
