@@ -74,5 +74,54 @@ export function transformerFortranNotation(): FortranTransformer;
  */
 export function transformerFortranDirectives(options?: { className?: string }): FortranTransformer;
 
+/**
+ * A reference's inventory, as the manifest generate writes in its output folder (`.fumadocs-fortran.json`) holds it:
+ * an entity's readable reference (`linalg::solve`), kind, name and page (`/docs/api/linalg#solve`).
+ */
+export interface FortranInventory {
+  entities: ReadonlyArray<{ ref: string; kind?: string; name?: string; url: string; [key: string]: unknown }>;
+  [key: string]: unknown;
+}
+
+/** An inventory, or the manifest that holds it. */
+export type FortranInventorySource = FortranInventory | { inventory: FortranInventory; [key: string]: unknown };
+
+/** A link of a code block: its page, and the title its tooltip shows. */
+export interface FortranCodeLink {
+  href: string;
+  title?: string;
+}
+
+export interface FortranLinksOptions {
+  /**
+   * The references whose entities' names link, the first that has a name winning: inventories or manifests, or a
+   * function that returns them, which is asked for each code block, so that a reference generated again is read again.
+   * A type's components and bindings, programs, files and pages do not link.
+   */
+  inventories?: ReadonlyArray<FortranInventorySource> | (() => ReadonlyArray<FortranInventorySource>);
+  /**
+   * The link of a name the inventories do not have, or null: library routines. `call` is true for the name a CALL
+   * statement calls. withFortran's `codeLinks` gives the HPC registry's routines (BLAS, LAPACK, ScaLAPACK, MPI, OpenMP
+   * and OpenACC), at the pages their cards link to.
+   */
+  routines?: (name: string, context: { call: boolean }) => FortranCodeLink | null | undefined;
+  /** The class of each link (default `fdf-code-link`), which fumadocs-fortran's style.css underlines. */
+  className?: string;
+  /**
+   * Where fixed-form lines end, as the grammars' option has it: 72 (the default), another column, or false for no
+   * limit. What follows is a comment, whose names stay plain.
+   */
+  fixedLineLength?: number | false;
+}
+
+/**
+ * Links in Fortran code blocks: a name the code uses becomes a link (`<a href title class>` around its tokens, which
+ * keep their colours) to its page, when it is an entity of the references (`inventories`) or, failing that, a routine
+ * `routines` knows, so that a project's own dgemm links to the project's page. Names in comments, strings, directive
+ * and preprocessor lines stay plain, as do the language's keywords, a name after `%` or before `=>`, and a keyword
+ * argument (`info=`).
+ */
+export function transformerFortranLinks(options?: FortranLinksOptions): FortranTransformer;
+
 // only what is exported above is public (without this, a declaration file exports WithoutKeys too)
 export {};

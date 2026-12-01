@@ -1,9 +1,11 @@
 // What fumadocs-fortran/mdx does, without fumadocs-core: mdx.js gives it fumadocs-core's plugins and defaults, and the
 // tests give it stand-ins. Not an entry point of the package.
 
-import { fortranRehypeCode } from '../shiki/index.js';
+import path from 'node:path';
+import { fortranLanguages, fortranRehypeCode, transformerFortranLinks } from '../shiki/index.js';
 import { katexMacros } from '../src/docs/math.js';
 import { remarkFortran } from '../remark/index.js';
+import { readInventory } from '../remark/inventory.js';
 
 // The elements of the generated pages' components (FortranArg, FortranBadge, FortranRef, …), whose search records
 // take their text rather than their tags
@@ -21,12 +23,12 @@ const usable = (p) => typeof p === 'function' || (Array.isArray(p) && typeof p[0
 
 /**
  * The MDX options of withFortran: `options` as fumadocs-mdx's applyMdxPreset takes them, with `math`, `graphs`,
- * `grammars`, `search` and `api`, and `plugins`, from fumadocs-core/mdx-plugins: { rehypeCode,
+ * `grammars`, `search`, `api` and `codeLinks`, and `plugins`, from fumadocs-core/mdx-plugins: { rehypeCode,
  * rehypeCodeDefaultOptions, remarkMdxMermaid, remarkStructure, remarkStructureDefaultOptions }.
  */
 export function composeMdx(options = {}, plugins = {}) {
   if (!options || typeof options !== 'object') throw new TypeError('withFortran: options must be an object');
-  const { math, graphs, grammars, search, api, ...rest } = options;
+  const { math, graphs, grammars, search, api, codeLinks, ...rest } = options;
   if (search !== undefined && !SEARCH_LEVELS.includes(search)) {
     throw new TypeError("withFortran: search must be 'full', 'arguments' or 'entities'");
   }
@@ -34,7 +36,15 @@ export function composeMdx(options = {}, plugins = {}) {
     && !(Array.isArray(api) && api.every((f) => typeof f === 'string' && f))) {
     throw new TypeError('withFortran: api must be a folder or a list of folders, those generate wrote');
   }
+  if (codeLinks !== undefined && typeof codeLinks !== 'boolean') {
+    throw new TypeError('withFortran: codeLinks must be true or false');
+  }
   const minimal = rest.preset === 'minimal';
+  if (codeLinks && (minimal || rest.rehypeCodeOptions === false)) {
+    const why = minimal ? "preset 'minimal' leaves out" : 'rehypeCodeOptions: false turns off';
+    throw new TypeError(`withFortran: codeLinks needs fumadocs' code blocks, which ${why}; add transformerFortranLinks `
+      + '(fumadocs-fortran/shiki) to the transformers of your own rehypeCode instead');
+  }
   const out = { ...rest };
 
   // remark: maths ($…$, $$…$$) and graphs (```mermaid to <Mermaid chart="…" />), unless the list has them already
@@ -62,10 +72,21 @@ export function composeMdx(options = {}, plugins = {}) {
   if (minimal) return firstFortran(out, api, plugins, true);
 
   // Fortran code blocks: the grammars and the two transformers, on fumadocs' options, as rehypeCode merges the ones it
-  // is given over its defaults and would otherwise lose its own transformers
+  // is given over its defaults and would otherwise lose its own transformers; with codeLinks, the links' transformer
+  // after them, and the remark plugin it needs
   if (rest.rehypeCodeOptions !== false) {
-    out.rehypeCodeOptions = fortranRehypeCode({ ...plugins.rehypeCodeDefaultOptions, ...rest.rehypeCodeOptions },
-      grammars);
+    const code = fortranRehypeCode({ ...plugins.rehypeCodeDefaultOptions, ...rest.rehypeCodeOptions }, grammars);
+    out.rehypeCodeOptions = code;
+    if (codeLinks) {
+      const folders = (api === undefined ? [] : [api].flat()).map((folder) => path.resolve(folder));
+      const links = transformerFortranLinks({
+        inventories: () => folders.map(readInventory),
+        routines: routineLink,
+        fixedLineLength: grammars?.fixedLineLength,
+      });
+      out.rehypeCodeOptions = { ...code, transformers: [...code.transformers, links] };
+      out.remarkPlugins = addRemark(out.remarkPlugins, [[remarkFortranCodeLinks, { api: folders }]], plugins, false);
+    }
   }
   // search: the components' text in the records, not their tags; the other elements as the site's filter, or
   // fumadocs' default, has them; and the records of the components by each page's search level
@@ -186,6 +207,61 @@ function addKatex(own, katex, plugins, minimal) {
   return (list) => {
     const at = list.findIndex((entry) => pluginOf(entry) === plugins.rehypeCode) + 1;
     return [katex, ...list.slice(0, at), ...mine, ...list.slice(at)];
+  };
+}
+
+// ---------------------------------------------------------------- links in code blocks
+
+// The HPC registry's lookup for codeLinks (src/emit/library.js), imported when a page with a Fortran code block is
+// first compiled. Its specifier is kept from bundlers: a site's own bundle imports this module, through the file that
+// calls withFortran, but never runs these plugins, and has no use for the registry's files.
+const LIBRARY = '../src/emit/library.js';
+let library = null;
+let loading = null;
+const loadLibrary = () => {
+  loading ??= import(/* webpackIgnore: true */ /* turbopackIgnore: true */ /* @vite-ignore */ LIBRARY).then((m) => {
+    library = m;
+  }, () => {});
+  return loading;
+};
+
+/**
+ * A library routine's link in a code block, from the HPC registry: a procedure of BLAS, LAPACK, ScaLAPACK, MPI, OpenMP
+ * or OpenACC (no intrinsic), at the page its card links to by default, titled as the card is (`subroutine dgesv
+ * (LAPACK)`); none for a function a CALL statement names. Null until remarkFortranCodeLinks has loaded the registry.
+ */
+function routineLink(name, { call }) {
+  const card = library?.routineCard(name, { intrinsic: false, called: call });
+  return card?.href ? { href: card.href, title: card.title } : null;
+}
+
+const FORTRAN_LANGS = new Set(fortranLanguages.filter((l) => l.name === 'fortran' || l.name === 'fortran-fixed')
+  .flatMap((l) => [l.name, ...(l.aliases ?? [])]));
+// fumadocs' inline code with a language, `x = 1{:fortran}`
+const INLINE_LANG = /\{:([\w-]+)\}$/;
+
+/** Whether a tree has a Fortran code block, or inline code marked as Fortran. */
+function hasFortranCode(node) {
+  if (node.type === 'code') return FORTRAN_LANGS.has(node.lang);
+  if (node.type === 'inlineCode') return FORTRAN_LANGS.has(INLINE_LANG.exec(node.value ?? '')?.[1]);
+  return (node.children ?? []).some(hasFortranCode);
+}
+
+/**
+ * The remark plugin of withFortran's codeLinks, before fumadocs' code blocks: on a page with Fortran code, it waits for
+ * the registry's lookup (loadLibrary) and makes the page depend on the manifests of `api` (absolute folders), so that
+ * a reference generated again gives the page its new links.
+ */
+export function remarkFortranCodeLinks({ api = [] } = {}) {
+  return async (tree, file) => {
+    if (!hasFortranCode(tree)) return;
+    await loadLibrary();
+    const compiler = file?.data?._compiler;
+    if (typeof compiler?.addDependency !== 'function') return;
+    for (const folder of api) {
+      const inventory = readInventory(folder);
+      if (inventory.exists) compiler.addDependency(inventory.manifest);
+    }
   };
 }
 

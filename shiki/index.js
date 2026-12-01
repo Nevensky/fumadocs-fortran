@@ -320,7 +320,7 @@ function namesOf(lines, fixedForm, limit) {
       if (!conditional && (/^[cCdD*!#]/.test(line) || !line.trim())) continue;
       // a character other than a blank or 0 in column 6 continues the statement; after a tab, a digit other than 0
       const tab = /^[^\t]{0,5}\t/.exec(line);
-      const goesOn = tab ? /[1-9]/.test(line[tab[0].length] ?? '') : line.length > 5 && line[5] !== ' ' && line[5] !== '0';
+      const goesOn = tab ? /[1-9]/.test(line[tab[0].length] ?? '') : line.length > 5 && !' 0'.includes(line[5]);
       if (!goesOn) restart();
       i = goesOn ? (tab ? tab[0].length + 1 : 6) : conditional ? 2 : 0;
     } else {
@@ -330,10 +330,10 @@ function namesOf(lines, fixedForm, limit) {
         i = line[lead] === '&' ? lead + 1 : 0;
       } else {
         const sentinel = /^(?:!\$|!@cuf)(?=[ \t&]|$)/i.exec(line.slice(lead));
-        const first = line[lead];
+        const [first, second] = [line[lead], line[lead + 1]];
         // a blank, comment or directive line: no names, and the statement may go on after it
         if (!sentinel && (first === undefined || first === '!')) continue;
-        if (!sentinel && ((first === '#' && line[lead + 1] !== '{') || (/[$@]/.test(first) && line[lead + 1] === ':'))) {
+        if (!sentinel && ((first === '#' && second !== '{') || ((first === '$' || first === '@') && second === ':'))) {
           // a preprocessor or fypp line
           restart();
           continued = false;
@@ -433,7 +433,10 @@ function namesOf(lines, fixedForm, limit) {
   return out;
 }
 
-/** Puts each link's range of a line in an <a>: its tokens, cut at the range's ends; a range that cuts other nodes is left. */
+/**
+ * Puts each link's range of a line in an <a>, which holds its tokens, cut at the range's ends; a range that would cut
+ * a node other than a token is left as it is.
+ */
 function linkLine(context, line, links, className) {
   const cuts = [...new Set(links.flatMap((l) => [l.start, l.end]))].sort((a, b) => a - b);
   // the line's nodes, cut, each with where it starts and ends in the line's text
@@ -451,8 +454,8 @@ function linkLine(context, line, links, className) {
     }
     let at = from;
     for (const cut of [...inside, pos]) {
-      const value = text.slice(at - from, cut - from);
-      parts.push({ node: { ...child, properties: { ...child.properties }, children: [{ type: 'text', value }] }, from: at, to: cut });
+      const piece = { type: 'text', value: text.slice(at - from, cut - from) };
+      parts.push({ node: { ...child, properties: { ...child.properties }, children: [piece] }, from: at, to: cut });
       at = cut;
     }
   }
@@ -467,7 +470,8 @@ function linkLine(context, line, links, className) {
       out.push(parts[i].node);
       continue;
     }
-    const a = { type: 'element', tagName: 'a', properties: { href: link.href }, children: parts.slice(i, j + 1).map((p) => p.node) };
+    const children = parts.slice(i, j + 1).map((p) => p.node);
+    const a = { type: 'element', tagName: 'a', properties: { href: link.href }, children };
     if (link.title) a.properties.title = link.title;
     context.addClassToHast(a, className);
     out.push(a);
