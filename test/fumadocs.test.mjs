@@ -1,10 +1,12 @@
 // The Fumadocs integration: withFortran and fortranPageSchema (fumadocs-fortran/mdx), fortranPlugin
 // (fumadocs-fortran/source), the Mermaid component (fumadocs-fortran/mermaid) and createFortranComponents
-// (fumadocs-fortran/react). The options and the schema are checked against stand-ins for fumadocs-core's plugins,
-// everywhere; the plugin and the components where React can be imported, the Mermaid component where Pele can too, and
+// (fumadocs-fortran/react). The options, the search levels' plugin and the schema are checked against stand-ins for
+// fumadocs-core's plugins, everywhere; the plugin and the components where React can be imported, the sidebar through
+// fumadocs-core's loader on files in memory where it can be imported too, the Mermaid component where Pele can, and
 // withFortran with fumadocs-core itself, through fumadocs-mdx's applyMdxPreset and MDX, where those can be imported,
 // as in the docs site's node_modules. What cannot run is skipped with one line.
-import { composeMdx, wrapSchema } from '../fumadocs/compose.js';
+import { createRequire } from 'node:module';
+import { composeMdx, remarkFortranSearch, wrapSchema } from '../fumadocs/compose.js';
 import { katexMacros } from '../src/docs/math.js';
 
 const optional = async (spec) => {
@@ -13,6 +15,19 @@ const optional = async (spec) => {
   } catch {
     return null;
   }
+};
+
+// The installed fumadocs-core's version, as [major, minor, patch], or null
+const fumadocsVersion = () => {
+  try {
+    return createRequire(import.meta.url)('fumadocs-core/package.json').version.split(/[.-]/).slice(0, 3).map(Number);
+  } catch {
+    return null;
+  }
+};
+const atLeast = (v, min) => {
+  for (let i = 0; i < 3; i++) if (v[i] !== min[i]) return v[i] > min[i];
+  return true;
 };
 
 export default async function ({ ok, eq }) {
@@ -36,10 +51,19 @@ export default async function ({ ok, eq }) {
   // the lists applyMdxPreset hands a function form: fumadocs' own plugins
   const remarkDefaults = () => [remarkGfm, [remarkStructure, { exportAs: 'structuredData' }]];
   const rehypeDefaults = () => [[rehypeCode, {}], rehypeToc, rehypeHeading];
+  // the plugins of a list, and whether they are those given (eq compares JSON, where every function is null)
+  const names = (list) => list.map((e) => (Array.isArray(e) ? e[0] : e));
+  const same = (list, want) => Array.isArray(list) && list.length === want.length && names(list).every((p, i) => p === want[i]);
+  // the level the search levels' plugin of a list is given, for the pages whose front matter has none
+  const levelIn = (list) => list.find((e) => Array.isArray(e) && e[0] === remarkFortranSearch)?.[1]?.level;
+  const S = remarkFortranSearch;
 
   {
     const o = compose();
-    eq(Object.keys(o).sort(), ['rehypeCodeOptions', 'remarkStructureOptions'], 'withFortran() sets the code blocks and the search records only');
+    eq(Object.keys(o).sort(), ['rehypeCodeOptions', 'remarkPlugins', 'remarkStructureOptions'],
+      'withFortran() sets the code blocks, the search records and the search levels only');
+    ok(same(o.remarkPlugins, [S]) && levelIn(o.remarkPlugins) === 'full',
+      'the search levels: a remark plugin, full for a page whose front matter gives no level');
     const code = o.rehypeCodeOptions;
     eq(code.themes, { light: 'a', dark: 'b' }, "the code blocks keep fumadocs' themes");
     eq(code.defaultLanguage, 'plaintext', "and fumadocs' other defaults");
@@ -67,6 +91,7 @@ export default async function ({ ok, eq }) {
       'grammars: the fixed-form grammar ends at column 132, and fypp is left out');
     const o = compose({ rehypeCodeOptions: false, remarkStructureOptions: false, valueToExport: ['x'] });
     eq([o.rehypeCodeOptions, o.remarkStructureOptions, o.valueToExport], [false, false, ['x']], 'false stays false, other options pass through');
+    ok(!('remarkPlugins' in o), 'remarkStructureOptions: false, without search records: no search levels either');
     const noDefault = composeMdx({}, { ...plugins, remarkStructureDefaultOptions: undefined });
     eq(['Card', 'Accordion', 'FortranRef'].map((name) => noDefault.remarkStructureOptions.filterElement({ name })), [true, false, false],
       "without fumadocs' default filter, the same default");
@@ -74,7 +99,7 @@ export default async function ({ ok, eq }) {
   // maths and graphs
   {
     const o = compose({ math: { remarkMath, rehypeKatex }, graphs: true });
-    eq(o.remarkPlugins, [remarkMath, remarkMdxMermaid], 'maths and graphs: remark-math and remarkMdxMermaid');
+    ok(same(o.remarkPlugins, [remarkMath, remarkMdxMermaid, S]), 'maths and graphs: remark-math and remarkMdxMermaid, then the search levels');
     ok(!('math' in o) && !('graphs' in o), 'math and graphs are not passed on');
     const list = o.rehypePlugins(rehypeDefaults());
     eq(list.map((e) => (Array.isArray(e) ? e[0] : e)), [rehypeKatex, rehypeCode, rehypeToc, rehypeHeading], 'KaTeX before the code blocks');
@@ -85,13 +110,13 @@ export default async function ({ ok, eq }) {
     const k = own.rehypePlugins(rehypeDefaults())[0][1];
     eq([k.strict, k.macros['\\norm'], k.macros['\\abs'] === katexMacros['\\abs']], [false, 'mine', true],
       "rehype-katex's own options, and its macros over katexMacros");
-    eq(compose({ graphs: true }).remarkPlugins, [remarkMdxMermaid], 'graphs alone');
-    eq(compose({ graphs: false }).remarkPlugins, undefined, 'graphs: false adds nothing');
+    ok(same(compose({ graphs: true }).remarkPlugins, [remarkMdxMermaid, S]), 'graphs alone');
+    ok(same(compose({ graphs: false }).remarkPlugins, [S]), 'graphs: false adds no plugin of its own');
   }
   {
     // the site's own lists: after them, without what they have already
     const o = compose({ math: { remarkMath, rehypeKatex }, graphs: true, remarkPlugins: [mine, remarkMath], rehypePlugins: [mine] });
-    eq(o.remarkPlugins, [mine, remarkMath, remarkMdxMermaid], "the site's remark list first, nothing twice");
+    ok(same(o.remarkPlugins, [mine, remarkMath, remarkMdxMermaid, S]), "the site's remark list first, nothing twice, the search levels last");
     eq(o.rehypePlugins(rehypeDefaults()).map((e) => (Array.isArray(e) ? e[0] : e)), [rehypeKatex, rehypeCode, mine, rehypeToc, rehypeHeading],
       "the site's rehype list where applyMdxPreset puts it, after rehypeCode");
     // a rehype-katex of the site's own list moves before rehypeCode, its options over math's, katexMacros under its own
@@ -101,15 +126,30 @@ export default async function ({ ok, eq }) {
       "the site's own rehype-katex moves before rehypeCode, and the rest of its list stays after it");
     eq([moved[0][1].strict, moved[0][1].macros['\\norm'], moved[0][1].macros['\\abs'] === katexMacros['\\abs']], [false, 'mine', true],
       'with its own options, and katexMacros under its macros');
-    // function forms: the plugins go into the list they are given
+    // function forms: the plugins go into the list they are given, and the search levels right before remarkStructure
+    // in what the function makes of it
     const fn = compose({ graphs: true, math: { remarkMath, rehypeKatex }, remarkPlugins: (v) => [...v, mine], rehypePlugins: (v) => [mine, ...v] });
-    eq(fn.remarkPlugins(remarkDefaults()).map((e) => (Array.isArray(e) ? e[0] : e)), [remarkGfm, remarkMath, remarkMdxMermaid, remarkStructure, mine],
-      "a remark function gets the list with the plugins before remarkStructure");
+    ok(same(fn.remarkPlugins(remarkDefaults()), [remarkGfm, remarkMath, remarkMdxMermaid, S, remarkStructure, mine]),
+      'a remark function gets the list with the plugins before remarkStructure, and the search levels go right before it');
     eq(fn.rehypePlugins(rehypeDefaults()).map((e) => (Array.isArray(e) ? e[0] : e)), [mine, rehypeKatex, rehypeCode, rehypeToc, rehypeHeading],
       'a rehype function gets the list with KaTeX first');
+    const before = compose({ remarkPlugins: (v) => [...v.slice(0, -1), mine, v[v.length - 1]] });
+    ok(same(before.remarkPlugins(remarkDefaults()), [remarkGfm, mine, S, remarkStructure]),
+      "a remark function's own plugin before remarkStructure: the search levels after it");
+    ok(same(compose({ remarkPlugins: () => [remarkGfm] }).remarkPlugins(remarkDefaults()), [remarkGfm, S]),
+      'a list without remarkStructure: the search levels at its end');
     const minimal = compose({ preset: 'minimal', math: { remarkMath, rehypeKatex }, rehypePlugins: [mine] });
     eq([minimal.remarkPlugins, minimal.rehypePlugins.map((e) => (Array.isArray(e) ? e[0] : e)), 'rehypeCodeOptions' in minimal],
       [[remarkMath], [rehypeKatex, mine], false], "preset 'minimal': lists, and no fumadocs options");
+    ok(same(minimal.remarkPlugins, [remarkMath]), "preset 'minimal', without remark-structure: no search levels");
+  }
+  {
+    // search: the level of the pages whose front matter gives none
+    const o = compose({ search: 'entities', remarkPlugins: [mine] });
+    ok(same(o.remarkPlugins, [mine, S]) && levelIn(o.remarkPlugins) === 'entities' && !('search' in o),
+      'search: the level the plugin is given, and search is not passed on');
+    const twice = compose(compose({ search: 'arguments' }));
+    ok(same(twice.remarkPlugins, [S]) && levelIn(twice.remarkPlugins) === 'arguments', 'withFortran twice: the plugin once, as first given');
   }
   {
     const throws = (f) => {
@@ -123,8 +163,46 @@ export default async function ({ ok, eq }) {
     ok(/remark-math and rehype-katex/.test(throws(() => compose({ math: { remarkMath } }))), 'math without rehype-katex says what it needs');
     ok(/options must be an object/.test(throws(() => compose('yes'))), 'options that are not an object');
     ok(/remarkPlugins must be a list or a function/.test(throws(() => compose({ graphs: true, remarkPlugins: 'x' }))), 'a remarkPlugins that is neither');
+    ok(/remarkPlugins must be a list or a function/.test(throws(() => compose({ remarkPlugins: 'x' }))),
+      'a remarkPlugins that is neither, where the search levels add to it');
     ok(/with preset 'minimal', remarkPlugins must be a list/.test(throws(() => compose({ preset: 'minimal', graphs: true, remarkPlugins: (v) => v }))),
       "preset 'minimal' with a remark function, which MDX cannot take");
+    eq(['all', 'Full', 1].map((level) => throws(() => compose({ search: level }))),
+      Array(3).fill("withFortran: search must be 'full', 'arguments' or 'entities'"), 'a search level of no name');
+  }
+
+  // ---------------------------------------------------------------- the search levels' plugin, on a tree made by hand
+  {
+    // only what the plugin reads: positions, names, the heading ids remarkHeading sets
+    const at = { start: { line: 1, column: 1, offset: 0 }, end: { line: 1, column: 2, offset: 1 } };
+    const el = (name, children = [], attrs = {}, position = at) => ({
+      type: 'mdxJsxFlowElement', name, position, children,
+      attributes: Object.entries(attrs).map(([k, value]) => ({ type: 'mdxJsxAttribute', name: k, value })),
+    });
+    const para = (...children) => ({ type: 'paragraph', position: at, children });
+    const text = (value) => ({ type: 'text', value });
+    const tree = () => ({
+      type: 'root',
+      children: [
+        { type: 'heading', depth: 3, data: { hProperties: { id: 'solve' } }, children: [text('solve')] },
+        el('FortranArgs', [el('FortranArg', [para(text('The order. Not this.'))], { name: 'n' }), el('FortranArg', [], { name: 'lda' })]),
+        el('FortranArg', [para(text('Alone.'))], { name: 'x' }),
+        el('FortranIndex', [para(text('row'))]), el('FortranSource', []), el('FortranGraph', [para(text('a caption'))]),
+        el('FortranArgs', [el('FortranArg', [para(text('Made.'))], { name: 'y' }, null)], {}, null),
+        el('Callout', [para(text('kept'))]),
+      ],
+    });
+    const run = (level, own) => {
+      const t = tree();
+      remarkFortranSearch(level === undefined ? undefined : { level })(t, { data: { frontmatter: own === undefined ? {} : { fortran: { search: own } } } });
+      return t.children.slice(1).map((n) => n.data?.structuredData?.contents ?? null);
+    };
+    eq(run(), [null, null, [], [], [], null, null], 'full: argument tables as they are; an index, a source block and a graph give nothing');
+    eq(run('arguments'), [[{ heading: 'solve', content: 'n: The order.' }], [{ heading: 'solve', content: 'x: Alone.' }], [], [], [], null, null],
+      'arguments: one record per documented argument, under its heading; a node a plugin made (no position) is left be');
+    eq(run('entities'), [[], [], [], [], [], null, null], 'entities: argument tables and rows give nothing');
+    eq(run('entities', 'arguments')[0], [{ heading: 'solve', content: 'n: The order.' }], "the front matter's level beats the option's");
+    eq(run('entities', 'everything')[0], [], 'a front matter level of no name: the option');
   }
 
   // ---------------------------------------------------------------- fortranPageSchema
@@ -144,6 +222,16 @@ export default async function ({ ok, eq }) {
     eq(schema['~standard'].validate({ title: 'm', fortran: { kind: 3 } }), issue('Expected a string', ['fortran', 'kind']), 'a kind that is no string');
     eq(schema['~standard'].validate({ title: 'm', fortran: { toc: { a: 1 } } }), issue('Expected a string', ['fortran', 'toc', 'a']), 'a kind in toc that is no string');
     eq(schema['~standard'].validate({ fortran: 'x' }).issues.map((i) => i.path.join('.')), ['title', 'fortran'], "the base's issues and the field's");
+    // the search level, and the fields of a split unit's index and part pages
+    const index = { kind: 'module', split: true, toc: {}, search: 'entities' };
+    const part = { kind: 'module', part: 'big', toc: { mean: 'interface' }, search: 'arguments' };
+    eq([index, part, { search: 'full' }].map((f) => schema['~standard'].validate({ title: 'm', fortran: f })),
+      [index, part, { search: 'full' }].map((f) => ({ value: { title: 'm', fortran: f } })), 'keeps search, split and part');
+    eq(schema['~standard'].validate({ title: 'm', fortran: { search: 'all' } }),
+      issue("Expected 'full', 'arguments' or 'entities'", ['fortran', 'search']), 'a search level of no name');
+    eq(schema['~standard'].validate({ title: 'm', fortran: { part: 2 } }), issue('Expected a string', ['fortran', 'part']), 'a part that is no string');
+    eq(schema['~standard'].validate({ title: 'm', fortran: { split: 'yes' } }), issue('Expected true or false', ['fortran', 'split']),
+      'a split that is no boolean');
     const fn = wrapSchema((context) => (context.ok ? base : null));
     ok(typeof fn === 'function' && fn({ ok: true })['~standard'].vendor === 'fumadocs-fortran', "a function of fumadocs-mdx's context gives one");
     let msg = '';
@@ -167,10 +255,22 @@ export default async function ({ ok, eq }) {
   const html = (node) => renderToStaticMarkup(React.createElement(React.Fragment, null, node));
   {
     const plugin = fortranPlugin();
-    eq([plugin.name, plugin.enforce, typeof plugin.transformStorage, typeof plugin.transformPageTree.file],
-      ['fumadocs-fortran', 'pre', 'function', 'function'], 'a loader plugin that runs first');
+    eq([plugin.name, plugin.enforce, typeof plugin.transformStorage, typeof plugin.transformPageTree.file, typeof plugin.transformPageTree.folder],
+      ['fumadocs-fortran', 'pre', 'function', 'function', 'function'], 'a loader plugin that runs first');
     eq([fortranPlugin({ toc: false }).transformStorage, fortranPlugin({ sidebar: false }).transformPageTree], [undefined, undefined],
       'toc: false and sidebar: false leave their parts out');
+    eq([typeof fortranPlugin({ sidebar: { group: 0 } }).transformPageTree.file, fortranPlugin({ sidebar: { group: 0 } }).transformPageTree.folder],
+      ['function', undefined], 'sidebar: { group: 0 } keeps the letters and leaves runs whole');
+    const groupError = (group) => {
+      try {
+        fortranPlugin({ sidebar: { group } });
+        return '';
+      } catch (e) {
+        return `${e.name}: ${e.message}`;
+      }
+    };
+    eq([-1, 1.5, '60', null].map(groupError),
+      Array(4).fill('TypeError: fortranPlugin: sidebar.group must be a whole number of pages, or 0 to keep runs whole'), 'a group of no size');
 
     // the page data as fumadocs-mdx gives it: toc a getter that runs the page when first read
     let reads = 0;
@@ -224,6 +324,89 @@ export default async function ({ ok, eq }) {
     eq(file.call(ctx, node('solver_kernels', 'Box'), 'api/solver_kernels.mdx').icon, 'Box', 'a page with an icon keeps it');
     eq('icon' in file.call(ctx, node('intro'), 'index.mdx'), false, 'a page without fortran gets none');
     eq('icon' in file.call(ctx, node('x')), false, 'a node without a file gets none');
+    // a part of a split unit (sidebar option B): named by its range, under its unit's folder, which has the letter
+    files.set('api/big/mean.mdx', { format: 'page', data: { title: 'big: mean to median', fortran: { kind: 'module', part: 'big' } } });
+    files.set('api/big/var.mdx', { format: 'page', data: { title: 'big: var', fortran: { kind: 'module', part: 'big' } } });
+    const partNode = (p) => file.call(ctx, node(storage.read(p).data.title), p);
+    eq([partNode('api/big/mean.mdx'), partNode('api/big/var.mdx')].map((n) => [n.name, 'icon' in n]),
+      [['mean to median', false], ['var', false]], 'a part: its range, or its one name, for a name, and no letter');
+  }
+
+  // the sidebar through fumadocs-core's loader, on files in memory
+  const fumadocsSource = await optional('fumadocs-core/source');
+  if (!fumadocsSource?.loader) {
+    console.log("sidebar checks with fumadocs-core's loader skipped: fumadocs-core is not installed");
+  } else {
+    const { loader } = fumadocsSource;
+    const pageFile = (path, title, fortran) => ({ type: 'page', path, data: { title, ...(fortran ? { fortran } : {}) } });
+    const modules = (n, name = (i) => `m${String(i).padStart(3, '0')}`) => Array.from({ length: n }, (_, i) => name(i));
+    // a reference folder: an overview, a separator, the modules, then a separator and a program
+    const reference = (list, extra = [], pages = ['index', '---Modules---', ...list, '---Programs---', 'prog']) => [
+      { type: 'meta', path: 'api/meta.json', data: { title: 'API', pages } },
+      pageFile('api/index.mdx', 'API reference', { search: 'full' }),
+      ...list.map((m) => pageFile(`api/${m}.mdx`, m, { kind: 'module', toc: {} })),
+      pageFile('api/prog.mdx', 'prog', { kind: 'program', toc: {} }),
+      ...extra,
+    ];
+    const tree = (files, options) => loader({ baseUrl: '/docs', source: { files }, plugins: [fortranPlugin(options)] }).pageTree;
+    const api = (t) => t.children.find((n) => n.type === 'folder' && n.$id === 'api');
+    const shape = (nodes) => nodes.map((n) => (n.type === 'separator' ? `--- ${n.name}`
+      : n.type === 'folder' ? `${n.name} (${n.children.length})` : n.name));
+    const urls = (nodes) => nodes.flatMap((n) => (n.type === 'folder' ? [n.index?.url, ...urls(n.children)].filter(Boolean)
+      : n.type === 'page' ? [n.url] : []));
+
+    const list = modules(130);
+    const grouped = api(tree(reference(list)));
+    eq(shape(grouped.children), ['API reference', '--- Modules', 'm00–m05 (60)', 'm0–m1 (60)', 'm120–m129 (10)', '--- Programs', 'prog'],
+      '130 pages between separators: folders of 60, 60 and 10, in order, named by their range; the separators kept');
+    const folders = grouped.children.filter((n) => n.type === 'folder');
+    eq(folders.map((f) => [f.$id, f.defaultOpen, f.index]), [['fortran-range:api/m000.mdx', false, undefined],
+      ['fortran-range:api/m060.mdx', false, undefined], ['fortran-range:api/m120.mdx', false, undefined]],
+    "each folder's $id from its first page's, closed but for the one that holds the page shown, and no page of its own");
+    eq(urls(folders), list.map((m) => `/docs/api/${m}`), 'the pages in their order, at their URLs');
+    ok(folders[0].children.every((n) => n.icon), 'the pages keep their letters');
+    const plain = loader({ baseUrl: '/docs', source: { files: reference(list) } }).pageTree;
+    eq(urls(api(plain).children), urls(grouped.children), "the sidebar's pages are those without the plugin, in the same order");
+    eq(JSON.stringify(api(tree(reference(list))).children.map((n) => n.$id)), JSON.stringify(grouped.children.map((n) => n.$id)),
+      'the same $ids on a second loader');
+    const elsewhere = tree([...reference(list), { type: 'meta', path: 'meta.json', data: { pages: ['guide', 'api'] } }, pageFile('guide.mdx', 'Guide')]);
+    eq(api(elsewhere).children.filter((n) => n.type === 'folder').map((f) => f.$id), folders.map((f) => f.$id),
+      'and with a page added elsewhere');
+
+    const sixty = api(tree(reference(modules(60))));
+    eq(shape(sixty.children), ['API reference', '--- Modules', ...modules(60), '--- Programs', 'prog'], 'a run of 60: nothing changes');
+    eq(shape(api(tree(reference(list), { sidebar: { group: 50 } })).children).slice(2, 5), ['m00–m04 (50)', 'm05–m09 (50)', 'm10–m12 (30)'],
+      'sidebar: { group: 50 }: folders of 50');
+    eq(shape(api(tree(reference(list), { sidebar: { group: 0 } })).children).length, 134, 'group: 0 keeps the run whole');
+    eq(shape(api(tree(reference(list), { sidebar: false })).children).length, 134, 'sidebar: false leaves the sidebar as it is');
+    // another entry ends a run: a page written by hand, here among 140 modules
+    const split = [...modules(70), 'guide', ...modules(70, (i) => `n${String(i).padStart(3, '0')}`)];
+    const hand = api(tree(reference(split.filter((m) => m !== 'guide'), [pageFile('api/guide.mdx', 'Guide')],
+      ['index', ...split, '---Programs---', 'prog'])));
+    eq(shape(hand.children), ['API reference', 'm00–m05 (60)', 'm060–m069 (10)', 'Guide', 'n00–n05 (60)', 'n060–n069 (10)', '--- Programs', 'prog'],
+      'a page that is not generated ends a run, as a separator does');
+    // names: as many first letters as tell the first and last apart
+    const lapack = ['abs', 'cos', 'gbtrf', 'gesv', 'gesvx'];
+    eq(shape(api(tree(reference(lapack), { sidebar: { group: 2 } })).children).slice(2, 5), ['a–c (2)', 'gb–ge (2)', 'gesvx (1)'],
+      'the folders a–c and gb–ge, and the name itself for one page');
+
+    // a split unit, sidebar option B: a folder listing its parts, with the unit's index page as its own; in a run, it
+    // counts as one of the generated pages
+    const unit = [
+      { type: 'meta', path: 'api/big/meta.json', data: { title: 'big', pages: ['alpha', 'echo'] } },
+      pageFile('api/big/index.mdx', 'big', { kind: 'module', split: true, toc: {} }),
+      pageFile('api/big/alpha.mdx', 'big: alpha to delta', { kind: 'module', part: 'big', toc: { alpha: 'type' } }),
+      pageFile('api/big/echo.mdx', 'big: echo', { kind: 'module', part: 'big', toc: { echo: 'subroutine' } }),
+    ];
+    const small = api(tree(reference(['a', 'big', 'c'].filter((m) => m !== 'big'), unit, ['index', '---Modules---', 'a', 'big', 'c'])));
+    const big = small.children.find((n) => n.type === 'folder');
+    eq([big.name, big.index?.url, html(big.icon), big.children.map((n) => [n.name, n.url, 'icon' in n && n.icon !== undefined])],
+      ['big', '/docs/api/big', '<span class="fdf-nav-kind fdf-nav-module" aria-hidden="true">mod</span>',
+        [['alpha to delta', '/docs/api/big/alpha', false], ['echo', '/docs/api/big/echo', false]]],
+      "a split unit: a folder at the unit's URL with its letter, its parts named by their range, without letters");
+    const withUnit = api(tree(reference([...modules(60), 'big'].filter((m) => m !== 'big'), unit, ['index', '---Modules---', ...modules(60), 'big'])));
+    eq(shape(withUnit.children), ['API reference', '--- Modules', 'm00–m05 (60)', 'big (1)'],
+      'a split unit in a run of 61: one of its entries');
   }
 
   // createFortranComponents: the links to the site's pages through href
@@ -276,11 +459,15 @@ export default async function ({ ok, eq }) {
   const mdx = await optional('@mdx-js/mdx');
   const math = await optional('remark-math');
   const katex = await optional('rehype-katex');
-  if (!real || !preset || !mdx || !math || !katex) {
-    console.log('withFortran checks with fumadocs-core skipped: fumadocs-core, fumadocs-mdx, @mdx-js/mdx, remark-math or rehype-katex is not installed');
+  if (!real || !preset || !mdx) {
+    console.log('withFortran checks with fumadocs-core skipped: fumadocs-core, fumadocs-mdx or @mdx-js/mdx is not installed');
     return;
   }
-  {
+  // maths, where the site's packages for it are installed
+  const withMath = math && katex ? { math: { remarkMath: math.default, rehypeKatex: katex.default } } : {};
+  if (!math || !katex) {
+    console.log('withFortran checks of maths, graphs and code skipped: remark-math or rehype-katex is not installed');
+  } else {
     const options = real.withFortran({ math: { remarkMath: math.default, rehypeKatex: katex.default }, graphs: true });
     const processor = await preset.applyMdxPreset(options)('runtime');
     const source = [
@@ -299,5 +486,67 @@ export default async function ({ ok, eq }) {
     const structured = file.data.structuredData ?? null;
     const text = JSON.stringify(structured ?? {});
     ok(structured !== null && !/<FortranRef/.test(text), `search: the FortranRef gives its text, not its tag: ${text.slice(0, 200)}`);
+  }
+
+  // ---------------------------------------------------------------- the search levels, through fumadocs-mdx's pipeline
+  // A page as fumadocs-mdx compiles a collection's: the VFile carries the validated front matter, which the remark
+  // plugins see (SPIKE.md: so on 16.18.4 with fumadocs-mdx 15.5.3, and on 16.19.4 with 15.6.3, where remark-structure
+  // takes a node's data.structuredData and skips its children).
+  const version = fumadocsVersion();
+  if (!version || !atLeast(version, [16, 18, 4])) {
+    console.log(`search level checks skipped: fumadocs-core ${version?.join('.') ?? '(no version)'} is older than 16.18.4, the oldest where SPIKE.md saw them work`);
+    return;
+  }
+  {
+    const page = [
+      '## Subroutines [#subroutines]', '',
+      '### solve [#solve]', '',
+      'Solves `A x = b` for $x$. It overwrites b.', '',
+      '<FortranArgs columns="type shape intent">',
+      '<FortranArg name="A" type="real(dp)" dims="(:,:)" intent="in">', '',
+      '*A is DOUBLE PRECISION array, dimension (LDA,N).*', '',
+      'On entry, the N-by-N matrix [`A`](/docs/api/m#a) (a <FortranRef href="/docs/api/m#t" title="type t">`t`</FortranRef>). On exit, its factors.', '',
+      '</FortranArg>',
+      '<FortranArg name="info" type="integer" intent="out">', '',
+      '```text', '= 0:  successful exit', '< 0:  if INFO = -i', '```', '',
+      '</FortranArg>',
+      '<FortranArg name="n" type="integer" intent="in" />',
+      '</FortranArgs>', '',
+      '<FortranGraph title="Call graph" collapsed>', '', 'A caption.', '', '```mermaid', 'flowchart LR', '  a --> b', '```', '', '</FortranGraph>', '',
+      '<FortranSource file="m.f90" line={1}>', '', 'A note.', '', '```f90', 'subroutine solve', 'end', '```', '', '</FortranSource>', '',
+      '## Index [#index]', '',
+      '<FortranIndex>', '', '| Name | Kind | Summary |', '| --- | --- | --- |',
+      '| <span id="x" />[`x`](/docs/api/m/x#x) | subroutine | Does x. |', '', '</FortranIndex>', '',
+      '| Name | Kind |', '| --- | --- |', '| `y` | function |', '',
+    ].join('\n');
+    const records = async (search, level) => {
+      const options = real.withFortran({ ...withMath, graphs: true, search });
+      const processor = await preset.applyMdxPreset(options)('runtime');
+      const frontmatter = { title: 'm', ...(level ? { fortran: { kind: 'module', toc: { solve: 'subroutine' }, search: level } } : {}) };
+      const file = await mdx.compile({ value: page, path: 'page.mdx', data: { frontmatter, unstable_runtimeOutputs: true } }, processor);
+      return file.data.structuredData;
+    };
+    const doc = 'Solves `A x = b` for $x$. It overwrites b.';
+    const want = {
+      full: [doc, '*A is DOUBLE PRECISION array, dimension (LDA,N).*', 'On entry, the N-by-N matrix `A` (a `t`). On exit, its factors.'],
+      arguments: [doc, 'A: On entry, the N-by-N matrix `A` (a `t`).', 'info: = 0: successful exit'],
+      entities: [doc],
+    };
+    for (const level of ['full', 'arguments', 'entities']) {
+      const sd = await records(undefined, level);
+      const text = sd.contents.filter((r) => !r.table);
+      eq(text.map((r) => r.content), want[level], `${level}: the records of a page with an argument table, count and text`);
+      ok(text.every((r) => r.heading === 'solve'), `${level}: under their heading`);
+      eq(sd.headings.map((h) => h.id), ['subroutines', 'solve', 'index'], `${level}: the headings`);
+      const rows = sd.contents.filter((r) => r.table).map((r) => r.content);
+      ok(rows.length === 1 && rows[0].includes('function') && !rows.some((r) => r.includes('Does x')),
+        `${level}: an index table (FortranIndex) is never recorded, another table is: ${JSON.stringify(rows)}`);
+      ok(!JSON.stringify(sd).includes('caption') && !JSON.stringify(sd).includes('A note'), `${level}: a graph and a source block give nothing`);
+    }
+    eq((await records()).contents.filter((r) => !r.table).map((r) => r.content), want.full, 'no level anywhere: full');
+    eq((await records('arguments')).contents.filter((r) => !r.table).map((r) => r.content), want.arguments, "withFortran's search, for a page without one");
+    eq((await records('entities', 'arguments')).contents.filter((r) => !r.table).map((r) => r.content), want.arguments,
+      "the front matter's level beats withFortran's");
+    eq((await records('entities', 'full')).contents.filter((r) => !r.table).map((r) => r.content), want.full, 'full in the front matter, too');
   }
 }

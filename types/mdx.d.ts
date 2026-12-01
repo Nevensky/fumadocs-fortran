@@ -4,7 +4,10 @@
 import type { FortranFrontmatter } from './index.js';
 import type { FortranLanguageOptions } from './shiki.js';
 
-/** What withFortran adds to the site's options: maths and graphs, which the pages can have, and the grammars'. */
+/**
+ * What withFortran adds to the site's options: maths and graphs, which the pages can have, the grammars', and the
+ * search level of the pages that do not give theirs.
+ */
 export interface FortranMdxOptions {
   /**
    * Maths: the default exports of remark-math and rehype-katex, which the site installs, for the $…$ and $$…$$ of the
@@ -22,20 +25,31 @@ export interface FortranMdxOptions {
    * for fixed form compiled with -ffixed-line-length-132, and the directives and fypp switched off. Default: theirs.
    */
   grammars?: FortranLanguageOptions;
+  /**
+   * The search level of the pages whose front matter has no `fortran.search` (default `full`): `full` keeps the text
+   * of every component; `arguments` gives each argument table one record per documented argument,
+   * `<name>: <first sentence of its doc>`, in the place of its text; `entities` leaves argument tables out, keeping
+   * headings and doc text. At every level an index page's tables (FortranIndex), source blocks (FortranSource) and
+   * graphs (FortranGraph) give no records.
+   */
+  search?: 'full' | 'arguments' | 'entities';
 }
 
 /**
  * The MDX options for fumadocs-mdx's applyMdxPreset (a collection's mdxOptions) or defineConfig's mdxOptions: the
  * site's own options, with the Fortran grammars and transformers added to fumadocs' code blocks (rehypeCodeOptions,
  * on fumadocs' defaults), the components' text, rather than their tags, in the search records (the filterElement of
- * remarkStructureOptions), and, on request, maths and graphs.
+ * remarkStructureOptions), as much of it as each page's search level keeps (a remark plugin right before
+ * remark-structure, in remarkPlugins), and, on request, maths and graphs. It throws a TypeError for a `search` other
+ * than the three levels.
  */
 export declare function withFortran<T extends object = {}>(options?: T & FortranMdxOptions): MdxOptions<T>;
 
 /**
  * A page schema that validates as `base` does and keeps the `fortran` field of the generated pages, which a schema
  * such as fumadocs' pageSchema drops: `schema: fortranPageSchema(pageSchema)`. `base` is any Standard Schema (Zod,
- * Valibot, ArkType, …); extend it first, as the result is no Zod schema.
+ * Valibot, ArkType, …); extend it first, as the result is no Zod schema. A `fortran.search` other than the three
+ * levels is an issue.
  */
 export declare function fortranPageSchema<S extends StandardSchema<any, any>>(base: S): PageSchema<S>;
 
@@ -43,7 +57,7 @@ export declare function fortranPageSchema<S extends StandardSchema<any, any>>(ba
 type Pluggable = ((...args: any[]) => any) | [(...args: any[]) => any, ...any[]];
 
 /** The site's options with withFortran's: those it sets, typed loosely, as applyMdxPreset takes them. */
-type MdxOptions<T> = Omit<T, 'math' | 'graphs' | 'grammars'> & {
+type MdxOptions<T> = Omit<T, 'math' | 'graphs' | 'grammars' | 'search'> & {
   remarkPlugins?: any;
   rehypePlugins?: any;
   rehypeCodeOptions?: any;
