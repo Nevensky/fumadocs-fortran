@@ -9,13 +9,14 @@ import { LINK_KINDS, renderDoc } from '../docs/index.js';
 import { externalIndex } from '../model/external.js';
 import { splitTop } from '../parse/text.js';
 import { buildGraphs } from './graphs.js';
+import { HPC_SLUG, hpcPage } from './hpc-page.js';
 import { fordModules, INVENTORY_VERSION } from './inventory.js';
 import { INTRINSIC_MODULES } from './kinds.js';
-import { classifyLibrary, linkProviders, moduleName, routineCard } from './library.js';
-import { attr, decodeText, escapeText, inlineCode, plainText, yamlString } from './mdx.js';
+import { cardOf, classifyLibrary, directiveCard, familyLineOf, linkProviders, moduleName, routineHit } from './library.js';
+import { attr, decodeText, escapeText, inlineCode, plainText, safeInline, yamlString } from './mdx.js';
 import { SEARCH_LEVELS, searchLevel } from './search.js';
 import { budgetOf, clipText, pack, rangeOf, RESERVE, slugger, SUMMARY_LIMIT } from './split.js';
-import { groupBodies, mergeArgs } from './variants.js';
+import { groupBodies, mergeArgs, orderVariants, precisionOf } from './variants.js';
 
 /**
  * @typedef {object} PageOptions
@@ -33,8 +34,10 @@ import { groupBodies, mergeArgs } from './variants.js';
  *   includeRoot, and only from under the root); without it they are dropped
  * @property {Record<string, string>} [aliases] FORD's |name| aliases. As in FORD, the names of `external` stand for
  *   their addresses, and |url| (the output folder's URL), |page| (pages.baseUrl, with pages.dir; FORD's
- *   |page|/a/b.html becomes <pages.baseUrl>/a/b) and |media| (<pages.baseUrl>/media, with pages.media) are built in,
- *   over the others. A name that is none stays as written (alias-unknown, info)
+ *   |page|/a/b.html becomes <pages.baseUrl>/a/b) and |media| (with pages.media: the path from each page to the media,
+ *   which generate copies into <out>/media, FORD's place: ./media from <slug>.mdx and the overview, ../media from a
+ *   split unit's pages; the inventory gives ./media, relative to the manifest's folder) are built in, over the others.
+ *   A name that is none stays as written (alias-unknown, info)
  * @property {Record<string, string>} [external] FORD's external projects: a name → the address its modules.json is at
  *   (buildOutputs loads them into `externalProjects`); here only its addresses' aliases
  * @property {Array<{ name: string, url: string, entities: Array<{ name: string, kinds: string[], url: string,
@@ -45,6 +48,10 @@ import { groupBodies, mergeArgs } from './variants.js';
  *   link to (Uses lines, links, and the cards of the names a use of it gives)
  * @property {{ dir?: string, out?: string, baseUrl?: string, media?: string }} [pages] FORD's page_dir and media_dir:
  *   here, the URL of the converted pages (baseUrl, default /docs/guide), for [[name(page)]] and the aliases
+ * @property {string[]} [mediaFiles] the files of pages.media, relative to it, as generate copies them into
+ *   <out>/media: an image of a doc at |media|/<file> (and, in the overview's intro, a FORD project file's text, at
+ *   media/<file>) whose file is one of them is kept, from the copy; any other image with a relative path shows as its
+ *   alt text, as without this list
  * @property {Array<{ file: string, title?: string }>} [pageFiles] the Markdown files of pages.dir, relative to it, with
  *   their titles: [[name(page)]] links to <pages.baseUrl>/<file without .md> (an index.md to its folder); generate
  *   lists them
@@ -70,6 +77,9 @@ import { groupBodies, mergeArgs } from './variants.js';
  * @property {false | { maxBytes?: number }} [split] the page budget: a unit's page, or a page of external procedures,
  *   whose MDX is over `maxBytes` (default 262,144) becomes a folder of an index page, at the page's URL, and part
  *   pages that hold its entities, packed in page order; false never splits
+ * @property {boolean} [hpcPage] the hpc page (hpc-page.js), hpc.mdx after the overview, when the code uses any HPC
+ *   feature; false leaves it out (default true). Its slug is reserved, as index is: a unit named hpc takes its kind
+ *   (module-hpc)
  */
 
 /**
@@ -81,6 +91,10 @@ import { groupBodies, mergeArgs } from './variants.js';
  *   would by default; a library or provider not listed throws
  * @property {boolean} [cards] false leaves library names as code: no cards for the library routines of "Calls:"
  *   lines, mpi_f08's types or omp_lib's kinds (default true). The graphs' colours stay
+ * @property {Record<string, string>} [wrappers] the project's wrappers of library routines, by name, and the library
+ *   each wraps (mpi, openmp, openacc, cuda, coarray, blas, lapack or scalapack): `{ mp_bcast: 'mpi' }`. A call of one
+ *   gives its caller that library's badge, titled "via mp_bcast", and the hpc page lists it under the library; any
+ *   other library throws
  */
 
 /**
@@ -124,6 +138,20 @@ const LINK_RANK = {
 };
 // [[name(subroutine)]] and [[name(function)]] that find none of that kind take any procedure, as FORD's project does
 const LENIENT = { subroutine: 'procedure', function: 'procedure' };
+// the libraries hpc.wrappers may name, by their names there: the badge's kind and label, and the hpc page's section
+const WRAPPED = {
+  mpi: ['mpi', 'MPI'], openmp: ['omp', 'OpenMP'], omp: ['omp', 'OpenMP'], openacc: ['acc', 'OpenACC'],
+  acc: ['acc', 'OpenACC'], cuda: ['cuda', 'CUDA Fortran'], coarray: ['coarray', 'coarrays'], blas: ['blas', 'BLAS'],
+  lapack: ['lapack', 'LAPACK'], scalapack: ['scalapack', 'ScaLAPACK'],
+};
+// the HPC modules' badge kinds, as the hpc page's sections name them
+const HPC_SECTION = { mpi: 'mpi', omp: 'omp', acc: 'acc', cuda: 'cuda' };
+// what the MPI badge of a user of MPI's Fortran header says (mpifUsers, in buildPages), as MPI deprecates the header
+const MPIF_TITLE = "include 'mpif.h' (deprecated: use mpi_f08)";
+// a lifted image of the copied media (lifter, in buildPages)
+const LIFTED = /(\d+)/g;
+// a Markdown image: its alt text, its destination and its title (as guides.js reads one)
+const IMAGE = /!\[((?:[^\[\]\\]|\\.)*)\]\([ \t]*(<[^<>\n]*>|(?:[^\s()\\]|\\.|\([^\s()]*\))+)([ \t]+(?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'))?[ \t]*\)/g;
 
 /** The anchor of an entity on its page: lower-case name; operators get fixed slugs. */
 export function anchorOf(e) {
@@ -141,15 +169,18 @@ export function anchorOf(e) {
  * Builds the page model. `diagnostics` holds, once each, a `link-unresolved` warning for each [[link]] that names
  * nothing (or a child its parent lacks), and an `alias-unknown` note (info) for each |name| that is no alias, at the
  * line of the doc block that holds it, then a `page-over-budget` note (info) for each page still over the page budget;
- * `split` how many pages were split, into how many parts, and how many times the pages were rendered; `inventory` every
- * entity a link or an embed can name (SPEC §2.6), at its final URL; `modules` the modules as FORD's modules.json lists
- * them (inventory.js); `resolve` the project's link resolver, by the final URLs, for docs outside the reference (the
- * converted pages of pages.dir): renderDoc's `resolve`.
+ * `split` how many pages were split, into how many parts, and how many times the pages were rendered; `search` the
+ * search level every page's front matter gives and, for `auto`, the bytes of search index projected at that level
+ * (null for a level asked for, which needs no projection); `inventory` every entity a link or an embed can name (SPEC
+ * §2.6), at its final URL; `modules` the modules as FORD's modules.json lists them (inventory.js); `resolve` the
+ * project's link resolver, by the final URLs, for docs outside the reference (the converted pages of pages.dir):
+ * renderDoc's `resolve`.
  * @param {import('../../types/index.d.ts').FortranIR} ir
  * @param {PageOptions} [opts]
  * @returns {{ pages: Array<{ path: string, url: string, title: string, mdx: string }>, metas: Array<{ path: string, data: object }>,
  *   diagnostics: Array<{ code: string, severity: 'warning'|'info', file: string, line: number, message: string }>,
  *   split: { pages: number, parts: number, passes: number },
+ *   search: { level: 'full' | 'arguments' | 'entities', bytes: number | null },
  *   inventory: { version: number, aliases: Record<string, string>, entities: Array<{ ref: string, kind: string,
  *     name: string, url: string, file: string, anchor: string, summary?: string }> },
  *   modules: object[],
@@ -169,6 +200,9 @@ export function buildPages(ir, opts = {}) {
   let projectNames = null;
   let mkl = null;
   const dummies = new Map();
+  // the entities that include mpif.h (mpifUsers), and the users of each module (usersOf)
+  let mpif = null;
+  let moduleUsers = null;
   // the registry in the pages: the link providers the site chose (checked first, so that a wrong one throws before any
   // work), and whether library names have cards
   const links = linkProviders(opts.hpc?.links);
@@ -176,6 +210,8 @@ export function buildPages(ir, opts = {}) {
     throw new TypeError(`hpc.cards takes true or false, not ${JSON.stringify(opts.hpc.cards)}`);
   }
   const cards = opts.hpc?.cards !== false;
+  // the project's wrappers of library routines (hpc.wrappers): lower-case name -> [badge kind, label, its name]
+  const wrappers = wrappersOf(opts.hpc?.wrappers);
   const search = opts.search ?? 'auto';
   if (!['auto', ...SEARCH_LEVELS].includes(search)) {
     throw new TypeError(`search takes auto, full, arguments or entities, not ${JSON.stringify(opts.search)}`);
@@ -201,8 +237,11 @@ export function buildPages(ir, opts = {}) {
   // blockdata_2). No slug ends in -<number>, which a group's name can (a file fft-2.f90): fumadocs' search gives a
   // page's records the ids <url>-0, <url>-1, …, so such a page could share its id with another page's record, and the
   // site's build would stop. Such a name takes its kind too (fft-2-procedures). The parts of a split page are named by
-  // the same rule, in their folder (split.js).
-  const slug = slugger();
+  // the same rule, in their folder (split.js). `hpc` is the hpc page's, so it is reserved as index is: a unit named hpc
+  // takes its kind first (module-hpc), whether or not the page is written.
+  const unitSlug = slugger();
+  const slug = (name, kind) => unitSlug(
+    lc(name || kind).replace(/[^a-z0-9_]+/g, '-') === HPC_SLUG && kind !== HPC_SLUG ? `${kind}-${HPC_SLUG}` : name, kind);
   const units = all.filter((e) => !e.parent && e.kind !== 'procedure');
   const RANK = { module: 0, submodule: 1, program: 2, blockdata: 3 };
   units.sort((a, b) => (RANK[a.kind] ?? 9) - (RANK[b.kind] ?? 9) || a.name.localeCompare(b.name));
@@ -498,7 +537,82 @@ export function buildPages(ir, opts = {}) {
   }
   aliases.url = base;
   if (opts.pages?.dir) aliases.page = pagesBase;
-  if (opts.pages?.media) aliases.media = `${pagesBase}/media`;
+  // |media|: the path from the page being written to <out>/media, where generate copies the media (render sets it for
+  // each page; the inventory's is relative to the manifest's folder)
+  const MEDIA = './media';
+  if (opts.pages?.media) aliases.media = MEDIA;
+  // the copied media's files, for the images kept (lifter, below)
+  const mediaFiles = new Set((Array.isArray(opts.mediaFiles) ? opts.mediaFiles : [])
+    .filter((f) => typeof f === 'string' && f).map((f) => f.replace(/\\/g, '/').replace(/^(?:\.\/)+/, '')));
+
+  /**
+   * The images of a doc that show a file of the copied media: renderDoc shows an image with a relative path as its alt
+   * text (its file would not import), so those at |media|/<file> (and, with `bare`, at media/<file>, as a FORD project
+   * file writes them), whose file generate copies, are lifted out of the doc's lines while it renders and put back
+   * after, from the copy (as guides.js does with a page's images). An HTML image of one becomes a Markdown image, which
+   * a site's remark-image imports. `lines` lifts them from a block's lines; `restore` puts them back in a rendered doc.
+   */
+  const lifter = (bare = false) => {
+    const found = [];
+    const put = (s) => (found.length && typeof s === 'string' ? s.replace(LIFTED, (m, n) => found[Number(n)] ?? '') : s);
+    const active = mediaFiles.size > 0 && aliases.media !== undefined;
+    const restore = (doc) => (!found.length || !doc ? doc : {
+      ...doc, summary: put(doc.summary), body: put(doc.body), returns: put(doc.returns),
+      params: Object.fromEntries(Object.entries(doc.params ?? {}).map(([k, v]) => [k, put(v)])),
+    });
+    const fileOf = (dest) => {
+      const m = (bare ? /^(?:\|media\||(?:\.\/)?media)\/([^?#]+)$/ : /^\|media\|\/([^?#]+)$/).exec(dest);
+      if (!m) return null;
+      let file = m[1];
+      try {
+        file = decodeURI(file);
+      } catch {
+        // as written
+      }
+      return mediaFiles.has(file) ? file : null;
+    };
+    // code spans keep what they hold
+    const spansOf = (line) => [...line.matchAll(/(`+)[\s\S]*?\1/g)].map((m) => [m.index, m.index + m[0].length]);
+    const inSpans = (spans, at) => spans.some(([a, b]) => at >= a && at < b);
+    const liftLine = (line) => {
+      const html = line.replace(/<img\b([^>]*?)\/?>/gi, (m, attrs, at) => {
+        const src = /\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(attrs);
+        const file = src && !inSpans(spansOf(line), at) ? fileOf(src[1] ?? src[2]) : null;
+        if (!file) return m;
+        const alt = /\balt\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(attrs);
+        return `![${(alt?.[1] ?? alt?.[2] ?? '').replace(/[[\]\\]/g, '\\$&')}](|media|/${file})`;
+      });
+      const spans = spansOf(html);
+      return html.replace(IMAGE, (m, alt, dest, title, at) => {
+        if (inSpans(spans, at)) return m;
+        const file = fileOf(dest.startsWith('<') ? dest.slice(1, -1) : dest);
+        if (!file) return m;
+        const url = `${aliases.media}/${file}`;
+        found.push(`![${safeInline(alt)}](${/[\s<>]/.test(url) ? `<${url}>` : url}${title ?? ''})`);
+        return `\uE050${found.length - 1}\uE051`;
+      });
+    };
+    /** A block's lines with its images of the copied media lifted out; code blocks keep theirs. */
+    const lines = (list) => {
+      if (!active || !Array.isArray(list)) return list;
+      let fence = null;
+      return list.map((line) => {
+        const open = /^ {0,3}(`{3,}|~{3,})/.exec(line);
+        if (fence) {
+          if (open && open[1][0] === fence[0] && open[1].length >= fence.length && !line.slice(open[0].length).trim()) {
+            fence = null;
+          }
+          return line;
+        }
+        if (open) {
+          fence = open[1];
+          return line;
+        }
+        return /!\[|<img\b/i.test(line) ? liftLine(line) : line;
+      });
+    };
+    return { active, lines, restore };
+  };
 
   // ---- graphs, drawn per entity when its section is written. A node links to the entity's heading; a generic's
   // interface body and a type-bound procedure are documented under their generic's and their type's, and a
@@ -804,10 +918,13 @@ export function buildPages(ir, opts = {}) {
   // and what does not resolve is reported at the doc's lines
   const docOf = (x, name, host) => {
     const file = (x?.id ? x : host)?.file ?? '';
-    return renderDoc(x?.doc?.blocks, {
+    // the images of the copied media are kept (lifter)
+    const lift = lifter();
+    const blocks = lift.active ? x?.doc?.blocks?.map((b) => ({ ...b, lines: lift.lines(b.lines) })) : x?.doc?.blocks;
+    return lift.restore(renderDoc(blocks, {
       resolve: linker(x?.id ? { entity: x } : host ? { host } : null), name, math: opts.math, ns: `n${++seq}`,
       include: opts.include, aliases, report: (d) => note({ ...d, file }),
-    });
+    }));
   };
   const repoHref = (e) => {
     if (!opts.repo?.url) return undefined;
@@ -850,6 +967,8 @@ export function buildPages(ir, opts = {}) {
   const render = (p) => {
     current = p.url;
     seq = 0;
+    // |media| from this page: a split page's index and parts are one folder down
+    if (aliases.media !== undefined) aliases.media = parts.has(p) ? `.${MEDIA}` : MEDIA;
     const { head, sections } = p.unit ? unitPage(p.unit) : groupPage(p);
     const title = p.unit ? p.unit.name || 'main program' : p.group;
     const desc = p.unit ? plainText(docOf(p.unit, p.unit.name).summary)
@@ -915,9 +1034,13 @@ export function buildPages(ir, opts = {}) {
     else drafts.push(wholePage(p, rendered[k]));
   });
   current = `${base}`;
+  if (aliases.media !== undefined) aliases.media = MEDIA;
+  // the hpc page, after the overview, when the code uses an HPC feature (hpc-page.js)
+  const hpc = opts.hpcPage === false ? null : hpcPage(hpcUses(), { base });
+  if (hpc) drafts.unshift(hpc);
   drafts.unshift(overviewPage());
   // every page's fortran.search: the level asked for, or the richest within the search index's budget (search.js)
-  const { level } = searchLevel(drafts, search);
+  const { level, projection } = searchLevel(drafts, search);
   const pages = drafts.map((d) => ({ path: d.path, url: d.url, title: d.title, mdx: `${d.front(level)}\n${d.mdx}` }));
   // the links' and aliases' diagnostics, by file and line, then what is over the budget at the end: a part of one
   // entity, which is never split, and what the passes left
@@ -946,7 +1069,7 @@ export function buildPages(ir, opts = {}) {
     data: {
       title: opts.title ?? 'API reference',
       ...(opts.defaultOpen ? { defaultOpen: true } : {}),
-      pages: ['index', ...sectionOf(['module'], 'Modules'), ...sectionOf(['submodule'], 'Submodules'), ...sectionOf(['program'], 'Programs'), ...sectionOf(['blockdata'], 'Block data'), ...sectionOf(['procedures'], 'Procedures')],
+      pages: ['index', ...(hpc ? [HPC_SLUG] : []), ...sectionOf(['module'], 'Modules'), ...sectionOf(['submodule'], 'Submodules'), ...sectionOf(['program'], 'Programs'), ...sectionOf(['blockdata'], 'Block data'), ...sectionOf(['procedures'], 'Procedures')],
     },
   }];
   // a split page's folder lists its parts in order; its index page is the folder's own page (sidebar option B)
@@ -955,7 +1078,10 @@ export function buildPages(ir, opts = {}) {
     if (list) metas.push({ path: `${p.slug}/meta.json`, data: { title: rendered[k].title, pages: list.map((x) => x.slug) } });
   });
   const split = { pages: parts.size, parts: [...parts.values()].reduce((n, list) => n + list.length, 0), passes };
-  return { pages, metas, diagnostics, split, inventory: inventoryOf(), modules: modulesOf(), resolve: projectLink };
+  // the level, and for auto the bytes of index projected at it, for generate's log line
+  const searched = { level, bytes: projection ? projection[level] : null };
+  return { pages, metas, diagnostics, split, search: searched, inventory: inventoryOf(), modules: modulesOf(),
+    resolve: projectLink };
 
   // ------------------------------------------------------------ the inventory and modules.json (SPEC §2.6)
 
@@ -1053,6 +1179,97 @@ export function buildPages(ir, opts = {}) {
       return { name: p.unit.name, url: p.url, members };
     });
     return fordModules(list, base);
+  }
+
+  // ------------------------------------------------------------ the hpc page (SPEC §3.6, hpc-page.js)
+
+  /**
+   * The entity that stands for `x` on the pages, for the hpc page: `x` at its heading (an internal procedure or an
+   * interface body at its host's), else, for one the pages hide, its nearest host that is shown, up to its unit's page.
+   */
+  function userOf(x) {
+    for (let y = x; y; y = y.parent ? E[y.parent] : null) {
+      const url = urlOf(y);
+      if (url) return { name: y.name || (y.kind === 'program' ? 'main program' : y.kind), url };
+    }
+    return null;
+  }
+
+  /** The hpc page's section of a library routine (routineHit's answer); null for an intrinsic procedure. */
+  function sectionOfHit(hit) {
+    if (hit.lib === 'lapack') return hit.library === 'blas' ? 'blas' : 'lapack';
+    return { scalapack: 'scalapack', mpi: 'mpi', openmp: 'omp', openacc: 'acc' }[hit.lib] ?? null;
+  }
+
+  /**
+   * Where the code uses each HPC feature (hpc-page.js's HpcUse), with the final URLs, in page order: every entity of
+   * each page's unit or group, all the way down, shown or not, each at userOf's place. Per entity:
+   * - its OpenMP, OpenACC and CUDA Fortran directives (but end directives), by construct;
+   * - the library routines it calls and the library functions it references, as the "Calls:" lines find them (the
+   *   project's names win), with their cards (but with hpc.cards false), BLAS's and LAPACK's with their family lines; a
+   *   BLAS routine or an `mpi_` routine the registry lacks without a card; intrinsic procedures are left out;
+   * - the calls of the project's wrappers (hpc.wrappers), under the library each wraps;
+   * - the HPC modules it uses (mpi, mpi_f08, omp_lib, openacc, cudafor, …) and include 'mpif.h';
+   * - whether it uses coarrays.
+   */
+  function hpcUses() {
+    const uses = [];
+    const seen = new Set();
+    const cond = (c) => (c?.length ? prettyCond(c) : '');
+    const routine = (e, name, called, c, user) => {
+      const w = wrappers.get(lc(name));
+      if (w) {
+        const href = callUrl(name);
+        uses.push({ section: w.kind, kind: 'wrapper', label: w.name, ...(href ? { href } : {}), aside: 'wrapper', user,
+          cond: cond(c) });
+        return;
+      }
+      if (callUrl(name)) return;
+      const r = libraryCall(e, name, called);
+      if (!r) return;
+      const { hit, own } = r;
+      if (hit && (called || hit.entry.kind === 'function')) {
+        const section = sectionOfHit(hit);
+        if (!section) return;
+        const family = familyLineOf(hit);
+        uses.push({ section, kind: 'routine', label: hit.name, card: cards ? cardOf(hit, { mkl: usesMkl(), links }) : null,
+          ...(family ? { family } : {}), user, cond: cond(c) });
+      } else if (!hit && called) {
+        // what the registry lacks, named as the badges and the graphs tell it: an extension of BLAS, an MPI routine
+        const section = classifyLibrary(own, { subroutine: true }) === 'blas' ? 'blas' : /^mpi_/i.test(own) ? 'mpi' : null;
+        if (section) uses.push({ section, kind: 'routine', label: name, card: null, user, cond: cond(c) });
+      }
+    };
+    const visit = (e) => {
+      if (!e || seen.has(e.id)) return;
+      seen.add(e.id);
+      const user = userOf(e);
+      if (user) {
+        for (const d of e.hpc?.directives ?? []) {
+          const section = { omp: 'omp', acc: 'acc', cuf: 'cuda' }[d.family];
+          if (d.end || !d.construct || !section) continue;
+          uses.push({ section, kind: 'directive', label: `!$${d.family} ${d.construct}`,
+            card: cards ? directiveCard(d.family, d.construct, { links }) : null, user, cond: cond(d.cond) });
+        }
+        for (const c of e.calls ?? []) if (!c.local) routine(e, c.name, true, c.cond, user);
+        for (const r of e.refs ?? []) if (!r.includes('%')) routine(e, r, false, null, user);
+        for (const u of e.uses ?? []) {
+          const k = Object.hasOwn(HPC_MODULES, lc(u.module)) ? HPC_MODULES[lc(u.module)] : null;
+          if (k && HPC_SECTION[k]) {
+            uses.push({ section: HPC_SECTION[k], kind: 'module', label: `use ${u.module}`, card: null, user,
+              cond: cond(u.cond) });
+          }
+        }
+        if (mpifUsers().has(e.id)) {
+          uses.push({ section: 'mpi', kind: 'include', label: "include 'mpif.h'", card: null,
+            aside: 'deprecated: use mpi_f08', user, cond: '' });
+        }
+        if (e.hpc?.coarray) uses.push({ section: 'coarray', kind: 'user', label: '', card: null, user, cond: '' });
+      }
+      for (const c of children(e)) visit(c);
+    };
+    for (const p of plan) for (const e of p.unit ? [p.unit] : p.procs) visit(e);
+    return uses;
   }
 
   // ------------------------------------------------------------ pages of a unit or a group
@@ -1205,10 +1422,13 @@ export function buildPages(ir, opts = {}) {
     const head = [projectLine(opts.project)];
     if (typeof opts.intro === 'string' && opts.intro.trim()) {
       const ids = new Set(['modules', 'submodules', 'programs', 'block-data', 'procedures', 'dependencies']);
-      head.push(renderDoc([{ dir: 'before', line: 1, lines: opts.intro.replace(/\r/g, '').split('\n') }], {
+      // the images of the copied media, at |media|/x or, as a FORD project file writes them, at media/x, are kept
+      const lift = lifter(true);
+      const lines = introLines(opts.intro.replace(/\r/g, '').split('\n'));
+      head.push(lift.restore(renderDoc([{ dir: 'before', line: 1, lines: lift.lines(lines) }], {
         style: 'ford', resolve: projectLink, math: opts.math, ns: 'intro', include: opts.include, aliases,
         headings: { ids }, report: (d) => note({ ...d, file: 'output.intro' }),
-      }).body);
+      })).body);
     }
     return {
       path: 'index.mdx',
@@ -1220,6 +1440,32 @@ export function buildPages(ir, opts = {}) {
         + `fortran:\n  search: ${yamlString(level)}\n---\n`,
       mdx: `{/* Generated by fumadocs-fortran. Do not edit. */}\n\n${[...head, ...parts].filter(Boolean).join('\n\n')}\n`,
     };
+  }
+
+  /**
+   * A FORD project file's text as the overview's intro reads it, outside code blocks: its links to FORD's pages
+   * relative to FORD's output top (`page/a/b.html`, `./page/a/b.html`) read as |page|/a/b.html, which renderDoc makes
+   * the converted page's URL, when pages.dir is set; and Python-Markdown's abbreviation definitions (`*[API]: …`),
+   * which FORD's page does not show, are left out.
+   */
+  function introLines(lines) {
+    let fence = null;
+    const out = [];
+    for (const line of lines) {
+      const open = /^ {0,3}(`{3,}|~{3,})/.exec(line);
+      if (fence || open) {
+        if (!fence) fence = open[1];
+        else if (open && open[1][0] === fence[0] && open[1].length >= fence.length && !line.slice(open[0].length).trim()) {
+          fence = null;
+        }
+        out.push(line);
+        continue;
+      }
+      if (/^ {0,3}\*\[[^\]\n]+\]:/.test(line)) continue;
+      out.push(aliases.page === undefined ? line
+        : line.replace(/(\]\(\s*<?|\bhref\s*=\s*["'])(?:\.\/)?page\/(?=[^\s)"'<>]*\.html)/g, '$1|page|/'));
+    }
+    return out;
   }
 
   /**
@@ -1264,6 +1510,8 @@ export function buildPages(ir, opts = {}) {
     if (u.kind === 'submodule') head.push(`Submodule of ${link(u.ancestor)}${u.parentSubmodule ? `, a descendant of ${link(u.parentSubmodule)}` : ''}.`);
     const uses = usesLine(u);
     if (uses) head.push(uses);
+    const usedBy = usedByLine(u);
+    if (usedBy) head.push(usedBy);
     if (u.calls?.length) head.push(callsLine(u));
     head.push(source(u));
     if (graphs) {
@@ -1289,10 +1537,32 @@ export function buildPages(ir, opts = {}) {
     return { head, sections };
   }
 
-  /** A page of external procedures: its head, the files they are from, and one untitled section of them. */
+  /**
+   * A page of external procedures: its head (with two or more procedures, the strip of their variants first, then the
+   * files they are from), and one untitled section of them.
+   */
   function groupPage(p) {
-    const head = [`External procedure${p.procs.length > 1 ? 's' : ''} from ${[...new Set(p.procs.map((e) => inlineCode(e.file)))].join(', ')}.`];
-    return { head, sections: [{ title: '', items: p.procs.map((e) => ({ e, text: procSection(e) })) }] };
+    const head = [variantStrip(p.procs),
+      `External procedure${p.procs.length > 1 ? 's' : ''} from ${[...new Set(p.procs.map((e) => inlineCode(e.file)))].join(', ')}.`];
+    return { head: head.filter(Boolean), sections: [{ title: '', items: p.procs.map((e) => ({ e, text: procSection(e) })) }] };
+  }
+
+  /**
+   * The strip of a group page's procedures (SPEC §1.8), when it has two or more: a FortranVariant a procedure, in
+   * variant order (s, d, c, z, ds, zc, then others: variants.js), its name as written, its precision letters in lower
+   * case (its BLAS or LAPACK family's, or a one-letter prefix it shares with the others), and a link to its heading:
+   * its anchor on this page, or its part's URL once the page is split. Self-closing, with no text, so that it gives
+   * the search index nothing.
+   */
+  function variantStrip(procs) {
+    if (procs.length < 2) return '';
+    const names = procs.map((e) => e.name);
+    const pool = [...procs];
+    const ordered = orderVariants(names).map((n) => pool.splice(pool.findIndex((e) => e.name === n), 1)[0]);
+    const line = (e) => `<FortranVariant${attr('name', e.name)}`
+      + `${attr('href', partOf.has(e.id) ? where.get(e.id) : `#${anchor(e)}`)}`
+      + `${attr('precision', precisionOf(e.name, names))} />`;
+    return `<FortranVariants>\n${ordered.map(line).join('\n')}\n</FortranVariants>`;
   }
 
   // ------------------------------------------------------------ sections
@@ -1681,16 +1951,76 @@ export function buildPages(ir, opts = {}) {
     const mpi = (e.calls ?? []).filter((c) => /^mpi_/i.test(c.name));
     if (mpi.length) b.push({ kind: 'mpi', label: 'MPI', conditional: when(mpi), title: [...new Set(mpi.map((c) => c.name))].join(', ') });
     if (e.hpc?.coarray) b.push({ kind: 'coarray', label: 'coarrays' });
+    // the project's wrappers of a library (hpc.wrappers): a call of one gives the caller the library's badge, titled
+    // "via mp_bcast", or adds that to the badge it has
+    if (wrappers.size) {
+      const via = new Map();
+      for (const c of [...(e.calls ?? []), ...(e.refs ?? []).filter((r) => !r.includes('%')).map((name) => ({ name }))]) {
+        const w = wrappers.get(lc(c.name));
+        if (!w) continue;
+        if (!via.has(w.kind)) via.set(w.kind, { label: w.label, items: [], names: new Set() });
+        via.get(w.kind).items.push(c);
+        via.get(w.kind).names.add(w.name);
+      }
+      for (const [kind, v] of via) {
+        const title = `via ${[...v.names].join(', ')}`;
+        const had = b.find((x) => x.kind === kind);
+        if (!had) b.push({ kind, label: v.label, conditional: when(v.items), title });
+        else {
+          had.title = [had.title, title].filter(Boolean).join('; ');
+          if (had.conditional !== when(v.items)) had.conditional = undefined;
+        }
+      }
+    }
+    // MPI's Fortran header, which MPI deprecates: the MPI badge says so
+    if (mpifUsers().has(e.id)) {
+      const had = b.find((x) => x.kind === 'mpi');
+      if (had) had.title = [had.title, MPIF_TITLE].filter(Boolean).join('; ');
+      else b.push({ kind: 'mpi', label: 'MPI', title: MPIF_TITLE });
+      (had ?? b[b.length - 1]).deprecated = true;
+    }
     return b;
+  }
+
+  /**
+   * The entities that include MPI's Fortran header, mpif.h, whose use MPI deprecates: where the include was not found
+   * (an include-missing diagnostic, as where mpif.h comes with the MPI library), the innermost procedure or unit that
+   * holds its line; where it was, the procedure or unit whose declarations it brought.
+   */
+  function mpifUsers() {
+    if (mpif) return mpif;
+    mpif = new Set();
+    const owners = all.filter((x) => x.kind === 'procedure' || UNITS.has(x.kind));
+    for (const d of ir.diagnostics ?? []) {
+      if (d.code !== 'include-missing' || !/\bmpif\.h$/i.test(d.message ?? '')) continue;
+      let best = null;
+      for (const x of owners) {
+        if (x.file !== d.file || !(x.line <= d.line) || !((x.lineEnd ?? x.line) >= d.line)) continue;
+        if (!best || x.line >= best.line) best = x;
+      }
+      if (best) mpif.add(best.id);
+    }
+    for (const x of all) {
+      if (x.parent && /(?:^|\/)mpif\.h$/i.test(x.file ?? '') && E[x.parent] && E[x.parent].file !== x.file) {
+        mpif.add(x.parent);
+      }
+    }
+    return mpif;
   }
 
   /** A unit's badges: the HPC use of its procedures, and the HPC modules it uses. */
   function rollup(u) {
     const seen = new Map();
+    // a unit's badge has no title, but that its code includes the deprecated mpif.h
     const note = (b) => {
       const prev = seen.get(b.kind);
-      if (!prev) seen.set(b.kind, { ...b, title: undefined, label: { omp: 'OpenMP', acc: 'OpenACC' }[b.kind] ?? b.label });
-      else if (prev.conditional !== b.conditional) prev.conditional = undefined;
+      if (!prev) {
+        seen.set(b.kind, { ...b, title: b.deprecated ? MPIF_TITLE : undefined,
+          label: { omp: 'OpenMP', acc: 'OpenACC' }[b.kind] ?? b.label });
+      } else {
+        if (prev.conditional !== b.conditional) prev.conditional = undefined;
+        if (b.deprecated) prev.title = MPIF_TITLE;
+      }
     };
     const visit = (e) => {
       for (const b of hpcBadges(e)) note(b);
@@ -1714,6 +2044,54 @@ export function buildPages(ir, opts = {}) {
       return `${target}${only ? ` (${only})` : ''}${u.cond ? ` when ${escapeText(prettyCond(u.cond))}` : ''}`;
     });
     return `**Uses:** ${items.join('; ')}`;
+  }
+
+  /**
+   * A module's users, after its Uses line: each unit and external procedure whose code uses the module (its own use
+   * statements, or those of anything in it), as its dependency graph draws them, in page order, linked to its page or
+   * heading, with the condition all its uses stand under. Empty for any other unit, and for a module no unit uses.
+   */
+  function usedByLine(u) {
+    if (u.kind !== 'module' || modules.get(lc(u.name)) !== u) return '';
+    const items = [];
+    for (const { t, conds } of usersOf(lc(u.name))) {
+      if (t === u || !shown(t)) continue;
+      const url = urlOf(t);
+      const name = t.name || (t.kind === 'program' ? 'main program' : t.kind);
+      const cond = conds.size === 1 && !conds.has('') ? ` when ${escapeText([...conds][0])}` : '';
+      items.push(`${url ? `[${inlineCode(name)}](${url})` : inlineCode(name)}${cond}`);
+    }
+    return items.length ? `**Used by:** ${items.join(', ')}` : '';
+  }
+
+  /**
+   * The units and external procedures that use a module, by its lower-case name, in page order: { t, conds }, conds
+   * the conditions of their uses of it ('' for one without). Built once, from every use statement but intrinsic ones.
+   */
+  function usersOf(key) {
+    if (!moduleUsers) {
+      moduleUsers = new Map();
+      for (const p of plan) {
+        for (const t of p.unit ? [p.unit] : p.procs) {
+          const found = new Map();
+          const visit = (x) => {
+            for (const use of x.uses ?? []) {
+              if (use.nature === 'intrinsic') continue;
+              const m = lc(use.module);
+              if (!found.has(m)) found.set(m, new Set());
+              found.get(m).add(use.cond ? prettyCond(use.cond) : '');
+            }
+            for (const c of children(x)) visit(c);
+          };
+          visit(t);
+          for (const [m, conds] of found) {
+            if (!moduleUsers.has(m)) moduleUsers.set(m, []);
+            moduleUsers.get(m).push({ t, conds });
+          }
+        }
+      }
+    }
+    return moduleUsers.get(key) ?? [];
   }
 
   function callsLine(e) {
@@ -1742,29 +2120,32 @@ export function buildPages(ir, opts = {}) {
   function callee(e, name, local = false) {
     const url = callUrl(name);
     if (url) return `[${inlineCode(name)}](${url})`;
-    const card = local || !cards ? null : libraryCall(e, name);
+    const hit = local || !cards ? null : libraryCall(e, name)?.hit;
+    const card = hit ? cardOf(hit, { mkl: usesMkl(), links }) : null;
     if (!card) return inlineCode(name);
-    return `<FortranRef${attr('href', card.href)}${attr('title', card.title)}${attr('detail', card.detail)}>`
-      + `${inlineCode(name)}</FortranRef>`;
+    return `<FortranRef${attr('href', card.href)}${attr('title', card.title)}${attr('detail', card.detail)}`
+      + `${attr('note', card.note)}>${inlineCode(name)}</FortranRef>`;
   }
 
   /**
-   * The registry's card for a subroutine `e` calls, or null. The project wins: a procedure, generic interface or
-   * variable of the name anywhere in it (shown or not), or a dummy argument in scope, is no library routine, nor is a
-   * procedure pointer `e` declares (callee asks for none); an interface body that only describes the routine (a
-   * hidden explicit interface for dgesv) does not count. A use statement in scope that names it (only, or a rename)
-   * gives the routine's own name; an intrinsic's name that a module other than an intrinsic one gives is that
-   * module's procedure; a function's name is some other subroutine's. Both hold unless the registry has a subroutine
-   * of the name, which a CALL names: `call reshape` is ScaLAPACK's reshape, a use statement's reshape too.
+   * A library routine `e` calls (`called`: a CALL names it; else a function reference), as the registry knows it:
+   * { own, hit }, `own` the routine's own name and `hit` routineHit's answer, null when the registry has no routine of
+   * the name; null when the name is the project's. The project wins: a procedure, generic interface or variable of
+   * the name anywhere in it (shown or not), or a dummy argument in scope, is no library routine, nor is a procedure
+   * pointer `e` declares (callee asks for none); an interface body that only describes the routine (a hidden explicit
+   * interface for dgesv) does not count. A use statement in scope that names it (only, or a rename) gives the routine's
+   * own name; an intrinsic's name that a module other than an intrinsic one gives is that module's procedure; a
+   * function's name is some other subroutine's. Both hold unless the registry has a subroutine of the name, which a
+   * CALL names: `call reshape` is ScaLAPACK's reshape, a use statement's reshape too.
    */
-  function libraryCall(e, name) {
+  function libraryCall(e, name, called = true) {
     const key = lc(name);
     if (ownNames().has(key) || dummiesOf(e).has(key)) return null;
     const bound = useOf(e, key);
     const own = bound ? lc(bound.item.name) : key;
     if (own !== key && ownNames().has(own)) return null;
     const fortran = !bound || bound.use.nature === 'intrinsic' || FORTRAN_MODULES.has(lc(bound.use.module));
-    return routineCard(own, { mkl: usesMkl(), links, intrinsic: fortran, called: true });
+    return { own, hit: routineHit(own, { intrinsic: fortran, called }) };
   }
 
   // the lower-case names of the project's procedures, generic interfaces and variables, whatever their access. An
@@ -1810,6 +2191,31 @@ export function buildPages(ir, opts = {}) {
     mkl ??= all.some((x) => (x.uses ?? []).some((u) => MKL_MODULE.test(u.module)));
     return mkl;
   }
+}
+
+/**
+ * hpc.wrappers, checked: lower-case name → { kind, label, name } (the badge's kind and label, the hpc page's section,
+ * and the name as listed). Throws a TypeError for anything but an object of names and libraries WRAPPED knows.
+ * @param {unknown} wrappers
+ * @returns {Map<string, { kind: string, label: string, name: string }>}
+ */
+function wrappersOf(wrappers) {
+  const out = new Map();
+  if (wrappers === undefined || wrappers === null) return out;
+  if (typeof wrappers !== 'object' || Array.isArray(wrappers)) {
+    throw new TypeError("hpc.wrappers takes an object of procedure → library, such as { mp_bcast: 'mpi' }");
+  }
+  const known = 'mpi, openmp, openacc, cuda, coarray, blas, lapack or scalapack';
+  for (const [name, lib] of Object.entries(wrappers)) {
+    if (lib === undefined) continue;
+    const key = typeof lib === 'string' ? lib.toLowerCase() : '';
+    if (!name.trim() || !Object.hasOwn(WRAPPED, key)) {
+      throw new TypeError(`hpc.wrappers: ${JSON.stringify(name)} takes a library, ${known}, not ${JSON.stringify(lib)}`);
+    }
+    const [kind, label] = WRAPPED[key];
+    out.set(name.trim().toLowerCase(), { kind, label, name: name.trim() });
+  }
+  return out;
 }
 
 /** At most n characters (code points, so a surrogate pair is never split), cut at a word when one is near. */
