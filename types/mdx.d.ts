@@ -33,6 +33,16 @@ export interface FortranMdxOptions {
    * graphs (FortranGraph) give no records.
    */
   search?: 'full' | 'arguments' | 'entities';
+  /**
+   * The folders generate wrote, a folder or a list, relative to the current folder, whose inventories the site's own
+   * pages use: [[links]] to their entities, FORD's |aliases|, {!file!} includes and <auto-fortran entity="…" /> embeds
+   * (remarkFortran, of fumadocs-fortran/remark, with `{ api }`). It goes first among fumadocs' remark plugins, after
+   * fumadocs-mdx's remarkInclude and before remarkHeading, so that the table of contents, the heading ids, images and
+   * the search records see what it puts in; a remarkFortran in the site's own remarkPlugins list, with its own
+   * options (aliases, root), moves there too, and gets this `api` unless it names its own. remarkPlugins then becomes
+   * a function form, which places the rest of the list where applyMdxPreset places a list.
+   */
+  api?: string | readonly string[];
 }
 
 /**
@@ -40,8 +50,9 @@ export interface FortranMdxOptions {
  * site's own options, with the Fortran grammars and transformers added to fumadocs' code blocks (rehypeCodeOptions,
  * on fumadocs' defaults), the components' text, rather than their tags, in the search records (the filterElement of
  * remarkStructureOptions), as much of it as each page's search level keeps (a remark plugin right before
- * remark-structure, in remarkPlugins), and, on request, maths and graphs. It throws a TypeError for a `search` other
- * than the three levels.
+ * remark-structure, in remarkPlugins), and, on request, maths, graphs and remarkFortran for the site's own pages
+ * (`api`, first in remarkPlugins). It throws a TypeError for a `search` other than the three levels, and for an `api`
+ * that is neither a folder nor a list of folders.
  */
 export declare function withFortran<T extends object = {}>(options?: T & FortranMdxOptions): MdxOptions<T>;
 
@@ -57,7 +68,7 @@ export declare function fortranPageSchema<S extends StandardSchema<any, any>>(ba
 type Pluggable = ((...args: any[]) => any) | [(...args: any[]) => any, ...any[]];
 
 /** The site's options with withFortran's: those it sets, typed loosely, as applyMdxPreset takes them. */
-type MdxOptions<T> = Omit<T, 'math' | 'graphs' | 'grammars' | 'search'> & {
+type MdxOptions<T> = Omit<T, 'math' | 'graphs' | 'grammars' | 'search' | 'api'> & {
   remarkPlugins?: any;
   rehypePlugins?: any;
   rehypeCodeOptions?: any;

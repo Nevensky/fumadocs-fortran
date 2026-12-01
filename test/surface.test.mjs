@@ -104,6 +104,14 @@ export default async function ({ ok, eq, here, out }) {
     && !own.includes('ExtractOptions') && !own.includes('Config'),
   'types/index.d.ts declares, through the files it re-exports, the reading, the pages, the model, the config and the '
     + 'maths helpers, and no interface as a value');
+  // fumadocs-fortran/remark: remarkFortran, its own folder in the package, with no static import of fumadocs-core (it
+  // loads its stringifier when there is one), so that any unified pipeline can use it
+  eq([pkg.exports['./remark'], pkg.files.includes('remark'), declared('types/remark.d.ts')],
+    [{ types: './types/remark.d.ts', default: './remark/index.js' }, true, ['remarkFortran']],
+    'fumadocs-fortran/remark: an entry point, with its types, whose folder the package holds, and that declares remarkFortran');
+  const statics = fs.readdirSync(path.join(root, 'remark')).filter((f) => f.endsWith('.js'))
+    .filter((f) => /^import\b[^;]*?from\s+['"]fumadocs-core/m.test(fs.readFileSync(path.join(root, 'remark', f), 'utf8')));
+  eq(statics, [], 'no module of remark/ imports fumadocs-core statically');
   for (const [entry, target] of Object.entries(pkg.exports)) {
     if (typeof target !== 'object' || !target.types) continue;
     let mod;

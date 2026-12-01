@@ -1,0 +1,4 @@
+{
+  "title": "API",
+  "pages": ["index", "linalg", "big", "gtsv"]
+}
