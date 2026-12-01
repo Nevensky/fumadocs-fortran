@@ -1,0 +1,461 @@
+// init (SPEC §2.4, §1.4), on copies of examples/modern and of the fixture trees of test/fixtures/init/ (a site of
+// Fumadocs' static template, a site with source.config.ts, sources with every kind of cpp conditional) in the run's
+// scratch folder: what it detects (the sources and where they come from, their forms, the cpp names with their counts,
+// the HPC guards, OpenMP's !$ lines, fpm.toml and its [extra.ford], the site, its packages, MDX configuration, content
+// folder and docs route); the config it writes, which loadConfig loads and generate uses; --force; the .gitignore
+// lines; prebuild mode's .gitignore and package.json scripts; --from-ford on json-fortran's ford.md (its 13 ignored
+// settings and the differences from FORD); the edits it prints, which applied to the site leave nothing to print; the
+// settings of Large references over 200,000 lines; and its usage errors.
+import fs from 'node:fs';
+import path from 'node:path';
+import { main } from '../src/cli/index.js';
+import { loadConfig } from '../src/config/index.js';
+import {
+  HPC_GUARDS, LARGE_LINES, compareVersions, findSite, readProject, readSite, scanCpp, versionOf,
+} from '../src/init/detect.js';
+import { configText, ignoreText, makePlan, scriptsText } from '../src/init/write.js';
+import { siteEdits } from '../src/init/edits.js';
+
+export default async function ({ ok, eq, here, out }) {
+  const repo = path.dirname(here);
+  const fixtures = path.join(here, 'fixtures/init');
+  const modern = path.join(repo, 'examples/modern/src');
+  // a folder under a repository root of its own (a .git folder): copies of folders, then files
+  let trees = 0;
+  const tree = (copies = {}, files = {}) => {
+    const dir = path.join(out, 'init', `t${++trees}`);
+    fs.mkdirSync(path.join(dir, '.git'), { recursive: true });
+    for (const [to, from] of Object.entries(copies)) fs.cpSync(from, path.join(dir, to), { recursive: true });
+    for (const [name, text] of Object.entries(files)) {
+      fs.mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
+      fs.writeFileSync(path.join(dir, name), text);
+    }
+    return dir;
+  };
+  const read = (dir, file) => {
+    try {
+      return fs.readFileSync(path.join(dir, file), 'utf8');
+    } catch {
+      return null;
+    }
+  };
+  // a run of main() with its own streams
+  const run = async (cwd, ...argv) => {
+    let stdout = '';
+    let stderr = '';
+    const io = { cwd, stdout: { write: (s) => { stdout += s; } }, stderr: { write: (s) => { stderr += s; } } };
+    const code = await main(argv, io);
+    return { code, stdout, stderr };
+  };
+  const said = (r) => r.stderr.replace(/^fumadocs-fortran: /, '').trimEnd();
+  const CONFIG = 'fumadocs-fortran.config.mjs';
+  const site = path.join(fixtures, 'site');
+  const siteConfig = path.join(fixtures, 'site-config');
+
+  // ---- scanCpp: the names of #if, #ifdef, #ifndef, #elif and defined(), once per directive, and the !$ lines
+  const par = fs.readFileSync(path.join(fixtures, 'cpp/src/par.F90'), 'utf8');
+  const scanned = scanCpp(par, 'free');
+  eq(Object.fromEntries([...scanned.names].sort()), {
+    DEBUG: 1, HAVE_MPI: 1, LOCAL_FLAG: 1, MAXRANK: 1, MPI: 1, USE_GPU: 1, USE_MPI: 1, _OPENACC: 1, __CUDA: 1,
+    __GFORTRAN__: 1,
+  }, 'scanCpp: #ifdef, #ifndef, #if with defined() and defined NAME, #elif, a continued #if, `# if`; comments and '
+    + 'numbers give no name');
+  eq(scanned.ompLines, 2, 'scanCpp: the free-form !$ lines, not the !$omp directives');
+  const old = scanCpp(fs.readFileSync(path.join(fixtures, 'cpp/src/old.f'), 'utf8'), 'fixed');
+  eq([[...old.names], old.ompLines], [[['__MPI', 1]], 1], 'scanCpp: fixed form, a C$ line in columns 1 and 2, not C$OMP');
+  const more = scanCpp('#  ifdef  A\n#if B && B\n#elifdef C\n#elifndef D\n#if defined (E)\n#include "x.h"\n#if 0\n'
+    + '#ifdef\n  #ifndef F\n!$\n  !$& x\n!$acc kernels\n!$omp end parallel\n');
+  eq([Object.fromEntries([...more.names].sort()), more.ompLines], [{ A: 1, B: 1, C: 1, D: 1, E: 1, F: 1 }, 2],
+    'scanCpp: blanks after #, a name once per directive, #elifdef and #elifndef, defined (E), no #include or number; '
+      + '!$ alone and !$&, not !$acc');
+  eq(scanCpp('C$    X = 1\n*$1   Y = 2\nc$omp parallel\n!$acc loop\nC     $ not\n', 'fixed').ompLines, 2,
+    'scanCpp: fixed-form conditional lines with blanks or digits in columns 3 to 5');
+  eq(HPC_GUARDS, ['_OPENMP', '_OPENACC', 'USE_MPI', 'MPI', '__MPI', 'HAVE_MPI', '__CUDA', 'USE_CUDA', '_CUDA', 'USE_GPU'],
+    "the HPC guards of SPEC §2.4");
+
+  // ---- versions
+  eq([versionOf('16.19.4'), versionOf('^16.18.4'), versionOf('npm:@fumadocs/base-ui@16.19.4'), versionOf('latest'),
+    versionOf('file:..')], ['16.19.4', '16.18.4', '16.19.4', null, null], 'versionOf: a version, a range, an alias');
+  ok(compareVersions('16.18.4', '16.18.4') === 0 && compareVersions('16.10.0', '16.18.4') < 0
+    && compareVersions('17.0.0', '16.99.99') > 0, 'compareVersions by the three numbers');
+
+  // ---- examples/modern beside a site of the static template: what init detects, writes and prints
+  const t1 = tree({ src: modern, docs: site });
+  const r1 = await run(t1, 'init');
+  eq([r1.code, r1.stderr], [0, ''], `init on examples/modern: exit 0, no warning: ${r1.stderr}`);
+  const text1 = read(t1, CONFIG) ?? '';
+  ok(text1.startsWith("/** @type {import('fumadocs-fortran').Config} */\nexport default {\n") && !/^import\b/m.test(text1)
+    && text1.endsWith('};\n'), 'the config: export default {…} with a JSDoc @type and no import');
+  const c1 = await loadConfig({ cwd: t1 });
+  eq([c1.files.config, c1.generate.sources, c1.generate.cpp.macros, c1.generate.out, c1.generate.baseUrl, c1.mode,
+    c1.generate.math, c1.generate.graphs],
+  [path.join(t1, CONFIG), [path.join(t1, 'src')], { _OPENMP: 1, USE_MPI: 1 }, path.join(t1, 'docs/content/docs/api'),
+    '/docs/api', 'commit', 'katex', true],
+  'the written config loads: sources src, the HPC guards as 1, output.dir in the site\'s content folder at /docs/api');
+  ok(r1.stdout.startsWith('wrote fumadocs-fortran.config.mjs\n')
+    && r1.stdout.includes('\n  sources: src, 3 files, 540 lines: 2 in free form, 1 in fixed form\n')
+    && r1.stdout.includes('\n  cpp.macros: _OPENMP and USE_MPI, the HPC guards the sources test\n')
+    && r1.stdout.includes('\n  output: docs/content/docs/api at /docs/api\n'),
+  `init says what it wrote: the sources, their forms, the macros, the output: ${r1.stdout.split('\n\n')[0]}`);
+  ok(text1.includes('(_OPENMP: 1, USE_MPI: 5)'), 'the config says how many directives test each guard');
+  eq(read(t1, '.gitignore'), "# fumadocs-fortran's cache: the modules.json of external projects\n"
+    + '.fumadocs-fortran-cache/\n', 'the cache folder in the top folder\'s .gitignore, made when missing');
+  ok(r1.stdout.includes('\nsite: docs, fumadocs-core 16.19.4, fumadocs-mdx 15.6.3; the docs collection in lib/source.ts '
+    + '(fumadocs-mdx/macro)\n'), 'the site: docs/, its versions and its macro API');
+  const want1 = [
+    'docs/lib/source.ts: the docs collection\'s page schema and MDX options, and the loader\'s plugin',
+    "  + import { applyMdxPreset } from 'fumadocs-mdx/config';",
+    "  + import { fortranPageSchema, withFortran } from 'fumadocs-fortran/mdx';",
+    "  + import { fortranPlugin } from 'fumadocs-fortran/source';",
+    "  + import remarkMath from 'remark-math';",
+    "  + import rehypeKatex from 'rehype-katex';",
+    '  @@ defineDocs({ docs: { … } })',
+    '  -     schema: pageSchema,',
+    '  +     schema: fortranPageSchema(pageSchema),',
+    '  +     mdxOptions: applyMdxPreset(withFortran({ math: { remarkMath, rehypeKatex }, graphs: true })),',
+    '  @@ loader({ … })',
+    '  -   plugins: [lucideIconsPlugin()],',
+    '  +   plugins: [lucideIconsPlugin(), fortranPlugin()],',
+    '',
+    "docs/components/mdx.tsx: the components, after Fumadocs' own",
+    "  + import { fortranComponents } from 'fumadocs-fortran/react';",
+    "  + import { Mermaid } from 'fumadocs-fortran/mermaid';",
+    '  @@ after ...defaultMdxComponents,',
+    '  +     ...fortranComponents,',
+    '  +     Mermaid,',
+    '',
+    "docs/app/global.css: the stylesheet, after Fumadocs' own",
+    "  @@ after @import 'fumadocs-ui/css/preset.css';",
+    "  + @import 'fumadocs-fortran/style.css';",
+    '',
+    "docs/app/layout.tsx: KaTeX's stylesheet, before the site's own",
+    "  @@ before import './global.css';",
+    "  + import 'katex/dist/katex.css';",
+  ].join('\n');
+  ok(r1.stdout.includes(want1), `the edits Get started makes, read against the site's files: ${r1.stdout}`);
+  eq(['lib/source.ts', 'components/mdx.tsx', 'app/global.css', 'app/layout.tsx', 'package.json'].filter((f) =>
+    read(path.join(t1, 'docs'), f) !== read(site, f)), [], 'init edits none of the site\'s files');
+  ok(r1.stdout.endsWith('next, generate the reference with a script of the site, and commit it with the site:\n'
+    + '  npm install --prefix docs fumadocs-fortran\n'
+    + '  npm pkg set --prefix docs scripts.reference="cd .. && fumadocs-fortran generate"\n'
+    + '  npm run --prefix docs reference\n'), 'next: install the package in the site, a reference script, and run it');
+  const g1 = await run(t1, 'generate');
+  ok(g1.code === 0 && / from 3 sources in /.test(g1.stdout)
+    && (read(t1, 'docs/content/docs/api/index.mdx') ?? '').startsWith('---\ntitle: "API reference"\n')
+    && /USE_MPI/.test(read(t1, 'docs/content/docs/api/solver_kernels.mdx') ?? ''),
+  `generate uses the config unchanged, from the top folder: ${g1.stdout}${g1.stderr}`);
+
+  // the printed edits, applied to the site's files, leave none to print
+  const applied = tree({ src: modern, docs: site });
+  const appliedSite = readSite(path.join(applied, 'docs'));
+  const edits = siteEdits(appliedSite, { math: true, graphs: true });
+  for (const e of edits) applyEdit(path.join(applied, 'docs', e.file), e.lines);
+  eq(siteEdits(readSite(path.join(applied, 'docs')), { math: true, graphs: true }).filter((e) => !e.done)
+    .map((e) => e.file), [], 'the edits applied by a script: the site has them all');
+  ok(read(applied, 'docs/lib/source.ts').includes('    schema: fortranPageSchema(pageSchema),\n'
+    + '    mdxOptions: applyMdxPreset(withFortran({ math: { remarkMath, rehypeKatex }, graphs: true })),\n'
+    + '    postprocess: {'), 'and in their places');
+  const r1b = await run(applied, 'init');
+  ok(r1b.code === 0 && r1b.stdout.includes('\nthe site has the edits Get started makes\n'), 'init then has none to print');
+  eq(siteEdits(readSite(path.join(repo, 'docs')), { math: true, graphs: true }).filter((e) => !e.done).map((e) => e.file),
+    [], 'this repository\'s docs site has every edit (createFortranComponents counts)');
+
+  // ---- --force
+  const again = await run(t1, 'init');
+  eq([again.code, said(again), again.stdout, read(t1, CONFIG)], [2, `${CONFIG} is there already: --force replaces it`,
+    '', text1], 'a config there: exit 2, nothing written');
+  fs.writeFileSync(path.join(t1, CONFIG), 'export default {};\n');
+  const forced = await run(t1, 'init', '--force');
+  ok(forced.code === 0 && read(t1, CONFIG) === text1 && forced.stdout.startsWith(`wrote ${CONFIG}, in place of the one `
+    + 'there\n'), '--force replaces it');
+  eq(read(t1, '.gitignore').match(/fumadocs-fortran-cache/g)?.length, 1, 'the cache line once, however often init runs');
+  ok(forced.stdout.includes('\n.gitignore ignores .fumadocs-fortran-cache/ already\n'), 'and init says so');
+  fs.renameSync(path.join(t1, CONFIG), path.join(t1, 'fumadocs-fortran.config.js'));
+  const js = await run(t1, 'init');
+  eq([js.code, said(js)], [2, 'fumadocs-fortran.config.js is there already: --force replaces it'],
+    'a config named .js counts too');
+  const jsForced = await run(t1, 'init', '--force');
+  ok(jsForced.code === 0 && read(t1, 'fumadocs-fortran.config.js') === null && read(t1, CONFIG) === text1
+    && jsForced.stdout.startsWith(`wrote ${CONFIG}; deleted fumadocs-fortran.config.js, which it replaces\n`),
+  '--force replaces a .js config with the .mjs');
+
+  // ---- every kind of cpp name, OpenMP's !$ lines, a fypp source; a site with source.config.ts named by --site
+  const t2 = tree({ src: path.join(fixtures, 'cpp/src'), web: siteConfig });
+  const r2 = await run(t2, 'init', '--site', 'web');
+  eq(r2.code, 0, `init --site web: exit 0: ${r2.stderr}`);
+  const c2 = await loadConfig({ cwd: t2 });
+  eq(Object.keys(c2.generate.cpp.macros), ['_OPENMP', '_OPENACC', 'USE_MPI', 'MPI', '__MPI', 'HAVE_MPI', '__CUDA',
+    'USE_GPU'], 'the HPC guards the sources test, _OPENMP for the !$ lines, as macros, in the order of the list');
+  ok(Object.values(c2.generate.cpp.macros).every((v) => v === 1), 'each defined as 1');
+  const text2 = read(t2, CONFIG) ?? '';
+  ok(text2.includes('    //   DEBUG: 1, LOCAL_FLAG: 1, MAXRANK: 1, __GFORTRAN__: 1\n')
+    && text2.includes('(_OPENMP: 3 !$ lines, _OPENACC: 1,'), `the other names in a comment, with their counts: ${text2}`);
+  ok(text2.includes("  // 1 fypp source (.fypp) is read only with the command that runs fypp on it, such as:\n"
+    + "  // fypp: { command: 'fypp' },\n"), 'a fypp source: the setting that reads it, in a comment');
+  eq([c2.generate.out, c2.generate.baseUrl, c2.generate.math, c2.generate.graphs],
+    [path.join(t2, 'web/content/docs/api'), '/guide/api', 'code', false],
+  "the output in the site's content folder, under the loader's baseUrl; maths as code and no graphs without the "
+    + 'packages');
+  ok(said(r2).includes('warning: web has fumadocs-core 16.10.0, older than 16.18.4'), 'an old fumadocs-core: a warning');
+  ok(r2.stdout.includes('\nweb/source.config.ts: the docs collection\'s page schema and MDX options\n'
+    + "  + import { applyMdxPreset } from 'fumadocs-mdx/config';\n"
+    + "  + import { fortranPageSchema, withFortran } from 'fumadocs-fortran/mdx';\n"
+    + '  @@ defineDocs({ docs: { … } })\n'
+    + '  -     schema: frontmatterSchema,\n'
+    + '  +     schema: fortranPageSchema(frontmatterSchema),\n'
+    + '  +     mdxOptions: applyMdxPreset(withFortran()),\n'
+    + '  this file sets mdxOptions already:')
+    && r2.stdout.includes('\nweb/src/lib/source.ts: the loader\'s plugin\n'
+      + "  + import { fortranPlugin } from 'fumadocs-fortran/source';\n"
+      + '  @@ loader({ … })\n'
+      + '  +   plugins: [fortranPlugin()],\n')
+    && r2.stdout.includes("\nweb/src/mdx-components.tsx: the components, after Fumadocs' own\n"
+      + "  + import { fortranComponents } from 'fumadocs-fortran/react';\n"
+      + "  @@ getMDXComponents, after Fumadocs' components\n"
+      + '  +     ...fortranComponents,\n\n')
+    && r2.stdout.includes('\nweb/src/app/global.css has its edits already\n')
+    && !r2.stdout.includes('katex/dist/katex.css') && !r2.stdout.includes('Mermaid'),
+  `source.config.ts and src/lib/source.ts: two files; src/mdx-components.tsx; no maths or graphs: ${r2.stdout}`);
+
+  // ---- the working folder as the site, and the top folder given with --root
+  const t3 = tree({ src: modern, site });
+  const r3 = await run(path.join(t3, 'site'), 'init', '--root', '..');
+  eq([r3.code, read(t3, CONFIG) !== null, read(path.join(t3, 'site'), CONFIG)], [0, true, null],
+    `init --root .. in the site: the config in the top folder: ${r3.stderr}`);
+  ok(r3.stdout.includes('\n  output: site/content/docs/api at /docs/api\n')
+    && r3.stdout.startsWith(`wrote ${path.join(t3, CONFIG)}\n`)
+    && r3.stdout.includes('\n  npm pkg set scripts.reference="cd .. && fumadocs-fortran generate"\n'),
+  `the site is the working folder: no --prefix in the next commands: ${r3.stdout}`);
+
+  // ---- no site; --site that is none; usage errors: nothing written
+  const t4 = tree({ src: modern });
+  const none = await run(t4, 'init');
+  eq([none.code, said(none), none.stdout, read(t4, CONFIG)], [2, 'no Fumadocs site found: neither docs nor the working '
+    + "folder has a package.json that depends on fumadocs-mdx; --site names the site's folder", '', null],
+  'no site: exit 2, nothing written');
+  fs.mkdirSync(path.join(t4, 'web'));
+  fs.writeFileSync(path.join(t4, 'web/package.json'), '{ "dependencies": { "next": "16.4.6" } }\n');
+  const notSite = await run(t4, 'init', '--site', 'web');
+  eq([notSite.code, said(notSite)], [2, '--site web: no package.json there that depends on fumadocs-mdx'],
+    '--site names a folder that is no site: exit 2');
+  for (const [argv, message] of [
+    [['init', 'src'], 'init takes no paths, not src: --root names the top folder'],
+    [['init', '--mode', 'fast'], '--mode takes commit or prebuild'],
+    [['init', '--root', 'nowhere'], '--root nowhere: no such folder'],
+    [['init', '--site', 'web', '--force=yes'], '--force takes no value'],
+  ]) {
+    const r = await run(t4, ...argv);
+    eq([r.code, said(r), r.stdout], [2, message, ''], `fumadocs-fortran ${argv.join(' ')}`);
+  }
+  const t5 = tree({ src: modern, docs: site });
+  const noFord = await run(t5, 'init', '--from-ford', 'missing.md');
+  eq([noFord.code, said(noFord), read(t5, CONFIG), read(t5, '.gitignore')], [2, 'FORD project file not found: missing.md',
+    null, null], '--from-ford with a file that is missing: exit 2, nothing written');
+  const help = await run(t5, 'init', '--help');
+  ok(help.code === 0 && ['--root DIR', '--site DIR', '--from-ford FILE', '--mode commit|prebuild', '--force']
+    .every((o) => help.stdout.includes(`\n  ${o} `)) && !help.stdout.includes('--strict'),
+  `init --help lists its options: ${help.stdout}`);
+
+  // ---- prebuild mode: the output folder git-ignored in the site, prebuild and predev scripts
+  const t6 = tree({ src: modern, docs: site });
+  const r6 = await run(t6, 'init', '--mode', 'prebuild');
+  eq(r6.code, 0, `init --mode prebuild: exit 0: ${r6.stderr}`);
+  eq((await loadConfig({ cwd: t6 })).mode, 'prebuild', "the config's output.mode");
+  eq(read(t6, 'docs/.gitignore'), 'node_modules/\n.next/\nout/\n\n# the API reference, which the site generates before '
+    + 'each build (fumadocs-fortran, prebuild mode)\n/content/docs/api/\n', "the output folder in the site's .gitignore");
+  const pkg6 = JSON.parse(read(t6, 'docs/package.json'));
+  eq(Object.entries(pkg6.scripts), [['predev', 'cd .. && fumadocs-fortran generate'], ['dev', 'next dev'],
+    ['prebuild', 'cd .. && fumadocs-fortran generate'], ['build', 'next build'], ['start', 'serve out']],
+  'predev before dev and prebuild before build, each from the top folder');
+  ok(read(t6, 'docs/package.json').startsWith('{\n  "name": "site",\n') && read(t6, 'docs/package.json').endsWith('}\n'),
+    "package.json keeps its indentation and its final newline");
+  ok(r6.stdout.includes('\nadded /content/docs/api/ to docs/.gitignore\nadded the scripts prebuild and predev to '
+    + 'docs/package.json, which run:\n  cd .. && fumadocs-fortran generate\n')
+    && r6.stdout.endsWith('next, run the site, which generates the reference first (predev):\n'
+      + '  npm install --prefix docs fumadocs-fortran\n  npm run --prefix docs dev\n'), `prebuild mode says so: ${r6.stdout}`);
+  fs.mkdirSync(path.join(t6, 'docs/content/docs/api'), { recursive: true });
+  const r6b = await run(t6, 'init', '--mode', 'prebuild', '--force');
+  ok(r6b.code === 0 && read(t6, 'docs/.gitignore').match(/content\/docs\/api/g).length === 1
+    && JSON.stringify(JSON.parse(read(t6, 'docs/package.json'))) === JSON.stringify(pkg6)
+    && r6b.stdout.includes('\ndocs/.gitignore ignores /content/docs/api/ already\n')
+    && r6b.stdout.includes('\ndocs/package.json: prebuild and predev run fumadocs-fortran already\n')
+    && r6b.stdout.includes('\ndocs/content/docs/api is there; if git tracks it, stop tracking it:\n'
+      + '  git rm -r --cached docs/content/docs/api\n'),
+  `run again: no line or script twice, and a folder there: how to untrack it: ${r6b.stdout}`);
+  // a prebuild script of the site's own stays; the site's .gitignore made
+  const t7 = tree({ src: modern, web: siteConfig });
+  const r7 = await run(t7, 'init', '--site', 'web', '--mode', 'prebuild');
+  const pkg7 = JSON.parse(read(t7, 'web/package.json'));
+  eq([r7.code, pkg7.scripts.prebuild, pkg7.scripts.predev, Object.keys(pkg7.scripts)],
+    [0, 'node scripts/check.mjs', 'cd .. && fumadocs-fortran generate', ['predev', 'dev', 'prebuild', 'build']],
+    "a prebuild script of the site's own is left as it is; predev is added");
+  ok(r7.stdout.includes("\nweb/package.json: its prebuild script is left as it is (node scripts/check.mjs); have it run "
+    + 'the generator first:\n  cd .. && fumadocs-fortran generate\n')
+    && read(t7, 'web/.gitignore')?.endsWith('/content/docs/api/\n'), `and init says what to add to it: ${r7.stdout}`);
+
+  // ---- the pure parts: .gitignore and package.json texts, the config's text
+  ok(ignoreText('/.fumadocs-fortran-cache\n', '.fumadocs-fortran-cache/') === null
+    && ignoreText('.fumadocs-fortran-cache/**\n', '.fumadocs-fortran-cache/') === null
+    && ignoreText('# .fumadocs-fortran-cache/\n', '.fumadocs-fortran-cache/') !== null,
+  'ignoreText: a line that ignores the same path counts, a comment does not');
+  eq([ignoreText('', 'x/', 'n'), ignoreText('a', 'x/'), ignoreText('a\n\n', 'x/')], ['# n\nx/\n', 'a\n\nx/\n', 'a\n\nx/\n'],
+    'ignoreText: after a blank line, the file ending with a newline');
+  const tabs = scriptsText('{\n\t"scripts": {\n\t\t"build": "next build"\n\t}\n}', { prebuild: 'gen' });
+  eq([tabs.text, tabs.added], ['{\n\t"scripts": {\n\t\t"prebuild": "gen",\n\t\t"build": "next build"\n\t}\n}', ['prebuild']],
+    'scriptsText: tabs kept, no final newline added');
+  eq([scriptsText('{', { a: 'b' }).error?.startsWith('it is no JSON'), scriptsText(null, { a: 'b' }).error,
+    scriptsText('{"name":"x"}', { predev: 'g' }).text], [true, 'there is no package.json',
+    '{\n  "name": "x",\n  "scripts": {\n    "predev": "g"\n  }\n}'], 'scriptsText: no JSON, no file, no scripts yet');
+
+  // ---- fpm.toml: [library] source-dir, its cpp macros; [extra.ford]
+  const t8 = tree({ docs: site }, {
+    'fpm.toml': 'name = "lib"\n[library]\nsource-dir = "lib"\n[preprocess]\n[preprocess.cpp]\nmacros = ["USE_MPI"]\n',
+    'lib/a.F90': '#ifdef USE_MPI\nmodule a\nend module a\n#endif\n#ifdef _OPENMP\n#endif\n',
+    'src/ignored.f90': 'module ignored\nend module ignored\n',
+  });
+  const r8 = await run(t8, 'init');
+  const text8 = read(t8, CONFIG) ?? '';
+  const c8 = await loadConfig({ cwd: t8 });
+  eq([r8.code, c8.generate.sources, c8.generate.cpp.macros], [0, [path.join(t8, 'lib')], { USE_MPI: true, _OPENMP: 1 }],
+    "fpm.toml's source-dir, left to fpm.toml; a guard its [preprocess.cpp] defines is not defined again");
+  ok(!text8.includes('dirs:') && text8.includes("  // the sources: lib, from fpm.toml's [library] source-dir: 1 file, "
+    + '6 lines: all in free form\n') && text8.includes('    // USE_MPI (1): set by fpm.toml\n')
+    && r8.stdout.includes('\n  cpp: USE_MPI set by fpm.toml\n'), `and the config says so: ${text8}`);
+  const t9 = tree({ docs: site }, {
+    'fpm.toml': 'name = "x"\n[extra.ford]\nsrc_dir = ["code"]\nproject = "X"\nauthor = "Someone"\n',
+    'code/x.f90': 'module x\nend module x\n',
+  });
+  const r9 = await run(t9, 'init');
+  const c9 = await loadConfig({ cwd: t9 });
+  eq([r9.code, c9.generate.sources, c9.generate.title], [0, [path.join(t9, 'code')], 'X'],
+    "fpm.toml's [extra.ford]: its src_dir, left to it");
+  ok(r9.stdout.includes("\nfpm.toml's [extra.ford]: 3 FORD settings, 1 of them ignored:\n  author: the site's own pages "
+    + 'present the authors\n') && r9.stdout.includes("\n  sources: code (src_dir of fpm.toml's [extra.ford]), 1 file"),
+  `its settings and those ignored: ${r9.stdout}`);
+
+  // ---- --from-ford on json-fortran's ford.md: the ignored settings, the differences from FORD
+  const json = path.join(here, 'fixtures/config/json-fortran');
+  const t10 = tree({ docs: site }, {
+    'ford.md': fs.readFileSync(path.join(json, 'ford.md'), 'utf8'),
+    'fpm.toml': fs.readFileSync(path.join(json, 'fpm.toml'), 'utf8'),
+    'src/json_module.F90': '#ifdef USE_UCS4\nmodule json_module\nend module json_module\n#endif\n',
+    'src/json_kinds.f90': 'module json_kinds\n#ifdef REAL32\n  integer, parameter :: rk = 4\n#endif\nend module json_kinds\n',
+  });
+  const r10 = await run(t10, 'init', '--from-ford', 'ford.md');
+  eq(r10.code, 0, `init --from-ford ford.md: exit 0: ${r10.stderr}`);
+  const IGNORED = ['author', 'output_dir', 'favicon', 'project_download', 'github', 'website', 'twitter', 'sort',
+    'coloured_edges', 'extra_filetypes', 'print_creation_date', 'creation_date', 'md_extensions'];
+  const fordPart = r10.stdout.split('\nford.md: ')[1]?.split('\n\n')[0] ?? '';
+  ok(fordPart.startsWith('27 FORD settings, 13 of them ignored:\n'), `json-fortran's 27 settings, 13 ignored: ${fordPart}`);
+  eq([...fordPart.matchAll(/^ {2}(\w+): /gm)].map((m) => m[1]), IGNORED, 'the 13 settings ignored, each with its reason');
+  ok(fordPart.includes("\nwhere the reference differs from FORD's:\n  preprocessor gfortran -E: the built-in cpp stands "
+    + 'in for it, with __GFORTRAN__ defined\n')
+    && /\n {2}fpp_extensions \(F90, F95, F03, F08, F15, F, FOR, FORD's default\): FORD preprocesses only the files with these\n {4}extensions and keeps every #if branch of the others; fumadocs-fortran evaluates the #if branches of every file: here\n {4}1 file with directives has another extension, such as src\/json_kinds\.f90$/.test(fordPart),
+  `the differences from FORD: the preprocessor and fpp_extensions, with the file that differs: ${fordPart}`);
+  const c10 = await loadConfig({ cwd: t10 });
+  eq([c10.files.ford, c10.generate.title, c10.generate.sources, c10.ignored.filter((x) => x.file === c10.files.ford)
+    .map((x) => x.key), c10.generate.cpp.macros.__GFORTRAN__, c10.pages?.out],
+  [path.join(t10, 'ford.md'), 'JSON-Fortran', [path.join(t10, 'src')], IGNORED, true,
+    path.join(t10, 'docs/content/docs/guide')],
+  'the config names ford.md and loads with its settings; media_dir puts the pages in the site');
+  ok(read(t10, CONFIG).startsWith("/** @type {import('fumadocs-fortran').Config} */\nexport default {\n  ford: 'ford.md',\n"
+    + '  // the sources: src, from src_dir of ford.md: 2 files, 9 lines: all in free form\n'),
+  'the config: ford first, the sources left to its src_dir');
+  // preprocess: false keeps every branch, and defines no guard
+  const t11 = tree({ docs: site }, {
+    'doc.md': 'project: P\npreprocess: false\n\nIntro.\n',
+    'src/p.F90': '#ifdef USE_MPI\nmodule p\nend module p\n#endif\n',
+  });
+  const r11 = await run(t11, 'init', '--from-ford', 'doc.md');
+  const c11 = await loadConfig({ cwd: t11 });
+  ok(r11.code === 0 && c11.generate.cpp.keepAllBranches === true && !c11.generate.cpp.macros.USE_MPI
+    && r11.stdout.includes('\n  preprocess: false: FORD runs no preprocessor and reads every #if branch;')
+    && read(t11, CONFIG).includes('    //   USE_MPI: 1\n'),
+  `preprocess: false: every branch kept, the guard only in the comment: ${r11.stdout}`);
+
+  // ---- an output folder of the site's own; Large references over 200,000 lines
+  const t12 = tree({ docs: site }, {
+    'docs/content/docs/api/index.mdx': '---\ntitle: Our own API\n---\n',
+    'src/big.f90': `module big\n${'! a comment line\n'.repeat(LARGE_LINES)}end module big\n`,
+  });
+  const r12 = await run(t12, 'init');
+  const c12 = await loadConfig({ cwd: t12 });
+  eq([r12.code, c12.generate.out, c12.generate.baseUrl], [0, path.join(t12, 'docs/content/docs/fortran'), '/docs/fortran'],
+    "an api folder of the site's own: the next free name");
+  ok(r12.stdout.includes('\nlarge reference: 200,002 lines of sources, over 200,000; Large references')
+    && r12.stdout.includes("\n  output.source 'link' and output.graphs 'units', commented out in")
+    && read(t12, CONFIG).includes("    // source: 'link',\n    // graphs: 'units',\n"),
+  `over 200,000 lines: Large references' settings, printed and commented out in the config: ${r12.stdout}`);
+
+  // ---- the detection on its own: readProject and findSite, makePlan and configText
+  const project = await readProject({ cwd: t1, root: t1 });
+  eq([project.origin.from, project.sources.map((s) => [s.path, s.form, s.lines, s.cpp]), project.ompLines,
+    [...project.names]],
+  ['src', [['src/modern_doxygen.f90', 'free', 61, false], ['src/modern_ford.F90', 'free', 315, true],
+    ['src/tridiag.f', 'fixed', 164, false]], 0, [['_OPENMP', 1], ['USE_MPI', 5]]],
+  'readProject on examples/modern: the files, forms, lines and cpp names');
+  const found = findSite({ cwd: t1, root: t1 });
+  eq([found.dir, found.site.api, found.site.mdxFile, found.site.loaderFile, found.site.contentDir, found.site.docsRoute,
+    found.site.files], [path.join(t1, 'docs'), 'macro', 'lib/source.ts', 'lib/source.ts', 'content/docs', '/docs',
+    { components: 'components/mdx.tsx', css: 'app/global.css', layout: 'app/layout.tsx' }],
+  "findSite: the top folder's docs, its macro API, content folder, the docs route from lib/shared.ts, its files");
+  const plan = makePlan({ project, site: found.site, root: t1 });
+  eq(configText(plan), text1, 'configText(makePlan(…)) is what init writes');
+
+  // ---- edits read against other forms of the site's files: a schema of its own, plugins over several lines
+  const t13 = tree({}, {
+    'a/package.json': '{ "devDependencies": { "fumadocs-mdx": "15.6.3" } }\n',
+    'a/source.config.ts': 'export const docs = defineDocs({\n  docs: {\n    schema: pageSchema.extend({ x: z.string() }),\n'
+      + '  },\n  meta: { schema: metaSchema },\n});\n',
+    'a/lib/source.ts': 'export const source = loader({\n  source: docs.toFumadocsSource(),\n  plugins: [\n    a(),\n'
+      + '  ],\n});\n',
+    'b/package.json': '{ "dependencies": { "fumadocs-mdx": "15.6.3" } }\n',
+    'b/source.config.ts': 'export const docs = defineDocs({\n  docs: {\n    schema: pageSchema.extend({\n'
+      + '      x: z.string(),\n    }),\n  },\n});\n',
+  });
+  const siteA = readSite(path.join(t13, 'a'));
+  const editsA = siteEdits(siteA, { math: false, graphs: false });
+  eq([siteA.contentDir, siteA.docsRoute, siteA.api, siteA.packages['fumadocs-core']], ['content/docs', '/docs', 'config',
+    undefined], 'a site that names no content folder or route: the defaults');
+  ok(editsA[0].lines.some((l) => l.op === '-' && l.text === '    schema: pageSchema.extend({ x: z.string() }),')
+    && editsA[0].lines.some((l) => l.text === '    schema: fortranPageSchema(pageSchema.extend({ x: z.string() })),'),
+  'a schema of its own, on one line: wrapped in fortranPageSchema');
+  eq(editsA[1].lines.map((l) => `${l.op} ${l.text}`), ["+ import { fortranPlugin } from 'fumadocs-fortran/source';",
+    '@ loader({ … })', "note add fortranPlugin() to the loader's plugins"], 'plugins over several lines: a note, not a '
+    + 'second plugins key');
+  ok(editsA[2].missing && editsA[2].file === 'components/mdx.tsx' && editsA[2].lines.some((l) => l.text.includes(
+    '...fortranComponents,')), "a file the site lacks: the template's name and lines");
+  ok(siteEdits(readSite(path.join(t13, 'b')), { math: false, graphs: false })[0].lines.some((l) => l.op === 'note'
+    && l.text === "wrap the docs collection's schema in fortranPageSchema(…)"), 'a schema over several lines: a note');
+
+  /** Applies a file's edits as init prints them: imports after the last import, `-` replaced by the `+` after it, `+`
+   * after the line of an `@ after`, before that of an `@ before`, else after the last line changed or added. */
+  function applyEdit(file, lines) {
+    const text = fs.readFileSync(file, 'utf8').split('\n');
+    let at = -1;
+    let before = false;
+    let i = 0;
+    for (; i < lines.length && lines[i].op === '+'; i++) {
+      const last = text.reduce((n, l, k) => (/^(?:import|@import)\b/.test(l) ? k : n), -1);
+      text.splice(last + 1, 0, lines[i].text);
+    }
+    for (; i < lines.length; i++) {
+      const l = lines[i];
+      if (l.op === '@') {
+        const m = /^(after|before) (.*)$/.exec(l.text);
+        at = m ? text.findIndex((t) => t.trim() === m[2]) : at;
+        before = m?.[1] === 'before';
+        if (!m && l.text.startsWith('getMDXComponents')) at = text.findIndex((t) => /^\s*\.\.\.default/.test(t));
+      } else if (l.op === '-') {
+        at = text.indexOf(l.text);
+        text.splice(at, 1);
+        at -= 1;
+        before = false;
+      } else if (l.op === '+') {
+        text.splice(before ? at : at + 1, 0, l.text);
+        at += 1;
+      }
+    }
+    fs.writeFileSync(file, text.join('\n'));
+  }
+}

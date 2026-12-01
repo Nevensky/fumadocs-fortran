@@ -55,11 +55,17 @@ function collectionEdits(text, options) {
     if (!has(text, 'rehypeKatex')) math.push({ op: '+', text: "import rehypeKatex from 'rehype-katex';" });
   }
   body.push({ op: '@', text: 'defineDocs({ docs: { … } })' });
-  const schema = /^([ \t]*)schema:[ \t]*(pageSchema|frontmatterSchema)[ \t]*,?[ \t]*$/m.exec(text);
+  // the docs collection's schema: the first that is not the meta files' (metaSchema)
+  const schema = [...text.matchAll(/^([ \t]*)schema:[ \t]*(.*?)[ \t]*$/gm)].find((m) => !/^metaSchema\b/.test(m[2]));
   const indent = schema?.[1] ?? /^([ \t]*)postprocess\s*:/m.exec(text)?.[1] ?? '    ';
   if (!schemaDone) {
-    if (schema) body.push({ op: '-', text: schema[0] });
-    body.push({ op: '+', text: `${indent}schema: fortranPageSchema(${schema?.[2] ?? 'pageSchema'}),` });
+    const value = schema?.[2].replace(/,$/, '').trim();
+    const tally = (c) => (value ?? '').split(c).length;
+    if (!schema) body.push({ op: '+', text: `${indent}schema: fortranPageSchema(pageSchema),` });
+    else if (/^[\w$.]+$/.test(value) || (schema[2].endsWith(',') && tally('(') === tally(')')
+      && tally('{') === tally('}'))) {
+      body.push({ op: '-', text: schema[0] }, { op: '+', text: `${indent}schema: fortranPageSchema(${value}),` });
+    } else body.push({ op: 'note', text: "wrap the docs collection's schema in fortranPageSchema(…)" });
   }
   if (!optionsDone) {
     const args = fortranOptions(options);
@@ -82,6 +88,8 @@ function loaderEdits(text) {
     const inner = plugins[2].trim().replace(/,\s*$/, '');
     body.push({ op: '-', text: plugins[0] });
     body.push({ op: '+', text: `${plugins[1]}plugins: [${inner ? `${inner}, ` : ''}fortranPlugin()],` });
+  } else if (/^[ \t]*plugins\s*:/m.test(text)) {
+    body.push({ op: 'note', text: "add fortranPlugin() to the loader's plugins" });
   } else {
     const indent = /^([ \t]*)source\s*:/m.exec(text)?.[1] ?? '  ';
     body.push({ op: '+', text: `${indent}plugins: [fortranPlugin()],` });

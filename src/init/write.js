@@ -144,7 +144,12 @@ export function makePlan({ project, site, root, mode = 'commit', ford }) {
       math,
       graphs,
     },
-    pages: pages ? { out: rel(pages.dir), baseUrl: pages.baseUrl } : null,
+    pages: pages ? {
+      out: rel(pages.dir),
+      baseUrl: pages.baseUrl,
+      from: and([project.config.pages.dir ? 'page_dir' : null, project.config.pages.media ? 'media_dir' : null]
+        .filter(Boolean)),
+    } : null,
     large: project.lines > LARGE_LINES ? project.lines : 0,
   };
 }
@@ -217,8 +222,9 @@ export function configText(plan) {
     out.push(`${I}},`);
   }
   if (plan.fypp) {
-    out.push(...comment(I, `${plural(plan.fypp, 'fypp source')} (.fypp) ${plan.fypp === 1 ? 'is' : 'are'} read only `
-      + 'with the command that runs fypp on them, such as:'));
+    const one = plan.fypp === 1;
+    out.push(...comment(I, `${plural(plan.fypp, 'fypp source')} (.fypp) ${one ? 'is' : 'are'} read only with the `
+      + `command that runs fypp on ${one ? 'it' : 'them'}, such as:`));
     out.push(`${I}// fypp: { command: 'fypp' },`);
   }
 
@@ -245,7 +251,8 @@ export function configText(plan) {
   }
   out.push(`${I}},`);
   if (plan.pages) {
-    out.push(...comment(I, "FORD's page_dir and media_dir: the pages go into the site"));
+    out.push(...comment(I, `FORD's ${plan.pages.from}: the pages and the files they use go into the site's content `
+      + 'folder'));
     out.push(`${I}pages: {`, `${II}out: ${str(plan.pages.out)},`, `${II}baseUrl: ${str(plan.pages.baseUrl)},`, `${I}},`);
   }
   out.push('};');
@@ -275,7 +282,7 @@ export function summaryLines(plan) {
   const notes = [o.mode === 'prebuild' ? 'prebuild mode' : null, o.math ? null : 'maths as code',
     o.graphs ? null : 'no graphs'].filter(Boolean);
   lines.push(`output: ${o.dir} at ${o.baseUrl}${notes.length ? `, ${notes.join(', ')}` : ''}`);
-  if (plan.pages) lines.push(`pages: ${plan.pages.out} at ${plan.pages.baseUrl} (FORD's page_dir and media_dir)`);
+  if (plan.pages) lines.push(`pages: ${plan.pages.out} at ${plan.pages.baseUrl} (FORD's ${plan.pages.from})`);
   return lines;
 }
 
@@ -319,7 +326,7 @@ export function fordReport(project, cwd) {
       differences.push(`fpp_extensions (${exts}): FORD preprocesses only the files with these extensions and keeps `
         + 'every #if branch of the others; fumadocs-fortran evaluates the #if branches of every file: '
         + (others.length ? `here ${plural(others.length, 'file')} with directives ${others.length === 1 ? 'has' : 'have'}`
-          + ` another extension, such as ${others[0].path}` : 'here every file with directives has one of them'));
+          + ` another extension, such as ${others[0].path}` : 'here no file with directives has another extension'));
     }
   }
   // the configuration's other warnings about FORD's settings (those about the preprocessor and fpp_extensions are

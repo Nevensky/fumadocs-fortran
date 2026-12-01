@@ -197,7 +197,7 @@ const init = {
     out('');
     if (!todo.length) out('the site has the edits Get started makes');
     else {
-      out(`the edits Get started makes to the site (${guide('get-started')}); init makes none of them:`);
+      out(wrapped(`the edits Get started makes to the site (${guide('get-started')}), which init does not make:`));
       for (const e of todo) {
         out('');
         const note = e.missing ? " (the site has no such file: the lines of Fumadocs' template)" : '';
@@ -241,25 +241,25 @@ function printPrebuild(out, p, plan, shown) {
   out(p.ignored === 'added' ? `added ${p.entry} to ${ignoreFile}` : `${ignoreFile} ignores ${p.entry} already`);
   const pkg = shown(p.pkg);
   const s = p.scripts;
+  // a command stays on a line of its own, whole, to be copied
   if (s.error) {
-    out(wrapped(`${pkg} is not edited, as ${s.error}: add the scripts prebuild and predev, which run ${p.command}`, '',
-      '  '));
+    out(`${pkg} is not edited, as ${s.error}: add the scripts prebuild and predev, which run:`);
+    out(`  ${p.command}`);
     return;
   }
-  if (s.added.length) {
-    out(wrapped(`added the ${s.added.length === 1 ? 'script' : 'scripts'} ${and(s.added)} to ${pkg}: ${p.command}`, '',
-      '  '));
-  }
+  if (s.added.length) out(`added the ${s.added.length === 1 ? 'script' : 'scripts'} ${and(s.added)} to ${pkg}, which run:`);
+  if (s.added.length) out(`  ${p.command}`);
   if (s.present.length) {
     out(`${pkg}: ${and(s.present)} ${s.present.length === 1 ? 'runs' : 'run'} fumadocs-fortran already`);
   }
   for (const k of s.kept) {
-    out(wrapped(`${pkg}: its ${k.name} script is left as it is (${k.current}); have it run ${p.command} first`, '',
+    out(wrapped(`${pkg}: its ${k.name} script is left as it is (${k.current}); have it run the generator first:`, '',
       '  '));
+    out(`  ${p.command}`);
   }
   if (fs.existsSync(plan.output.abs)) {
-    out(wrapped(`${shown(plan.output.abs)} is there: if git tracks it, stop tracking it: git rm -r --cached `
-      + `${shellWord(shown(plan.output.abs))}`, '', '  '));
+    out(`${shown(plan.output.abs)} is there; if git tracks it, stop tracking it:`);
+    out(`  git rm -r --cached ${shellWord(shown(plan.output.abs))}`);
   }
 }
 
