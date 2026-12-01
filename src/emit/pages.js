@@ -582,7 +582,8 @@ export function buildPages(ir, opts = {}) {
         const file = src && !inSpans(spansOf(line), at) ? fileOf(src[1] ?? src[2]) : null;
         if (!file) return m;
         const alt = /\balt\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(attrs);
-        return `![${(alt?.[1] ?? alt?.[2] ?? '').replace(/[[\]\\]/g, '\\$&')}](|media|/${file})`;
+        const dest = /[\s<>()]/.test(file) ? `<|media|/${file}>` : `|media|/${file}`;
+        return `![${(alt?.[1] ?? alt?.[2] ?? '').replace(/[[\]\\]/g, '\\$&')}](${dest})`;
       });
       const spans = spansOf(html);
       return html.replace(IMAGE, (m, alt, dest, title, at) => {

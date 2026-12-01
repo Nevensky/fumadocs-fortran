@@ -1083,6 +1083,69 @@ export default async function ({ ok, eq, here, out }) {
     ok(!buildPages(ir, { baseUrl: '/docs/m', project: {} }).pages[0].mdx.includes('<small>'), 'no line for an empty project');
   }
 
+  // ---- FORD's |media| (pages.media): the path from each page to <out>/media, where generate copies the media, and an
+  // image of a copied file (mediaFiles) kept, from the copy; the overview's introduction (a FORD project file's text)
+  // reads its page/ links as |page| and its media/ images so, and leaves out its abbreviation definitions
+  {
+    const src = [
+      '!> The logo: ![Logo](|media|/logo.png), <img src="|media|/icons/a b.png" alt="Icon">, ![Gone](|media|/gone.png),',
+      '!> `![Code](|media|/logo.png)` and [the notes](|media|/notes.pdf).',
+      '!>',
+      '!> ```',
+      '!> ![Fenced](|media|/logo.png)',
+      '!> ```',
+      'module pics',
+      'contains',
+      '  !> Plots, as ![Plot](|media|/logo.png "a title") does.',
+      '  subroutine plot()',
+      '  end subroutine',
+      '  !> Plots again.',
+      '  subroutine replot()',
+      '  end subroutine',
+      'end module pics',
+    ].join('\n');
+    const mir = parseSource(src, { root: out, path: 'pics.f90' });
+    const media = { pages: { media: 'doc/media' }, mediaFiles: ['logo.png', 'icons/a b.png'] };
+    const whole = buildPages(mir, media);
+    const pics = whole.pages.find((x) => x.path === 'pics.mdx').mdx;
+    ok(pics.includes('The logo: ![Logo](./media/logo.png), ![Icon](<./media/icons/a b.png>), *Gone*,'),
+      `|media| from <slug>.mdx is ./media; an image of a copied file is kept, an HTML one as Markdown; another shows its alt text: ${pics}`);
+    ok(pics.includes('`![Code](|media|/logo.png)` and [the notes](./media/notes.pdf).')
+      && pics.includes('```\n![Fenced](|media|/logo.png)\n```'), 'code keeps its text; a link to a copied file is ./media too');
+    ok(pics.includes('Plots, as ![Plot](./media/logo.png "a title") does.'), 'an entity\'s doc, with the image\'s title');
+    eq(whole.inventory.aliases, { url: '/docs/api', media: './media' },
+      'the inventory\'s |media|: ./media, relative to the manifest\'s folder');
+    const noList = buildPages(mir, { pages: { media: 'doc/media' } }).pages.find((x) => x.path === 'pics.mdx').mdx;
+    ok(noList.includes('The logo: *Logo*, ') && noList.includes('[the notes](./media/notes.pdf)'),
+      'without mediaFiles, the images show their alt text, as before');
+    const split = buildPages(mir, { ...media, split: { maxBytes: 800 } });
+    const parts = split.pages.filter((x) => x.path.startsWith('pics/'));
+    ok(parts.length > 1 && parts.find((x) => x.path === 'pics/index.mdx')?.mdx.includes('![Logo](../media/logo.png)')
+      && parts.some((x) => x.path !== 'pics/index.mdx' && x.mdx.includes('![Plot](../media/logo.png "a title")')),
+    `a split unit's index page and parts are one folder down: ../media (${parts.map((x) => x.path)})`);
+    eq(split.inventory.aliases.media, './media', 'and the inventory\'s stays ./media');
+    const intro = 'See [Workflow](page/contributing/Workflow.html), [CoC](./page/coc.html#x) and '
+      + '<a href="page/a.html">A</a>.\n\n![Logo](media/logo.png), ![Gone](media/gone.png) and ![Alias](|media|/logo.png)\n\n'
+      + '*[API]: Application Programming Interface\n\n```\n*[kept]: in code\n```';
+    const ovOf = (more) => buildPages(mir, { ...media, ...more, intro }).pages.find((x) => x.path === 'index.mdx').mdx;
+    const ov = ovOf({ pages: { dir: 'doc', media: 'doc/media' } });
+    ok(ov.includes('See [Workflow](/docs/guide/contributing/Workflow), [CoC](/docs/guide/coc#x) and '
+      + '[A](/docs/guide/a).') && ov.includes('![Logo](./media/logo.png), *Gone* and ![Alias](./media/logo.png)'),
+    `the introduction's page/ links are the converted pages', and its media/ images are kept: ${ov}`);
+    ok(!ov.includes('Application Programming Interface') && ov.includes('*[kept]: in code'),
+      'its abbreviation definitions are left out, but in code');
+    ok(ovOf({}).includes('See [Workflow](page/contributing/Workflow.html), '), 'without pages.dir, a page link stays');
+  }
+
+  // ---- the search level buildPages chose, and for auto the bytes projected at it (generate's log line)
+  {
+    const auto = buildPages(ir, { baseUrl: '/docs/m' }).search;
+    const set = buildPages(ir, { baseUrl: '/docs/m', search: 'entities' }).search;
+    ok(auto.level === 'full' && Number.isInteger(auto.bytes) && auto.bytes > 32_000 && auto.bytes < 8_000_000,
+      `auto: the level, and the bytes of index projected at it: ${JSON.stringify(auto)}`);
+    eq(set, { level: 'entities', bytes: null }, 'a level asked for: no projection');
+  }
+
   // ---- front matter: the page's kind and what each heading is, for the kind letters in the table of contents
   for (const x of pages.filter((q) => q.path !== 'index.mdx')) {
     eq(frontOf(x.mdx).filter((l) => !FRONT_LINE.test(l)), [], `${x.path}: the front matter is plain YAML`);
