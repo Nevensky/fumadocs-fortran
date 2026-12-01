@@ -98,9 +98,12 @@ export interface PageOptions {
   /** The HPC registry in the pages: where library names' cards link to, and whether they have cards at all. */
   hpc?: HpcPageOptions;
   /**
-   * The page budget: a unit's page, or a page of external procedures, whose MDX is over `maxBytes` becomes a folder of
-   * an index page, at the same URL, and part pages of at most `maxBytes` each. `false` never splits. Default:
-   * `{ maxBytes: 262144 }`.
+   * The page budget: a unit's page, or a page of external procedures, whose MDX is over `maxBytes` bytes becomes a
+   * folder (`<slug>/`) of an index page at the page's URL (`<slug>/index.mdx`) and part pages that hold its entities,
+   * packed in page order up to `maxBytes` less 2,048 bytes each, with the folder's `meta.json` listing the parts. An
+   * entity's URL becomes `<baseUrl>/<slug>/<part>#<anchor>`; the index page keeps each old anchor as the id of the
+   * entity's row, which links to it. An entity larger than the budget has a part of its own, and a page still over the
+   * budget gets a `page-over-budget` diagnostic (info). `false` never splits. Default: `{ maxBytes: 262144 }`.
    */
   split?: false | { maxBytes?: number };
   /**
@@ -265,9 +268,12 @@ export interface FortranFrontmatter {
    * on the overview page.
    */
   toc?: Record<string, 'type' | 'interface' | 'subroutine' | 'function' | 'variable' | 'parameter' | 'enum'>;
-  /** The index page of a unit split into parts: its tables link each entity to its part. */
+  /**
+   * The index page of a unit split into parts (`<slug>/index.mdx`, at the unit's URL): its `FortranIndex` tables link
+   * each entity to its part. Its `toc` is empty.
+   */
   split?: true;
-  /** A part page: the slug of the unit it is part of. */
+  /** A part page (`<slug>/<part>.mdx`): the slug of the unit it is part of. Its `toc` lists the part's entities. */
   part?: string;
   /** The page's search level, which `withFortran` follows (see `PageOptions.search`). */
   search?: 'full' | 'arguments' | 'entities';
@@ -314,8 +320,18 @@ export interface FortranFrontmatter {
  * group's doc, and a table titled `Arguments of N specific procedures` (and `Result of N specific procedures`) whose
  * rows list the distinct types (`real(sp) | real(dp)`) and shapes (`(:), (:,:)`, a scalar as `scalar`), with no
  * declaration. The signature block keeps every body.
+ *
+ * A page over the page budget (`split`) becomes a folder: an index page at its URL, with the unit's head (badges, doc,
+ * Uses, Calls, source and graphs) and, under each section's heading, a `FortranIndex` table of its entities (Name,
+ * Kind and Summary; no Summary column over 2,000 entities); part pages named after their first entity's anchor, titled
+ * `<unit>: <first> to <last>`, each starting with a line `Part of <unit>: <first> to <last>.` and holding the sections
+ * as the whole page would; and the folder's `meta.json`, `{ title, pages }`. Every link, card and graph node goes to
+ * the part. `diagnostics` holds a `page-over-budget` diagnostic (info) for each page still over the budget: a part
+ * of one entity, which is never split, an index page, or a page with no entity to move; `split` counts the pages
+ * split, the parts they became and the passes that rendered the pages (1 when none is over the budget, at most 3:
+ * a part that the parts' longer URLs took over the budget is packed again).
  */
-export declare function buildPages(ir: FortranIR, options?: PageOptions): { pages: GeneratedPage[]; metas: Array<{ path: string; data: { title: string; defaultOpen?: boolean; pages: string[] } }> };
+export declare function buildPages(ir: FortranIR, options?: PageOptions): { pages: GeneratedPage[]; metas: Array<{ path: string; data: { title: string; defaultOpen?: boolean; pages: string[] } }>; diagnostics: Diagnostic[]; split: { pages: number; parts: number; passes: number } };
 
 /**
  * Writes pages into a content folder, each only when its text changed, with the folder's manifest
@@ -332,18 +348,21 @@ export declare function writePages(result: { pages: GeneratedPage[]; metas: Arra
  * include) wherever they lie, and from any other file only under the root; without `include`, FORD's `{!file!}`
  * includes are read relative to `includeRoot`, and only from under the root. `diagnostics` holds a `no-sources`
  * warning (line 0) for each path of `sources` that does not exist or is a folder no file was read from, then the
- * model's diagnostics; `pages` are the pages as `buildPages` gives them.
+ * model's diagnostics, then the pages' (`page-over-budget`, info); `pages` are the pages as `buildPages` gives them;
+ * `log` the lines to print about the pages besides the diagnostics: `split 2 pages into 7 parts` when pages over the
+ * budget were split.
  */
-export declare function buildOutputs(options: ExtractOptions & PageOptions & { out: string }): Promise<{ ir: FortranIR; files: Map<string, string>; diagnostics: Diagnostic[]; pages: GeneratedPage[] }>;
+export declare function buildOutputs(options: ExtractOptions & PageOptions & { out: string }): Promise<{ ir: FortranIR; files: Map<string, string>; diagnostics: Diagnostic[]; pages: GeneratedPage[]; log: string[] }>;
 
 /**
  * Reads the sources, builds the pages and writes them into `out`: `buildOutputs`, then each file whose text changed,
- * and the files the folder's old manifest lists and the new one does not are deleted. With `clean`, the files the old
- * manifest lists, and every `.mdx` file under the folder whose banner says fumadocs-fortran generated it, are deleted
- * first. `written`, `changed` and `removed` are relative to `out`; `diagnostics` is `buildOutputs`'. A folder or file
- * that cannot be written throws an error whose `code` is `output-unwritable`.
+ * and the files the folder's old manifest lists and the new one does not are deleted, with the folders they leave
+ * empty (a split page's, when it is whole again). With `clean`, the files the old manifest lists, and every `.mdx` file
+ * under the folder whose banner says fumadocs-fortran generated it, are deleted first. `written`, `changed` and
+ * `removed` are relative to `out`; `diagnostics` and `log` are `buildOutputs`'. A folder or file that cannot be written
+ * throws an error whose `code` is `output-unwritable`.
  */
-export declare function generate(options: ExtractOptions & PageOptions & { out: string }): Promise<{ ir: FortranIR; pages: GeneratedPage[]; written: string[]; changed: string[]; removed: string[]; diagnostics: Diagnostic[] }>;
+export declare function generate(options: ExtractOptions & PageOptions & { out: string }): Promise<{ ir: FortranIR; pages: GeneratedPage[]; written: string[]; changed: string[]; removed: string[]; diagnostics: Diagnostic[]; log: string[] }>;
 
 /** The anchor of an entity on its page: its lower-case name; operators get fixed slugs such as `operator-plus`. */
 export declare function anchorOf(entity: Pick<Entity, 'name' | 'kind' | 'id'>): string;

@@ -108,12 +108,12 @@ export function anchorOf(e) {
 
 /**
  * Builds the page model. `diagnostics` holds a `page-over-budget` note (severity info) for each page still over the
- * page budget, and `split` how many pages were split into how many parts.
+ * page budget; `split` how many pages were split, into how many parts, and how many times the pages were rendered.
  * @param {import('../../types/index.d.ts').FortranIR} ir
  * @param {PageOptions} [opts]
  * @returns {{ pages: Array<{ path: string, url: string, title: string, mdx: string }>, metas: Array<{ path: string, data: object }>,
  *   diagnostics: Array<{ code: string, severity: 'info', file: string, line: number, message: string }>,
- *   split: { pages: number, parts: number } }}
+ *   split: { pages: number, parts: number, passes: number } }}
  */
 export function buildPages(ir, opts = {}) {
   const base = (opts.baseUrl ?? '/docs/api').replace(/\/$/, '');
@@ -594,6 +594,7 @@ export function buildPages(ir, opts = {}) {
   // is still over the budget is reported (page-over-budget). A reference with no page over the budget renders once.
   const parts = new Map(); // plan entry -> [{ slug, items: indices into its entities in page order }]
   let rendered = plan.map(render);
+  let passes = 1;
   if (budget) {
     // a page as written, with the longest search level while the reference's is not known
     const sized = (d) => bytes(`${d.front(search === 'auto' ? 'arguments' : search)}\n${d.mdx}`);
@@ -627,6 +628,7 @@ export function buildPages(ir, opts = {}) {
       refCache.clear();
       drawGraphs();
       rendered = plan.map(render);
+      passes++;
     }
   }
 
@@ -677,7 +679,7 @@ export function buildPages(ir, opts = {}) {
     const list = parts.get(p);
     if (list) metas.push({ path: `${p.slug}/meta.json`, data: { title: rendered[k].title, pages: list.map((x) => x.slug) } });
   });
-  const split = { pages: parts.size, parts: [...parts.values()].reduce((n, list) => n + list.length, 0) };
+  const split = { pages: parts.size, parts: [...parts.values()].reduce((n, list) => n + list.length, 0), passes };
   return { pages, metas, diagnostics, split };
 
   // ------------------------------------------------------------ pages of a unit or a group
