@@ -97,7 +97,7 @@ const trimExport = {
     }
 
     const plan = planTrim(out, routes);
-    const missing = plan.routes.filter((r) => !r.dir);
+    const missing = plan.routes.filter((r, i) => !r.dir && plan.routes.findIndex((o) => o.route === r.route) === i);
     if (missing.length) {
       for (const r of missing) {
         // a route written with the base path: the export's folders start after it
