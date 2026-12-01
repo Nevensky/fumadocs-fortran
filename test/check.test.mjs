@@ -1,9 +1,10 @@
 // check (src/cli/check.js, SPEC §2.5): the generated files against what the sources give, in a copy of
 // test/fixtures/check/project: a clean folder; one edited, one missing and one stale file, exit 1; the first 20 named;
-// --strict and strict: true; no comparison in prebuild mode; and --render, which compiles and renders each page with
-// @mdx-js/mdx, React and remark-gfm from the site's folder, so that a page with broken MDX is exit 1 and a package
-// missing is exit 2 (skipped with one line where those packages cannot be found from the fixture's site folder, as
-// the package does not depend on them). Also drift(), holdsMaths(), bodyOf(), failureText() and siteFolder().
+// --strict and strict: true; no comparison in prebuild mode; FORD's pages and media (test/fixtures/pages), whose copied
+// files are compared as bytes; and --render, which compiles and renders each page with @mdx-js/mdx, React and
+// remark-gfm from the site's folder, so that a page with broken MDX is exit 1 and a package missing is exit 2 (skipped
+// with one line where those packages cannot be found from the fixture's site folder, as the package does not depend on
+// them). Also drift(), holdsMaths(), bodyOf(), failureText() and siteFolder().
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -120,6 +121,33 @@ export default async function ({ ok, eq, here, out }) {
     eq(drift(files, { root: dir }), { changed: ['folder.mdx'], missing: ['file/inside.mdx', 'no/where.mdx'], stale: [] },
       'drift(): \\r\\n line endings are no drift (git\'s autocrlf); a folder where a page goes is changed; a page '
       + 'whose folder is a file, or is not there, is missing');
+  }
+
+  // ---- FORD's pages and media (src/emit/guides.js): the files copied as they are, compared as bytes
+  {
+    const dir = path.join(out, 'check', 'pages');
+    fs.rmSync(dir, { recursive: true, force: true });
+    fs.cpSync(path.join(here, 'fixtures', 'pages'), dir, { recursive: true });
+    fs.mkdirSync(path.join(dir, '.git'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'fumadocs-fortran.config.mjs'),
+      config({ ...SETTINGS, pages: { dir: 'doc', media: 'doc/media' } }));
+    const LOGO = 'content/docs/guide/logo.png';
+    const BANNER = `${API}/media/banner.png`;
+    eq((await run(dir, 'generate')).code, 0, 'FORD\'s pages and media: generated');
+    const pc = await run(dir, 'check');
+    ok(pc.code === 0 && /^\d+ files checked \(0 changed, 0 missing, 0 stale\) /.test(pc.stdout),
+      `FORD's pages and media: no drift after generate, the copied files compared as bytes: ${pc.stdout}${pc.stderr}`);
+    const logo = fs.readFileSync(path.join(dir, LOGO));
+    logo[logo.length - 1] ^= 1;
+    fs.writeFileSync(path.join(dir, LOGO), logo);
+    fs.rmSync(path.join(dir, BANNER));
+    const pd = await run(dir, 'check');
+    ok(pd.code === 1 && /^\d+ files checked \(1 changed, 1 missing, 0 stale\) /.test(pd.stdout)
+      && pd.stderr.startsWith(`${head(2)}  changed ${LOGO}\n  missing ${BANNER}\n`),
+    `a copied file with a byte changed, and a media file removed: ${pd.stdout}${pd.stderr}`);
+    eq(drift(new Map([[LOGO, new Uint8Array(logo)], [BANNER, new Uint8Array([1])], ['doc', new Uint8Array([1])]]),
+      { root: dir }), { changed: ['doc'], missing: [BANNER], stale: [] },
+    'drift(): bytes equal to the file\'s are no drift; a folder where a copied file goes is changed');
   }
 
   // ---- diagnostics as generate prints them; --strict and strict: true make a warning exit 1

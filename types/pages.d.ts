@@ -279,7 +279,10 @@ export interface PageOptions {
   public?: string;
   /**
    * FORD's `page_dir` (`dir`): Markdown pages, with FORD's page metadata, converted to MDX pages under `out`, at
-   * `baseUrl`; and FORD's `media_dir` (`media`), the files that pages and doc comments show, copied with them.
+   * `baseUrl`, with the files copied with them; and FORD's `media_dir` (`media`), the files that pages and doc comments
+   * show, copied as they are into the output folder's `media` folder, where FORD puts them (`<output_dir>/media`).
+   * `buildOutputs` and `generate` default `out` to `content/docs/guide` (relative to the root) and `baseUrl` to
+   * `/docs/guide`.
    */
   pages?: { dir?: string; out: string; baseUrl?: string; media?: string };
   /**
@@ -486,22 +489,29 @@ export declare function writePages(result: { pages: GeneratedPage[]; metas: Arra
 
 /**
  * Reads the sources and builds every file `generate` writes, without writing any: `files` maps each path, relative to
- * the root (`../` when the output folder is outside it), to its text: the pages, the `meta.json` files, the output
- * folder's manifest (`.fumadocs-fortran.json`, a `FortranManifest`: `{ generator, version, baseUrl, repo?, files,
- * inventory }`, the files relative to the folder, the inventory an entity a line) and, with `siteUrl` and an existing
- * `public` folder, `<public><baseUrl>/modules.json`. Without `readSource`, the source blocks are read from the files
- * the model lists (the sources and the files they include) wherever they lie, and from any other file only under the
- * root; without `include`, FORD's `{!file!}` includes are read relative to `includeRoot`, and only from under the
- * root. The external projects of `external` are loaded first; a fetched modules.json is kept under the root, in
- * `.fumadocs-fortran-cache/external/`, the only file this writes. With `pages.dir`, its Markdown files are listed for
- * `[[name(page)]]`. `diagnostics` holds a `no-sources` warning (line 0) for each path of `sources` that does not exist
- * or is a folder no file was read from, then the model's diagnostics, then the external projects'
- * (`external-unreachable`, `external-cached`; at `external.<name>`), then the pages' (`link-unresolved`,
- * `alias-unknown`, `page-over-budget`), then a `modules-json` note (info) when `siteUrl` or `public` is set but
- * modules.json is not written; `pages` are the pages as `buildPages` gives them; `log` the lines to print about the
- * pages besides the diagnostics: `split 2 pages into 7 parts` when pages over the budget were split.
+ * the root (`../` when the output folder is outside it), to its text, or to its bytes (a `Uint8Array`) for a file
+ * copied as it is: the pages, the `meta.json` files, the output folder's manifest (`.fumadocs-fortran.json`, a
+ * `FortranManifest`: `{ generator, version, baseUrl, repo?, files, inventory }`, the files relative to the folder, the
+ * inventory an entity a line), with `siteUrl` and an existing `public` folder `<public><baseUrl>/modules.json`, and
+ * FORD's pages and media: with `pages.media`, its files copied into `<out>/media` (FORD's `<output_dir>/media`) and
+ * listed in the output folder's manifest; with `pages.dir`, its pages converted to MDX pages under `pages.out`
+ * (default `content/docs/guide`), with a `meta.json` for each folder of pages, the files copied with them, and that
+ * folder's own manifest (`{ generator, version, baseUrl, files }`). Without `readSource`, the source blocks are read
+ * from the files the model lists (the sources and the files they include) wherever they lie, and from any other file
+ * only under the root; without `include`, FORD's `{!file!}` includes are read relative to `includeRoot`, and only from
+ * under the root (a converted page's also from its own folder). The external projects of `external` are loaded first;
+ * a fetched modules.json is kept under the root, in `.fumadocs-fortran-cache/external/`, the only file this writes.
+ * `[[name(page)]]` links to the pages of `pages.dir`. `diagnostics` holds a `no-sources` warning (line 0) for each path
+ * of `sources` that does not exist or is a folder no file was read from, then the model's diagnostics, then the
+ * external projects' (`external-unreachable`, `external-cached`; at `external.<name>`), then the pages'
+ * (`link-unresolved`, `alias-unknown`, `page-over-budget`), then FORD's pages' and media's (`pages-folder`,
+ * `copy-skipped`, then the converted pages' `link-unresolved`, `alias-unknown`, `subpage-missing` and
+ * `copy-skipped`), then a `modules-json` note (info) when `siteUrl` or `public` is set but modules.json is not written;
+ * `pages` are the pages as `buildPages` gives them; `log` the lines to print about the pages besides the diagnostics:
+ * `split 2 pages into 7 parts` when pages over the budget were split; `included` the files that the default
+ * `{!file!}` reader read, as absolute paths, sorted.
  */
-export declare function buildOutputs(options: ExtractOptions & PageOptions & { out: string }): Promise<{ ir: FortranIR; files: Map<string, string>; diagnostics: Diagnostic[]; pages: GeneratedPage[]; log: string[] }>;
+export declare function buildOutputs(options: ExtractOptions & PageOptions & { out: string }): Promise<{ ir: FortranIR; files: Map<string, string | Uint8Array>; diagnostics: Diagnostic[]; pages: GeneratedPage[]; log: string[]; included: string[] }>;
 
 /**
  * Reads the sources, builds the pages and writes them into `out`: `buildOutputs`, then each file whose text changed,

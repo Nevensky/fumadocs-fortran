@@ -1,7 +1,8 @@
 // Drift: the files generate would write, as buildOutputs builds them in memory, against the files on disk. A file is
-// changed when its text on disk differs, missing when it is not there, and stale when the manifest on disk of one of
-// the output folders lists it, the new manifest does not, and it is still there, so that generate would delete it.
-// check compares nothing in prebuild mode, whose pages are not committed.
+// changed when its text on disk differs (or its bytes, for a file copied as it is, such as an image of FORD's pages or
+// media), missing when it is not there, and stale when the manifest on disk of one of the output folders lists it, the
+// new manifest does not, and it is still there, so that generate would delete it. check compares nothing in prebuild
+// mode, whose pages are not committed.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -19,6 +20,18 @@ function textOf(file) {
     return e?.code === 'ENOENT' || e?.code === 'ENOTDIR' ? null : undefined;
   }
 }
+
+/** A file's bytes, for a file copied as it is; null and undefined as for textOf. */
+function bytesOf(file) {
+  try {
+    return fs.readFileSync(file);
+  } catch (e) {
+    return e?.code === 'ENOENT' || e?.code === 'ENOTDIR' ? null : undefined;
+  }
+}
+
+/** Whether a copied file's bytes, as buildOutputs gives them, are those on disk. */
+const sameBytes = (data, disk) => Buffer.from(data.buffer, data.byteOffset, data.byteLength).equals(disk);
 
 /** Whether a file, or a symbolic link, is at a path: what generate's writer can delete. */
 function deletable(file) {
@@ -49,8 +62,9 @@ const lf = (text) => text.replace(/\r\n/g, '\n');
 
 /**
  * The drift of the files generate would write against the disk.
- * @param {Map<string, string>} files every file a run of generate writes, by its path relative to `root`, as
- *   buildOutputs builds them: the pages, the meta.json files and each output folder's manifest
+ * @param {Map<string, string | Uint8Array>} files every file a run of generate writes, by its path relative to
+ *   `root`, as buildOutputs builds them: the pages, the meta.json files and each output folder's manifest, as text,
+ *   and the files copied as they are (FORD's pages' files and media), as bytes
  * @param {{ root?: string }} [options] the project's root, which the paths are relative to (default: the working
  *   folder)
  * @returns {{ changed: string[], missing: string[], stale: string[] }} paths relative to the root, written as `files`
@@ -61,10 +75,12 @@ export function drift(files, { root = '.' } = {}) {
   const at = (rel) => path.resolve(base, rel);
   const changed = [];
   const missing = [];
-  for (const [rel, text] of files) {
-    const disk = textOf(at(rel));
+  for (const [rel, content] of files) {
+    // a copied file is compared as bytes; a text with either line ending
+    const copied = typeof content !== 'string';
+    const disk = copied ? bytesOf(at(rel)) : textOf(at(rel));
     if (disk === null) missing.push(rel);
-    else if (disk === undefined || lf(disk) !== lf(text)) changed.push(rel);
+    else if (disk === undefined || (copied ? !sameBytes(content, disk) : lf(disk) !== lf(content))) changed.push(rel);
   }
   // the files an old manifest lists and the new one does not: generate deletes those still there, unless it writes
   // them as another folder's files
