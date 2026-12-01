@@ -1,6 +1,8 @@
 // From the IR to fumadocs pages: one MDX page per module, submodule and program, pages for external procedures
 // (grouped by \ingroup, else by file), an overview page, and meta.json for the sidebar. Each entity gets a `###`
 // heading with an explicit ID and no sub-headings, so fumadocs' <include>page.mdx#id</include> embeds exactly one.
+// A page over the page budget becomes a folder: an index page at its URL, and part pages that hold its entities
+// (split.js).
 
 import path from 'node:path';
 import { renderDoc } from '../docs/index.js';
@@ -10,6 +12,7 @@ import { INTRINSIC_MODULES } from './kinds.js';
 import { classifyLibrary, linkProviders, moduleName, routineCard } from './library.js';
 import { attr, decodeText, escapeText, inlineCode, plainText, yamlString } from './mdx.js';
 import { SEARCH_LEVELS, searchLevel } from './search.js';
+import { budgetOf, clipText, pack, rangeOf, RESERVE, slugger, SUMMARY_LIMIT } from './split.js';
 import { groupBodies, mergeArgs } from './variants.js';
 
 /**
@@ -42,6 +45,9 @@ import { groupBodies, mergeArgs } from './variants.js';
  * @property {'auto'|'full'|'arguments'|'entities'} [search] the search level every page's front matter gives
  *   (`fortran.search`): auto (the default) the richest whose projected search index is at most 8,000,000 bytes
  *   (search.js); full, arguments or entities that level
+ * @property {false | { maxBytes?: number }} [split] the page budget: a unit's page, or a page of external procedures,
+ *   whose MDX is over `maxBytes` (default 262,144) becomes a folder of an index page, at the page's URL, and part
+ *   pages that hold its entities, packed in page order; false never splits
  */
 
 /**
@@ -101,10 +107,13 @@ export function anchorOf(e) {
 }
 
 /**
- * Builds the page model.
+ * Builds the page model. `diagnostics` holds a `page-over-budget` note (severity info) for each page still over the
+ * page budget, and `split` how many pages were split into how many parts.
  * @param {import('../../types/index.d.ts').FortranIR} ir
  * @param {PageOptions} [opts]
- * @returns {{ pages: Array<{ path: string, url: string, title: string, mdx: string }>, metas: Array<{ path: string, data: object }> }}
+ * @returns {{ pages: Array<{ path: string, url: string, title: string, mdx: string }>, metas: Array<{ path: string, data: object }>,
+ *   diagnostics: Array<{ code: string, severity: 'info', file: string, line: number, message: string }>,
+ *   split: { pages: number, parts: number } }}
  */
 export function buildPages(ir, opts = {}) {
   const base = (opts.baseUrl ?? '/docs/api').replace(/\/$/, '');
@@ -130,6 +139,8 @@ export function buildPages(ir, opts = {}) {
   if (!['auto', ...SEARCH_LEVELS].includes(search)) {
     throw new TypeError(`search takes auto, full, arguments or entities, not ${JSON.stringify(opts.search)}`);
   }
+  // the page budget, in bytes of MDX; null: no page splits
+  const budget = budgetOf(opts.split);
   // a separate module procedure has the access of the interface body that declares it
   const accessOf = (e) => e.access ?? (e.scope === 'separate' ? findInterface(e)?.access : undefined);
   const shown = (e) => {
@@ -142,23 +153,15 @@ export function buildPages(ir, opts = {}) {
 
   // ---- pages and where each entity lives
   const plan = [];
-  const used = new Set();
   // a unit's slug: its name; the second of a name takes its kind (miniweather-program), and the later ones a number
   // after that, behind an underscore (miniweather-program_2, miniweather-program_3), never one number after another.
   // A slug that has its kind already takes only the number: a unit named index takes its kind first, as index is the
   // folder's own page (module-index, module-index_2), and an unnamed block data is named by its kind (blockdata,
   // blockdata_2). No slug ends in -<number>, which a group's name can (a file fft-2.f90): fumadocs' search gives a
   // page's records the ids <url>-0, <url>-1, …, so such a page could share its id with another page's record, and the
-  // site's build would stop. Such a name takes its kind too (fft-2-procedures).
-  const slug = (name, kind) => {
-    let s = (name || kind).toLowerCase().replace(/[^a-z0-9_]+/g, '-');
-    if (s === 'index') s = `${kind}-index`;
-    else if ((used.has(s) || /-\d+$/.test(s)) && s !== kind) s = `${s}-${kind}`;
-    const base = s;
-    for (let k = 2; used.has(s); k++) s = `${base}_${k}`;
-    used.add(s);
-    return s;
-  };
+  // site's build would stop. Such a name takes its kind too (fft-2-procedures). The parts of a split page are named by
+  // the same rule, in their folder (split.js).
+  const slug = slugger();
   const units = all.filter((e) => !e.parent && e.kind !== 'procedure');
   const RANK = { module: 0, submodule: 1, program: 2, blockdata: 3 };
   units.sort((a, b) => (RANK[a.kind] ?? 9) - (RANK[b.kind] ?? 9) || a.name.localeCompare(b.name));
@@ -220,23 +223,33 @@ export function buildPages(ir, opts = {}) {
   }
   const anchor = (e) => anchorFor.get(e.id) ?? anchorOf(e);
 
-  for (const p of plan) {
-    const pageUrl = `${base}/${p.slug}`;
-    p.url = pageUrl;
-    const onPage = (e) => add(e, `${pageUrl}#${anchor(e)}`, pageUrl);
-    if (p.unit) {
-      add(p.unit, pageUrl, pageUrl);
-      for (const c of children(p.unit)) {
-        if (c.kind === 'interface' && (c.ikind === 'abstract' || c.ikind === 'explicit')) {
-          for (const b of children(c)) if (shown(b)) onPage(b);
-        } else if (c.kind === 'enum') {
-          // an enum's enumerators are module names: they link to the enum
-          onPage(c);
-          for (const x of c.enumerators) if (!x.access || display.has(x.access)) addName(x.name, `${pageUrl}#${anchor(c)}`, pageUrl, 'enumerator', c.id);
-        } else if (shown(c)) onPage(c);
-      }
-    } else for (const e of p.procs) onPage(e);
-  }
+  // ---- URLs: an entity's heading is on its unit's page, <base>/<slug>#<anchor>, or, once the page is split, on the
+  // part that holds it, <base>/<slug>/<part>#<anchor>. The unit keeps its URL (its index page's), and a name's hits
+  // keep the unit's URL as their page, which link resolution prefers. Each pass of the split sets them anew.
+  for (const p of plan) p.url = `${base}/${p.slug}`;
+  const partOf = new Map(); // id -> the slug of the part that holds the entity's heading
+  const locate = () => {
+    where.clear();
+    index.clear();
+    for (const p of plan) {
+      const pageUrl = p.url;
+      const at = (e) => `${pageUrl}${partOf.has(e.id) ? `/${partOf.get(e.id)}` : ''}#${anchor(e)}`;
+      const onPage = (e) => add(e, at(e), pageUrl);
+      if (p.unit) {
+        add(p.unit, pageUrl, pageUrl);
+        for (const c of children(p.unit)) {
+          if (c.kind === 'interface' && (c.ikind === 'abstract' || c.ikind === 'explicit')) {
+            for (const b of children(c)) if (shown(b)) onPage(b);
+          } else if (c.kind === 'enum') {
+            // an enum's enumerators are module names: they link to the enum
+            onPage(c);
+            for (const x of c.enumerators) if (!x.access || display.has(x.access)) addName(x.name, at(c), pageUrl, 'enumerator', c.id);
+          } else if (shown(c)) onPage(c);
+        }
+      } else for (const e of p.procs) onPage(e);
+    }
+  };
+  locate();
   let current = '';
   const pick = (hits) => (hits.find((h) => h.page === current) ?? hits[0]).url;
   // [[name]] and [[name:child]]: the child is looked for among the children of `name` only
@@ -270,11 +283,17 @@ export function buildPages(ir, opts = {}) {
   // a subroutine: `call reshape` is ScaLAPACK's, a function reference of reshape the intrinsic
   const classify = typeof graphOpts.classify === 'function' ? graphOpts.classify
     : (n, how) => classifyLibrary(n, { subroutine: !!how?.subroutine });
-  const graphs = opts.graphs === false ? null : buildGraphs(ir, {
-    url: graphUrl, shown, classify, depth: graphOpts.depth, maxNodes: graphOpts.maxNodes,
-  });
+  let graphs = null;
   // `calls: false` (--graphs units): no procedure's or generic's call graph; a program's stays, with the unit graphs
-  const callGraphs = graphs && graphOpts.calls !== false ? graphs : null;
+  let callGraphs = null;
+  // drawn anew for each pass of the split, as the graphs keep the URLs of the nodes they have drawn
+  const drawGraphs = () => {
+    graphs = opts.graphs === false ? null : buildGraphs(ir, {
+      url: graphUrl, shown, classify, depth: graphOpts.depth, maxNodes: graphOpts.maxNodes,
+    });
+    callGraphs = graphs && graphOpts.calls !== false ? graphs : null;
+  };
+  drawGraphs();
   /** A graph card around a ```mermaid block, open or collapsed; nothing when there is no graph. */
   const graphCard = (title, mermaid, collapsed = false) => {
     if (!mermaid) return '';
@@ -378,6 +397,15 @@ export function buildPages(ir, opts = {}) {
       summaries.set(x, s ? clip(s, 200) : '');
     }
     return summaries.get(x);
+  };
+  // the whole summary as plain text, for an index row and the description of a part of a group
+  const plainSummaries = new WeakMap();
+  const plainSummary = (x) => {
+    if (!plainSummaries.has(x)) {
+      const how = { resolve, name: x.name, math: opts.math, include: opts.include, aliases: opts.aliases };
+      plainSummaries.set(x, x.doc?.blocks?.length ? plainText(renderDoc(x.doc.blocks, how).summary) : '');
+    }
+    return plainSummaries.get(x);
   };
   const withDetail = (ref, detail) => (detail ? { ...ref, detail } : ref);
   const entityRef = (e) => {
@@ -545,33 +573,91 @@ export function buildPages(ir, opts = {}) {
     return e.kind;
   };
 
-  // the pages, each with its front matter but for the search level, which the whole reference's text decides
-  const drafts = [];
-  for (const p of plan) {
+  // ---- rendering: a unit's or a group's head, and its entities' sections by section, with the pass's URLs
+  const render = (p) => {
     current = p.url;
     seq = 0;
-    const body = p.unit ? unitPage(p.unit) : groupPage(p);
+    const { head, sections } = p.unit ? unitPage(p.unit) : groupPage(p);
     const title = p.unit ? p.unit.name || 'main program' : p.group;
     const desc = p.unit ? plainText(docOf(p.unit, p.unit.name).summary)
       : p.procs.length === 1 ? plainText(docOf(p.procs[0], p.procs[0].name).summary) || `The external procedure ${p.procs[0].name}`
         : `External procedures: ${p.procs.map((e) => e.name).join(', ')}`;
-    const origin = [...new Set((p.unit ? [p.unit] : p.procs).map((e) => e.file))].join(', ');
-    const toc = headed(p).map((e) => [anchor(e), kindWord(e)]);
-    const note = `{/* Generated by fumadocs-fortran from ${origin.replace(/\*\//g, '* /')}. Do not edit. */}`;
-    drafts.push({
-      path: `${p.slug}.mdx`,
-      url: p.url,
-      title,
-      description: desc ? clip(desc) : '',
-      front: (search) => frontMatter(title, desc, p.unit ? p.unit.kind : 'procedures', toc, search),
-      mdx: `${note}\n\n${body.trim()}\n`,
-    });
+    // the entities in page order, each with its section's title ('' on a page of external procedures)
+    const items = sections.flatMap((s) => s.items.map((x) => ({ ...x, section: s.title })));
+    return { head, sections, items, title, desc };
+  };
+
+  // ---- the split (SPEC §1.1). Pass 1 renders every page with the URLs of whole pages, and the entities of a page
+  // over the budget are packed into parts by those sizes, up to the budget less RESERVE. Pass 2 renders with the parts'
+  // URLs, which are longer: a unit with a part over the budget is packed again by these sizes, with the room its parts
+  // take besides their entities as measured, and a page they took over the budget is split. Pass 3 renders those; what
+  // is still over the budget is reported (page-over-budget). A reference with no page over the budget renders once.
+  const parts = new Map(); // plan entry -> [{ slug, items: indices into its entities in page order }]
+  let rendered = plan.map(render);
+  if (budget) {
+    // a page as written, with the longest search level while the reference's is not known
+    const sized = (d) => bytes(`${d.front(search === 'auto' ? 'arguments' : search)}\n${d.mdx}`);
+    // an entity's share of a page: its section, the blank line before it and its line in the front matter's toc
+    const share = (x) => bytes(x.text) + 2 + bytes(tocLine(x.e));
+    for (let pass = 1; pass < 3; pass++) {
+      let moved = false;
+      plan.forEach((p, k) => {
+        const r = rendered[k];
+        if (!r.items.length) return;
+        const now = parts.get(p);
+        let reserve = RESERVE;
+        if (!now) {
+          if (sized(wholePage(p, r)) <= budget) return;
+        } else {
+          const onParts = partPages(p, r, now);
+          if (onParts.every((d) => sized(d) <= budget)) return;
+          for (const d of onParts) reserve = Math.max(reserve, sized(d) - d.items.reduce((n, x) => n + share(x), 0));
+        }
+        const groups = pack(r.items.map(share), budget - reserve);
+        if (now && groups.map((g) => g.join()).join(';') === now.map((x) => x.items.join()).join(';')) return;
+        // each part is named by its first entity's anchor, by the rule of the slugs, in the unit's folder
+        const name = slugger();
+        const list = groups.map((g) => ({ slug: name(anchor(r.items[g[0]].e), kindWord(r.items[g[0]].e)), items: g }));
+        parts.set(p, list);
+        for (const part of list) for (const i of part.items) partOf.set(r.items[i].e.id, part.slug);
+        moved = true;
+      });
+      if (!moved) break;
+      locate();
+      refCache.clear();
+      drawGraphs();
+      rendered = plan.map(render);
+    }
   }
+
+  // the pages in the plan's order, a whole page or a split one's index page and parts, each with its front matter
+  // but for the search level, which the whole reference's text decides
+  const drafts = [];
+  plan.forEach((p, k) => {
+    const list = parts.get(p);
+    if (list) drafts.push(indexPage(p, rendered[k]), ...partPages(p, rendered[k], list));
+    else drafts.push(wholePage(p, rendered[k]));
+  });
   current = `${base}`;
   drafts.unshift(overviewPage());
   // every page's fortran.search: the level asked for, or the richest within the search index's budget (search.js)
   const { level } = searchLevel(drafts, search);
   const pages = drafts.map((d) => ({ path: d.path, url: d.url, title: d.title, mdx: `${d.front(level)}\n${d.mdx}` }));
+  // what is over the budget at the end: a part of one entity, which is never split, and what the passes left
+  const diagnostics = [];
+  if (budget) {
+    drafts.forEach((d, k) => {
+      const n = bytes(pages[k].mdx);
+      if (!d.subject || n <= budget) return;
+      const why = d.alone ? `: it holds one entity, ${d.alone}, which is never split`
+        : d.bare ? ': it has no entity to move to a part' : '';
+      diagnostics.push({
+        code: 'page-over-budget', severity: 'info', file: d.subject.file, line: d.subject.line ?? 0,
+        message: `${d.path} is ${n.toLocaleString('en-GB')} bytes of MDX, over the page budget of `
+          + `${budget.toLocaleString('en-GB')}${why}`,
+      });
+    });
+  }
 
   const sep = (t) => `---${t}---`;
   const sectionOf = (kinds, label) => {
@@ -586,7 +672,137 @@ export function buildPages(ir, opts = {}) {
       pages: ['index', ...sectionOf(['module'], 'Modules'), ...sectionOf(['submodule'], 'Submodules'), ...sectionOf(['program'], 'Programs'), ...sectionOf(['blockdata'], 'Block data'), ...sectionOf(['procedures'], 'Procedures')],
     },
   }];
-  return { pages, metas };
+  // a split page's folder lists its parts in order; its index page is the folder's own page (sidebar option B)
+  plan.forEach((p, k) => {
+    const list = parts.get(p);
+    if (list) metas.push({ path: `${p.slug}/meta.json`, data: { title: rendered[k].title, pages: list.map((x) => x.slug) } });
+  });
+  const split = { pages: parts.size, parts: [...parts.values()].reduce((n, list) => n + list.length, 0) };
+  return { pages, metas, diagnostics, split };
+
+  // ------------------------------------------------------------ pages of a unit or a group
+
+  /** A unit's or a group's page, whole: its head, then each section's heading and its entities' sections. */
+  function wholePage(p, r) {
+    const body = [...r.head, ...r.sections.flatMap((s) => [s.title && `## ${s.title}`, ...s.items.map((x) => x.text)])]
+      .filter(Boolean).join('\n\n');
+    const toc = headed(p).map((e) => [anchor(e), kindWord(e)]);
+    return {
+      path: `${p.slug}.mdx`,
+      url: p.url,
+      title: r.title,
+      description: r.desc ? clip(r.desc) : '',
+      front: (search) => frontMatter(r.title, r.desc, kindOf(p), toc, search),
+      mdx: `${banner(p.unit ? [p.unit] : p.procs)}\n\n${body.trim()}\n`,
+      subject: p.unit ?? p.procs[0],
+      bare: !r.items.length,
+    };
+  }
+
+  /**
+   * A split page's index page, at the page's URL: its head unchanged, then each section's `##` heading over a
+   * FortranIndex table with a row per entity (a page of external procedures has its table under Procedures).
+   */
+  function indexPage(p, r) {
+    const summaries = r.items.length <= SUMMARY_LIMIT;
+    const tables = r.sections.map((s) => `## ${s.title || 'Procedures'}\n\n${indexTable(s.items, summaries)}`);
+    const body = [...r.head, ...tables].filter(Boolean).join('\n\n');
+    return {
+      path: `${p.slug}/index.mdx`,
+      url: p.url,
+      title: r.title,
+      description: r.desc ? clip(r.desc) : '',
+      front: (search) => frontMatter(r.title, r.desc, kindOf(p), [], search, { split: true }),
+      mdx: `${banner(p.unit ? [p.unit] : p.procs)}\n\n${body.trim()}\n`,
+      subject: p.unit ?? p.procs[0],
+    };
+  }
+
+  /**
+   * An index table, Name | Kind | Summary (Summary left out over SUMMARY_LIMIT entities): the entity's old anchor as
+   * the id of an empty span, where an old link lands, and its name linked to its heading on its part; its kind, as the
+   * toc words it; its summary as plain text, at most 160 code points. The blank lines inside FortranIndex make MDX read
+   * the table as Markdown.
+   */
+  function indexTable(items, summaries) {
+    const rows = items.map(({ e }) => {
+      const cells = [`<span id="${anchor(e)}" />[${inlineCode(titleOf(e))}](${where.get(e.id)})`, kindWord(e)];
+      if (summaries) cells.push(escapeText(clipText(indexSummary(e)), { links: false }));
+      return `| ${cells.join(' | ')} |`;
+    });
+    const head = summaries ? '| Name | Kind | Summary |\n| --- | --- | --- |' : '| Name | Kind |\n| --- | --- |';
+    return `<FortranIndex>\n\n${head}\n${rows.join('\n')}\n\n</FortranIndex>`;
+  }
+
+  /**
+   * A split page's parts, each its own page: the banner, the line "Part of <unit>: <first> to <last>.", then the
+   * sections it holds, each under its `##` heading, the entities' sections as on the whole page.
+   */
+  function partPages(p, r, list) {
+    return list.map((part) => {
+      const items = part.items.map((i) => r.items[i]);
+      const entities = items.map((x) => x.e);
+      const range = rangeOf(titleOf(entities[0]), titleOf(entities[entities.length - 1]), entities.length);
+      const title = `${r.title}: ${range}`;
+      const blocks = [`Part of [${inlineCode(r.title)}](${p.url}): ${escapeText(range, { links: false })}.`];
+      let section = null;
+      for (const x of items) {
+        if (x.section && x.section !== section) blocks.push(`## ${x.section}`);
+        section = x.section;
+        blocks.push(x.text);
+      }
+      // a part of a group says which procedures it holds, as the group's page does
+      const desc = p.unit ? r.desc : groupSummary(entities);
+      const toc = entities.map((e) => [anchor(e), kindWord(e)]);
+      return {
+        path: `${p.slug}/${part.slug}.mdx`,
+        url: `${p.url}/${part.slug}`,
+        title,
+        description: desc ? clip(desc) : '',
+        front: (search) => frontMatter(title, desc, kindOf(p), toc, search, { part: p.slug }),
+        mdx: `${banner(p.unit ? [p.unit] : entities)}\n\n${blocks.join('\n\n').trim()}\n`,
+        items,
+        subject: entities.length === 1 ? entities[0] : p.unit ?? entities[0],
+        alone: entities.length === 1 ? titleOf(entities[0]) : '',
+      };
+    });
+  }
+
+  /** A page's first line: the files it was generated from, and not to edit it. */
+  function banner(list) {
+    const origin = [...new Set(list.map((e) => e.file))].join(', ');
+    return `{/* Generated by fumadocs-fortran from ${origin.replace(/\*\//g, '* /')}. Do not edit. */}`;
+  }
+
+  /** The kind a page's front matter gives: its unit's, or `procedures` for a page of external procedures. */
+  function kindOf(p) {
+    return p.unit ? p.unit.kind : 'procedures';
+  }
+
+  /** An entity's heading as written: its name; an unnamed enum is titled by its enumerators. */
+  function titleOf(e) {
+    if (e.kind === 'enum' && !e.name) return e.enumerators.map((x) => x.name).join(', ') || 'enumeration';
+    return e.name;
+  }
+
+  /** An entity's line in the front matter's toc, as frontMatter writes it, with its line break. */
+  function tocLine(e) {
+    return `    ${yamlString(anchor(e))}: ${yamlString(kindWord(e))}\n`;
+  }
+
+  /** An entity's summary as plain text, for its index row: its doc's, or a separate module procedure's interface's. */
+  function indexSummary(e) {
+    const own = plainSummary(e);
+    if (own || e.scope !== 'separate') return own;
+    const iface = findInterface(e);
+    return iface ? plainSummary(iface) : '';
+  }
+
+  /** The description of a page of external procedures, as the group's page has it, for these procedures. */
+  function groupSummary(procs) {
+    if (procs.length === 1) return plainSummary(procs[0]) || `The external procedure ${procs[0].name}`;
+    return `External procedures: ${procs.map((e) => e.name).join(', ')}`;
+  }
 
   // ------------------------------------------------------------ page bodies
 
@@ -621,10 +837,14 @@ export function buildPages(ir, opts = {}) {
     };
   }
 
+  /**
+   * A unit's page as its head (badges, doc, the submodule line, Uses, Calls, source, the dependency graph and a
+   * program's call graph) and its sections, each a title and its entities' sections in page order (`{ e, text }`).
+   */
   function unitPage(u) {
-    const out = [];
+    const head = [];
     const kids = children(u);
-    out.push(badges([{ kind: u.kind }, ...rollup(u)]));
+    head.push(badges([{ kind: u.kind }, ...rollup(u)]));
     const doc = docOf(u, u.name);
     // the page's description already shows the summary under the title; a plain summary is not repeated
     let body = doc.body;
@@ -632,15 +852,15 @@ export function buildPages(ir, opts = {}) {
     if (doc.summary && doc.summary.length <= 300 && body.startsWith(doc.summary) && plainText(doc.summary) === decodeText(doc.summary).replace(/\s+/g, ' ').trim()) {
       body = body.slice(doc.summary.length).trim();
     }
-    if (body) out.push(body);
-    if (u.kind === 'submodule') out.push(`Submodule of ${link(u.ancestor)}${u.parentSubmodule ? `, a descendant of ${link(u.parentSubmodule)}` : ''}.`);
+    if (body) head.push(body);
+    if (u.kind === 'submodule') head.push(`Submodule of ${link(u.ancestor)}${u.parentSubmodule ? `, a descendant of ${link(u.parentSubmodule)}` : ''}.`);
     const uses = usesLine(u);
-    if (uses) out.push(uses);
-    if (u.calls?.length) out.push(callsLine(u));
-    out.push(source(u));
+    if (uses) head.push(uses);
+    if (u.calls?.length) head.push(callsLine(u));
+    head.push(source(u));
     if (graphs) {
-      out.push(graphCard('Dependencies', graphs.dependencies(u)));
-      if (u.kind === 'program') out.push(graphCard('Call graph', graphs.calls(u), true));
+      head.push(graphCard('Dependencies', graphs.dependencies(u)));
+      if (u.kind === 'program') head.push(graphCard('Call graph', graphs.calls(u), true));
     }
     const types = kids.filter((c) => c.kind === 'type' && shown(c));
     const ifaces = kids.filter((c) => c.kind === 'interface');
@@ -648,21 +868,23 @@ export function buildPages(ir, opts = {}) {
     const internals = kids.filter((c) => c.kind === 'procedure' && c.scope === 'internal');
     const vars = kids.filter((c) => c.kind === 'variable' && shown(c));
     const enums = kids.filter((c) => c.kind === 'enum');
-    if (types.length) out.push('## Types', ...types.map(typeSection));
-    const ifaceSections = ifaces.flatMap(interfaceSections).filter(Boolean);
-    if (ifaceSections.length) out.push('## Interfaces', ...ifaceSections);
-    if (procs.length) out.push('## Procedures', ...procs.map((e) => procSection(e)));
-    if (internals.length) out.push(u.kind === 'program' ? '## Procedures' : '## Internal procedures', ...internals.map((e) => procSection(e)));
-    if (vars.length) out.push('## Variables', ...vars.map(varSection));
-    if (enums.length) out.push('## Enumerations', ...enums.map(enumSection));
-    return out.filter(Boolean).join('\n\n');
+    const sections = [];
+    const section = (title, items) => {
+      if (items.length) sections.push({ title, items });
+    };
+    section('Types', types.map((e) => ({ e, text: typeSection(e) })));
+    section('Interfaces', ifaces.flatMap(interfaceSections));
+    section('Procedures', procs.map((e) => ({ e, text: procSection(e) })));
+    section(u.kind === 'program' ? 'Procedures' : 'Internal procedures', internals.map((e) => ({ e, text: procSection(e) })));
+    section('Variables', vars.map((e) => ({ e, text: varSection(e) })));
+    section('Enumerations', enums.map((e) => ({ e, text: enumSection(e) })));
+    return { head, sections };
   }
 
+  /** A page of external procedures: its head, the files they are from, and one untitled section of them. */
   function groupPage(p) {
-    const out = [];
-    out.push(`External procedure${p.procs.length > 1 ? 's' : ''} from ${[...new Set(p.procs.map((e) => inlineCode(e.file)))].join(', ')}.`);
-    out.push(...p.procs.map((e) => procSection(e)));
-    return out.join('\n\n');
+    const head = [`External procedure${p.procs.length > 1 ? 's' : ''} from ${[...new Set(p.procs.map((e) => inlineCode(e.file)))].join(', ')}.`];
+    return { head, sections: [{ title: '', items: p.procs.map((e) => ({ e, text: procSection(e) })) }] };
   }
 
   // ------------------------------------------------------------ sections
@@ -895,12 +1117,13 @@ export function buildPages(ir, opts = {}) {
     return out;
   }
 
+  /** An interface's entries, `{ e, text }`: a generic's one, or one per procedure an abstract or explicit one declares. */
   function interfaceSections(i) {
     const bodies = children(i).filter((b) => b.kind === 'procedure');
     // abstract and explicit interfaces declare procedures: each body is an entry of its own
     if (i.ikind === 'abstract' || i.ikind === 'explicit') {
       // a doc written above the interface block goes with its first procedure, when that has none of its own
-      return bodies.filter(shown).map((b) => procSection(b, { interface: i.ikind, block: i }));
+      return bodies.filter(shown).map((b) => ({ e: b, text: procSection(b, { interface: i.ikind, block: i }) }));
     }
     if (!shown(i)) return [];
     const out = [heading(i)];
@@ -943,7 +1166,7 @@ export function buildPages(ir, opts = {}) {
     }
     if (callGraphs) out.push(graphCard('Call graph', callGraphs.calls(i), true));
     out.push(source(i));
-    return [out.filter(Boolean).join('\n\n')];
+    return [{ e: i, text: out.filter(Boolean).join('\n\n') }];
   }
 
   /**
@@ -1188,17 +1411,23 @@ function clip(s, n = 300) {
 }
 
 /**
- * The front matter: the title, the description, and `fortran` for the site: the page's kind, what each heading's
- * anchor is (`toc`, for the kind letters in the table of contents) and the search level (`search`, which withFortran
- * follows). Every string is a double-quoted YAML scalar.
+ * The front matter: the title, the description, and `fortran` for the site: the page's kind, `split: true` on a split
+ * page's index page or `part` (the unit's slug) on its parts, what each heading's anchor is (`toc`, for the kind
+ * letters in the table of contents) and the search level (`search`, which withFortran follows). Every string is a
+ * double-quoted YAML scalar.
+ * @param {{ split?: boolean, part?: string }} [place] where the page is in a split unit
  */
-function frontMatter(title, desc, kind, toc, search) {
+function frontMatter(title, desc, kind, toc, search, place = {}) {
   const entries = toc.length ? `\n${toc.map(([a, k]) => `    ${yamlString(a)}: ${yamlString(k)}`).join('\n')}` : ' {}';
   const description = desc ? `description: ${yamlString(clip(desc))}\n` : '';
   const level = search ? `  search: ${yamlString(search)}\n` : '';
-  const fortran = `fortran:\n  kind: ${yamlString(kind)}\n  toc:${entries}\n${level}`;
+  const split = place.split ? '  split: true\n' : place.part ? `  part: ${yamlString(place.part)}\n` : '';
+  const fortran = `fortran:\n  kind: ${yamlString(kind)}\n${split}  toc:${entries}\n${level}`;
   return `---\ntitle: ${yamlString(title)}\n${description}${fortran}---\n`;
 }
+
+/** The bytes of a text in UTF-8. */
+const bytes = (s) => Buffer.byteLength(s, 'utf8');
 
 /**
  * Kind cards once per table: a name's ref carries its card (title, detail, note) in the first row that has it; in

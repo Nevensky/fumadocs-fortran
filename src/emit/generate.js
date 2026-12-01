@@ -96,11 +96,26 @@ function unlink(file) {
 }
 
 /**
+ * Removes the folders a deleted file leaves empty, from its own up to, not including, `top` (its manifest's folder):
+ * a split page's folder, when the page is whole again. A folder that holds anything stays.
+ */
+function prune(file, top) {
+  for (let d = path.dirname(file); d.startsWith(top + path.sep); d = path.dirname(d)) {
+    try {
+      fs.rmdirSync(d);
+    } catch {
+      return;
+    }
+  }
+}
+
+/**
  * Writes the files buildOutputs builds, by their path relative to `root`, each only when its text changed. For each
- * manifest among them, the files the manifest already at its place lists and the new one does not are deleted, and the
- * manifest is written last. With `clean`, every file that old manifest lists and every .mdx file under its folder whose
- * banner says fumadocs-fortran generated it (for a folder whose manifest was lost) are deleted first. Throws an
- * OutputError (code `output-unwritable`) when a folder or file cannot be written.
+ * manifest among them, the files the manifest already at its place lists and the new one does not are deleted, with the
+ * folders under its folder that they leave empty, and the manifest is written last. With `clean`, every file that old
+ * manifest lists and every .mdx file under its folder whose banner says fumadocs-fortran generated it (for a folder
+ * whose manifest was lost) are deleted first. Throws an OutputError (code `output-unwritable`) when a folder or file
+ * cannot be written.
  * @param {Map<string, string>} files
  * @param {{ root?: string, clean?: boolean }} [options]
  * @returns {{ written: string[], changed: string[], removed: string[] }} paths relative to `root`, as `files` writes
@@ -112,6 +127,8 @@ export function writeOutputs(files, { root = '.', clean = false } = {}) {
   const keyOf = (abs) => toPosix(path.relative(base, abs));
   const isManifest = (rel) => path.posix.basename(toPosix(rel)) === MANIFEST;
   const deleted = new Map();
+  // each deleted file's manifest folder, below which the folders it leaves empty go
+  const tops = new Map();
   const stale = [];
   for (const rel of [...files.keys()].filter(isManifest)) {
     const dir = path.dirname(at(rel));
@@ -119,10 +136,13 @@ export function writeOutputs(files, { root = '.', clean = false } = {}) {
     const now = new Set(JSON.parse(files.get(rel)).files ?? []);
     if (clean) {
       for (const f of [...before.map((x) => path.join(dir, x)), ...generatedPages(dir)]) {
-        if (unlink(f)) deleted.set(f, keyOf(f));
+        if (unlink(f)) {
+          deleted.set(f, keyOf(f));
+          tops.set(f, dir);
+        }
       }
     }
-    for (const x of before) if (!now.has(x)) stale.push(path.join(dir, x));
+    for (const x of before) if (!now.has(x)) stale.push([path.join(dir, x), dir]);
   }
   const written = [];
   const changed = [];
@@ -149,7 +169,13 @@ export function writeOutputs(files, { root = '.', clean = false } = {}) {
     written.push(rel);
   }
   const kept = new Set(written.map(at));
-  for (const f of stale) if (!kept.has(f) && unlink(f)) deleted.set(f, keyOf(f));
+  for (const [f, dir] of stale) {
+    if (!kept.has(f) && unlink(f)) {
+      deleted.set(f, keyOf(f));
+      tops.set(f, dir);
+    }
+  }
+  for (const [f, dir] of tops) if (!kept.has(f)) prune(f, dir);
   for (const [rel, text] of files) if (isManifest(rel)) put(rel, text);
   const removed = [...deleted].filter(([f]) => !kept.has(f)).map(([, k]) => k);
   return { written, changed: changed.filter((f) => !isManifest(f)), removed };
@@ -201,14 +227,27 @@ export function sourceDiagnostics(ir, options = {}) {
 }
 
 /**
+ * The lines a run of generate prints about its pages besides the diagnostics: `split 2 pages into 7 parts` when pages
+ * over the page budget were split; none otherwise.
+ * @param {{ pages: number, parts: number }} [split] what buildPages split
+ * @returns {string[]}
+ */
+export function logLines(split) {
+  if (!split?.pages) return [];
+  const count = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
+  return [`split ${count(split.pages, 'page')} into ${count(split.parts, 'part')}`];
+}
+
+/**
  * Reads the sources and builds every file a run of generate writes, without writing any, by its path relative to the
  * root: the pages, the meta.json files and the output folder's manifest. Unless `readSource` is given, the source
  * blocks are read from the files the model lists (the sources and the files they include) wherever they lie, and from
  * any other file (one a #line marker names) only under the root; unless `include` is given, FORD's {!file!} includes
  * are read relative to `includeRoot` (default: the root), and only from under the root. `diagnostics` holds the
- * no-sources warnings of the paths given, then the model's.
+ * no-sources warnings of the paths given, then the model's, then the pages' (`page-over-budget`, info); `log` the lines
+ * to print about the pages (logLines).
  * @param {import('../extract.js').ExtractOptions & import('./pages.js').PageOptions & { out: string }} options
- * @returns {Promise<{ ir: object, files: Map<string, string>, diagnostics: object[], pages: object[] }>}
+ * @returns {Promise<{ ir: object, files: Map<string, string>, diagnostics: object[], pages: object[], log: string[] }>}
  */
 export async function buildOutputs(options) {
   const ir = await extract(options);
@@ -248,7 +287,8 @@ export async function buildOutputs(options) {
     own.push(m.path);
   }
   files.set(key(MANIFEST), manifestText(own));
-  return { ir, files, diagnostics: [...sourceDiagnostics(ir, options), ...ir.diagnostics], pages: result.pages };
+  const diagnostics = [...sourceDiagnostics(ir, options), ...ir.diagnostics, ...result.diagnostics];
+  return { ir, files, diagnostics, pages: result.pages, log: logLines(result.split) };
 }
 
 /**
@@ -265,6 +305,6 @@ export async function generate(options) {
   const rel = (k) => toPosix(path.relative(out, path.resolve(root, k)));
   return {
     ir: built.ir, pages: built.pages, written: w.written.map(rel), changed: w.changed.map(rel),
-    removed: w.removed.map(rel), diagnostics: built.diagnostics,
+    removed: w.removed.map(rel), diagnostics: built.diagnostics, log: built.log,
   };
 }
