@@ -23,6 +23,7 @@ const tocOf = (mdx) => Object.fromEntries(frontOf(mdx).map((l) => /^ {4}("[^"]*"
 // every line a YAML mapping of double-quoted scalars, as the generator writes it
 const FRONT_LINE = new RegExp(`^(?:${[
   '(?:title|description): "(?:[^"\\\\]|\\\\.)*"', 'fortran:', ' {2}kind: "[a-z]+"', ' {2}toc:(?: \\{\\})?', ' {4}"[\\w-]+": "[a-z]+"',
+  ' {2}search: "(?:full|arguments|entities)"',
 ].join('|')})$`);
 const headingsOf = (mdx) => [...mdx.matchAll(/^### .* \[#([\w-]+)\]$/gm)].map((m) => m[1]);
 // the class of the node labelled `label` in the first ```mermaid block of `mdx` that draws it (fdfFocus aside)
@@ -327,8 +328,8 @@ export default async function ({ ok, eq, here, out }) {
   ok(!/<FortranArg name="h" [^\n]*refs=/.test(buildPages(parseSource('module o\n  use netcdf\ncontains\n'
     + '  subroutine s(h)\n    type(nc_handle) :: h\n  end subroutine\nend module\n', { root: out, path: 'o.f90' }))
     .pages[1].mdx), 'a type from a module outside the project that the registry does not know has no ref');
-  eq(refsOf(page('solver_kernels_lapack.mdx'), 'b')?.dp, dp, 'a submodule sees the names its module uses');
-  eq(refsOf(page('eigen_wrappers.mdx'), 'w')?.wp?.title, 'wp ⇒ real64', 'each module\'s own renames');
+  eq(refsOf(page('solver_kernels_lapack.mdx'), 'a')?.dp, dp, 'a submodule sees the names its module uses');
+  eq(refsOf(page('eigen_wrappers.mdx'), 'a')?.wp?.title, 'wp ⇒ real64', 'each module\'s own renames');
   {
     const src = [
       'module kinds',
@@ -388,6 +389,100 @@ export default async function ({ ok, eq, here, out }) {
     const main = r.pages.find((x) => x.path === 'main.mdx').mdx;
     eq(refsOf(main, 't')?.real64?.title, 'real64', 'an internal procedure sees the names of its host');
     eq(refsOf(r.pages.find((x) => x.path === 'kinds.mdx').mdx, 'x')?.wp?.href, '/docs/m/kinds#wp', 'kind= is a kind name too');
+  }
+
+  // ---- lighter entities: kind cards once per table, and the bodies of a generic that differ only in their types and
+  // shapes written once
+  {
+    // every row's refs in a page's FortranArgs tables, by table
+    const tablesOf = (mdx) => mdx.split('<FortranArgs').slice(1).map((t) => t.slice(0, t.indexOf('</FortranArgs>'))
+      .split('\n').filter((l) => l.startsWith('<FortranArg ')).map((l) => {
+        const m = /\srefs=\{(.*)\}(?: \/)?>$/.exec(l);
+        return { name: /name="([^"]*)"/.exec(l)?.[1], refs: m ? JSON.parse(m[1]) : null, decl: / decl=/.test(l), line: l };
+      }));
+    const names15 = Array.from({ length: 15 }, (_, k) => `a${k + 1}`);
+    const many = buildPages(parseSource(['module cards_m', '  use, intrinsic :: iso_fortran_env, only: dp => real64',
+      '  implicit none', '  type :: box(k)', '    integer, kind :: k = dp', '    real(k) :: lo', '    real(k) :: hi',
+      '  end type', 'contains', `  subroutine many(${names15.join(', ')})`,
+      ...names15.map((n) => `    real(dp), intent(in) :: ${n}`), '  end subroutine', '  function twice(x) result(y)',
+      '    real(dp), intent(in) :: x', '    real(dp) :: y', '    y = 2*x', '  end function', 'end module cards_m', ''].join('\n'),
+    { root: out, path: 'cards.f90' }), { baseUrl: '/docs/m' }).pages.find((x) => x.path === 'cards_m.mdx').mdx;
+    const [, comps, args, xs, ys] = tablesOf(many);
+    eq([args.length, args.filter((r) => r.refs?.dp?.title).length, args.filter((r) => r.refs?.dp && !r.refs.dp.title).length],
+      [15, 1, 14], '15 real(dp) arguments: one card, in the first row, and 14 plain links');
+    eq(args.slice(1).map((r) => r.refs), args.slice(1).map(() => ({ dp: { href: FORTRAN_ENV } })), 'a later row has the href alone');
+    const cardsDp = { ...dp, note: 'Renamed in the use statement at cards.f90:2' };
+    eq(args[0].refs, { dp: cardsDp }, 'the first row has the whole card');
+    eq(comps.map((r) => [r.name, r.refs]), [['lo', { k: { title: 'integer, kind :: k = dp' } }], ['hi', null]],
+      'a ref without a page (a kind parameter) is left out of later rows');
+    eq([xs[0].refs, ys[0].refs], [{ dp: cardsDp }, { dp: cardsDp }], 'each table has its cards: a result table after an argument table');
+
+    // a stdlib-like generic: 32 bodies, 4 argument lists, each over real(sp), real(dp), complex(sp) and complex(dp)
+    // and ranks 1 and 2
+    const variants = [['real', 'sp'], ['real', 'dp'], ['complex', 'sp'], ['complex', 'dp']]
+      .flatMap(([t, k]) => [1, 2].map((rank) => ({ t, k, rank, dims: `(${Array(rank).fill(':').join(',')})` })));
+    const lists = [
+      ['mean_all', 'x, mask', (v) => [`logical, intent(in), optional :: mask`]],
+      ['mean', 'x, dim, mask', (v) => ['integer, intent(in) :: dim', 'logical, intent(in), optional :: mask']],
+      ['mean_mask_all', 'x, mask', (v) => [`logical, intent(in) :: mask${v.dims}`]],
+      ['mean_mask', 'x, dim, mask', (v) => ['integer, intent(in) :: dim', `logical, intent(in) :: mask${v.dims}`]],
+    ];
+    const bodies = [];
+    for (const [stem, args2, more] of lists) {
+      for (const v of variants) {
+        const name = `${stem}_${v.t[0]}${v.k}_${v.rank}`;
+        bodies.push(`    module function ${name}(${args2}) result(res)`, `      ${v.t}(${v.k}), intent(in) :: x${v.dims}`,
+          ...more(v).map((l) => `      ${l}`), `      ${v.t}(${v.k}) :: res`, `    end function ${name}`);
+      }
+    }
+    const stats = buildPages(parseSource(['module stats_m', '  use, intrinsic :: iso_fortran_env, only: sp => real32, dp => real64',
+      '  implicit none', '  private', '  public :: mean', '  !> Mean of all elements, or along a dimension.',
+      '  interface mean', ...bodies, '  end interface mean', 'end module stats_m', ''].join('\n'), { root: out, path: 'stats.f90' }),
+    { baseUrl: '/docs/m' }).pages.find((x) => x.path === 'stats_m.mdx').mdx;
+    const titles = [...stats.matchAll(/<FortranArgs title="([^"]*)"/g)].map((m) => m[1]);
+    eq(titles.filter((t) => t.startsWith('Arguments')), Array(4).fill('Arguments of 8 specific procedures'),
+      '32 bodies in 4 argument lists: 4 argument tables');
+    eq(titles.filter((t) => t.startsWith('Result')).length, 4, 'and 4 result tables');
+    eq([...stats.matchAll(/^\*\*8 specific procedures:\*\* (.*)$/gm)].map((m) => m[1].split(', ').length), [8, 8, 8, 8],
+      'each group lists its 8 specific procedures');
+    ok(stats.includes('**8 specific procedures:** `mean_all_rsp_1`, `mean_all_rsp_2`, `mean_all_rdp_1`'), 'by name, in order');
+    const groupTables = tablesOf(stats);
+    const x = groupTables[0][0];
+    ok(x.line.startsWith('<FortranArg name="x" type="real(sp) | real(dp) | complex(sp) | complex(dp)" dims="(:), (:,:)" intent="in"'),
+      `a merged row: the distinct types and shapes, in first-seen order: ${x.line.slice(0, 140)}`);
+    eq(groupTables.flat().filter((r) => r.decl).length, 0, 'a merged row has no declaration');
+    eq(Object.keys(x.refs ?? {}), ['sp', 'dp'], "the merged row's refs: every body's kinds");
+    eq(groupTables[1].map((r) => [r.name, /dims="([^"]*)"/.exec(r.line)?.[1] ?? '']), [['res', '']],
+      "a result's row is merged too: scalars have no shape");
+    eq(groupTables[2].map((r) => r.name), ['x', 'dim', 'mask'], "the second list's rows");
+    ok(groupTables[6].find((r) => r.name === 'mask').line.includes('dims="(:), (:,:)"') && !groupTables[6].find((r) => r.name === 'mask').line.includes(' optional'),
+      'a list whose mask is an array, not optional, is a group of its own');
+    eq((stats.match(/^ {2}module function mean\w*\(.*\) result\(res\)$/gm) ?? []).length, 32, 'the signature block keeps every body');
+    ok(!stats.includes('Arguments of function'), 'no table of its own for a grouped body');
+
+    // functions without a RESULT clause: their results, named after each function, are one row named after the generic
+    const twice = buildPages(parseSource(['module twice_m', '  use, intrinsic :: iso_fortran_env, only: sp => real32, dp => real64',
+      '  implicit none', '  interface twice', '    module function twice_sp(x)', '      real(sp), intent(in) :: x',
+      '      real(sp) :: twice_sp', '    end function', '    module function twice_dp(x)', '      real(dp), intent(in) :: x',
+      '      real(dp) :: twice_dp', '    end function', '  end interface', 'end module twice_m', ''].join('\n'),
+    { root: out, path: 'twice.f90' }), { baseUrl: '/docs/m' }).pages.find((x) => x.path === 'twice_m.mdx').mdx;
+    ok(twice.includes('**2 specific procedures:** `twice_sp`, `twice_dp`') && twice.includes('<FortranArgs title="Result of 2 '
+      + 'specific procedures" columns="type intent">\n<FortranArg name="twice" type="real(sp) | real(dp)" result refs={'),
+    'functions without a RESULT clause group, their result row named after the generic');
+
+    // the new generic of examples/modern: two undocumented bodies over real(sp) and real(dp)
+    const ss = sk.slice(sk.indexOf('### sum_squares [#sum_squares]'), sk.indexOf('\n### ', sk.indexOf('### sum_squares [#sum_squares]') + 5));
+    ok(ss.includes('**2 specific procedures:** `sum_squares_sp`, `sum_squares_dp`'), 'examples/modern: sum_squares is a group');
+    ok(ss.includes('<FortranArgs title="Arguments of 2 specific procedures" columns="type shape intent">\n'
+      + '<FortranArg name="x" type="real(sp) | real(dp)" dims="(:)" intent="in" refs={'), 'its arguments, merged');
+    ok(ss.includes('<FortranArgs title="Result of 2 specific procedures" columns="type intent">\n'
+      + '<FortranArg name="s" type="real(sp) | real(dp)" result refs={'), 'its result, merged');
+    ok(ss.includes('interface sum_squares\n  module function sum_squares_sp(x) result(s)\n  module function sum_squares_dp(x) result(s)\nend interface'),
+      'its signature block keeps both bodies');
+    const sd = sk.slice(sk.indexOf('### solve_dense [#solve_dense]'), sk.indexOf('\n### ', sk.indexOf('### solve_dense [#solve_dense]') + 5));
+    ok(sd.includes('<FortranArgs title="Arguments of subroutine solve_dense_real(a, b, info)"')
+      && sd.includes('<FortranArgs title="Arguments of subroutine solve_dense_complex(a, b, info)"') && !sd.includes('specific procedures:**'),
+    'solve_dense, whose bodies have different docs, keeps a table for each');
   }
 
   // ---- the HPC registry: MPI's types and OpenMP's kinds in the rows, library routines in "Calls:" lines, the
@@ -878,7 +973,8 @@ export default async function ({ ok, eq, here, out }) {
     const range = `line={${n2.line}} lineEnd={${n2.lineEnd}}`;
     ok(esk.includes(`<FortranSource file="${file}" ${range} href="https://github.com/o/r/blob/v1/${file}#L${n2.line}-L${n2.lineEnd}">\n\n`
       + `\`\`\`f90 lineNumbers=${n2.line}\n${lines}\n\`\`\`\n\n</FortranSource>`), 'a procedure\'s lines, numbered from its first');
-    ok(esk.includes(`<FortranSource file="${file}" line={3} lineEnd={256} href="https://github.com/o/r/blob/v1/${file}#L3-L256" />`),
+    const skEnd = ir.entities['module:solver_kernels'].lineEnd;
+    ok(esk.includes(`<FortranSource file="${file}" line={3} lineEnd={${skEnd}} href="https://github.com/o/r/blob/v1/${file}#L3-L${skEnd}" />`),
       'a unit only links');
     ok(esk.includes('```f90 lineNumbers=36\n  integer, parameter, public :: max_order = 64 !! largest supported order\n```'), 'a variable\'s line');
     ok(p('gtsv.mdx').includes('```f77 lineNumbers=93\n      SUBROUTINE DTRIDS( N, NRHS, DL, D, DU, B, LDB, INFO )\n'), 'fixed form is f77');
@@ -946,9 +1042,12 @@ export default async function ({ ok, eq, here, out }) {
   const toc = tocOf(sk);
   eq([toc['operator-plus'], toc['enum-1'], toc.matvec_iface, toc.matrix_free, toc.norm2_parallel, toc.max_order],
     ['interface', 'enum', 'subroutine', 'function', 'function', 'parameter'], 'kind words, by anchors such as operator-plus and enum-1');
-  ok(page('gtsv.mdx').includes('\nfortran:\n  kind: "procedures"\n  toc:\n    "dtrids": "subroutine"\n---\n'), 'a page of external procedures');
-  ok(page('demo.mdx').includes('\nfortran:\n  kind: "program"\n  toc: {}\n---\n'), 'a page without entries');
-  ok(!page('index.mdx').includes('fortran:'), 'the overview has no kind');
+  ok(page('gtsv.mdx').includes('\nfortran:\n  kind: "procedures"\n  toc:\n    "dtrids": "subroutine"\n  search: "full"\n---\n'),
+    'a page of external procedures');
+  ok(page('demo.mdx').includes('\nfortran:\n  kind: "program"\n  toc: {}\n  search: "full"\n---\n'), 'a page without entries');
+  ok(page('index.mdx').includes('\nfortran:\n  search: "full"\n---\n') && !/\n {2}(kind|toc):/.test(frontOf(page('index.mdx')).join('\n')),
+    'the overview has no kind and no table of contents, only the search level');
+  eq(frontOf(page('index.mdx')).filter((l) => !FRONT_LINE.test(l)), [], 'index.mdx: the front matter is plain YAML');
 
   // ---- the command line: --source
   {

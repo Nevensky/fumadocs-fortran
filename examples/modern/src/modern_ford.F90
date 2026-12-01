@@ -18,7 +18,7 @@ module solver_kernels
   !! @endnote
   !!
   !! Start with [[dense_matrix]] and the generic [[solve_dense]].
-  use, intrinsic :: iso_fortran_env, only: dp => real64, int64
+  use, intrinsic :: iso_fortran_env, only: sp => real32, dp => real64, int64
   use, intrinsic :: iso_c_binding, only: c_double, c_int
 #ifdef _OPENMP
   use omp_lib, only: omp_get_max_threads
@@ -29,7 +29,7 @@ module solver_kernels
   implicit none
   private
 
-  public :: dense_matrix, banded_matrix, solve_dense, norm2_parallel
+  public :: dense_matrix, banded_matrix, solve_dense, sum_squares, norm2_parallel
   public :: operator(+), assignment(=), matrix_free
   public :: color, RED, GREEN
 
@@ -109,6 +109,18 @@ module solver_kernels
       integer,     intent(out), optional :: info
     end subroutine solve_dense_complex
   end interface solve_dense
+
+  !> Sum of the squares of a vector's elements, $\sum_i x_i^2$, in single or double precision.
+  interface sum_squares
+    module function sum_squares_sp(x) result(s)
+      real(sp), intent(in) :: x(:)
+      real(sp) :: s
+    end function sum_squares_sp
+    module function sum_squares_dp(x) result(s)
+      real(dp), intent(in) :: x(:)
+      real(dp) :: s
+    end function sum_squares_dp
+  end interface sum_squares
 
   interface
     !> An external C routine.
@@ -255,7 +267,7 @@ contains
 
 end module solver_kernels
 
-!> Submodule with the LAPACK-backed implementations.
+!> Submodule with the implementations: the LAPACK-backed solves, and the sums of squares.
 submodule (solver_kernels) solver_kernels_lapack
   implicit none
 contains
@@ -274,6 +286,14 @@ contains
     call zgesv(size(a,1), size(b,2), a, size(a,1), ipiv, b, size(b,1), stat)
     if (present(info)) info = stat
   end procedure solve_dense_complex
+
+  module procedure sum_squares_sp
+    s = sum(x**2)
+  end procedure sum_squares_sp
+
+  module procedure sum_squares_dp
+    s = sum(x**2)
+  end procedure sum_squares_dp
 end submodule solver_kernels_lapack
 
 !> A driver program.

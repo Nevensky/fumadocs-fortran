@@ -104,9 +104,11 @@ export interface PageOptions {
    */
   split?: false | { maxBytes?: number };
   /**
-   * The search level written into each generated page's front matter (`fortran.search`), which `withFortran` follows:
-   * `auto` (the default) takes the richest level whose projected search index is at most 8,000,000 bytes; `full`,
-   * `arguments` or `entities` sets one.
+   * The search level written into the front matter of every generated page, the overview's too (`fortran.search`),
+   * which `withFortran` follows: `full` records the components' text (the arguments' docs), `arguments` one record per
+   * argument (its name and the first sentence of its doc), `entities` only the headings and the doc text. `auto` (the
+   * default) takes the richest level whose search index, projected from the pages' text as Fumadocs' static index
+   * would hold it, is at most 8,000,000 bytes, else `entities`; `full`, `arguments` or `entities` sets one.
    */
   search?: 'auto' | 'full' | 'arguments' | 'entities';
   /**
@@ -301,6 +303,17 @@ export interface FortranFrontmatter {
  *
  * A type parameter's row reads as its declaration: the type `integer, kind` (or `integer, len`) and one attribute,
  * `default dp`, for `integer, kind :: k = dp`.
+ *
+ * In an argument, result, component, type-parameter or binding table, a name's card (its title, detail and note) is
+ * given in the first row that names it; later rows of the table link the name without a card, and leave out a name
+ * that has no page to link to (a kind parameter, a library name without one).
+ *
+ * The interface bodies of a generic that differ only in their arguments' and result's types and shapes (the same
+ * procedure kind, argument names in order, intents, `optional` and `value` flags, other attributes and conditions, the
+ * same result name and the same docs) are written once: a line `**N specific procedures:**` with their names, the
+ * group's doc, and a table titled `Arguments of N specific procedures` (and `Result of N specific procedures`) whose
+ * rows list the distinct types (`real(sp) | real(dp)`) and shapes (`(:), (:,:)`, a scalar as `scalar`), with no
+ * declaration. The signature block keeps every body.
  */
 export declare function buildPages(ir: FortranIR, options?: PageOptions): { pages: GeneratedPage[]; metas: Array<{ path: string; data: { title: string; defaultOpen?: boolean; pages: string[] } }> };
 
