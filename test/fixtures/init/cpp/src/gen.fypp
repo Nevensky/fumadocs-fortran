@@ -1,0 +1,7 @@
+#:set KINDS = ['sp', 'dp']
+module gen
+#:for k in KINDS
+#ifdef NOT_READ
+#endif
+#:endfor
+end module gen
