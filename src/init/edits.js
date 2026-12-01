@@ -164,7 +164,8 @@ export function siteEdits(site, options) {
     add(loaderFile, "the loader's plugin", loaderText, [...loader.imports, ...loader.body]);
   }
   const components = read(site.files.components);
-  add(site.files.components, "the components, after Fumadocs' own", components, componentEdits(components ?? '', options));
+  add(site.files.components, "the components, after Fumadocs' own", components,
+    componentEdits(components ?? '', options));
   const css = read(site.files.css);
   add(site.files.css, "the stylesheet, after Fumadocs' own", css, cssEdits(css ?? ''));
   if (options.math) {

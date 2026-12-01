@@ -16,8 +16,8 @@ import { OutputError } from '../emit/generate.js';
 import { toPosix } from '../source/files.js';
 import { FUMADOCS_CORE_MIN, LARGE_LINES, compareVersions, findSite, readProject } from '../init/detect.js';
 import {
-  CACHE_ENTRY, CONFIG_FILE, addIgnore, addScripts, configText, fordReport, makePlan, number, shownPath, summaryLines,
-  writeFile,
+  CACHE_ENTRY, CONFIG_FILE, addIgnore, addScripts, configText, dirsText, fordReport, makePlan, number, shownPath,
+  summaryLines, writeFile,
 } from '../init/write.js';
 import { siteEdits } from '../init/edits.js';
 
@@ -117,11 +117,13 @@ const init = {
     const root = path.resolve(cwd, String(flags.root ?? '.'));
     if (!isDir(root)) throw new UsageError(`--root ${flags.root}: no such folder`);
     const existing = CONFIG_FILES.map((n) => path.join(root, n)).filter(isFile);
-    if (existing.length && !flags.force) throw new UsageError(`${shown(existing[0])} is there already: --force replaces it`);
+    if (existing.length && !flags.force) {
+      throw new UsageError(`${shown(existing[0])} is there already: --force replaces it`);
+    }
     const found = findSite({ cwd, root, site: flags.site });
     if (!found) {
-      throw new UsageError(`no Fumadocs site found: neither ${shown(path.join(root, 'docs'))} nor the working folder has `
-        + 'a package.json that depends on fumadocs-mdx; --site names the site\'s folder');
+      throw new UsageError(`no Fumadocs site found: neither ${shown(path.join(root, 'docs'))} nor the working folder `
+        + 'has a package.json that depends on fumadocs-mdx; --site names the site\'s folder');
     }
     if (!found.site) throw new UsageError(`--site ${flags.site}: no package.json there that depends on fumadocs-mdx`);
     const site = found.site;
@@ -153,13 +155,15 @@ const init = {
         + '(fumadocs-fortran, prebuild mode)');
       const command = generateCommand(site.dir, root);
       const pkg = path.join(site.dir, 'package.json');
-      prebuild = { ignoreFile, entry, ignored, command, pkg, scripts: addScripts(pkg, { prebuild: command, predev: command }) };
+      const scripts = addScripts(pkg, { prebuild: command, predev: command });
+      prebuild = { ignoreFile, entry, ignored, command, pkg, scripts };
     }
 
     // what init wrote
     const out = (s = '') => io.stdout.write(`${s}\n`);
     const said = existing.includes(file) ? ', in place of the one there' : '';
-    out(`wrote ${shown(file)}${said}${replaced.length ? `; deleted ${and(replaced.map(shown))}, which it replaces` : ''}`);
+    const deleted = replaced.length ? `; deleted ${and(replaced.map(shown))}, which it replaces` : '';
+    out(`wrote ${shown(file)}${said}${deleted}`);
     for (const line of summaryLines(plan)) out(wrapped(line, '  ', '    '));
     for (const x of project.config.ignored) {
       if (x.file !== project.config.files.fpm || x.key.startsWith('extra.ford.')) continue;
@@ -169,8 +173,9 @@ const init = {
       : `${shown(path.join(root, '.gitignore'))} ignores ${CACHE_ENTRY} already`);
     if (prebuild) printPrebuild(out, prebuild, plan, shown);
     if (!project.sources.length) {
-      say(io, `warning: no Fortran source in ${plan.sources.dirs.join(', ')}: is ${shown(root)} the project's top `
-        + 'folder? --root names it');
+      const top = root === path.resolve(cwd) ? 'the working folder' : shown(root);
+      say(io, `warning: no Fortran source found in ${dirsText(plan.sources.dirs)}; if ${top} is not the project's top `
+        + 'folder, --root names it');
     }
     if (plan.output.taken) {
       say(io, `warning: ${shown(plan.output.abs)} holds files the generator did not write: give output.dir another `
@@ -247,8 +252,10 @@ function printPrebuild(out, p, plan, shown) {
     out(`  ${p.command}`);
     return;
   }
-  if (s.added.length) out(`added the ${s.added.length === 1 ? 'script' : 'scripts'} ${and(s.added)} to ${pkg}, which run:`);
-  if (s.added.length) out(`  ${p.command}`);
+  if (s.added.length) {
+    out(`added the ${s.added.length === 1 ? 'script' : 'scripts'} ${and(s.added)} to ${pkg}, which run:`);
+    out(`  ${p.command}`);
+  }
   if (s.present.length) {
     out(`${pkg}: ${and(s.present)} ${s.present.length === 1 ? 'runs' : 'run'} fumadocs-fortran already`);
   }
@@ -302,7 +309,9 @@ function printNext(out, { site, root, cwd, mode, prebuild, shown }) {
     steps.push(`npm run${prefix} dev`);
     out('next, run the site, which generates the reference first (predev):');
   } else {
-    if (site.scripts.reference !== command) steps.push(`npm pkg set${prefix} scripts.reference=${JSON.stringify(command)}`);
+    if (site.scripts.reference !== command) {
+      steps.push(`npm pkg set${prefix} scripts.reference=${JSON.stringify(command)}`);
+    }
     steps.push(`npm run${prefix} reference`);
     out(mode === 'prebuild' ? 'next, generate the reference:'
       : 'next, generate the reference with a script of the site, and commit it with the site:');

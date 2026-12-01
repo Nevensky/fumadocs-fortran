@@ -251,6 +251,13 @@ export default async function ({ ok, eq, here, out }) {
   const noFord = await run(t5, 'init', '--from-ford', 'missing.md');
   eq([noFord.code, said(noFord), read(t5, CONFIG), read(t5, '.gitignore')], [2, 'FORD project file not found: missing.md',
     null, null], '--from-ford with a file that is missing: exit 2, nothing written');
+  const t5b = tree({ docs: site });
+  const empty = await run(t5b, 'init');
+  eq([empty.code, empty.stderr], [0, 'fumadocs-fortran: warning: no Fortran source found in the top folder; if the '
+    + "working folder is not the project's top folder, --root names it\n"], 'no Fortran source: the config, and a warning');
+  ok(empty.stdout.includes('\n  sources: the top folder, no Fortran source\n')
+    && read(t5b, CONFIG).includes("  sources: {\n    // no Fortran source\n    dirs: ['.'],\n  },\n"),
+  `the sources: the top folder, as there is no src folder: ${empty.stdout}`);
   const help = await run(t5, 'init', '--help');
   ok(help.code === 0 && ['--root DIR', '--site DIR', '--from-ford FILE', '--mode commit|prebuild', '--force']
     .every((o) => help.stdout.includes(`\n  ${o} `)) && !help.stdout.includes('--strict'),
@@ -348,9 +355,14 @@ export default async function ({ ok, eq, here, out }) {
   const fordPart = r10.stdout.split('\nford.md: ')[1]?.split('\n\n')[0] ?? '';
   ok(fordPart.startsWith('27 FORD settings, 13 of them ignored:\n'), `json-fortran's 27 settings, 13 ignored: ${fordPart}`);
   eq([...fordPart.matchAll(/^ {2}(\w+): /gm)].map((m) => m[1]), IGNORED, 'the 13 settings ignored, each with its reason');
-  ok(fordPart.includes("\nwhere the reference differs from FORD's:\n  preprocessor gfortran -E: the built-in cpp stands "
+  // the lines as one, without the wrapping
+  const fordFlat = fordPart.replace(/\n {4}/g, ' ');
+  ok(fordFlat.includes("\nwhere the reference differs from FORD's:\n  preprocessor gfortran -E: the built-in cpp stands "
     + 'in for it, with __GFORTRAN__ defined\n')
-    && /\n {2}fpp_extensions \(F90, F95, F03, F08, F15, F, FOR, FORD's default\): FORD preprocesses only the files with these\n {4}extensions and keeps every #if branch of the others; fumadocs-fortran evaluates the #if branches of every file: here\n {4}1 file with directives has another extension, such as src\/json_kinds\.f90$/.test(fordPart),
+    && fordFlat.endsWith("\n  fpp_extensions (F90, F95, F03, F08, F15, F, FOR, FORD's default): FORD preprocesses only "
+      + "the files with these extensions, and reads the others' code as it is, every #if branch kept; fumadocs-fortran "
+      + 'preprocesses every file with directives: here 1 file with directives has another extension, such as '
+      + 'src/json_kinds.f90'),
   `the differences from FORD: the preprocessor and fpp_extensions, with the file that differs: ${fordPart}`);
   const c10 = await loadConfig({ cwd: t10 });
   eq([c10.files.ford, c10.generate.title, c10.generate.sources, c10.ignored.filter((x) => x.file === c10.files.ford)

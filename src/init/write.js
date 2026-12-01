@@ -193,7 +193,7 @@ export function configText(plan) {
   const s = plan.sources;
   if (s.write) {
     out.push(`${I}sources: {`, ...comment(II, s.text), `${II}dirs: ${list(s.write)},`, `${I}},`);
-  } else out.push(...comment(I, `the sources: ${s.dirs.join(', ')}, from ${s.origin}: ${s.text}`));
+  } else out.push(...comment(I, `the sources: ${dirsText(s.dirs)}, from ${s.origin}: ${s.text}`));
 
   // cpp: the HPC guards defined, the other names in a comment
   const c = plan.cpp;
@@ -259,12 +259,15 @@ export function configText(plan) {
   return `${out.join('\n')}\n`;
 }
 
+/** Folders against the root, as init says them: `.` is the top folder. */
+export const dirsText = (dirs) => dirs.map((d) => (d === '.' ? 'the top folder' : d)).join(', ');
+
 /** The lines of init's summary of the config it wrote. */
 export function summaryLines(plan) {
   const lines = [];
   if (plan.ford) lines.push(`ford: ${plan.ford}`);
   const s = plan.sources;
-  lines.push(`sources: ${s.dirs.join(', ')}${s.write ? '' : ` (${s.origin})`}, ${s.text}`);
+  lines.push(`sources: ${dirsText(s.dirs)}${s.write ? '' : ` (${s.origin})`}, ${s.text}`);
   const c = plan.cpp;
   if (c.keepAll && (c.guards.length || c.others.length)) {
     lines.push("cpp: every #if branch kept (FORD's preprocess: false); the names the sources test in a comment");
@@ -277,7 +280,9 @@ export function summaryLines(plan) {
       lines.push(`other cpp names, in a comment: ${shownNames.join(', ')}${more}`);
     }
   }
-  if (plan.fypp) lines.push(`fypp: ${plural(plan.fypp, 'fypp source')}, read only with fypp.command (a comment shows it)`);
+  if (plan.fypp) {
+    lines.push(`fypp: ${plural(plan.fypp, 'fypp source')}, read only with fypp.command (a comment shows it)`);
+  }
   const o = plan.output;
   const notes = [o.mode === 'prebuild' ? 'prebuild mode' : null, o.math ? null : 'maths as code',
     o.graphs ? null : 'no graphs'].filter(Boolean);
@@ -323,10 +328,11 @@ export function fordReport(project, cwd) {
           + 'markers of its output');
       const others = project.sources.filter((f) => f.cpp && !p.fppExtensions.includes(path.extname(f.path).slice(1)));
       const exts = `${p.fppExtensions.join(', ')}${p.fppGiven ? '' : ", FORD's default"}`;
-      differences.push(`fpp_extensions (${exts}): FORD preprocesses only the files with these extensions and keeps `
-        + 'every #if branch of the others; fumadocs-fortran evaluates the #if branches of every file: '
-        + (others.length ? `here ${plural(others.length, 'file')} with directives ${others.length === 1 ? 'has' : 'have'}`
-          + ` another extension, such as ${others[0].path}` : 'here no file with directives has another extension'));
+      differences.push(`fpp_extensions (${exts}): FORD preprocesses only the files with these extensions, and reads `
+        + "the others' code as it is, every #if branch kept; fumadocs-fortran preprocesses every file with directives: "
+        + (others.length ? `here ${plural(others.length, 'file')} with directives `
+          + `${others.length === 1 ? 'has' : 'have'} another extension, such as ${others[0].path}`
+          : 'here no file with directives has another extension'));
     }
   }
   // the configuration's other warnings about FORD's settings (those about the preprocessor and fpp_extensions are

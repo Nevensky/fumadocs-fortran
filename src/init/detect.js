@@ -257,8 +257,9 @@ function installedVersion(dir, name, top) {
 const firstFile = (dir, names) => names.find((n) => isFile(path.join(dir, n))) ?? null;
 
 /** A string's value assigned to a name in a TypeScript text (`export const docsRoute = '/docs';`), or null. */
-const constant = (text, name) => new RegExp(`\\b(?:const|let|var)\\s+${name}\\s*(?::[^=]+)?=\\s*(['"\`])([^'"\`\\n]*)\\1`)
-  .exec(text ?? '')?.[2] ?? null;
+const constant = (text, name) => new RegExp(
+  `\\b(?:const|let|var)\\s+${name}\\s*(?::[^=]+)?=\\s*(['"\`])([^'"\`\\n]*)\\1`,
+).exec(text ?? '')?.[2] ?? null;
 
 /**
  * A folder read as a Fumadocs site, or null when it is none: a site's package.json depends on fumadocs-mdx.
@@ -266,9 +267,10 @@ const constant = (text, name) => new RegExp(`\\b(?:const|let|var)\\s+${name}\\s*
  * @param {string} [top] the project's top folder: packages installed in the folders from `dir` up to it count
  * @returns {object|null} `dir`; `packages`: name → `{ spec, version }` of those of PACKAGES it depends on (`version`
  *   the installed one, else the one its range starts at, else null); `api`: `config` (source.config.ts) or `macro`
- *   (lib/source.ts with fumadocs-mdx/macro), or null; `mdxFile`, the file that defines the docs collection; `loaderFile`,
- *   the one that calls loader(); `contentDir`; `docsRoute`; `files`: the components, the global stylesheet and the root
- *   layout (each relative to the site, the template's name when the site has none); `scripts`, package.json's
+ *   (lib/source.ts with fumadocs-mdx/macro), or null; `mdxFile`, the file that defines the docs collection;
+ *   `loaderFile`, the one that calls loader(); `contentDir`; `docsRoute`; `files`: the components, the global
+ *   stylesheet and the root layout (each relative to the site, the template's name when the site has none);
+ *   `scripts`, package.json's
  */
 export function readSite(dir, top = dir) {
   const pkg = readJson(path.join(dir, 'package.json'));
@@ -280,7 +282,8 @@ export function readSite(dir, top = dir) {
     if (deps[name] === undefined) continue;
     packages[name] = { spec: String(deps[name]), version: installedVersion(dir, name, top) ?? versionOf(deps[name]) };
   }
-  const sourceConfig = firstFile(dir, ['source.config.ts', 'source.config.mts', 'source.config.js', 'source.config.mjs']);
+  const sourceConfig = firstFile(dir, ['source.config.ts', 'source.config.mts', 'source.config.js',
+    'source.config.mjs']);
   const loaderFile = firstFile(dir, ['lib/source.ts', 'src/lib/source.ts', 'lib/source.tsx', 'src/lib/source.tsx',
     'lib/source.js', 'src/lib/source.js']);
   const loaderText = loaderFile ? readFile(path.join(dir, loaderFile)) : null;
@@ -298,7 +301,8 @@ export function readSite(dir, top = dir) {
     ?? 'content/docs';
   // the loader's baseUrl: a string, or a constant of the loader's file or of a file beside it (lib/shared.ts)
   let docsRoute = null;
-  const base = /\bloader\s*\(\s*\{[\s\S]*?\bbaseUrl\s*:\s*(?:(['"`])([^'"`\n]*)\1|([A-Za-z_$][\w$]*))/.exec(loaderText ?? '');
+  const base = /\bloader\s*\(\s*\{[\s\S]*?\bbaseUrl\s*:\s*(?:(['"`])([^'"`\n]*)\1|([A-Za-z_$][\w$]*))/
+    .exec(loaderText ?? '');
   if (base?.[2] !== undefined) docsRoute = base[2];
   else if (base?.[3]) {
     docsRoute = constant(loaderText, base[3]);
