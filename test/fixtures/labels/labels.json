@@ -1,0 +1,26 @@
+{
+  "about": "Labels on src/demo.f90 for test/labels.test.mjs: one attached as labelled, one missed and one that documents nothing. ir.json is the file's model as extract gives it with the explain option, and a fypp source it skipped.",
+  "labels": [
+    {
+      "corpus": "demo",
+      "file": "src/demo.f90",
+      "line": 11,
+      "expect": "module:demo/procedure:solve#n",
+      "why": "after-decl: a !! line below the declaration of the argument n."
+    },
+    {
+      "corpus": "demo",
+      "file": "src/demo.f90",
+      "line": 8,
+      "expect": "module:demo/procedure:solve#x",
+      "why": "a wrong label, for the test: the !> line documents the subroutine solve, not its argument x."
+    },
+    {
+      "corpus": "demo",
+      "file": "src/demo.f90",
+      "line": 13,
+      "expect": null,
+      "why": "nothing: a !! trailing a local variable."
+    }
+  ]
+}

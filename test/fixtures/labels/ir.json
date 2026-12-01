@@ -1,0 +1,96 @@
+{
+  "irVersion": "1.0",
+  "generator": { "name": "fumadocs-fortran", "version": "0.1.0" },
+  "options": {},
+  "files": [
+    { "path": "src/demo.f90", "form": "free", "lines": 18 },
+    { "path": "src/gen.fypp", "skipped": "fypp" }
+  ],
+  "entities": {
+    "module:demo": {
+      "id": "module:demo",
+      "kind": "module",
+      "name": "demo",
+      "file": "src/demo.f90",
+      "line": 1,
+      "lineEnd": 18,
+      "doc": {
+        "blocks": [
+          { "dir": "after", "line": 2, "end": 4, "lines": [" The demo module.", " More on it."], "rule": "after-unit", "mark": "!!" }
+        ]
+      },
+      "children": ["module:demo/variable:a", "module:demo/variable:b", "module:demo/procedure:solve"]
+    },
+    "module:demo/variable:a": {
+      "id": "module:demo/variable:a",
+      "kind": "variable",
+      "name": "a",
+      "parent": "module:demo",
+      "file": "src/demo.f90",
+      "line": 6,
+      "access": "public",
+      "type": { "base": "real", "kind": null, "len": null, "text": "real" },
+      "doc": {
+        "blocks": [
+          { "dir": "after", "line": 6, "lines": [" a and b"], "inline": true, "rule": "after-decl", "mark": "!!" }
+        ]
+      }
+    },
+    "module:demo/variable:b": {
+      "id": "module:demo/variable:b",
+      "kind": "variable",
+      "name": "b",
+      "parent": "module:demo",
+      "file": "src/demo.f90",
+      "line": 6,
+      "access": "public",
+      "type": { "base": "real", "kind": null, "len": null, "text": "real" },
+      "doc": {
+        "blocks": [
+          { "dir": "after", "line": 6, "lines": [" a and b"], "inline": true, "rule": "after-decl", "mark": "!!" }
+        ]
+      }
+    },
+    "module:demo/procedure:solve": {
+      "id": "module:demo/procedure:solve",
+      "kind": "procedure",
+      "name": "solve",
+      "parent": "module:demo",
+      "file": "src/demo.f90",
+      "line": 9,
+      "lineEnd": 17,
+      "access": "public",
+      "doc": {
+        "blocks": [
+          { "dir": "before", "line": 8, "lines": [" Solves it."], "rule": "before", "mark": "!>" }
+        ]
+      },
+      "proc": "subroutine",
+      "scope": "module",
+      "args": [
+        {
+          "name": "n",
+          "type": { "base": "integer", "kind": null, "len": null, "text": "integer" },
+          "intent": "in",
+          "doc": {
+            "blocks": [
+              { "dir": "after", "line": 11, "lines": [" the size"], "rule": "after-decl", "mark": "!!" }
+            ]
+          }
+        },
+        {
+          "name": "x",
+          "type": { "base": "real", "kind": null, "len": null, "text": "real" },
+          "intent": "inout",
+          "dims": ["n"]
+        }
+      ]
+    }
+  },
+  "diagnostics": [],
+  "unattached": [
+    { "file": "src/demo.f90", "dir": "after", "line": 3, "lines": ["======================"], "mark": "!!", "reason": "banner" },
+    { "file": "src/demo.f90", "dir": "after", "line": 13, "lines": [" a local"], "inline": true, "mark": "!!", "reason": "local" },
+    { "file": "src/demo.f90", "dir": "before", "line": 15, "lines": [" not a doc: in the executable part"], "mark": "!>", "reason": "executable" }
+  ]
+}
