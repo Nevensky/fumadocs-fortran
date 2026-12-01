@@ -504,7 +504,11 @@ export async function watch({
     }
     signal?.addEventListener('abort', end, { once: true });
     ready = true;
-    onReady?.({ polling: watcher.polling });
+    try {
+      onReady?.({ polling: watcher.polling });
+    } catch (e) {
+      report(e);
+    }
     if (pending.reload || pending.run || pending.rescan) flush();
   });
 }
