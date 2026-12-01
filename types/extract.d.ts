@@ -38,7 +38,7 @@ export interface ExtractOptions {
    * in fypp's syntax, which are then never given to `cpp.command`: `command <file>` runs from the root, with the file
    * relative to it and `--line-numbering` added unless the command has it (or `-n`), so that entities point at the fypp
    * source's lines. Folders are then searched for the files with these extensions too. A non-zero exit skips the file
-   * with an `fypp-failed` warning (the first line of standard error); a command that cannot be started gives one
+   * with a `fypp-failed` warning (the first line of standard error); a command that cannot be started gives one
    * `preprocessor-missing` error. Without it, fypp sources are skipped with a `fypp` warning. Only `extract()` and
    * `generate()` run it, at most as many at a time as Node may use CPUs. An empty command runs none.
    */

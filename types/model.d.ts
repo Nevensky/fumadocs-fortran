@@ -17,8 +17,9 @@ export interface FortranIR {
 export interface SourceFile {
   path: string;
   /**
-   * The preprocessor command that ran on the file, whose output was read: `'fypp'` (`fypp.command`) or `'command'`
-   * (`cpp.command`). Its line markers map the output back to the file's own lines.
+   * The preprocessor command run on the file: `'fypp'` (`fypp.command`) or `'command'` (`cpp.command`). Its output is
+   * read in place of the file, its line markers mapping the output back to the file's own lines, unless `skipped`
+   * says the command failed or could not be started.
    */
   preprocessor?: 'fypp' | 'command';
   form?: 'free' | 'fixed';
