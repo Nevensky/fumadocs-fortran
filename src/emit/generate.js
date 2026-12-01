@@ -314,8 +314,9 @@ function copyOf(from, root, notes) {
  * `external-cached`), then the pages' (`link-unresolved`, `alias-unknown`, `page-over-budget`), then FORD's pages' and
  * media's (`pages-folder`, `copy-skipped`, then the converted pages' `link-unresolved`, `alias-unknown`,
  * `subpage-missing` and `copy-skipped`), then a `modules-json` note (info) when siteUrl or public is set but
- * modules.json cannot be written; `log` the lines to print about the pages (logLines); `included` the files the
- * default {!file!} reader read, absolute, sorted, which --watch can watch.
+ * modules.json cannot be written; `log` the lines to print about the pages (logLines: the split, then, with `search`
+ * auto, the default, the level buildPages chose); `included` the files the default {!file!} reader read, absolute,
+ * sorted, which --watch can watch.
  *
  * With `ir`, a model (as dump writes it, or the object its JSON parses to; readIR checks its version), the sources are
  * not read: the files come from that model, its paths relative to the root, and the source blocks are read only from
