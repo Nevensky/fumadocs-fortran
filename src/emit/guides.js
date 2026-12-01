@@ -38,7 +38,7 @@ const INCLUDE_DEPTH = 16;
 // a Markdown image: its alt text, its destination and its title
 const IMAGE = /!\[((?:[^\[\]\\]|\\.)*)\]\([ \t]*(<[^<>\n]*>|(?:[^\s()\\]|\\.|\([^\s()]*\))+)([ \t]+(?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'))?[ \t]*\)/g;
 // an image lifted out of a page's text while renderDoc renders it (a mark of its own, as the maths and the tags have)
-const LIFTED = /(\d+)/g;
+const LIFTED = /\uE050(\d+)\uE051/g;
 // a destination that is no relative path: a URL, a site path, an anchor
 const ABSOLUTE = /^(?:[A-Za-z][A-Za-z0-9+.-]*:|[/#])/;
 // FORD's folders of the reference's pages, one folder up from page_dir (<output_dir>/page), and the kinds [[links]]
@@ -75,6 +75,12 @@ const join = (dir, name) => (dir ? `${dir}/${name}` : name);
 
 /** The URL of a page: the folder's URL and the page's place, each segment encoded as fumadocs encodes its slugs. */
 const urlOf = (base, slug) => (slug ? `${base}/${slug.split('/').map((s) => encodeURI(s)).join('/')}` : base || '/');
+
+/** A place's path relative to a folder it is under ('' for the folder itself), POSIX; null when it is not under it. */
+function within(dir, abs) {
+  const rel = path.relative(dir, abs);
+  return rel === '..' || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel) ? null : toPosix(rel);
+}
 
 /** A path relative from one folder to a file or folder, as a Markdown destination: `./x` or `../x`. */
 function relativeUrl(fromDir, to) {
@@ -158,7 +164,7 @@ function readLines(file) {
   } catch {
     // unreadable: an empty page
   }
-  return text.replace(/^﻿/, '').replace(/\r\n?/g, '\n').split('\n');
+  return text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').split('\n');
 }
 
 /**
@@ -175,6 +181,7 @@ function readLines(file) {
  * @property {string} author
  * @property {string} date
  * @property {Array<{ value: string, line: number }>} ordered its ordered_subpage entries (an index page's are read)
+ * @property {string[]} copySubdir its copy_subdir entries: folders beside it to copy as they are
  * @property {string[]} body its lines after the metadata
  * @property {number} start the line number of the body's first line
  */
@@ -242,7 +249,9 @@ export function scanGuides(pages, { root = '.', exclude = [] } = {}) {
         if (at && at !== '.' && at !== '..' && !at.startsWith('../')) copied.add(at);
       }
     }
-    if (folder.pages.length) for (const f of files.filter((x) => !x.endsWith('.md'))) take(join(rel, f), path.join(abs, f));
+    if (folder.pages.length) {
+      for (const f of files.filter((x) => !x.endsWith('.md'))) take(join(rel, f), path.join(abs, f));
+    }
     const at = folders.length;
     folders.push(folder);
     for (const d of dirs) {
@@ -337,7 +346,7 @@ function expandIncludes(lines, start, read) {
         const file = m[1];
         const text = chain.length < INCLUDE_DEPTH && !chain.includes(file) ? read(file) : null;
         if (typeof text !== 'string') continue;
-        const inner = text.replace(/^﻿/, '').replace(/\r\n?/g, '\n').split('\n');
+        const inner = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').split('\n');
         // a file's lines as Python's readlines gives them: a last line break opens no line
         if (inner.length > 1 && inner[inner.length - 1] === '') inner.pop();
         const before = out.length;
@@ -516,8 +525,7 @@ export function buildGuides(pages, options = {}) {
   for (const s of scan.skipped) note(copySkipped(rel(s.from), s.kind));
   // the pages by their file without .md, for relative links; pages.media's place in pages.dir, when it is there
   const byStem = new Map(scan.pages.map((p) => [p.file.slice(0, -3), p]));
-  const mediaAt = pages.media ? toPosix(path.relative(scan.dir, path.resolve(root, pages.media))) : null;
-  const mediaIn = mediaAt && mediaAt !== '..' && !mediaAt.startsWith('../') && !path.isAbsolute(mediaAt) ? mediaAt : null;
+  const mediaIn = (pages.media && within(scan.dir, path.resolve(root, pages.media))) || null;
 
   const out = [];
   for (const page of scan.pages) {
@@ -568,8 +576,10 @@ export function buildGuides(pages, options = {}) {
       if (mediaIn !== null && media && (t === mediaIn || t.startsWith(`${mediaIn}/`))) {
         return mediaUrl(t.slice(mediaIn.length + 1), suffix, line, written);
       }
+      // a page (x.html, x.md, x), or a folder's index page (x/, x/index.html, x when there is no x.md)
       const stem = t.replace(/\.(?:html|md)$/, '');
-      const hit = byStem.get(stem) ?? byStem.get(join(stem, 'index'));
+      const folderIndex = byStem.get(join(stem, 'index'));
+      const hit = (raw.endsWith('/') && folderIndex) || byStem.get(stem) || folderIndex;
       if (hit) return hit.url + suffix;
       const abs = path.join(scan.dir, ...t.split('/'));
       if (t && isFile(abs) && !(scan.exclude ?? []).some((x) => abs.startsWith(x + path.sep))) {
@@ -599,10 +609,9 @@ export function buildGuides(pages, options = {}) {
     const aliases = media ? { ...(options.aliases ?? {}), media: relativeUrl(here, media.dir) } : options.aliases ?? {};
     const shipped = (url) => {
       const abs = path.resolve(here, decoded(url.replace(/[?#].*$/, '')));
-      const inPages = path.relative(outDir, abs);
-      if (inPages && !inPages.startsWith('..') && !path.isAbsolute(inPages) && copies.has(toPosix(inPages))) return true;
-      const inMedia = media ? path.relative(media.dir, abs) : '';
-      return !!inMedia && !inMedia.startsWith('..') && !path.isAbsolute(inMedia) && media.files.has(toPosix(inMedia));
+      const inPages = within(outDir, abs);
+      const inMedia = media ? within(media.dir, abs) : null;
+      return (!!inPages && copies.has(inPages)) || (!!inMedia && media.files.has(inMedia));
     };
     const images = [];
     for (let k = 0; k < lines.length; k++) {
@@ -684,6 +693,6 @@ export function buildGuides(pages, options = {}) {
     });
   }
 
-  const diagnostics = [...found.values()].sort((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : a.line - b.line));
-  return { pages: out, metas, copies: [...copies.values()], diagnostics };
+  const byPlace = (a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : a.line - b.line);
+  return { pages: out, metas, copies: [...copies.values()], diagnostics: [...found.values()].sort(byPlace) };
 }
