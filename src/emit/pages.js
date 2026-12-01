@@ -916,9 +916,9 @@ export function buildPages(ir, opts = {}) {
   // every page's fortran.search: the level asked for, or the richest within the search index's budget (search.js)
   const { level } = searchLevel(drafts, search);
   const pages = drafts.map((d) => ({ path: d.path, url: d.url, title: d.title, mdx: `${d.front(level)}\n${d.mdx}` }));
-  // the links' and aliases' diagnostics, then what is over the budget at the end: a part of one entity, which is never
-  // split, and what the passes left
-  const diagnostics = [...found.values()];
+  // the links' and aliases' diagnostics, by file and line, then what is over the budget at the end: a part of one
+  // entity, which is never split, and what the passes left
+  const diagnostics = [...found.values()].sort((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : a.line - b.line));
   if (budget) {
     drafts.forEach((d, k) => {
       const n = bytes(pages[k].mdx);

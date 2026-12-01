@@ -365,7 +365,7 @@ function fordAliases(lines, aliases, note) {
     if (code[i] || !l.includes('|')) return l;
     const spans = codeSpans(l);
     const row = /^\s*\||\|\s*$/.test(l);
-    return l.replace(/(?<!\\)\|([^ |][^|]*?)\|(\/[^\s|)"'<>]*?\.html(?=[\s)"'<>#?]|$))?/g, (m, name, html, at) => {
+    return l.replace(/(?<!\\)\|([^ |][^|]*?)\|(\/[^\s|)"'<>]*?\.html(?![\w/-]))?/g, (m, name, html, at) => {
       if (inSpan(spans, at)) return m;
       if (Object.hasOwn(aliases, name)) {
         if (html && name === 'page') return `${aliases.page}${html.replace(/\.html$/, '').replace(/\/index$/, '')}`;

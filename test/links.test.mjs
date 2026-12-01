@@ -1,0 +1,171 @@
+// FORD's [[links]] and |aliases| in the pages (SPEC §2.7): each kind, a kind that decides between a type and a generic
+// of one name, the order a link looks in, source files with and without a repository, pages, the built-in aliases, and
+// the diagnostics, once each, at the line of the doc block that holds them.
+import { buildPages, parseSource } from '../src/index.js';
+import { renderDoc } from '../src/docs/index.js';
+
+const SOURCE = [
+  '!> Geometry.',
+  '!>',
+  '!> Kinds: [[point(type)]], [[point(interface)]], [[point(constructor)]], [[point]] and [[geometry_impl(submodule)]].',
+  '!> Procedures: [[move(subroutine)]], [[norm(function)]], [[norm(proc)]], [[move(function)]] and [[shape_area(absinterface)]].',
+  '!> More: [[origin(variable)]], [[red(enum)]], [[blk(common)]], [[cfg(namelist)]], [[demo(program)]] and [[init(blockdata)]].',
+  '!> Children: [[point:x]], [[point(type):x(variable)]], [[point:shift]] and [[point:missing]].',
+  '!> Nothing: [[nothing]] and [[point(bogus)]].',
+  '!> Files: [[geometry.f90]], [[geometry.f90(sourcefile)]] and [[other.f90]].',
+  '!> Pages: [[install(page)]], [[index(page)]] and [[absent(page)]].',
+  '!> Aliases: |proj|, |url|, |page|/tutorial/start.html, |page|/tutorial/index.html#top, |media|/logo.png, \\|proj| and |nope|.',
+  'module geometry',
+  '  implicit none',
+  '  !> A point.',
+  '  type :: point',
+  '    real :: x = 0',
+  '    real :: y = 0',
+  '  contains',
+  '    procedure :: shift',
+  '  end type point',
+  '  !> The constructor of [[point]].',
+  '  interface point',
+  '    module procedure make_point',
+  '  end interface point',
+  '  abstract interface',
+  '    !> The area of a shape.',
+  '    function shape_area(s) result(a)',
+  '      real, intent(in) :: s',
+  '      real :: a',
+  '    end function shape_area',
+  '  end interface',
+  '  !> The origin.',
+  '  type(point) :: origin',
+  '  integer, parameter :: max_points = 10',
+  '  enum, bind(c)',
+  '    enumerator :: red, green',
+  '  end enum',
+  'contains',
+  '  function make_point(x, y) result(p)',
+  '    real, intent(in) :: x, y',
+  '    type(point) :: p',
+  '    p%x = x',
+  '    p%y = y',
+  '  end function make_point',
+  '  !> Moves [[p]] by [[dx]], with [[helper]] and [[nothing]] again.',
+  '  subroutine move(p, dx)',
+  '    type(point), intent(inout) :: p !! moved by [[dx]]',
+  '    real, intent(in) :: dx !! the step, at most [[max_points]]',
+  '    real :: a, b',
+  '    common /blk/ a, b',
+  '    namelist /cfg/ a, b',
+  '    p%x = p%x + dx',
+  '  end subroutine move',
+  '  subroutine shift(self)',
+  '    class(point), intent(inout) :: self',
+  '  end subroutine shift',
+  '  real function norm(p)',
+  '    type(point), intent(in) :: p',
+  '    norm = sqrt(p%x**2 + p%y**2)',
+  '  end function norm',
+  '  !> Geometry\'s helper: [[helper]] is this one.',
+  '  subroutine helper()',
+  '  end subroutine helper',
+  'end module geometry',
+  'submodule (geometry) geometry_impl',
+  'end submodule geometry_impl',
+  'module other',
+  '  implicit none',
+  'contains',
+  '  !> The other helper: [[helper]] is this one, [[geometry:helper]] the other.',
+  '  subroutine helper()',
+  '  end subroutine helper',
+  'end module other',
+  'program demo',
+  'end program demo',
+  'block data init',
+  'end block data init',
+  '',
+].join('\n');
+
+export default async function ({ ok, eq, out }) {
+  const ir = parseSource(SOURCE, { root: out, path: 'geometry.f90' });
+  const options = {
+    baseUrl: '/docs/api', aliases: { proj: 'Geometry' }, repo: { url: 'https://github.com/o/r', rev: 'v1' },
+    pages: { dir: 'pages', baseUrl: '/docs/guide', media: 'media' },
+    pageFiles: [{ file: 'index.md' }, { file: 'install.md', title: 'Installation' }, { file: 'tutorial/index.md', title: 'Tutorial' }],
+  };
+  const built = buildPages(ir, options);
+  const page = (p) => built.pages.find((x) => x.path === p)?.mdx ?? '';
+  const geo = page('geometry.mdx');
+  const link = (text, url) => geo.includes(`[\`${text}\`](${url})`);
+  const G = '/docs/api/geometry';
+  const enumAnchor = /^### red, green \[#([\w-]+)\]$/m.exec(geo)?.[1];
+
+  // ---- each kind
+  eq([link('point', `${G}#point`), link('point', `${G}#point-interface`), link('geometry_impl', '/docs/api/geometry_impl')],
+    [true, true, true], 'type, interface and submodule');
+  ok(geo.includes(`Kinds: [\`point\`](${G}#point), [\`point\`](${G}#point-interface), [\`point\`](${G}#point-interface), `
+    + `[\`point\`](${G}#point) and`), 'a kind decides between the type point and its generic: (type) the type, '
+    + '(interface) and (constructor) the generic, and no kind the type, as in FORD');
+  ok(geo.includes(`Procedures: [\`move\`](${G}#move), [\`norm\`](${G}#norm), [\`norm\`](${G}#norm), [\`move\`](${G}#move) and `
+    + `[\`shape_area\`](${G}#shape_area).`), 'subroutine, function, proc, a function that is a subroutine (any '
+    + 'procedure of the name, as FORD\'s project) and absinterface');
+  ok(!!enumAnchor && geo.includes(`More: [\`origin\`](${G}#origin), [\`red\`](${G}#${enumAnchor}), [\`blk\`](${G}#move), `
+    + `[\`cfg\`](${G}#move), [\`demo\`](/docs/api/demo) and [\`init\`](/docs/api/init).`),
+  'variable, enum (an enumerator links to its enum), common and namelist (their procedure), program and blockdata');
+  ok(geo.includes(`Children: [\`point%x\`](${G}#point), [\`point%x\`](${G}#point), [\`point%shift\`](${G}#point) and `
+    + `[\`point%missing\`](${G}#point).`), 'a component and a binding link to their type\'s heading; a child the type '
+    + 'lacks links to the type');
+  ok(geo.includes('Nothing: `nothing` and `point`.'), 'a name that is nothing, and a kind FORD has not, are code');
+
+  // ---- the order a link looks in: the entity's children, its parent's, the project
+  const helpers = [...geo.matchAll(/helper: \[`helper`\]\(([^)]+)\) is this one/g)].map((m) => m[1]);
+  const other = page('other.mdx');
+  eq([helpers, /helper: \[`helper`\]\(([^)]+)\) is this one/.exec(other)?.[1]], [[`${G}#helper`], '/docs/api/other#helper'],
+    'each module\'s [[helper]] is its own: its parent\'s children first');
+  ok(other.includes(`[\`geometry%helper\`](${G}#helper) the other`), '[[geometry:helper]] names the other module\'s');
+  ok(geo.includes(`Moves [\`p\`](${G}#move) by [\`dx\`](${G}#move), with [\`helper\`](${G}#helper)`),
+    'a procedure\'s arguments are its children: they link to its heading');
+  ok(geo.includes(`moved by [\`dx\`](${G}#move)`) && geo.includes(`the step, at most [\`max_points\`](${G}#max_points)`),
+    'an argument\'s doc looks in its procedure first (its sibling), then the project');
+
+  // ---- source files: their page in the repository, or their path as code
+  ok(geo.includes('Files: [`geometry.f90`](https://github.com/o/r/blob/v1/geometry.f90), '
+    + '[`geometry.f90`](https://github.com/o/r/blob/v1/geometry.f90) and `other.f90`.'), 'sourcefile with repo');
+  const bare = buildPages(ir, { ...options, repo: undefined, sourceRoot: 'src' }).pages.find((x) => x.path === 'geometry.mdx').mdx;
+  ok(bare.includes('Files: `src/geometry.f90`, `src/geometry.f90` and `other.f90`.'), 'sourcefile without repo: the path as code');
+
+  // ---- pages: by their file's name, titled
+  ok(geo.includes('Pages: [`Installation`](/docs/guide/install), [`index`](/docs/guide) and `absent`.'),
+    'page: an index.md is its folder, a page with a title shows it');
+
+  // ---- the aliases: the site's, the built-in url, page (FORD's |page|/a/b.html) and media, an escaped one, an unknown one
+  ok(geo.includes('Aliases: Geometry, /docs/api, /docs/guide/tutorial/start, /docs/guide/tutorial#top, '
+    + '/docs/guide/media/logo.png, \\|proj| and |nope|.'), 'the three built-in aliases and FORD\'s page links');
+  const noPages = buildPages(ir, { baseUrl: '/docs/api' }).pages.find((x) => x.path === 'geometry.mdx').mdx;
+  ok(noPages.includes('Aliases: |proj|, /docs/api, |page|/tutorial/start.html'), 'without pages, |page| is no alias');
+
+  // ---- diagnostics: once each, at the file and line of the doc that holds them
+  const show = (d) => `${d.file}:${d.line} ${d.severity} ${d.code}: ${d.message}`;
+  eq(built.diagnostics.map(show), [
+    'geometry.f90:6 warning link-unresolved: [[point:missing]] links to point, which has no missing',
+    'geometry.f90:7 warning link-unresolved: [[nothing]] links to nothing: no nothing in the project',
+    'geometry.f90:7 warning link-unresolved: [[point(bogus)]] links to nothing: bogus is no kind of entity FORD links to',
+    'geometry.f90:8 warning link-unresolved: [[other.f90]] links to nothing: no source file other.f90',
+    'geometry.f90:9 warning link-unresolved: [[absent(page)]] links to nothing: no page absent in pages.dir',
+    'geometry.f90:10 info alias-unknown: |nope| is no alias: it stays as written',
+    'geometry.f90:44 warning link-unresolved: [[nothing]] links to nothing: no nothing in the project',
+  ], 'each link that names nothing and each alias that is none, once, at its line');
+
+  // ---- renderDoc: the resolver gets the kinds, in lower case; a resolver's object answers
+  const seen = [];
+  const doc = renderDoc([{ dir: 'before', line: 3, lines: ['A [[Point(Type):X(Variable)]], [[f.f90]] and [[gone]].'] }], {
+    resolve: (name, child, how) => {
+      seen.push([name, child, how]);
+      return name === 'f.f90' ? { label: 'src/f.f90' } : name === 'gone' ? null : { url: '/p', unresolved: 'half' };
+    },
+    report: (d) => seen.push(d),
+  });
+  eq(seen, [['Point', 'X', { kind: 'type', childKind: 'variable' }], { code: 'link-unresolved', severity: 'warning',
+    message: 'half', line: 3 }, ['f.f90', undefined, { kind: undefined, childKind: undefined }],
+  ['gone', undefined, { kind: undefined, childKind: undefined }], { code: 'link-unresolved', severity: 'warning',
+    message: '[[gone]] links to nothing: no gone is known', line: 3 }], 'the resolver\'s arguments and the reports');
+  eq(doc.body, 'A [`Point%X`](/p), `src/f.f90` and `gone`.', 'a link, a label without a link, and code');
+}
