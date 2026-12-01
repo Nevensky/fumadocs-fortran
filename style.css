@@ -1,7 +1,7 @@
 /* fumadocs-fortran: badges, argument tables, hover cards, source blocks, graphs, the index of a page split into parts,
    the strip of a routine's variants and the kind letters of the table of contents on generated Fortran pages, the
-   kinds of those pages in the sidebar, the diagrams of the Mermaid component, and directive lines in Fortran code
-   blocks. Plain CSS on fumadocs' --color-fd-* variables: no Tailwind setup, and light and dark follow the site's
+   kinds of those pages in the sidebar, the diagrams of the Mermaid component, and directive lines and links in Fortran
+   code blocks. Plain CSS on fumadocs' --color-fd-* variables: no Tailwind setup, and light and dark follow the site's
    theme (.dark on <html>). */
 
 /* Library, intent and kind colours, a mid tone each. Text mixes the tone with black (light) or white (dark), so one
@@ -511,7 +511,8 @@
   white-space: pre-wrap;
 }
 
-.fdf-ref-detail { display: block; }
+/* a BLAS or LAPACK routine's family line follows its summary on a line of its own (a newline in the detail) */
+.fdf-ref-detail { display: block; white-space: pre-line; }
 
 .fdf-ref-note {
   display: block;
@@ -1562,3 +1563,10 @@
   background-color: color-mix(in oklab, var(--fdf-c, var(--fdf-cpp)) 8%, transparent);
   box-shadow: inset 2px 0 0 color-mix(in oklab, var(--fdf-c, var(--fdf-cpp)) 70%, transparent);
 }
+
+/* ---- code blocks: links (transformerFortranLinks in fumadocs-fortran/shiki) ---- */
+
+/* A name that links keeps its token's colour, with a dotted underline in that colour, solid on hover. */
+.fdf-code-link { text-decoration: none; }
+.fdf-code-link > span { text-decoration: underline dotted; text-underline-offset: 0.2em; }
+.fdf-code-link:hover > span, .fdf-code-link:focus-visible > span { text-decoration-style: solid; }

@@ -391,7 +391,27 @@ export async function buildOutputs(options) {
     } else scan = scanGuides(pages, { root, exclude: [out, guidesOut, options.public] });
   }
   const pageFiles = options.pageFiles ?? scan?.pageFiles ?? (pages?.dir ? [] : undefined);
-  const result = buildPages(ir, { ...options, include, readSource, externalProjects, pageFiles });
+  // FORD's media_dir: copied as it is into the output folder's media folder, where FORD puts it, listed in its manifest.
+  // Read before the pages, which keep an image of a file that is copied (mediaFiles) and show any other as its alt text
+  let media = null;
+  const copied = [];
+  if (pages?.media) {
+    const dir = path.resolve(root, pages.media);
+    if (!isDir(dir)) folderNote('pages.media', `no folder ${shown(dir)}: no media file is copied`);
+    else {
+      const found = mediaFiles(dir);
+      media = { dir: path.join(out, 'media'), files: new Set() };
+      for (const f of found.files) {
+        const bytes = copyOf(f.from, root, guideNotes);
+        if (!bytes) continue;
+        copied.push({ path: f.path, bytes });
+        media.files.add(f.path);
+      }
+      for (const s of found.skipped) guideNotes.push(copySkipped(shown(s.from), s.kind));
+    }
+  }
+  const result = buildPages(ir, { ...options, include, readSource, externalProjects, pageFiles,
+    ...(media ? { mediaFiles: [...media.files] } : {}) });
 
   const key = (rel) => toPosix(path.relative(root, path.join(out, rel)));
   const files = new Map();
@@ -404,23 +424,9 @@ export async function buildOutputs(options) {
     files.set(key(m.path), metaText(m.data));
     own.push(m.path);
   }
-  // FORD's media_dir: copied as it is into the output folder's media folder, where FORD puts it, listed in its manifest
-  let media = null;
-  if (pages?.media) {
-    const dir = path.resolve(root, pages.media);
-    if (!isDir(dir)) folderNote('pages.media', `no folder ${shown(dir)}: no media file is copied`);
-    else {
-      const found = mediaFiles(dir);
-      media = { dir: path.join(out, 'media'), files: new Set() };
-      for (const f of found.files) {
-        const bytes = copyOf(f.from, root, guideNotes);
-        if (!bytes) continue;
-        files.set(key(`media/${f.path}`), bytes);
-        own.push(`media/${f.path}`);
-        media.files.add(f.path);
-      }
-      for (const s of found.skipped) guideNotes.push(copySkipped(shown(s.from), s.kind));
-    }
+  for (const c of copied) {
+    files.set(key(`media/${c.path}`), c.bytes);
+    own.push(`media/${c.path}`);
   }
   const base = String(options.baseUrl ?? '/docs/api').replace(/\/$/, '');
   const repo = options.repo?.url ? { url: options.repo.url, rev: options.repo.rev ?? 'main',

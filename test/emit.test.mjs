@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
-import { extract, buildPages, writePages, anchorOf, parseSource, generate } from '../src/index.js';
+import { extract, buildPages, buildOutputs, writePages, anchorOf, parseSource, generate } from '../src/index.js';
 import { libraryOf, load } from '../registry/read.mjs';
 import * as library from '../src/emit/library.js';
 
@@ -1135,6 +1135,19 @@ export default async function ({ ok, eq, here, out }) {
     ok(!ov.includes('Application Programming Interface') && ov.includes('*[kept]: in code'),
       'its abbreviation definitions are left out, but in code');
     ok(ovOf({}).includes('See [Workflow](page/contributing/Workflow.html), '), 'without pages.dir, a page link stays');
+
+    // buildOutputs reads pages.media before the pages and gives buildPages the files it copies (mediaFiles), so an image
+    // of a copied file is kept, from the copy, and one of a file that is not there shows its alt text
+    const proj = path.join(out, 'media-proj');
+    fs.rmSync(proj, { recursive: true, force: true });
+    fs.mkdirSync(path.join(proj, 'doc/media'), { recursive: true });
+    fs.writeFileSync(path.join(proj, 'pics.f90'), '!> The logo: ![Logo](|media|/logo.png) and ![Gone](|media|/gone.png).\n'
+      + 'module pics\nend module pics\n');
+    fs.writeFileSync(path.join(proj, 'doc/media/logo.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47]));
+    const built = await buildOutputs({ root: proj, out: 'api', pages: { media: 'doc/media' } });
+    ok(String(built.files.get('api/pics.mdx')).includes('The logo: ![Logo](./media/logo.png) and *Gone*.')
+      && built.files.get('api/media/logo.png') instanceof Uint8Array,
+    `buildOutputs: an image of a copied media file is kept, from <out>/media: ${built.files.get('api/pics.mdx')}`);
   }
 
   // ---- the search level buildPages chose, and for auto the bytes projected at it (generate's log line)

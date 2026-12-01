@@ -363,8 +363,9 @@ export default async function ({ ok, eq, here, out }) {
     const io = { cwd: dir, stdout: { write: (s) => { stdout += s; } }, stderr: { write: (s) => { stderr += s; } } };
     const code = await main(['generate', 'one.f90', '-o', 'api', '--split', '1k'], io);
     const lines = stderr.trimEnd().split('\n');
-    ok(code === 0 && /^\d+ files \(\d+ changed, 0 removed\) from 1 source in \d+ ms; \d+ diagnostics\nsplit 1 page into \d+ parts?\n$/
-      .test(stdout), `generate prints buildOutputs' log after its counts: ${stdout}`);
+    ok(code === 0 && new RegExp('^\\d+ files \\(\\d+ changed, 0 removed\\) from 1 source in \\d+ ms; \\d+ diagnostics\\n'
+      + 'split 1 page into \\d+ parts?\\nsearch: [a-z]+ \\(\\d+(\\.\\d+)? MB of index projected\\)\\n$').test(stdout),
+    `generate prints buildOutputs' log after its counts, the split and then the search level: ${stdout}`);
     ok(lines.length > 20 && lines.slice(0, 20).every((l) => l.endsWith('[include-missing]'))
       && lines.slice(20).length > 0 && lines.slice(20).every((l) => l.endsWith('[page-over-budget]')),
     `generate: the first 20 diagnostics, then every page-over-budget note: ${lines.slice(18).join('\n')}`);

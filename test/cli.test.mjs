@@ -292,7 +292,7 @@ export default async function ({ ok, eq, here, out }) {
   // the search level: with auto (the default) the level it chose, last; with a level set, no line
   const auto = await run(many, 'generate', 'many.f90', '-o', 'api', '--split', '1k');
   const full = await run(many, 'generate', 'many.f90', '-o', 'api', '--split', '1k', '--search', 'full');
-  ok(!/^search: /m.test(auto.stdout) || /\nsplit 1 page into \d+ parts\nsearch: (full|arguments|entities) \(\d+(\.\d+)? MB of index projected\)\n$/
+  ok(/\nsplit 1 page into \d+ parts\nsearch: (full|arguments|entities) \(\d+(\.\d+)? MB of index projected\)\n$/
     .test(auto.stdout), `generate: the search level auto chose, after the split line: ${auto.stdout}`);
   ok(full.code === 0 && !/^search: /m.test(full.stdout), `generate --search full: no search line: ${full.stdout}`);
   const noFord = await run(base, 'generate', '--ford', 'missing.md', '-o', 'g5');

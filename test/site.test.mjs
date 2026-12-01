@@ -156,9 +156,10 @@ export default async function ({ ok, eq, here, out }) {
   }).map(([row, n]) => `${row}: ${n}`);
   ok(cards.some(([, n]) => n === 'MPI_Comm') && !uncarded.length,
     `the home page's sample has the cards of the generated rows, MPI_Comm's among them: ${uncarded}`);
-  const call = /\*\*Calls:\*\* <FortranRef href="([^"]+)" title="([^"]+)" detail="([^"]+)">/.exec(generated);
-  ok(!!call && [`href="${call[1]}"`, `title="${call[2]}"`, `detail="${call[3]}"`].every((a) => home.includes(a)),
-    "the home page's Calls line has the generated library card of MPI_Allreduce");
+  // the card's note, the registry's hints, since task 3.3 (B3)
+  const call = /\*\*Calls:\*\* <FortranRef href="([^"]+)" title="([^"]+)" detail="([^"]+)"(?: note="([^"]+)")?>/.exec(generated);
+  ok(!!call && [`href="${call[1]}"`, `title="${call[2]}"`, `detail="${call[3]}"`, ...(call[4] ? [`note="${call[4]}"`] : [])]
+    .every((a) => home.includes(a)), "the home page's Calls line has the generated library card of MPI_Allreduce");
   const calls = '<FortranGraph title="Call graph" collapsed>';
   ok(generated.includes(calls) && home.includes(calls), 'the sample has the call graph, collapsed, as the generated entry');
   ok(/<FortranSource[^>]*>\s*\{code\}\s*<\/FortranSource>/.test(home),

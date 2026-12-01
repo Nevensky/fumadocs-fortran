@@ -174,8 +174,10 @@ export interface PageOptions {
   /**
    * FORD's `|name|` aliases. As in FORD, the names of `external` stand for their addresses, and `|url|` (the output
    * folder's URL), `|page|` (`pages.baseUrl`, with `pages.dir`; FORD's `|page|/a/b.html` becomes
-   * `<pages.baseUrl>/a/b`) and `|media|` (`<pages.baseUrl>/media`, with `pages.media`) are built in, over the others. A
-   * name that is none stays as written, with an `alias-unknown` diagnostic (info).
+   * `<pages.baseUrl>/a/b`) and `|media|` (with `pages.media`: the path from the page to `<out>/media`, where `generate`
+   * copies the media, `./media`, or `../media` from a split unit's pages; the inventory gives `./media`, relative to its
+   * manifest's folder) are built in, over the others. A name that is none stays as written, with an `alias-unknown`
+   * diagnostic (info).
    */
   aliases?: Record<string, string>;
   /**
@@ -223,7 +225,8 @@ export interface PageOptions {
   search?: 'auto' | 'full' | 'arguments' | 'entities';
   /**
    * The `hpc` page after the overview, which lists where the code uses OpenMP, OpenACC, MPI, BLAS, LAPACK, ScaLAPACK
-   * and coarrays; `false` leaves it out. Default: `true`.
+   * and coarrays; `false` leaves it out. Default: `true`. The slug `hpc` is reserved: a unit or group of that name
+   * gets `<kind>-hpc` (`module-hpc`, `program-hpc`, `procedures-hpc`).
    */
   hpcPage?: boolean;
   /**
@@ -265,6 +268,13 @@ export interface PageOptions {
    * `<pages.baseUrl>/<file without .md>` (an `index.md` to its folder), titled. `generate` lists them.
    */
   pageFiles?: Array<{ file: string; title?: string }>;
+  /**
+   * The files of `pages.media`, relative to it, as `generate` copies them into `<out>/media`: an image of a doc at
+   * `|media|/<file>` (in the overview's introduction also `media/<file>`; an HTML `<img>` of one becomes a Markdown
+   * image) whose file is listed is kept, from the copy; any other relative image shows its alt text. `buildOutputs`
+   * and `generate` list them.
+   */
+  mediaFiles?: string[];
   /** The folder FORD's `{!file!}` includes are read from (FORD's `md_base_dir`), under the root. Default: the root. */
   includeRoot?: string;
   /**
@@ -306,7 +316,9 @@ export interface HpcPageOptions {
   cards?: boolean;
   /**
    * The project's own wrappers of library routines, by name, with the library each wraps: `{ mp_bcast: 'mpi' }`. A
-   * call of a listed procedure gives its caller that library's badge, titled "via mp_bcast".
+   * call of a listed procedure (or a reference of a listed function) gives its caller that library's badge, titled
+   * "via mp_bcast", and the hpc page lists the wrapper under its library. The libraries are `mpi`, `openmp` (or `omp`),
+   * `openacc` (or `acc`), `cuda`, `coarray`, `blas`, `lapack` and `scalapack`; any other throws a TypeError.
    */
   wrappers?: Record<string, string>;
 }
@@ -435,6 +447,14 @@ export interface FortranFrontmatter {
  *
  * `hpc.links` chooses other pages for the cards to link to, and `hpc.cards: false` leaves the names as code.
  *
+ * A Calls card of a library routine also gives the registry's hints as its note (collective and nonblocking calls,
+ * workspace queries, leading dimensions, INFO, array descriptors, mpi_f08's optional ierror), and a BLAS or LAPACK
+ * routine's card its family line after the summary, on a line of its own (`?gesv: s [d] c z; ds zc`). A module's page
+ * has a `**Used by:**` line after its Uses line: the units and external procedures that use it. A page of a group of
+ * two or more procedures starts with a `FortranVariants` strip, a `FortranVariant` a procedure, in precision order.
+ * With `hpcPage` (the default), `hpc.mdx`, after the overview, lists where the code uses OpenMP, OpenACC, CUDA Fortran,
+ * MPI, BLAS, LAPACK, ScaLAPACK and coarrays, and who uses each.
+ *
  * A type parameter's row reads as its declaration: the type `integer, kind` (or `integer, len`) and one attribute,
  * `default dp`, for `integer, kind :: k = dp`.
  *
@@ -477,9 +497,9 @@ export interface FortranFrontmatter {
  * the reference's link resolver, by the final URLs (the project, then FORD's `extraMods` and the external projects),
  * for docs outside the reference, such as the converted pages of `pages.dir`: `renderDoc`'s `resolve`. `search` is the
  * search level the pages' front matter gives (the one `auto` chose, or the one set), with the bytes of the search index
- * projected for it.
+ * projected for the level `auto` chose (null for a level set).
  */
-export declare function buildPages(ir: FortranIR, options?: PageOptions): { pages: GeneratedPage[]; metas: Array<{ path: string; data: { title: string; defaultOpen?: boolean; pages: string[] } }>; diagnostics: Diagnostic[]; split: { pages: number; parts: number; passes: number }; inventory: FortranInventory; modules: Array<Record<string, unknown>>; resolve: NonNullable<RenderDocOptions['resolve']>; search: { level: 'full' | 'arguments' | 'entities'; bytes: number } };
+export declare function buildPages(ir: FortranIR, options?: PageOptions): { pages: GeneratedPage[]; metas: Array<{ path: string; data: { title: string; defaultOpen?: boolean; pages: string[] } }>; diagnostics: Diagnostic[]; split: { pages: number; parts: number; passes: number }; inventory: FortranInventory; modules: Array<Record<string, unknown>>; resolve: NonNullable<RenderDocOptions['resolve']>; search: { level: 'full' | 'arguments' | 'entities'; bytes: number | null } };
 
 /**
  * Writes pages into a content folder, each only when its text changed, with the folder's manifest

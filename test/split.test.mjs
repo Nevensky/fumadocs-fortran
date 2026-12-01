@@ -261,10 +261,12 @@ export default async function ({ ok, eq, here, out }) {
       'only that part is over the budget');
     eq(frontOf(bigPage.mdx)[0], 'title: "m: big"', 'a part of one entity is titled by its name');
     ok(bodyOf(bigPage.mdx).includes('\n\nPart of [`m`](/docs/m/m): big.\n\n'), 'and its Part of line too');
-    // buildOutputs puts it after the model's diagnostics, and logs the split
+    // buildOutputs puts it after the model's diagnostics, and logs the split, then the search level auto chose
     const built = await buildOutputs({ root: dir, out: 'api', baseUrl: '/docs/m', split: { maxBytes: 8000 } });
-    eq([built.diagnostics.map((d) => d.code), built.log], [['page-over-budget'], ['split 1 page into 3 parts']],
+    eq([built.diagnostics.map((d) => d.code), built.log.slice(0, 1)], [['page-over-budget'], ['split 1 page into 3 parts']],
       'buildOutputs: the pages\' diagnostics after the model\'s; the log line');
+    ok(built.log.length === 2 && /^search: full \(\d+(\.\d+)? MB of index projected\)$/.test(built.log[1]),
+      `buildOutputs: the search level auto chose, after the split line: ${built.log.join(' | ')}`);
 
     // part slugs: an entity named index, an anchor that ends in -<digits> (a name twice in one group), unique ones
     const slugs = write(path.join(out, 'split-slugs'), {
@@ -284,6 +286,24 @@ export default async function ({ ok, eq, here, out }) {
     eq(frontOf(page(s, 'x/dup-2-subroutine.mdx')).slice(0, 2), ['title: "x: dup"', 'description: "The external procedure dup"'],
       'a part of a group is described by its procedures');
     eq(dangling(s.pages), [], 'every link lands');
+  }
+
+  // ---- a page of one entity over the budget stays whole, and page-over-budget says so, as for a part of one entity
+  {
+    const long = Array.from({ length: 300 }, (_, k) => `  !> Line ${k} of a long account of what big does, word after word.`);
+    const dir = write(path.join(out, 'split-one'), { 'm.f90': ['module m', '  !! A module of one procedure.', 'contains',
+      ...long, '  subroutine big()', '  end subroutine big', 'end module m', ''].join('\n') });
+    const one = await extract({ root: dir });
+    const r = buildPages(one, { baseUrl: '/docs/m', split: { maxBytes: 8000 } });
+    const page = r.pages.find((p) => p.path === 'm.mdx');
+    eq([r.pages.map((p) => p.path), r.split, r.metas.map((m) => m.path)], [['index.mdx', 'm.mdx'],
+      { pages: 0, parts: 0, passes: 1 }, ['meta.json']], 'a unit page over the budget that holds one entity stays whole');
+    eq(r.diagnostics, [{ code: 'page-over-budget', severity: 'info', file: 'm.f90', line: one.entities['module:m/procedure:big'].line,
+      message: `m.mdx is ${bytes(page.mdx).toLocaleString('en-GB')} bytes of MDX, over the page budget of 8,000: it holds one `
+        + 'entity, big, which is never split' }], 'and is reported as a part of one entity is: its entity, its page and its size');
+    const built = await buildOutputs({ root: dir, out: 'api', baseUrl: '/docs/m', split: { maxBytes: 8000 } });
+    eq([built.diagnostics.map((d) => d.code), built.log.filter((l) => !l.startsWith('search: '))], [['page-over-budget'], []],
+      'buildOutputs: the note, and no split to log');
   }
 
   // ---- the Summary column: kept up to 2,000 entities, left out over; summaries as plain text, escaped
@@ -369,13 +389,15 @@ export default async function ({ ok, eq, here, out }) {
     const run = (split) => generate({ root, sources: ['examples/modern/src'], cpp: { macros: { _OPENMP: 1, USE_MPI: 1 } },
       out: dir, baseUrl: '/docs/m', split });
     const a = await run(false);
-    ok(fs.existsSync(path.join(dir, 'solver_kernels.mdx')) && a.log.length === 0, 'whole: solver_kernels.mdx');
+    // the log's lines besides the search level's
+    const splitLog = (r) => r.log.filter((l) => !l.startsWith('search: '));
+    ok(fs.existsSync(path.join(dir, 'solver_kernels.mdx')) && splitLog(a).length === 0, 'whole: solver_kernels.mdx');
     const b = await run({ maxBytes: max });
     const parts = b.written.filter((f) => f.startsWith('solver_kernels/'));
     ok(!fs.existsSync(path.join(dir, 'solver_kernels.mdx')) && b.removed.includes('solver_kernels.mdx')
       && fs.existsSync(path.join(dir, 'solver_kernels/index.mdx')) && fs.existsSync(path.join(dir, 'solver_kernels/meta.json')),
     'split over the whole page: the old page is removed, the folder written');
-    eq(b.log, [`split 1 page into ${parts.length - 2} parts`], 'generate logs the split');
+    eq(splitLog(b), [`split 1 page into ${parts.length - 2} parts`], 'generate logs the split');
     const manifest = JSON.parse(fs.readFileSync(path.join(dir, '.fumadocs-fortran.json'), 'utf8')).files;
     ok(manifest.includes('solver_kernels/index.mdx') && manifest.includes('solver_kernels/meta.json')
       && !manifest.includes('solver_kernels.mdx'), 'the manifest lists the folder\'s files, not the old page');
@@ -403,7 +425,7 @@ export default async function ({ ok, eq, here, out }) {
     };
     const good = io();
     eq([compareMain([wholeDir, dir], good.io), good.o.err], [0, ''], `compare-anchors finds every anchor: ${good.o.text.trim()}`);
-    ok(/^compare-anchors: all \d+ anchors of 6 pages found\n$/.test(good.o.text), 'and says so');
+    ok(/^compare-anchors: all \d+ anchors of 7 pages found\n$/.test(good.o.text), 'and says so');
     // a whole page again: the folder goes, files and all
     const c = await run(false);
     ok(fs.existsSync(path.join(dir, 'solver_kernels.mdx')) && !fs.existsSync(path.join(dir, 'solver_kernels'))

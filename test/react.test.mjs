@@ -1152,6 +1152,16 @@ export default async function ({ ok, eq }) {
       const code = { children: [{ type: 'element', tagName: 'span', properties: {}, children: [] }] };
       transformerFortranDirectives().code.call({ options: { lang: 'fortran' }, source, addClassToHast }, code);
     }
+    // links in code blocks are drawn by transformerFortranLinks (./shiki), with the class it gives each link
+    const { transformerFortranLinks } = await import('../shiki/index.js');
+    {
+      const addClassToHast = (node, cls) => [cls].flat().forEach((c) => drawn.add(c));
+      const token = { type: 'element', tagName: 'span', properties: {}, children: [{ type: 'text', value: 'call solve(a)' }] };
+      const line = { type: 'element', tagName: 'span', properties: {}, children: [token] };
+      const inventory = { entities: [{ ref: 'linalg::solve', kind: 'subroutine', name: 'solve', url: '/docs/api/linalg#solve' }] };
+      transformerFortranLinks({ inventories: [inventory] }).code.call({ options: { lang: 'fortran' }, addClassToHast },
+        { children: [line] });
+    }
     const styled = new Set(rules.flatMap(([sels]) => sels.flatMap((s) => [...s.matchAll(/\.(fdf-[\w-]+)/g)].map((m) => m[1]))));
     const hook = (c) => c === 'fdf-arg-conditional' || c === 'fdf-intent-arrow' || (c.startsWith('fdf-kind-') && !HPC.includes(c.slice(9)));
     eq([...drawn].filter((c) => !styled.has(c) && !hook(c)), [], 'every class the components draw is styled, apart from the hooks');

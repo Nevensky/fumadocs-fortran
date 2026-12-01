@@ -15,7 +15,7 @@ import { INTRINSIC_MODULES } from './kinds.js';
 import { cardOf, classifyLibrary, directiveCard, familyLineOf, linkProviders, moduleName, routineHit } from './library.js';
 import { attr, decodeText, escapeText, inlineCode, plainText, safeInline, yamlString } from './mdx.js';
 import { SEARCH_LEVELS, searchLevel } from './search.js';
-import { budgetOf, clipText, pack, rangeOf, RESERVE, slugger, SUMMARY_LIMIT } from './split.js';
+import { budgetOf, clipText, pack, rangeOf, RESERVE, slugger, splits, SUMMARY_LIMIT } from './split.js';
 import { groupBodies, mergeArgs, orderVariants, precisionOf } from './variants.js';
 
 /**
@@ -1003,7 +1003,7 @@ export function buildPages(ir, opts = {}) {
         const now = parts.get(p);
         let reserve = RESERVE;
         if (!now) {
-          if (sized(wholePage(p, r)) <= budget) return;
+          if (!splits(r.items.length, sized(wholePage(p, r)), budget)) return;
         } else {
           // a part of one entity over the budget is reported, not packed again: no packing makes it smaller
           const onParts = partPages(p, r, now);
@@ -1289,7 +1289,8 @@ export function buildPages(ir, opts = {}) {
       description: r.desc ? clip(r.desc) : '',
       front: (search) => frontMatter(r.title, r.desc, kindOf(p), toc, search),
       mdx: `${banner(p.unit ? [p.unit] : p.procs)}\n\n${body.trim()}\n`,
-      subject: p.unit ?? p.procs[0],
+      subject: r.items.length === 1 ? r.items[0].e : p.unit ?? p.procs[0],
+      alone: r.items.length === 1 ? titleOf(r.items[0].e) : '',
       bare: !r.items.length,
     };
   }

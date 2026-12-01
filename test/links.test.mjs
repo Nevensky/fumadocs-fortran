@@ -138,9 +138,10 @@ export default async function ({ ok, eq, out }) {
   ok(geo.includes('Pages: [`Installation`](/docs/guide/install), [`index`](/docs/guide) and `absent`.'),
     'page: an index.md is its folder, a page with a title shows it');
 
-  // ---- the aliases: the site's, the built-in url, page (FORD's |page|/a/b.html) and media, an escaped one, an unknown one
+  // ---- the aliases: the site's, the built-in url, page (FORD's |page|/a/b.html) and media (the path from the page to
+  // <out>/media, where generate copies the media), an escaped one, an unknown one
   ok(geo.includes('Aliases: Geometry, /docs/api, /docs/guide/tutorial/start, /docs/guide/tutorial#top, '
-    + '/docs/guide/media/logo.png, \\|proj| and |nope|.'), 'the three built-in aliases and FORD\'s page links');
+    + './media/logo.png, \\|proj| and |nope|.'), 'the three built-in aliases and FORD\'s page links');
   const noPages = buildPages(ir, { baseUrl: '/docs/api' }).pages.find((x) => x.path === 'geometry.mdx').mdx;
   ok(noPages.includes('Aliases: |proj|, /docs/api, |page|/tutorial/start.html'), 'without pages, |page| is no alias');
 
