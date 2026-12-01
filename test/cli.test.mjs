@@ -1,7 +1,7 @@
 // The command line (src/cli/, SPEC §2.1): the dispatcher, today's messages and exit codes (all but the one with no
 // command, which is now 2), each command's help, --flag=value, the values checked, the repeatable flags, the
 // configuration it reads (a config file found from a sub-folder, --config, --ford, --root), and each row of the
-// exit-code table, the commands not built yet included. Most runs call main() in this process; a few run the binary.
+// exit-code table. Most runs call main() in this process; a few run the binary.
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -57,7 +57,7 @@ export default async function ({ ok, eq, here, out }) {
   ok(help.stdout.startsWith('Usage: fumadocs-fortran <command> [options]\n'), '--help: the usage first');
   const commands = /\nCommands:\n((?: {2}\S.*\n(?: {4,}\S.*\n)*)+)/.exec(help.stdout)?.[1] ?? '';
   eq(commands.split('\n').filter((l) => /^ {2}\S/.test(l)).map((l) => l.trim().split(/\s/)[0]),
-    ['dump', 'generate', 'check', 'doctor', 'init', 'trim-export'], '--help lists every command, the unbuilt ones too');
+    ['dump', 'generate', 'check', 'doctor', 'init', 'trim-export'], '--help lists every command');
   eq((await run(base, '-h')).stdout, help.stdout, '-h is --help');
   for (const v of ['--version', '-v']) {
     eq(await run(base, v), { code: 0, stdout: `${version}\n`, stderr: '' }, `${v} prints the version`);
@@ -108,10 +108,11 @@ export default async function ({ ok, eq, here, out }) {
     [['generate', '--clean=yes'], '--clean takes no value'],
     [['dump', '--strict=true'], '--strict takes no value'],
     // an option of another command
-    [['dump', '--title', 'T'], '--title is an option of generate, not of dump'],
+    [['dump', '--title', 'T'], '--title is an option of generate and check, not of dump'],
     [['generate', '--summary'], '--summary is an option of dump, not of generate'],
-    [['check', '--strict'], '--strict is an option of dump and generate, not of check'],
-    [['init', '-DX'], '-D is an option of dump and generate, not of init'],
+    [['check', '--clean'], '--clean is an option of generate, not of check'],
+    [['trim-export', '--strict'], '--strict is an option of dump, generate, check and doctor, not of trim-export'],
+    [['init', '-DX'], '-D is an option of dump, generate, check and doctor, not of init'],
   ];
   for (const [argv, message] of messages) {
     const r = await run(base, ...argv);
@@ -137,11 +138,13 @@ export default async function ({ ok, eq, here, out }) {
     eq((await run(base, '--help', c.name)).stdout, r.stdout, `--help before ${c.name}: its help too`);
   }
   // the main help: the commands, the shared groups, --strict, and no command's own option
-  const shared = [...READING, ...CONFIG, ...GLOBAL];
-  eq(everySpec.filter((s) => listsOption(help.stdout, s) !== shared.includes(s)).map(optionText), [],
+  // by the option's text: init's own --root DIR stands for CONFIG's in everySpec, which keeps the last spec of a text
+  const shared = new Set([...READING, ...CONFIG, ...GLOBAL].map(optionText));
+  eq(everySpec.filter((s) => listsOption(help.stdout, s) !== shared.has(optionText(s))).map(optionText), [],
     '--help lists the reading options, the config options (--config, --ford, --root), --strict, --help and --version');
-  ok(/\nReading options \(dump and generate\):\n/.test(help.stdout) && /\nConfig options \(dump and generate\):\n/
-    .test(help.stdout), '--help names the commands that take each group');
+  ok(/\nReading options \(dump, generate, check and doctor\):\n/.test(help.stdout)
+    && /\nConfig options \(dump, generate, check and doctor\):\n/.test(help.stdout),
+  '--help names the commands that take each group');
   ok(['--config FILE', '--ford FILE', '--root DIR', '--strict'].every((t) => CONFIG.some((s) => optionText(s) === t))
     && CONFIG.length === 4, 'the config options are --config FILE, --ford FILE, --root DIR and --strict');
   ok(help.stdout.split('\n').every((l) => l.length <= 120), 'the help wraps at 120 columns');
@@ -263,11 +266,11 @@ export default async function ({ ok, eq, here, out }) {
   const noFord = await run(base, 'generate', '--ford', 'missing.md', '-o', 'g5');
   eq([noFord.code, said(noFord), read(base, 'g5/index.mdx')], [2, 'FORD project file not found: missing.md', null],
     'generate: a FORD project file named that is missing, exit 2, nothing written');
-  // the commands not built yet
-  for (const c of ['check', 'doctor', 'init']) {
-    const r = await run(base, c);
-    eq([r.code, said(r), r.stdout], [2, `${c} is not built yet`, ''], `${c}: not built yet, exit 2`);
-  }
+  // every command is built: init without a site, and trim-export without a folder, are usage errors
+  const noSite = await run(base, 'init');
+  eq([noSite.code, said(noSite), noSite.stdout], [2, 'no Fumadocs site found: neither docs nor the working folder has a '
+    + "package.json that depends on fumadocs-mdx; --site names the site's folder", ''],
+  'init: no site found, exit 2, nothing written');
   const noOut = await run(base, 'trim-export');
   eq([noOut.code, said(noOut), noOut.stdout], [2, 'trim-export needs the folder of a static export, such as out', ''],
     'trim-export: no folder named, exit 2');

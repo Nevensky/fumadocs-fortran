@@ -27,8 +27,8 @@ export default async function ({ ok, eq, here, out }) {
   eq(commands.split('\n').filter((l) => /^ {2}\S/.test(l)).map((l) => l.trim().split(/\s/)[0]),
     ['dump', 'generate', 'check', 'doctor', 'init', 'trim-export'], 'the help lists the commands there are');
   ok(!/\bv0\.\d|\bM\d\b/.test(help), 'the help names no milestone');
-  ok(/\nReading options \(dump and generate\):\n/.test(help) && help.includes('\n  --fixed-length N ')
-    && /\nConfig options \(dump and generate\):\n/.test(help) && help.includes('\n  --strict '),
+  ok(/\nReading options \(dump, generate, check and doctor\):\n/.test(help) && help.includes('\n  --fixed-length N ')
+    && /\nConfig options \(dump, generate, check and doctor\):\n/.test(help) && help.includes('\n  --strict '),
   'the help lists the reading options, --fixed-length among them, the config options and --strict, with the commands '
     + 'that take them');
   ok(!/\n {2}(?:--title|--summary|--clean)\b/.test(help), "the help leaves each command's own options to its help");
@@ -55,10 +55,6 @@ export default async function ({ ok, eq, here, out }) {
     '--repo links each entity to its lines in GitHub\'s form, on any host');
 
   // ---- messages
-  for (const name of ['check', 'doctor', 'init']) {
-    const r = run(name);
-    eq([r.status, r.stderr], [2, `fumadocs-fortran: ${name} is not built yet\n`], `${name}: a command not built yet`);
-  }
   const unknown = run('gen');
   eq([unknown.status, unknown.stderr], [2, 'fumadocs-fortran: unknown command gen; the commands are dump, generate, '
     + 'check, doctor, init and trim-export\n'], 'gen: an unknown command, and the commands there are');

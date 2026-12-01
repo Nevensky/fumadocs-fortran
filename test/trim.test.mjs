@@ -202,7 +202,7 @@ export default async function ({ ok, eq, here, out }) {
     [['out', '--route', '../up'], '--route takes a path of the site, such as /docs/api, not ../up'],
     [['out', '--route', '/docs/api,/a/../b'], '--route takes a path of the site, such as /docs/api, not /docs/api,/a/../b'],
     [['out', '--dry-run=yes'], '--dry-run takes no value'],
-    [['out', '--title', 'T'], '--title is an option of generate, not of trim-export'],
+    [['out', '--title', 'T'], '--title is an option of generate and check, not of trim-export'],
   ];
   for (const [argv, message] of usage) {
     const r = await run(t3, 'trim-export', ...argv);
