@@ -24,16 +24,23 @@ export interface ExtractOptions {
     keepAllBranches?: boolean;
     /**
      * A preprocessor run instead of the built-in cpp on the files with preprocessor directives (FORD's
-     * `preprocessor`): an argument list, or a string split at blanks. `command <file>` runs from the root, and its
-     * output must carry line markers (`cpp -traditional-cpp -E`). Only `extract()` and `generate()` run it.
+     * `preprocessor`): an argument list, or a string split at blanks. `command <file>` runs from the root, with the
+     * file relative to it, and its output, read from standard output, must carry line markers
+     * (`cpp -traditional-cpp -E`); `macros` are not applied to it again. A non-zero exit skips the file with a
+     * `cpp-failed` warning (the first line of standard error); a command that cannot be started gives one
+     * `preprocessor-missing` error. Only `extract()` and `generate()` run it, at most as many at a time as Node may use
+     * CPUs. An empty command runs none.
      */
     command?: string[] | string;
   };
   /**
-   * fypp, run on the files with these extensions (default `['fypp']`) and on any other file written in fypp's syntax:
-   * `command <file>` runs from the root, with `--line-numbering` added unless the command has it, so that entities
-   * point at the fypp source's lines. Without it, fypp sources are skipped with a warning. Only `extract()` and
-   * `generate()` run it.
+   * fypp, run on the files with these extensions (default `['fypp']`), on `.fypp` files and on any other file written
+   * in fypp's syntax, which are then never given to `cpp.command`: `command <file>` runs from the root, with the file
+   * relative to it and `--line-numbering` added unless the command has it (or `-n`), so that entities point at the fypp
+   * source's lines. Folders are then searched for the files with these extensions too. A non-zero exit skips the file
+   * with a `fypp-failed` warning (the first line of standard error); a command that cannot be started gives one
+   * `preprocessor-missing` error. Without it, fypp sources are skipped with a `fypp` warning. Only `extract()` and
+   * `generate()` run it, at most as many at a time as Node may use CPUs. An empty command runs none.
    */
   fypp?: { command: string[] | string; extensions?: string[] };
   /** Read every file in one source form. */
@@ -74,17 +81,26 @@ export interface Marks {
 
 export declare const DEFAULT_MARKS: Marks;
 
-/** Reads every source and returns the model. */
+/**
+ * Reads every source and returns the model. The preprocessor commands of `fypp` and `cpp.command` run first, on the
+ * files that need them, and those files are read from their output.
+ */
 export declare function extract(options?: ExtractOptions): Promise<FortranIR>;
 
-/** Reads the given files and returns the model. `read` replaces reading from disk (for sources held in memory). */
+/**
+ * Reads the given files and returns the model. `read` replaces reading from disk (for sources held in memory). It runs
+ * no preprocessor command: without one, fypp sources are skipped with a `fypp` warning.
+ */
 export declare function extractFiles(files: string[], options?: ExtractOptions, read?: (file: string) => string): FortranIR;
 
-/** Parses one in-memory source; `path` names it (default `input.f90`) and decides its form. */
+/** Parses one in-memory source; `path` names it (default `input.f90`) and decides its form. It runs no command. */
 export declare function parseSource(text: string, options?: ExtractOptions & { path?: string }): FortranIR;
 
-/** Lists the Fortran sources under the given files and folders. */
-export declare function discover(paths: string[], options?: { root?: string; extensions?: string[]; exclude?: string[] }): string[];
+/**
+ * Lists the Fortran sources under the given files and folders. With `fypp` (fypp runs on the sources), the files with
+ * its extensions (default `['fypp']`) are found too.
+ */
+export declare function discover(paths: string[], options?: { root?: string; extensions?: string[]; exclude?: string[]; fypp?: { extensions?: string[] } }): string[];
 
 /** Reads a source as UTF-8, or Latin-1 when it is not valid UTF-8. */
 export declare function readText(file: string): string;

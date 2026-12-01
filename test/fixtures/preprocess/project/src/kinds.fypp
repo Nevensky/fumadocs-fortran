@@ -1,0 +1,17 @@
+#:set KINDS = ['sp', 'dp']
+!> Kinds, written once for each by fypp.
+module kinds_m
+  implicit none
+  private
+  public :: add_sp, add_dp, twice
+contains
+#:for k in ['sp', 'dp']
+  !> Adds b to a, in ${k}$.
+  subroutine add_${k}$(a, b)
+    real(${k}$), intent(inout) :: a
+    real(${k}$), intent(in) :: b
+    a = a + b
+  end subroutine add_${k}$
+#:endfor
+#:include "helpers.fypp"
+end module kinds_m

@@ -7,11 +7,14 @@ import { EXTENSIONS } from './form.js';
 /**
  * Lists the Fortran sources under the given files and folders, sorted.
  * @param {string[]} paths files are always read, whatever their extension; folders are searched recursively
- * @param {{ root?: string, extensions?: string[], exclude?: string[] }} [opts] exclude: globs relative to root
+ * @param {{ root?: string, extensions?: string[], exclude?: string[], fypp?: { extensions?: string[] } }} [opts]
+ *   exclude: globs relative to root; fypp: fypp runs on the sources, so the files with its extensions (default `fypp`)
+ *   are found too
  */
 export function discover(paths, opts = {}) {
   const root = path.resolve(opts.root ?? '.');
-  const exts = new Set((opts.extensions ?? EXTENSIONS).map((e) => e.replace(/^\./, '')));
+  const fypp = opts.fypp ? opts.fypp.extensions ?? ['fypp'] : [];
+  const exts = new Set([...(opts.extensions ?? EXTENSIONS), ...fypp].map((e) => String(e).replace(/^\./, '')));
   const exclude = (opts.exclude ?? []).map(globToRegExp);
   const out = new Set();
   const excluded = (abs) => {
@@ -72,7 +75,11 @@ const latin1 = new TextDecoder('latin1');
 
 /** Reads a source file as UTF-8, or as Latin-1 when it is not valid UTF-8 (old codes often are not). */
 export function readText(file) {
-  const buf = fs.readFileSync(file);
+  return decodeText(fs.readFileSync(file));
+}
+
+/** Decodes a source's bytes as UTF-8, or as Latin-1 when they are not valid UTF-8 (a preprocessor's output too). */
+export function decodeText(buf) {
   try {
     return utf8.decode(buf);
   } catch {
