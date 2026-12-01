@@ -2,7 +2,7 @@
 // pages' front matter). Its declarations are re-exported by types/index.d.ts.
 
 import type { ExtractOptions } from './extract.js';
-import type { DocBlock, Entity, FortranIR, FortranType } from './model.js';
+import type { Diagnostic, DocBlock, Entity, FortranIR, FortranType } from './model.js';
 
 /** An entity's documentation, rendered as MDX-safe Markdown. */
 export interface RenderedDoc {
@@ -65,8 +65,8 @@ export interface PageOptions {
   /** The output folder starts open in the sidebar. */
   defaultOpen?: boolean;
   /**
-   * Reads FORD's `{!file!}` includes (`generate` reads them relative to the project root, and only from under it);
-   * without it they are dropped.
+   * Reads FORD's `{!file!}` includes (`generate` and `buildOutputs` read them relative to `includeRoot`, by default the
+   * project root, and only from under the root); without it they are dropped.
    */
   include?: (file: string) => string | null;
   /** FORD's `|name|` aliases; a name not here stays as written. */
@@ -304,15 +304,33 @@ export interface FortranFrontmatter {
  */
 export declare function buildPages(ir: FortranIR, options?: PageOptions): { pages: GeneratedPage[]; metas: Array<{ path: string; data: { title: string; defaultOpen?: boolean; pages: string[] } }> };
 
-/** Writes pages into a content folder; a manifest lets later runs delete only their own stale files. */
+/**
+ * Writes pages into a content folder, each only when its text changed, with the folder's manifest
+ * (`.fumadocs-fortran.json`: the generator, its version and the folder's files), which lets later runs delete only
+ * their own stale files. Paths are relative to `outDir`; the manifest is not among them.
+ */
 export declare function writePages(result: { pages: GeneratedPage[]; metas: Array<{ path: string; data: object }> }, outDir: string): { written: string[]; changed: string[]; removed: string[] };
 
 /**
- * Reads the sources, builds the pages and writes them into `out`. Without `readSource`, the source blocks are read from
- * the files the model lists (the sources and the files they include) wherever they lie, and from any other file only
- * under the root; without `include`, FORD's `{!file!}` includes are read from under the root only.
+ * Reads the sources and builds every file `generate` writes, without writing any: `files` maps each path, relative to
+ * the root (`../` when the output folder is outside it), to its text: the pages, the `meta.json` files and the output
+ * folder's manifest (`.fumadocs-fortran.json`: `{ generator, version, files }`, the files relative to the folder).
+ * Without `readSource`, the source blocks are read from the files the model lists (the sources and the files they
+ * include) wherever they lie, and from any other file only under the root; without `include`, FORD's `{!file!}`
+ * includes are read relative to `includeRoot`, and only from under the root. `diagnostics` holds a `no-sources`
+ * warning (line 0) for each path of `sources` that does not exist or is a folder no file was read from, then the
+ * model's diagnostics; `pages` are the pages as `buildPages` gives them.
  */
-export declare function generate(options: ExtractOptions & PageOptions & { out: string }): Promise<{ ir: FortranIR; pages: GeneratedPage[]; written: string[]; changed: string[]; removed: string[] }>;
+export declare function buildOutputs(options: ExtractOptions & PageOptions & { out: string }): Promise<{ ir: FortranIR; files: Map<string, string>; diagnostics: Diagnostic[]; pages: GeneratedPage[] }>;
+
+/**
+ * Reads the sources, builds the pages and writes them into `out`: `buildOutputs`, then each file whose text changed,
+ * and the files the folder's old manifest lists and the new one does not are deleted. With `clean`, the files the old
+ * manifest lists, and every `.mdx` file under the folder whose banner says fumadocs-fortran generated it, are deleted
+ * first. `written`, `changed` and `removed` are relative to `out`; `diagnostics` is `buildOutputs`'. A folder or file
+ * that cannot be written throws an error whose `code` is `output-unwritable`.
+ */
+export declare function generate(options: ExtractOptions & PageOptions & { out: string }): Promise<{ ir: FortranIR; pages: GeneratedPage[]; written: string[]; changed: string[]; removed: string[]; diagnostics: Diagnostic[] }>;
 
 /** The anchor of an entity on its page: its lower-case name; operators get fixed slugs such as `operator-plus`. */
 export declare function anchorOf(entity: Pick<Entity, 'name' | 'kind' | 'id'>): string;
