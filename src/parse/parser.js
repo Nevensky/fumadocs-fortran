@@ -45,6 +45,38 @@ const SINK = { targets: [], sink: true };
 /** The default comment marks: `!!` and `!<` document the previous item, `!>` the next; `!*` and `!|` are FORD's alternates. */
 export const DEFAULT_MARKS = { docmark: '!', predocmark: '>', docmarkAlt: '*', predocmarkAlt: '|', postmark: '<' };
 
+/**
+ * With `explain` (SPEC §2.13), why each doc block went where it did: a block attached to an entity gets its `rule`, one
+ * of these (PLAN §4's attachment rules 2 to 4), each said in a sentence.
+ */
+export const DOC_RULES = Object.freeze({
+  before: 'a before-block documents the next statement, across blank lines, plain comments and banners',
+  'after-unit': 'an after-block on a header documents what the header opens: the unit, procedure, type, interface '
+    + 'block or enum',
+  'after-decl': 'an after-block on a declaration documents every name it declares',
+  'after-line': 'an after-block on one line of a continued statement documents only the names on that line',
+  enclosing: 'a block on a statement that declares nothing joins the enclosing entity',
+});
+
+/** With `explain`, a doc comment attached to nothing goes into the model's `unattached` with one of these reasons. */
+export const UNATTACHED_REASONS = Object.freeze({
+  directive: 'a commented-out directive (!!$omp …) is never a doc',
+  'commented-code': 'commented-out code (!!$ …) is never a doc',
+  banner: 'a banner of rule characters (!!=====) is never a doc',
+  executable: 'doc comments in or next to executable code document nothing',
+  'mark-off': 'its mark is switched off by the marks in force, so it is a plain comment',
+  local: 'it is on a local variable (of a procedure, a program, a block data or a BLOCK construct), which the pages do '
+    + 'not show',
+  'no-item': 'it has nothing to document: an after-block at the start of a file or after an end statement, or a '
+    + 'before-block before an end statement or the end of the file',
+  'trailing-before': 'a before-mark trailing a statement documents nothing: write it on the line above the item, or '
+    + 'use an after-mark',
+});
+
+/** Directives that were commented out with a doc mark: `!!$omp`, `!>$acc`. */
+const COMMENTED_DIRECTIVE = /^\$(ompx|omp|acc|cuf)(?![A-Za-z0-9_])/i;
+const BANNER = /^[!*=\-#~_+.<>/\\]+\s*$/;
+
 function markTable(marks = {}) {
   const m = { ...DEFAULT_MARKS, ...marks };
   const t = new Map();
@@ -64,9 +96,19 @@ function defaultImplicit() {
 }
 
 /**
- * Parses one file's events into program units.
+ * The characters of the default marks that the marks in force do not read as marks: a comment written with one of them
+ * (`!<` when postmark is switched off) is a plain comment.
+ */
+function marksOff(table) {
+  return new Set(Object.values(DEFAULT_MARKS).filter((c) => !table.has(c)));
+}
+
+/**
+ * Parses one file's events into program units. With `ctx.explain`, each doc block gets its `rule` and `mark` (and its
+ * `file`, a file index, which buildIR keeps only where it is not its entity's), and the doc comments attached to
+ * nothing are appended to `ctx.unattached` with their reason (UNATTACHED_REASONS).
  * @param {object[]} events from readEvents()
- * @param {{ file: number, diagnostics: object[], marks?: object }} ctx
+ * @param {{ file: number, diagnostics: object[], marks?: object, explain?: boolean, unattached?: object[] }} ctx
  * @returns {object[]} the top-level entities, each with `children`
  */
 export function parseEvents(events, ctx) {
@@ -86,6 +128,15 @@ class Parser {
     this.pending = null; // a finished before-block waiting for its statement
     this.after = null; // what an after-block documents now
     this.last = null; // the last event
+    // explain: the rule an after-block follows now, or why it documents nothing; the run of unattached lines being read
+    this.explain = !!ctx.explain;
+    if (this.explain) {
+      this.off = marksOff(this.marks);
+      this.afterRule = null;
+      this.afterWhy = 'no-item';
+      this.run = null;
+      ctx.unattached ??= [];
+    }
   }
 
   get top() {
@@ -111,6 +162,8 @@ class Parser {
 
   finish() {
     this.closeBlock();
+    // before-blocks that no statement followed
+    if (this.explain && this.pending) for (const b of this.pending) this.drop(b, 'no-item');
     const ev = this.lastEvent ?? { f: this.ctx.file, n: 0, e: 0 };
     while (this.stack.length > 1) {
       const sc = this.stack.pop();
@@ -121,20 +174,28 @@ class Parser {
 
   // ---------------------------------------------------------------- doc comments
 
-  role(lead, body) {
+  /** The role a comment's mark gives it, before the lines that are never docs are told apart. */
+  markRole(lead, body) {
     const ch = body[0];
     if (ch === undefined) return null;
-    const r = lead === '!' ? this.marks.get(ch) : ch === '>' ? BEFORE : ch === '<' ? AFTER : null;
+    return (lead === '!' ? this.marks.get(ch) : ch === '>' ? BEFORE : ch === '<' ? AFTER : null) ?? null;
+  }
+
+  role(lead, body) {
+    const r = this.markRole(lead, body);
     if (!r) return null;
     const rest = body.slice(1);
     if (rest[0] === '$') return SKIP; // !!$omp: a directive or conditional line that was commented out
-    if (rest.length >= 3 && /^[!*=\-#~_+.<>/\\]+\s*$/.test(rest)) return SKIP; // a banner
+    if (rest.length >= 3 && BANNER.test(rest)) return SKIP; // a banner
     return r;
   }
 
   comment(ev) {
     const r = this.role(ev.lead, ev.body);
-    if (r === SKIP) return;
+    if (r === SKIP) {
+      if (this.explain) this.loose(ev, skipReason(ev.body));
+      return;
+    }
     if (!r) {
       if (this.block?.alt && ev.lead === '!' && ev.f === this.block.f && !ev.blank) {
         this.block.lines.push(ev.body);
@@ -142,6 +203,7 @@ class Parser {
         return;
       }
       this.closeBlock();
+      if (this.explain && this.isMarkOff(ev.lead, ev.body)) this.loose(ev, 'mark-off');
       return;
     }
     const text = ev.body.slice(1);
@@ -156,6 +218,7 @@ class Parser {
       return;
     }
     this.block = { dir: r.dir, alt: r.alt, lines: [text], n: ev.n, e: ev.n, f: ev.f };
+    if (this.explain) this.block.mark = markOf(ev.lead, ev.body);
   }
 
   closeBlock() {
@@ -166,8 +229,8 @@ class Parser {
       // before-blocks wait for their statement; they stay separate (a Doxygen \file block is not the next entity's)
       (this.pending ??= []).push(b);
     } else if (this.after) {
-      for (const t of this.after) addDoc(t, b);
-    }
+      for (const t of this.after) addDoc(t, b, this.explain ? this.afterRule : null);
+    } else if (this.explain) this.drop(b, this.afterWhy);
   }
 
   afterStatement(r, ev, last) {
@@ -175,21 +238,89 @@ class Parser {
     this.pending = null;
     const silent = r.exec || r.end || r.sink;
     const targets = r.targets.length ? r.targets : this.top.entity ? [this.top.entity] : [];
-    if (pend && !silent) for (const t of targets) for (const b of pend) addDoc(t, b);
+    // explain: the rule a doc of this statement follows, or why it documents nothing
+    let rule = null, why = null;
+    if (this.explain) {
+      rule = r.targets.length ? (r.unit ? 'after-unit' : 'after-decl') : 'enclosing';
+      if (silent) why = r.exec ? 'executable' : r.end ? 'no-item' : 'local';
+      // no entity: inside a BLOCK construct, or outside any unit
+      else if (!targets.length) why = this.top.kind === 'block' ? 'executable' : 'no-item';
+      this.afterRule = rule;
+      this.afterWhy = why;
+    }
+    if (pend && !silent) for (const t of targets) for (const b of pend) addDoc(t, b, rule && (r.targets.length ? 'before' : 'enclosing'));
+    if (this.explain && pend && why) for (const b of pend) this.drop(b, why);
     this.after = silent || !targets.length ? null : targets;
-    if (last && ev.trail && !silent) {
+    if (last && ev.trail) {
       for (const c of ev.trail) {
         const role = this.role('!', c.body);
-        if (!role || role.dir !== 'after') continue;
+        if (!role || role.dir !== 'after' || silent || !targets.length) {
+          if (this.explain) this.dropTrail(ev, c, role, why);
+          continue;
+        }
         let on = targets;
+        let narrowed = false;
         if (ev.parts && targets.length > 1) {
           const here = targets.filter((t) => lineOf(ev, t.name) === c.n);
-          if (here.length) on = here;
+          if (here.length) {
+            on = here;
+            narrowed = true;
+          }
         }
         const b = { dir: 'after', lines: [c.body.slice(1)], n: c.n, e: c.n, inline: true };
-        for (const t of on) addDoc(t, b);
+        if (this.explain) {
+          b.mark = markOf('!', c.body);
+          b.f = ev.f;
+        }
+        for (const t of on) addDoc(t, b, rule && (narrowed ? 'after-line' : rule));
       }
     }
+  }
+
+  // ---------------------------------------------------------------- explain: the doc comments attached to nothing
+
+  /** Whether a comment with no mark in force was written with a default mark that the marks in force switch off. */
+  isMarkOff(lead, body) {
+    if (lead !== '!' || !this.off.has(body[0])) return false;
+    // lines that would not be docs under any marks: commented-out directives and code, banners
+    const rest = body.slice(1);
+    return rest[0] !== '$' && !(rest.length >= 3 && BANNER.test(rest));
+  }
+
+  /** A doc block attached to nothing, with its reason. */
+  drop(b, reason) {
+    this.ctx.unattached.push({ f: b.f, dir: b.dir, n: b.n, e: b.e, lines: b.lines, mark: b.mark, reason });
+  }
+
+  /** A comment trailing a statement that documents nothing. A plain comment is no doc comment, and is left out. */
+  dropTrail(ev, c, role, why) {
+    let reason;
+    if (!role) {
+      if (!this.isMarkOff('!', c.body)) return;
+      reason = 'mark-off';
+    } else if (role === SKIP) reason = skipReason(c.body);
+    else if (role.dir !== 'after') reason = 'trailing-before';
+    else reason = why;
+    const dir = this.markRole('!', c.body)?.dir;
+    this.ctx.unattached.push({ f: ev.f, ...(dir ? { dir } : {}), n: c.n, e: c.n, lines: [c.body.slice(1)], inline: true, mark: markOf('!', c.body), reason });
+  }
+
+  /**
+   * A comment line that is never a doc (a banner, a commented-out directive or code) or whose mark is switched off.
+   * Lines next to each other with the same mark and reason make one entry.
+   */
+  loose(ev, reason) {
+    const mark = markOf(ev.lead, ev.body);
+    const text = ev.body.slice(1);
+    const run = this.run;
+    if (run && run.f === ev.f && run.e + 1 === ev.n && !ev.blank && run.reason === reason && run.mark === mark) {
+      run.e = ev.n;
+      run.lines.push(text);
+      return;
+    }
+    const dir = reason === 'mark-off' ? undefined : this.markRole(ev.lead, ev.body)?.dir;
+    this.run = { f: ev.f, ...(dir ? { dir } : {}), n: ev.n, e: ev.n, lines: [text], mark, reason };
+    this.ctx.unattached.push(this.run);
   }
 
   // ---------------------------------------------------------------- directives
@@ -416,7 +547,8 @@ class Parser {
     }
     const e = this.entity(kind, name, ev, null, extra);
     this.push({ kind, entity: e, contains: false, imp: null, decls: new Map(), access: new Map(), defaultAccess: null, pendingAttrs: new Map(), refs: new Map() });
-    return { targets: [e] };
+    // `unit`: a header, whose after-block documents what it opens (explain's after-unit)
+    return { targets: [e], unit: true };
   }
 
   popTo(kinds, ev) {
@@ -556,7 +688,7 @@ class Parser {
     const args = new Map();
     if (e.args) for (const a of e.args) args.set(a.name.toLowerCase(), a);
     this.push({ kind: 'procedure', entity: e, args, resultName: e.result ? e.result.name.toLowerCase() : null, contains: false, imp: null, decls: new Map(), pendingAttrs: new Map(), refs: new Map() });
-    return { targets: [e] };
+    return { targets: [e], unit: true };
   }
 
   interfaceStart(s, o, ev, abstract) {
@@ -567,7 +699,7 @@ class Parser {
       : spec.startsWith('assignment(') ? 'assignment' : /^(read|write)\((un)?formatted\)$/.test(spec) ? 'dtio' : 'generic';
     const e = this.entity('interface', ospec, ev, this.top.entity, { ikind, procedures: [] });
     this.push({ kind: 'interface', entity: e });
-    return { targets: [e] };
+    return { targets: [e], unit: true };
   }
 
   /** The specific procedures of a generic interface: `module procedure a, b` or `procedure :: a, b`. */
@@ -594,14 +726,14 @@ class Parser {
     if (m[3]) for (const p of listItems(o.slice(at + m[2].length + 1, at + m[2].length + 1 + m[3].length))) extra.params.push({ name: p });
     const e = this.entity('type', name, ev, this.top.entity, extra);
     this.push({ kind: 'type', entity: e, contains: false, privateComponents: false, privateBindings: false });
-    return { targets: [e] };
+    return { targets: [e], unit: true };
   }
 
   enumStart(name, ev, extra) {
     this.ensureUnit(ev);
     const e = this.entity('enum', name, ev, this.top.entity, { ...extra, enumerators: [] });
     this.push({ kind: 'enum', entity: e });
-    return { targets: [e] };
+    return { targets: [e], unit: true };
   }
 
   endStmt(s, o, ev) {
@@ -1236,8 +1368,28 @@ function noteLocal(decls, key, { dims, character, external, proc, pointer }) {
   if (pointer) d.pointer = true;
 }
 
-function addDoc(t, b) {
-  (t.doc ??= []).push({ dir: b.dir, line: b.n, ...(b.e !== b.n ? { end: b.e } : {}), lines: b.lines, ...(b.inline ? { inline: true } : {}) });
+/**
+ * Attaches a doc block to an entity, an argument or another item. With explain, `rule` is the rule that attached it,
+ * and the block also gets its mark and its file (an index, which buildIR names, or drops where it is its entity's).
+ */
+function addDoc(t, b, rule) {
+  const d = { dir: b.dir, line: b.n, ...(b.e !== b.n ? { end: b.e } : {}), lines: b.lines, ...(b.inline ? { inline: true } : {}) };
+  if (rule) {
+    d.rule = rule;
+    d.mark = b.mark;
+    d.file = b.f;
+  }
+  (t.doc ??= []).push(d);
+}
+
+/** A comment's mark as written: `!>`, `!!`, or fixed form's `C>`, `*>`, `c<`. */
+const markOf = (lead, body) => `${lead}${body[0] ?? ''}`;
+
+/** Why a doc-marked line is never a doc: a commented-out directive (`!!$omp`), other commented-out code, a banner. */
+function skipReason(body) {
+  const rest = body.slice(1);
+  if (rest[0] !== '$') return 'banner';
+  return COMMENTED_DIRECTIVE.test(rest) ? 'directive' : 'commented-code';
 }
 
 /** The physical line of a continued statement on which `name` appears. */

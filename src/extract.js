@@ -30,6 +30,9 @@ const HAS_INCLUDE = /^[ \t]*include[ \t]*['"]/im;
  * @property {string[]} [freeExtensions] extensions read as free form
  * @property {number} [fixedLength] fixed-form line length: 72 (default), 132, or 0 for no limit
  * @property {object} [marks] doc-comment marks: docmark, predocmark, docmarkAlt, predocmarkAlt, postmark
+ * @property {boolean} [explain] record why each doc comment went where it did: each doc block's `rule` and `mark`, and
+ *   the comments attached to nothing, with their reason, in the model's `unattached` (SPEC §2.13; for dump --explain
+ *   and doctor). Without it, the model is unchanged.
  */
 
 /**
@@ -109,6 +112,7 @@ function createContext(options, read) {
     formOpts: { form: options.form, fixedExtensions: options.fixedExtensions, freeExtensions: options.freeExtensions },
     fixedLength: options.fixedLength ?? 72,
     marks: options.marks,
+    explain: !!options.explain,
     generator: { name: 'fumadocs-fortran', version: VERSION },
     options: {
       ...(options.cpp?.macros && Object.keys(options.cpp.macros).length ? { macros: options.cpp.macros } : {}),
@@ -181,12 +185,13 @@ function parseOne(abs, ctx) {
   if (HAS_INCLUDE.test(text) || includes.size) lines = expandIncludes(lines, env);
   const omp = ctx.keepAll || ctx.macros.has('_OPENMP');
   const events = readEvents(lines, { form, fixedLength: ctx.fixedLength, omp });
-  const pctx = { file: idx, diagnostics: ctx.diagnostics, marks: ctx.marks };
+  const pctx = { file: idx, diagnostics: ctx.diagnostics, marks: ctx.marks, explain: ctx.explain };
   const roots = parseEvents(events, pctx);
   // what a command included, as its line markers name it
   for (const p of pre?.includes ?? []) includes.add(p);
   if (includes.size) info.includes = [...includes].map((p) => toPosix(path.relative(ctx.root, p)));
   if (inactive) info.inactiveLines = inactive;
   if (pctx.fileDirectives) info.directives = pctx.fileDirectives;
-  return { info, roots, conds };
+  // explain: the doc comments the parser attached to nothing
+  return { info, roots, conds, ...(pctx.unattached ? { unattached: pctx.unattached } : {}) };
 }

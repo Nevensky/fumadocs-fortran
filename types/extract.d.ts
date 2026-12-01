@@ -54,9 +54,9 @@ export interface ExtractOptions {
   /** Doc-comment marks, each the character after a comment's `!`; an empty string switches one off. */
   marks?: Partial<Marks>;
   /**
-   * Records why each doc comment went where it did: the rule and the mark on each block, and the blocks that document
-   * nothing, with their reason, in the model's `unattached` (for `dump --explain` and `doctor`). Without it, the model
-   * is unchanged.
+   * Records why each doc comment went where it did: the rule and the mark on each block (and its file, where it is not
+   * its entity's), and the blocks that document nothing, with their reason, in the model's `unattached` (for `dump
+   * --explain` and `doctor`). Without it, the model is unchanged.
    */
   explain?: boolean;
 }
