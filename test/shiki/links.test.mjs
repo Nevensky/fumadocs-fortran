@@ -305,6 +305,8 @@ export default async function ({ ok, eq, out }) {
     ], 'codeLinks: not a boolean, and without fumadocs\' code blocks');
     eq(thrown({ codeLinks: false, preset: 'minimal' }), '', 'codeLinks: false asks for nothing');
   }
+  // Shiki counts the highlighters alive and warns at ten; fumadocs' own, below, stays
+  hl.dispose();
 
   // ---------------------------------------------------------------- through fumadocs' rehypeCode
   let mdx;
