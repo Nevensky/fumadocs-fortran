@@ -33,7 +33,9 @@ export function parseSize(text) {
   const t = String(text).trim().toLowerCase();
   if (t === 'none') return false;
   const m = /^(\d+)([km]?)$/.exec(t);
-  if (!m || Number(m[1]) === 0) throw new Error(`--split takes a size such as 256k, 1m or 300000 (bytes), or none, not ${text}`);
+  if (!m || Number(m[1]) === 0) {
+    throw new Error(`--split takes a size such as 256k, 1m or 300000 (bytes), or none, not ${text}`);
+  }
   return { maxBytes: Number(m[1]) * (m[2] === 'k' ? 1024 : m[2] === 'm' ? 1024 * 1024 : 1) };
 }
 

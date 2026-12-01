@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { linkProviders } from '../emit/library.js';
-import { KEYS, KEY, GROUPS, defaults } from './defaults.js';
+import { KEYS, KEY, GROUPS, defaults, getPath } from './defaults.js';
 import { deepMerge, mergeLayers, isPlain, clone, setOwn } from './merge.js';
 import { parseToml, TomlError } from './toml.js';
 import { fpmLayer } from './fpm.js';
@@ -420,53 +420,36 @@ function graphsOption(g) {
   return clone(g);
 }
 
+/** The groups whose keys stay together, as objects of generate()'s options; the other groups' keys stand alone. */
+const NESTED = new Set(['cpp', 'fypp', 'hpc', 'repo', 'pages']);
+/** The keys whose option has another name. */
+const RENAMED = { 'sources.dirs': 'sources', 'output.dir': 'out' };
+/** The keys that are no option of generate(): the files to read and how the command line reports. */
+const NOT_OPTIONS = new Set(['ford', 'config', 'strict', 'output.mode']);
+
 /**
- * A configuration as generate()'s flat options: each key becomes the option of its own name (`output.title` →
- * `title`), except `sources.dirs` → `sources`, `output.dir` → `out`, `docs.marks` → `marks`, `docs.aliases` →
- * `aliases`, `docs.includeRoot` → `includeRoot`, and `output.graphs` (`units` → `{ calls: false }`). `cpp`, `fypp`
- * (with a command), `hpc`, `repo` (with a URL) and `pages` (with a folder of pages or of media) stay objects; `ford`,
- * `strict` and `output.mode` are not options of generate(). Values are copied; paths stay as they are.
+ * A configuration as generate()'s flat options, key by key of KEYS: each key becomes the option of its own name
+ * (`output.title` → `title`, `docs.marks` → `marks`, `docs.includeRoot` → `includeRoot`), except `sources.dirs` →
+ * `sources` and `output.dir` → `out`, and `output.graphs` as generate() takes it (`units` → `{ calls: false }`). The
+ * keys of `cpp`, `fypp` (with a command), `hpc`, `repo` (with a URL) and `pages` (with a folder of pages or of media)
+ * stay objects; `ford`, `strict` and `output.mode` are no options of generate(). Values are copied; paths stay as
+ * they are.
  * @param {object} config
  * @returns {object}
  */
 export function flatten(config) {
-  const c = config ?? {};
   const o = {};
-  const put = (k, v) => {
-    if (v !== undefined) o[k] = clone(v);
-  };
-  const pick = (obj, keys) => {
-    const out = {};
-    for (const k of keys) if (obj?.[k] !== undefined) out[k] = clone(obj[k]);
-    return out;
-  };
-  put('root', c.root);
-  const s = c.sources ?? {};
-  put('sources', s.dirs);
-  put('exclude', s.exclude);
-  put('extensions', s.extensions);
-  put('fixedExtensions', s.fixedExtensions);
-  put('freeExtensions', s.freeExtensions);
-  put('form', s.form);
-  put('fixedLength', s.fixedLength);
-  if (c.cpp) put('cpp', pick(c.cpp, ['macros', 'includeDirs', 'keepAllBranches', 'command']));
-  if (c.fypp?.command !== undefined) put('fypp', pick(c.fypp, ['command', 'extensions']));
-  const d = c.docs ?? {};
-  put('marks', d.marks);
-  put('aliases', d.aliases);
-  put('includeRoot', d.includeRoot);
-  const out = c.output ?? {};
-  put('out', out.dir);
-  for (const k of ['baseUrl', 'siteUrl', 'public', 'title', 'description', 'intro', 'defaultOpen', 'display', 'math',
-    'source', 'sourceMaxLines']) put(k, out[k]);
-  put('graphs', graphsOption(out.graphs));
-  for (const k of ['split', 'search', 'hpcPage', 'project']) put(k, out[k]);
-  if (c.hpc) put('hpc', pick(c.hpc, ['links', 'cards', 'wrappers']));
-  if (c.repo?.url !== undefined) put('repo', pick(c.repo, ['url', 'rev', 'root']));
-  put('external', c.external);
-  put('extraMods', c.extraMods);
-  if (c.pages?.dir !== undefined || c.pages?.media !== undefined) {
-    put('pages', pick(c.pages, ['dir', 'out', 'baseUrl', 'media']));
+  for (const row of KEYS) {
+    if (NOT_OPTIONS.has(row.key)) continue;
+    const v = getPath(config ?? {}, row.key);
+    if (v === undefined) continue;
+    const [group, key] = row.key.split('.');
+    if (key === undefined) o[group] = clone(v);
+    else if (NESTED.has(group)) (o[group] ??= {})[key] = clone(v);
+    else o[RENAMED[row.key] ?? key] = row.key === 'output.graphs' ? graphsOption(v) : clone(v);
   }
+  if (o.fypp && o.fypp.command === undefined) delete o.fypp;
+  if (o.repo && o.repo.url === undefined) delete o.repo;
+  if (o.pages && o.pages.dir === undefined && o.pages.media === undefined) delete o.pages;
   return o;
 }

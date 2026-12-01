@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { defineConfig, loadConfig, generate, DEFAULT_MARKS, EXTENSIONS } from '../src/index.js';
 import { KEYS, flatten, findConfig, ConfigError, CONFIG_ERRORS } from '../src/config/index.js';
-import { parseSize, parseMacro, parseLinks, defaults } from '../src/config/defaults.js';
+import { parseSize, parseMacro, parseLinks, defaults, setPath } from '../src/config/defaults.js';
 import { deepMerge } from '../src/config/merge.js';
 import { readFordFile, preprocessorKind, foldFlags, FORD_FIELDS, FORD_IGNORED, NOT_FORD } from '../src/config/ford.js';
 
@@ -150,6 +150,15 @@ export default async function ({ ok, eq, here, out }) {
     output: { mode: 'prebuild' }, ford: 'f.md' }), {},
   'no repo without a URL, no fypp without a command, no pages without a folder, and no ford, strict or mode');
   ok(defineConfig(exampleConfig) === exampleConfig, 'defineConfig returns its argument');
+  const every = {};
+  for (const k of KEYS) setPath(every, k.key, k.default ?? (k.type === 'boolean' ? true : k.type === 'string[]' ? ['x'] : 'x'));
+  const flatEvery = flatten(every);
+  const lost = KEYS.filter((k) => !['ford', 'config', 'strict', 'output.mode'].includes(k.key)).filter((k) => {
+    const [g, s] = k.key.split('.');
+    const name = { 'sources.dirs': 'sources', 'output.dir': 'out' }[k.key] ?? s ?? g;
+    return !Object.hasOwn(flatEvery, name) && !Object.hasOwn(flatEvery[g] ?? {}, s);
+  }).map((k) => k.key);
+  eq(lost, [], 'flatten gives every key of KEYS an option, but ford, config, strict and output.mode');
 
   // ---- loadConfig with the example as a config file: its paths against the root, the defaults below it
   const ex = tree({ 'fumadocs-fortran.config.mjs': config(exampleConfig), 'doc/project.md': 'preprocess: false\n' });
@@ -209,7 +218,8 @@ export default async function ({ ok, eq, here, out }) {
   const lower = tree({ 'fpm.toml': 'name = "from-fpm"\n', 'ford.md': 'project: from-ford\n' });
   eq([await title(lower, { ford: 'ford.md' }), await title(lower)], ['from-ford', 'from-fpm'],
     'the FORD project file over fpm.toml over the defaults');
-  const both = tree({ 'fpm.toml': '[extra.ford]\nproject = "from-extra-ford"\n', 'ford.md': 'project: from-ford\n\nIts text.\n' });
+  const both = tree({ 'fpm.toml': '[extra.ford]\nproject = "from-extra-ford"\n',
+    'ford.md': 'project: from-ford\n\nIts text.\n' });
   const fb = await loadConfig({ cwd: both, ford: 'ford.md' });
   eq([fb.generate.title, fb.generate.intro], ['from-extra-ford', 'Its text.'],
     "[extra.ford] over the project file's settings, as FORD 7.0.13 reads them, and the file's text as the introduction");
@@ -286,6 +296,8 @@ export default async function ({ ok, eq, here, out }) {
   ok(toml.startsWith('config-toml: fpm.toml:2: '), `fpm.toml that does not parse: file and line: ${toml}`);
   ok((await code({ 'ford.md': 'graph: maybe\n' }, { ford: 'ford.md' }))
     .startsWith('config-ford: ford.md: graph takes true or false, not "maybe"'), 'a FORD setting of the wrong type');
+  eq(await code({ 'ford.md': 'parallel: many\nextra_filetypes: .inc\n' }, { ford: 'ford.md' }), 'no error',
+    'the values of the settings that map to nothing are not read');
   ok(['config-missing', 'ford-missing', 'config-import', 'config-key', 'config-value', 'config-toml', 'config-ford']
     .every((c) => CONFIG_ERRORS.has(c)) && new ConfigError('config-key', 'x').code === 'config-key',
   'CONFIG_ERRORS lists the codes, for the command line\'s exit 2');

@@ -103,7 +103,9 @@ class Reader {
   endOfLine() {
     this.blanks();
     this.comment();
-    if (!this.eof() && !this.newline()) this.fail(`unexpected ${this.describe()} after the value; one key or table per line`);
+    if (!this.eof() && !this.newline()) {
+      this.fail(`unexpected ${this.describe()} after the value; one key or table per line`);
+    }
   }
 
   describe() {
@@ -272,7 +274,8 @@ class Reader {
       const digits = t.replace(/_/g, '');
       const sign = digits.startsWith('-') ? -1 : 1;
       const body = digits.replace(/^[+-]/, '');
-      const n = sign * (/^0[xob]/.test(body) ? Number.parseInt(body.slice(2), { x: 16, o: 8, b: 2 }[body[1]]) : Number(body));
+      const radix = { x: 16, o: 8, b: 2 }[body[1]];
+      const n = sign * (/^0[xob]/.test(body) ? Number.parseInt(body.slice(2), radix) : Number(body));
       if (!Number.isSafeInteger(n)) this.fail(`the integer ${t} is too large`);
       return n;
     }

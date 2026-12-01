@@ -253,7 +253,8 @@ function toDict(lines, key, where) {
 
 /**
  * FORD's settings, converted: from a project file's metadata (`meta`, a list of lines per key) or from
- * `[extra.ford]` (`toml`). Settings FORD does not know are kept apart, with their values unread.
+ * `[extra.ford]` (`toml`). The values of the settings that map to nothing (FORD_IGNORED) are kept as they are, unread,
+ * and the settings FORD does not know are kept apart.
  * @returns {{ settings: Map<string, unknown>, unknown: string[] }}
  */
 export function fordSettings({ meta, toml }, where) {
@@ -262,11 +263,9 @@ export function fordSettings({ meta, toml }, where) {
   const entries = meta ? [...meta] : Object.entries(toml ?? {});
   for (const [key, value] of entries) {
     const type = Object.hasOwn(FORD_FIELDS, key) ? FORD_FIELDS[key] : null;
-    if (!type) {
-      unknown.push(key);
-      continue;
-    }
-    settings.set(key, meta ? fromLines(key, type, value, where) : fromToml(key, type, value, where));
+    if (!type) unknown.push(key);
+    else if (Object.hasOwn(FORD_IGNORED, key)) settings.set(key, value);
+    else settings.set(key, meta ? fromLines(key, type, value, where) : fromToml(key, type, value, where));
   }
   return { settings, unknown };
 }
@@ -425,8 +424,9 @@ export function fordLayer(settings, { dir, root, file, unknown = [], body }) {
     layer.fypp = { command: [...pre.argv, ...forCommand], extensions: exts('fpp_extensions') };
   } else if (preprocess && pre.kind === 'command') {
     cpp.command = [...pre.argv, ...forCommand];
-    warnings.push(`${name}: preprocessor ${get('preprocessor')} runs as cpp.command on the files with preprocessor `
-      + 'directives; its output must carry line markers');
+    warnings.push(`${name}: preprocessor: FORD runs ${pre.argv[0]} on the files whose extension is in fpp_extensions; `
+      + 'fumadocs-fortran runs it, as cpp.command, on the files with preprocessor directives, and reads the line '
+      + 'markers of its output');
   }
   if (preprocess && pre.kind !== 'fypp' && has('fpp_extensions')) {
     warnings.push(`${name}: fpp_extensions: FORD preprocesses only the files with these extensions and keeps every #if `
@@ -453,7 +453,9 @@ export function fordLayer(settings, { dir, root, file, unknown = [], body }) {
   if (has('display')) {
     const levels = get('display').map((x) => String(x).toLowerCase());
     const known = levels.filter((x) => ['public', 'protected', 'private'].includes(x));
-    for (const x of levels) if (!known.includes(x)) warnings.push(`${name}: display: ${x} is not an access level; left out`);
+    for (const x of levels) {
+      if (!known.includes(x)) warnings.push(`${name}: display: ${x} is not an access level; left out`);
+    }
     if (known.length) output.display = [...new Set(known)];
   }
   if (has('source')) output.source = get('source') ? 'embed' : 'link';
