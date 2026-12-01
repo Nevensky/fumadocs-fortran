@@ -1,7 +1,9 @@
 // The graphs: name resolution for calls (use, only, renames, host association, generics, type-bound procedures),
 // intrinsic and library calls, conditions, caps, escaping, inheritance, submodules, the overview and null results;
 // and every graph of examples/modern and the fixtures is well-formed Mermaid.
+import fs from 'node:fs';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { buildPages, extract, extractFiles, parseSource } from '../src/index.js';
 import { buildGraphs, mermaidLabel } from '../src/emit/graphs.js';
 import { INTRINSIC_PROCEDURES, INTRINSIC_SUBROUTINES } from '../src/emit/fortran-names.js';
@@ -1209,6 +1211,14 @@ export default async function ({ ok, eq, here, out }) {
     eq(drawn({ graphs: { calls: true } }), every, 'calls: true is the default');
     eq(drawn({ graphs: { calls: false, maxNodes: 3 } }).filter((g) => / Call graph: /.test(g)), ['demo.mdx: Call graph: demo'],
       'calls: false with the other graph options');
+    // the command line's --graphs units is calls: false
+    const cli = path.join(out, 'graphs-units');
+    const run = spawnSync(process.execPath, [path.join(root, 'bin/fumadocs-fortran.js'), 'generate', 'examples/modern/src',
+      '-D_OPENMP', '-DUSE_MPI', '--graphs', 'units', '--base-url', '/docs/m', '-o', cli], { cwd: root, encoding: 'utf8' });
+    const written = (name) => fs.readFileSync(path.join(cli, name), 'utf8');
+    ok(run.status === 0 && !written('solver_kernels.mdx').includes('title="Call graph"')
+      && written('solver_kernels.mdx').includes('title="Dependencies"') && written('demo.mdx').includes('title="Call graph"'),
+    `generate --graphs units: no procedure's or generic's call graph, a program's stays: ${run.stderr}`);
 
     const fixtures = extractFiles(
       ['fixtures/modern/modern_ford.F90', 'fixtures/modern/modern_doxygen.f90', 'fixtures/nasty/nasty.F90'],

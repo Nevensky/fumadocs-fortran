@@ -1,7 +1,9 @@
 // Search levels on the generator's side (src/emit/search.js): the records a page gives the search index at each
 // level, read from the MDX as the docs site's remark-structure reads it; the projected index; the level `auto` picks
 // at each threshold; a forced level; and the front matter every generated page gets (fortran.search).
+import fs from 'node:fs';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { buildPages, extract, parseSource } from '../src/index.js';
 import {
   INDEX_COST, SEARCH_BUDGET, SEARCH_LEVELS, chooseLevel, firstSentence, pageRecords, projectSearch, readTag, searchLevel,
@@ -110,7 +112,7 @@ const FIXTURE = [
   '',
 ].join('\n');
 
-export default async function ({ ok, eq, here }) {
+export default async function ({ ok, eq, here, out }) {
   // ---- reading a page: which blocks give records, under which heading
   const r = pageRecords({ title: 'm', description: 'A module.', mdx: FIXTURE });
   const contents = (list) => list.map((x) => x.content);
@@ -237,5 +239,17 @@ export default async function ({ ok, eq, here }) {
     }
     ok(thrown instanceof TypeError && thrown.message === 'search takes auto, full, arguments or entities, not "some"',
       'buildPages checks the level');
+
+    // the command line: --search LEVEL forces one, auto (the default) projects
+    const dir = path.join(out, 'search-cli');
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'm.f90'), 'module m\ncontains\n  subroutine s(x)\n    real :: x\n  end subroutine\nend module\n');
+    const bin = path.join(here, '..', 'bin', 'fumadocs-fortran.js');
+    const gen = (...args) => spawnSync(process.execPath, [bin, 'generate', 'm.f90', ...args], { cwd: dir, encoding: 'utf8' });
+    const levelIn = (folder) => ['index.mdx', 'm.mdx'].map((f) => levelOf({ mdx: fs.readFileSync(path.join(dir, folder, f), 'utf8') }));
+    const forced = gen('--search', 'entities', '-o', 'forced');
+    const byDefault = gen('-o', 'auto');
+    eq([forced.status, byDefault.status, ...levelIn('forced'), ...levelIn('auto')], [0, 0, 'entities', 'entities', 'full', 'full'],
+      `generate --search entities writes it on every page; without --search, auto: ${forced.stderr}${byDefault.stderr}`);
   }
 }
