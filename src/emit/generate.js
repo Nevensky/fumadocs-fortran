@@ -1,13 +1,14 @@
-// The reference's files: buildOutputs reads the sources and builds, in memory, every file a run writes (the pages, the
-// meta.json files, each output folder's manifest with the reference's inventory, the site's modules.json, and FORD's
-// pages and media: the converted pages of pages.dir with their own folder's manifest, and the files copied with them),
-// and writeOutputs writes them into a fumadocs content folder. A manifest lists what was generated, so a later run
-// deletes only its own stale files and never a hand-written page.
+// The reference's files: buildOutputs reads the sources (or takes a model, for generate --from-ir) and builds, in
+// memory, every file a run writes (the pages, the meta.json files, each output folder's manifest with the reference's
+// inventory, the site's modules.json, and FORD's pages and media: the converted pages of pages.dir with their own
+// folder's manifest, and the files copied with them), and writeOutputs writes them into a fumadocs content folder. A
+// manifest lists what was generated, so a later run deletes only its own stale files and never a hand-written page.
 
 import fs from 'node:fs';
 import path from 'node:path';
 import { extract } from '../extract.js';
 import { loadExternal } from '../model/external.js';
+import { readIR } from '../model/ir.js';
 import { readText, toPosix } from '../source/files.js';
 import { buildGuides, copySkipped, GUIDES_OUT, mediaFiles, scanGuides } from './guides.js';
 import { modulesJsonText } from './inventory.js';
@@ -250,16 +251,26 @@ export function sourceDiagnostics(ir, options = {}) {
   return out;
 }
 
+/** A number of bytes in MB (1,000,000 bytes), to two significant digits: 9.8, 12, 0.031. */
+const megabytes = (bytes) => String(Number((bytes / 1e6).toPrecision(2)));
+
 /**
  * The lines a run of generate prints about its pages besides the diagnostics: `split 2 pages into 7 parts` when pages
- * over the page budget were split; none otherwise.
+ * over the page budget were split, then, when `search` is given (the level that `auto` chose), `search: arguments (9.8
+ * MB of index projected)`; none otherwise.
  * @param {{ pages: number, parts: number }} [split] what buildPages split
+ * @param {{ level: string, bytes: number }} [search] the search level `auto` chose, and its projected index's bytes
  * @returns {string[]}
  */
-export function logLines(split) {
-  if (!split?.pages) return [];
+export function logLines(split, search) {
+  const out = [];
   const count = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
-  return [`split ${count(split.pages, 'page')} into ${count(split.parts, 'part')}`];
+  if (split?.pages) out.push(`split ${count(split.pages, 'page')} into ${count(split.parts, 'part')}`);
+  if (search?.level) {
+    out.push(`search: ${search.level}${typeof search.bytes === 'number' ? ` (${megabytes(search.bytes)} MB of index `
+      + 'projected)' : ''}`);
+  }
+  return out;
 }
 
 /** Whether a path is a folder. */
@@ -303,15 +314,23 @@ function copyOf(from, root, notes) {
  * `external-cached`), then the pages' (`link-unresolved`, `alias-unknown`, `page-over-budget`), then FORD's pages' and
  * media's (`pages-folder`, `copy-skipped`, then the converted pages' `link-unresolved`, `alias-unknown`,
  * `subpage-missing` and `copy-skipped`), then a `modules-json` note (info) when siteUrl or public is set but
- * modules.json cannot be written; `log` the lines to print about the pages (logLines); `included` the files the
- * default {!file!} reader read, absolute, sorted, which --watch can watch.
+ * modules.json cannot be written; `log` the lines to print about the pages (logLines: the split, then, with `search`
+ * auto, the default, the level buildPages chose); `included` the files the default {!file!} reader read, absolute,
+ * sorted, which --watch can watch.
+ *
+ * With `ir`, a model (as dump writes it, or the object its JSON parses to; readIR checks its version), the sources are
+ * not read: the files come from that model, its paths relative to the root, and the source blocks are read only from
+ * the files under the root (a file that is not there gives a link to its lines instead); there are no no-sources
+ * warnings, and the reading options do nothing.
  * @param {import('../extract.js').ExtractOptions & import('./pages.js').PageOptions & { out: string, siteUrl?: string,
- *   public?: string }} options
+ *   public?: string, ir?: string | object }} options
  * @returns {Promise<{ ir: object, files: Map<string, string | Uint8Array>, diagnostics: object[], pages: object[],
  *   log: string[], included: string[] }>}
  */
 export async function buildOutputs(options) {
-  const ir = await extract(options);
+  // a model given (generate --from-ir): no source is read
+  const given = options.ir !== undefined && options.ir !== null;
+  const ir = given ? readIR(options.ir) : await extract(options);
   // paths in the model and in {!file!} are relative to the project root (a root of / ends in a separator already)
   const root = path.resolve(options.root ?? '.');
   const under = root.endsWith(path.sep) ? root : root + path.sep;
@@ -343,8 +362,9 @@ export async function buildOutputs(options) {
   const includeRoot = path.resolve(root, options.includeRoot ?? '.');
   const include = options.include ?? ((file) => readIncluded(path.resolve(includeRoot, file)));
   // the sources for the source blocks, read as the parser reads them (UTF-8, or Latin-1): the files the parser read,
-  // wherever they lie, as `generate ../src` from a site's folder finds them; another file only from under the root
-  const listed = new Set(ir.files.flatMap((f) => [f.path, ...(f.includes ?? [])]));
+  // wherever they lie, as `generate ../src` from a site's folder finds them; another file only from under the root.
+  // A model given names files that no run here read: only those under the root are read.
+  const listed = given ? new Set() : new Set(ir.files.flatMap((f) => [f.path, ...(f.includes ?? [])]));
   const readSource = options.readSource ?? reader(root, readText, (abs, file) => listed.has(file) || inRoot(abs));
   // FORD's external projects: their modules.json, fetched (and kept) or read from a folder
   let externalProjects = options.externalProjects;
@@ -450,17 +470,22 @@ export async function buildOutputs(options) {
         { url: `${site}${base}/`, generator: `fumadocs-fortran ${VERSION}` }));
     }
   }
-  const diagnostics = [...sourceDiagnostics(ir, options), ...ir.diagnostics, ...externalDiagnostics, ...result.diagnostics,
-    ...guideNotes, ...notes];
+  const diagnostics = [...(given ? [] : sourceDiagnostics(ir, options)), ...ir.diagnostics, ...externalDiagnostics,
+    ...result.diagnostics, ...guideNotes, ...notes];
+  // the search level that `auto` chose, when buildPages says
+  const auto = (options.search ?? 'auto') === 'auto';
   return {
-    ir, files, diagnostics, pages: result.pages, log: logLines(result.split), included: [...included].sort(),
+    ir, files, diagnostics, pages: result.pages, log: logLines(result.split, auto ? result.search : undefined),
+    included: [...included].sort(),
   };
 }
 
 /**
- * Reads the sources, builds the pages and writes them: buildOutputs, then writeOutputs. With `clean`, what an earlier
- * run wrote is deleted first.
- * @param {import('../extract.js').ExtractOptions & import('./pages.js').PageOptions & { out: string }} options
+ * Reads the sources, builds the pages and writes them: buildOutputs, then writeOutputs. With `ir`, a model, the pages
+ * are built from it and no source is read (generate --from-ir). With `clean`, what an earlier run wrote is deleted
+ * first.
+ * @param {import('../extract.js').ExtractOptions & import('./pages.js').PageOptions & { out: string,
+ *   ir?: string | object }} options
  */
 export async function generate(options) {
   const built = await buildOutputs(options);

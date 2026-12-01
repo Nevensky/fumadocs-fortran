@@ -31,12 +31,14 @@ export default async function ({ ok, eq, here, out }) {
     && /\nConfig options \(dump, generate, check and doctor\):\n/.test(help) && help.includes('\n  --strict '),
   'the help lists the reading options, --fixed-length among them, the config options and --strict, with the commands '
     + 'that take them');
-  ok(!/\n {2}(?:--title|--summary|--clean)\b/.test(help), "the help leaves each command's own options to its help");
+  ok(!/\n {2}(?:--title|--summary|--clean|--from-ir)\b/.test(help), "the help leaves each command's own options to its help");
   const dumpHelp = run('dump', '--help').stdout;
   const genHelp = run('generate', '--help').stdout;
   ok(dumpHelp.includes('\n  --summary ') && !/\n {2}--title\b/.test(dumpHelp) && genHelp.includes('\n  --title TEXT ')
     && !/\n {2}--summary\b/.test(genHelp) && /\nReading options:\n[\s\S]*\n {2}--fixed-length N /.test(genHelp),
   "each command's help lists the options it takes, generate's the reading options, --fixed-length among them");
+  ok(genHelp.includes('\n  --from-ir FILE ') && /\n--from-ir takes a model of any IR version 1\.x/.test(genHelp),
+    "generate's help: --from-ir FILE, and its note");
   const repoLine = 'link each entity to its lines in this GitHub repository (URL/blob/REV/FILE#L10-L20)';
   ok(new RegExp(`\\n {2}--repo URL +${repoLine.replace(/[()/]/g, '\\$&')}\\n`).test(genHelp) && !genHelp.includes('GitLab'),
     '--repo: the help names the link form generate writes, GitHub\'s');
@@ -62,7 +64,9 @@ export default async function ({ ok, eq, here, out }) {
   put('macros.fypp', '#:set KINDS = ["sp", "dp"]\nmodule m\nend module m\n');
   const fypp = run('generate', 'macros.fypp', '-o', 'fypp');
   const singular = /^\d+ files \(\d+ changed, 0 removed\) from 1 source in \d+ ms; 1 diagnostic\n$/;
-  ok(fypp.status === 0 && singular.test(fypp.stdout),
+  // without the line that names the search level auto chose (SPEC §0.6 item 2)
+  const countsOf = (stdout) => stdout.replace(/^search: [a-z]+ \(\d+(?:\.\d+)? MB of index projected\)\n/m, '');
+  ok(fypp.status === 0 && singular.test(countsOf(fypp.stdout)),
     `generate counts 1 source and 1 diagnostic in the singular: ${JSON.stringify(fypp.stdout)}`);
   eq(fypp.stderr, 'macros.fypp:1: warning: fypp source skipped: run fypp first, and give fumadocs-fortran the Fortran '
     + 'it writes [fypp]\n', 'the fypp warning names no setting that does not exist');
@@ -96,7 +100,7 @@ export default async function ({ ok, eq, here, out }) {
     return [...new Set(names)].sort();
   };
   const own = declared('types/index.d.ts');
-  ok(['extract', 'buildPages', 'IR_VERSION', 'defineConfig', 'katexMacros'].every((n) => own.includes(n))
+  ok(['extract', 'buildPages', 'IR_VERSION', 'readIR', 'defineConfig', 'katexMacros'].every((n) => own.includes(n))
     && !own.includes('ExtractOptions') && !own.includes('Config'),
   'types/index.d.ts declares, through the files it re-exports, the reading, the pages, the model, the config and the '
     + 'maths helpers, and no interface as a value');
@@ -105,6 +109,16 @@ export default async function ({ ok, eq, here, out }) {
   eq([pkg.exports['./remark'], pkg.files.includes('remark'), declared('types/remark.d.ts')],
     [{ types: './types/remark.d.ts', default: './remark/index.js' }, true, ['remarkFortran']],
     'fumadocs-fortran/remark: an entry point, with its types, whose folder the package holds, and that declares remarkFortran');
+  // fumadocs-fortran/schema/ir-1.json: the model's schema (JSON Schema 2020-12), a file of the package's own folder
+  let irSchema = null;
+  try {
+    irSchema = JSON.parse(fs.readFileSync(path.join(root, pkg.exports['./schema/ir-1.json'] ?? 'schema/ir-1.json'), 'utf8'));
+  } catch {
+    // not there, or not JSON: the check below says so
+  }
+  eq([pkg.exports['./schema/ir-1.json'], pkg.files.includes('schema'), irSchema?.$schema, irSchema?.title],
+    ['./schema/ir-1.json', true, 'https://json-schema.org/draft/2020-12/schema', 'FortranIR'],
+    'fumadocs-fortran/schema/ir-1.json: an entry point to the schema of the model, whose folder the package holds');
   const statics = fs.readdirSync(path.join(root, 'remark')).filter((f) => f.endsWith('.js'))
     .filter((f) => /^import\b[^;]*?from\s+['"]fumadocs-core/m.test(fs.readFileSync(path.join(root, 'remark', f), 'utf8')));
   eq(statics, [], 'no module of remark/ imports fumadocs-core statically');

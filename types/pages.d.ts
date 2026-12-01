@@ -475,9 +475,11 @@ export interface FortranFrontmatter {
  * `inventory` lists every entity a link or an embed can name, at its final URL (SPEC §2.6), and `modules` the modules
  * as FORD's modules.json lists them (each entity's `external_url` relative to the output folder's URL). `resolve` is
  * the reference's link resolver, by the final URLs (the project, then FORD's `extraMods` and the external projects),
- * for docs outside the reference, such as the converted pages of `pages.dir`: `renderDoc`'s `resolve`.
+ * for docs outside the reference, such as the converted pages of `pages.dir`: `renderDoc`'s `resolve`. `search` is the
+ * search level the pages' front matter gives (the one `auto` chose, or the one set), with the bytes of the search index
+ * projected for it.
  */
-export declare function buildPages(ir: FortranIR, options?: PageOptions): { pages: GeneratedPage[]; metas: Array<{ path: string; data: { title: string; defaultOpen?: boolean; pages: string[] } }>; diagnostics: Diagnostic[]; split: { pages: number; parts: number; passes: number }; inventory: FortranInventory; modules: Array<Record<string, unknown>>; resolve: NonNullable<RenderDocOptions['resolve']> };
+export declare function buildPages(ir: FortranIR, options?: PageOptions): { pages: GeneratedPage[]; metas: Array<{ path: string; data: { title: string; defaultOpen?: boolean; pages: string[] } }>; diagnostics: Diagnostic[]; split: { pages: number; parts: number; passes: number }; inventory: FortranInventory; modules: Array<Record<string, unknown>>; resolve: NonNullable<RenderDocOptions['resolve']>; search: { level: 'full' | 'arguments' | 'entities'; bytes: number } };
 
 /**
  * Writes pages into a content folder, each only when its text changed, with the folder's manifest
@@ -508,10 +510,16 @@ export declare function writePages(result: { pages: GeneratedPage[]; metas: Arra
  * `copy-skipped`, then the converted pages' `link-unresolved`, `alias-unknown`, `subpage-missing` and
  * `copy-skipped`), then a `modules-json` note (info) when `siteUrl` or `public` is set but modules.json is not written;
  * `pages` are the pages as `buildPages` gives them; `log` the lines to print about the pages besides the diagnostics:
- * `split 2 pages into 7 parts` when pages over the budget were split; `included` the files that the default
- * `{!file!}` reader read, as absolute paths, sorted.
+ * `split 2 pages into 7 parts` when pages over the budget were split, and with `search: 'auto'` (the default) the level
+ * it chose, `search: arguments (9.8 MB of index projected)`; `included` the files that the default `{!file!}` reader
+ * read, as absolute paths, sorted.
+ *
+ * With `ir`, a model (as `dump` writes it: its JSON text, or the object that text parses to), no source is read and
+ * the files are built from that model, whose version `readIR` checks (it throws on another major version): its paths
+ * are relative to the root, the source blocks are read only from the files under the root (an entity whose file is
+ * not there links to its lines), there are no `no-sources` warnings, and the reading options do nothing.
  */
-export declare function buildOutputs(options: ExtractOptions & PageOptions & { out: string }): Promise<{ ir: FortranIR; files: Map<string, string | Uint8Array>; diagnostics: Diagnostic[]; pages: GeneratedPage[]; log: string[]; included: string[] }>;
+export declare function buildOutputs(options: ExtractOptions & PageOptions & { out: string; ir?: FortranIR | string }): Promise<{ ir: FortranIR; files: Map<string, string | Uint8Array>; diagnostics: Diagnostic[]; pages: GeneratedPage[]; log: string[]; included: string[] }>;
 
 /**
  * Reads the sources, builds the pages and writes them into `out`: `buildOutputs`, then each file whose text changed,
@@ -519,9 +527,10 @@ export declare function buildOutputs(options: ExtractOptions & PageOptions & { o
  * empty (a split page's, when it is whole again). With `clean`, the files the old manifest lists, and every `.mdx` file
  * under the folder whose banner says fumadocs-fortran generated it, are deleted first. `written`, `changed` and
  * `removed` are relative to `out`; `diagnostics` and `log` are `buildOutputs`'. A folder or file that cannot be written
- * throws an error whose `code` is `output-unwritable`.
+ * throws an error whose `code` is `output-unwritable`. With `ir`, a model, the pages are built from it and no source is
+ * read, as `buildOutputs` says (`generate --from-ir`).
  */
-export declare function generate(options: ExtractOptions & PageOptions & { out: string }): Promise<{ ir: FortranIR; pages: GeneratedPage[]; written: string[]; changed: string[]; removed: string[]; diagnostics: Diagnostic[]; log: string[] }>;
+export declare function generate(options: ExtractOptions & PageOptions & { out: string; ir?: FortranIR | string }): Promise<{ ir: FortranIR; pages: GeneratedPage[]; written: string[]; changed: string[]; removed: string[]; diagnostics: Diagnostic[]; log: string[] }>;
 
 /** The anchor of an entity on its page: its lower-case name; operators get fixed slugs such as `operator-plus`. */
 export declare function anchorOf(entity: Pick<Entity, 'name' | 'kind' | 'id'>): string;

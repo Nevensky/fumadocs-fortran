@@ -1,16 +1,37 @@
-// fumadocs-fortran: the intermediate model (IR) that extract() returns and the pages are built from. Its types are
-// re-exported by types/index.d.ts.
+// fumadocs-fortran: the intermediate model (IR) that extract() returns, dump prints and the pages are built from,
+// frozen at version 1.0. schema/ir-1.json (JSON Schema 2020-12, `fumadocs-fortran/schema/ir-1.json`) describes it
+// field for field. Its types are re-exported by types/index.d.ts.
 
-/** The intermediate model's version. Readers refuse a major version they do not know. */
+/**
+ * The model's version, `'1.0'`. A 1.x minor version only adds optional fields, so a reader takes any 1.x and ignores
+ * the fields it does not know; it refuses another major version.
+ */
 export declare const IR_VERSION: string;
 
+/**
+ * Reads a model, as `dump` writes it or another producer of IR 1.x does: its JSON text, or the object that text parses
+ * to. It checks the version and the model's lists, and returns the model as it is: the fields it does not know stay,
+ * and nothing reads them. Throws an error whose `code` is `ir-version` for another major version (`IR version 2.0 is
+ * not supported (this reader takes 1.x)`), or `ir-invalid` for text that is not JSON, or JSON that is no model (no
+ * `irVersion`, or `files`, `entities` or `diagnostics` missing or not a list, an object and a list).
+ */
+export declare function readIR(json: string | object): FortranIR;
+
 export interface FortranIR {
+  /** The model's version: `'1.0'`, IR_VERSION. */
   irVersion: string;
+  /** What wrote the model: `fumadocs-fortran` and its version. */
   generator: { name: string; version: string };
+  /**
+   * The cpp settings the model was read with, which decide the branches it holds: the macros defined, and whether every
+   * branch was kept. fumadocs-fortran writes it always, empty when neither is set.
+   */
   options?: { macros?: Record<string, string | number | boolean>; keepAllBranches?: boolean };
+  /** The files read, in the order they were read. */
   files: SourceFile[];
   /** Every entity under its ID, in source order. */
   entities: Record<string, Entity>;
+  /** What the reading found: unclosed units, includes not found, files skipped, … */
   diagnostics: Diagnostic[];
   /**
    * Only with the `explain` option: the doc comments attached to nothing, in the order of the files and lines, each with
@@ -20,6 +41,7 @@ export interface FortranIR {
 }
 
 export interface SourceFile {
+  /** Relative to the project root, with `/` between folders. */
   path: string;
   /**
    * The preprocessor command run on the file: `'fypp'` (`fypp.command`) or `'command'` (`cpp.command`). Its output is
@@ -44,13 +66,16 @@ export interface SourceFile {
    * command exited with a status other than 0), `preprocessor-missing` (the command could not be started).
    */
   skipped?: string;
+  /** The directives outside every program unit. */
   directives?: Directive[];
 }
 
 export interface Diagnostic {
   code: string;
   severity: 'error' | 'warning' | 'info';
+  /** The file, relative to the project root. */
   file: string;
+  /** Its line; 0 for the whole file. */
   line: number;
   message: string;
 }
@@ -132,33 +157,56 @@ export interface Doc {
   blocks: DocBlock[];
 }
 
+/** A dummy argument, or a function's result. */
 export interface Variable {
   name: string;
+  /** Its type; null when no declaration gives one and `implicit none` is in force. */
   type?: FortranType | null;
   intent?: 'in' | 'out' | 'inout';
   optional?: boolean;
   value?: boolean;
+  /** The array spec as written, a bound each: `[':', ':']`, `['n']`, `['*']`. */
   dims?: string[];
+  /** The coarray spec as written, a cobound each: `['*']`. */
   codims?: string[];
+  /** The initial value as written, without its `=` or `=>`. */
   init?: string;
+  /** The initial value is a pointer's (`=> null()`). */
   pointerInit?: boolean;
   /** Other attributes as written: pointer, allocatable, target, contiguous, … */
   attrs?: string[];
   /** The cpp conditions it sits under, when they differ from its procedure's. */
   cond?: string[];
   doc?: Doc;
+  /** On a function's result: its type is written in the function's header (`pure real(dp) function f(x)`). */
+  typeInHeader?: boolean;
+}
+
+/** A type parameter of a parameterised derived type: `k` in `type :: matrix(k)`, with its declaration. */
+export interface TypeParam {
+  name: string;
+  /** `kind` or `len`; absent when the type's statements do not declare it. */
+  attr?: 'kind' | 'len';
+  type?: FortranType;
+  /** Its default value as written. */
+  init?: string;
+  doc?: Doc;
 }
 
 export interface Use {
+  /** The module, as spelled. */
   module: string;
   line: number;
   nature?: 'intrinsic' | 'non_intrinsic';
+  /** The names of `use m, only: …`, each with its local name when renamed (`local => name`). */
   only?: Array<{ name: string; local?: string }>;
+  /** The renames of `use m, local => name` (without `only`). */
   renames?: Array<{ name: string; local?: string }>;
   cond?: string[];
 }
 
 export interface Call {
+  /** The procedure, as written; through components, its path: `self%solver%run`. */
   name: string;
   line: number;
   cond?: string[];
@@ -174,40 +222,60 @@ export interface Call {
 export interface Directive {
   /** omp, acc, cuf, cond (an OpenMP `!$` line), or vendor */
   family: string;
-  /** `parallel do`, `declare target`, `routine`, … */
+  /** `parallel do`, `declare target`, `routine`, …; a vendor directive's sentinel; empty for a `!$` line. */
   construct: string;
   line: number;
+  /** The last line of a continued directive. */
   lineEnd?: number;
+  /** An end directive: `!$omp end parallel do`. */
   end?: boolean;
+  /** The clauses as written; for a `!$` line or a vendor directive, the text after the sentinel. */
   clauses?: string;
+  /** A vendor directive's sentinel: `dir`, `dec`, `gcc`, … */
   sentinel?: string;
   cond?: string[];
 }
 
 export interface Entity {
+  /** Its ID, the key it has in `entities`: `module:json_value_module/type:json_core/binding:add_by_path`. */
   id: string;
   kind: EntityKind;
   /** As spelled in the source; empty for unnamed interfaces, enums and main programs. */
   name: string;
+  /** The ID of the entity it is defined in; absent for a program unit and an external procedure. */
   parent?: string;
+  /** The IDs of the entities defined in it, in source order. */
   children?: string[];
+  /** The file it starts in, relative to the project root. */
   file: string;
   line: number;
+  /** Its last line, where it spans more than one. */
   lineEnd?: number;
   /** The cpp conditions it sits under, such as `defined(USE_MPI)`. */
   cond?: string[];
+  /**
+   * What a module defines has one (the bodies of its interface blocks too), and so have a type's components and
+   * bindings.
+   */
   access?: 'public' | 'private';
   doc?: Doc;
 
-  // procedures
+  // programs
+  /** A main program without a PROGRAM statement. */
+  implicit?: boolean;
+
+  // procedures (and programs: uses, calls, refs, hpc, commons and namelists)
   proc?: 'subroutine' | 'function' | 'procedure';
   /** external, module, internal, interface (an interface body), or separate (a separate module procedure) */
   scope?: 'external' | 'module' | 'internal' | 'interface' | 'separate';
+  /** The prefixes as written: pure, elemental, recursive, …; module only on an interface body. */
   prefix?: string[];
+  /** The text inside `bind(…)`: `c, name="f_"` for a procedure, `c` for a type or an enum. */
   bind?: string;
   /** Absent for a separate module procedure that takes its arguments from its interface. */
   args?: Variable[];
   result?: Variable;
+  /** A separate module procedure (`module procedure f`), or its interface body (`module function f`). */
   separate?: boolean;
   uses?: Use[];
   calls?: Call[];
@@ -216,41 +284,70 @@ export interface Entity {
    * components, such as a type-bound function's `a%b%f(…)`, is kept as its path, `a%b%f`.
    */
   refs?: string[];
+  /** The directives in it, and whether it uses coarrays (an image selector, a sync statement, `co_sum`, …). */
   hpc?: { directives?: Directive[]; coarray?: boolean };
+  /** Its common blocks: each one's name (empty for the blank common), members and line. */
   commons?: Array<{ name: string; members: string[]; line: number }>;
   namelists?: Array<{ name: string; members: string[]; line: number }>;
 
   // interfaces
   ikind?: 'generic' | 'operator' | 'assignment' | 'dtio' | 'abstract' | 'explicit';
+  /**
+   * The specific procedures of a generic interface's `module procedure` and `procedure` statements (its interface
+   * bodies are its children), or of a generic binding.
+   */
   procedures?: string[];
+  /** A generic interface declared by a `generic ::` statement outside a type, not by an interface block. */
+  statement?: boolean;
 
   // types
   extends?: string;
   abstract?: boolean;
-  params?: Array<Variable & { attr?: 'kind' | 'len' }>;
+  /** Its type parameters, in the order of the type's statement. */
+  params?: TypeParam[];
   finals?: string[];
   sequence?: boolean;
 
   // bindings
   binding?: 'procedure' | 'generic';
+  /** The procedure it binds, after `=>`. */
   impl?: string;
+  /** The interface of `procedure(iface)`. */
   iface?: string;
   deferred?: boolean;
   nopass?: boolean;
+  /** `pass(name)`'s name, or true for `pass` alone. */
   pass?: string | true;
+  nonOverridable?: boolean;
 
   // submodules
+  /** The module it extends. */
   ancestor?: string;
+  /** The submodule it extends, when it extends one. */
   parentSubmodule?: string;
 
   // variables and components
+  /** Its type; null for a name that only a PARAMETER statement gives. */
   type?: FortranType | null;
   dims?: string[];
   codims?: string[];
   init?: string;
+  /** The initial value is a pointer's (`=> null()`). */
+  pointerInit?: boolean;
+  /** A named constant. */
   parameter?: boolean;
+  /** Other attributes as written: pointer, allocatable, target, contiguous, … */
   attrs?: string[];
+  /**
+   * `intent`, `optional` and `value` as written on a variable or a component; Fortran allows them only on dummy
+   * arguments, so valid code gives none.
+   */
+  intent?: 'in' | 'out' | 'inout';
+  optional?: boolean;
+  value?: boolean;
 
   // enums
+  /** An enumeration type (`enumeration type :: colour`, Fortran 2023), not a C-interoperable `enum`. */
+  enumeration?: boolean;
   enumerators?: Array<{ name: string; init?: string; access?: 'public' | 'private'; doc?: Doc }>;
 }
