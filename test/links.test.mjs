@@ -154,6 +154,32 @@ export default async function ({ ok, eq, out }) {
     'geometry.f90:44 warning link-unresolved: [[nothing]] links to nothing: no nothing in the project',
   ], 'each link that names nothing and each alias that is none, once, at its line');
 
+  // ---- the other kinds: module, procedure, FORD's bound, final, modproc, block and file
+  const more = buildPages(parseSource([
+    '!> [[m(module)]], [[f(procedure)]], [[t:b(bound)]], [[t(type):destroy(final)]], [[f(modproc)]], [[d(block)]] and '
+      + '[[more.f90(file)]].',
+    'module m',
+    '  type :: t',
+    '  contains',
+    '    procedure :: b => f',
+    '    final :: destroy',
+    '  end type t',
+    'contains',
+    '  subroutine f(x)',
+    '    class(t) :: x',
+    '  end subroutine f',
+    '  subroutine destroy(x)',
+    '    type(t) :: x',
+    '  end subroutine destroy',
+    'end module m',
+    'block data d',
+    'end block data d',
+    '',
+  ].join('\n'), { root: out, path: 'more.f90' }), { baseUrl: '/d' });
+  ok(more.pages.find((x) => x.path === 'm.mdx')?.mdx.includes('[`m`](/d/m), [`f`](/d/m#f), [`t%b`](/d/m#t), '
+    + '[`t%destroy`](/d/m#destroy), [`f`](/d/m#f), [`d`](/d/d) and `more.f90`.') && !more.diagnostics.length,
+  'module, procedure, a binding (bound), a final procedure (its heading), modproc, block and file');
+
   // ---- renderDoc: the resolver gets the kinds, in lower case; a resolver's object answers
   const seen = [];
   const doc = renderDoc([{ dir: 'before', line: 3, lines: ['A [[Point(Type):X(Variable)]], [[f.f90]] and [[gone]].'] }], {

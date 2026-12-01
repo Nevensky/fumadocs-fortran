@@ -364,6 +364,7 @@ export function buildPages(ir, opts = {}) {
   };
   /** The project's entities of a lower-case name, with its common blocks and namelists. */
   const projectHits = (key) => {
+    // built once a pass, by the pass's URLs; the empty name marks it built
     if (!extras.size) {
       extras.set('', []);
       for (const e of all) {
@@ -482,7 +483,7 @@ export function buildPages(ir, opts = {}) {
     const kinds = want === 'type' ? ['type'] : ['variable'];
     return (ext.members(m).get(lc(name)) ?? []).find((e) => e.kinds.some((k) => kinds.includes(k))) ?? null;
   };
-  // the diagnostics of the links and aliases, once each, in the order the pages were written
+  // the diagnostics of the links and aliases, once each (the split renders a page up to three times)
   const found = new Map();
   const note = (d) => {
     const key = `${d.code}\0${d.file}\0${d.line}\0${d.message}`;
@@ -1731,9 +1732,10 @@ export function buildPages(ir, opts = {}) {
   }
 
   /**
-   * A name a procedure or program calls: a link to the project's heading for it; a library routine's card (the
-   * registry's title, summary and page), when the project has nothing of that name and not every call of it goes
-   * through a procedure pointer the caller declares (`local`); else the name as code.
+   * A name a procedure or program calls: a link to the project's heading for it (a procedure's first), else to an
+   * external project's procedure; a library routine's card (the registry's title, summary and page), when neither has
+   * the name and not every call of it goes through a procedure pointer the caller declares (`local`); else the name as
+   * code.
    */
   function callee(e, name, local = false) {
     const url = callUrl(name);
