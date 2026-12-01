@@ -460,6 +460,16 @@ export default async function ({ ok, eq, here, out }) {
     eq((stats.match(/^ {2}module function mean\w*\(.*\) result\(res\)$/gm) ?? []).length, 32, 'the signature block keeps every body');
     ok(!stats.includes('Arguments of function'), 'no table of its own for a grouped body');
 
+    // functions without a RESULT clause: their results, named after each function, are one row named after the generic
+    const twice = buildPages(parseSource(['module twice_m', '  use, intrinsic :: iso_fortran_env, only: sp => real32, dp => real64',
+      '  implicit none', '  interface twice', '    module function twice_sp(x)', '      real(sp), intent(in) :: x',
+      '      real(sp) :: twice_sp', '    end function', '    module function twice_dp(x)', '      real(dp), intent(in) :: x',
+      '      real(dp) :: twice_dp', '    end function', '  end interface', 'end module twice_m', ''].join('\n'),
+    { root: out, path: 'twice.f90' }), { baseUrl: '/docs/m' }).pages.find((x) => x.path === 'twice_m.mdx').mdx;
+    ok(twice.includes('**2 specific procedures:** `twice_sp`, `twice_dp`') && twice.includes('<FortranArgs title="Result of 2 '
+      + 'specific procedures" columns="type intent">\n<FortranArg name="twice" type="real(sp) | real(dp)" result refs={'),
+    'functions without a RESULT clause group, their result row named after the generic');
+
     // the new generic of examples/modern: two undocumented bodies over real(sp) and real(dp)
     const ss = sk.slice(sk.indexOf('### sum_squares [#sum_squares]'), sk.indexOf('\n### ', sk.indexOf('### sum_squares [#sum_squares]') + 5));
     ok(ss.includes('**2 specific procedures:** `sum_squares_sp`, `sum_squares_dp`'), 'examples/modern: sum_squares is a group');

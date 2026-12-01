@@ -54,6 +54,11 @@ export default function ({ ok, eq }) {
       [['a'], ['b']], 'a result with another attribute stays apart');
     eq(names(groupBodies([body('a', base()), body('b', base(), { result: { name: 'R', type: type('complex(sp)') } })], noDoc)),
       [['a', 'b']], 'a result of another type groups');
+    const own = (name, more = {}) => body(name, base(), { result: { name, type: type('real(sp)') }, ...more });
+    eq(names(groupBodies([own('f_sp'), own('F_DP')], noDoc)), [['f_sp', 'F_DP']],
+      'results named after their functions (no RESULT clause) group, though the names differ');
+    eq(names(groupBodies([own('f_sp'), body('f_dp', base())], noDoc)), [['f_sp'], ['f_dp']],
+      'a result named after its function and one named apart stay apart');
   }
 
   // ---- docs: different docs stay apart; an empty doc counts as a doc

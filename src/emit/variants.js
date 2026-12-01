@@ -29,8 +29,9 @@ const sameness = (v) => [lc(v.name), v.intent ?? '', !!v.optional, !!v.value,
 /**
  * The interface bodies of a generic in groups, in first-seen order: bodies with the same procedure kind (subroutine,
  * function), the same arguments in order (names, intents, `optional` and `value` flags, their other attributes and
- * the cpp conditions they stand under), the same result (its name and attributes) and the same doc, as `docText` gives
- * it (an empty doc counts), are one group. They may differ only in their arguments' and result's types and shapes.
+ * the cpp conditions they stand under), the same result (its name and attributes; a result named after its function,
+ * as without a RESULT clause, counts as the same name for every body) and the same doc, as `docText` gives it (an
+ * empty doc counts), are one group. They may differ only in their arguments' and result's types and shapes.
  * @param {Array<import('../../types/model.d.ts').Entity>} bodies
  * @param {(body: import('../../types/model.d.ts').Entity) => string} docText the body's rendered doc, with whatever
  *   else of it a merged table would show once for the whole group (the caller's choice: pages.js adds its arguments'
@@ -40,7 +41,9 @@ const sameness = (v) => [lc(v.name), v.intent ?? '', !!v.optional, !!v.value,
 export function groupBodies(bodies, docText) {
   const groups = new Map();
   for (const b of bodies) {
-    const result = b.result ? [lc(b.result.name), (b.result.attrs ?? []).map(lc)] : null;
+    // a result named after its function is written '' here, so that the specific procedures' names do not part them
+    const result = b.result ? [lc(b.result.name) === lc(b.name) ? '' : lc(b.result.name), (b.result.attrs ?? []).map(lc)]
+      : null;
     const key = JSON.stringify([b.proc ?? '', (b.args ?? []).map(sameness), result, docText(b) ?? '']);
     if (!groups.has(key)) groups.set(key, { key, bodies: [] });
     groups.get(key).bodies.push(b);
