@@ -1,10 +1,18 @@
 // fumadocs-fortran/shiki: Shiki grammars for Fortran code blocks (free and fixed form; OpenMP, OpenACC, CUDA Fortran
-// and compiler directives; fypp), and transformers for fumadocs. Plain ESM without dependencies: neither Shiki nor
+// and compiler directives; fypp), and transformers for fumadocs: notations in ! comments, directive lines, and links
+// on the names of a reference's entities and of library routines. Plain ESM without dependencies: neither Shiki nor
 // fumadocs is imported, so this works with the versions the site has.
 import { free, fixed, directives, fypp, compilerSentinels } from './grammars.js';
 
 const FIXED_IDS = new Set([fixed.name, ...fixed.aliases]);
 const FORTRAN_IDS = new Set([free.name, ...free.aliases, ...FIXED_IDS]);
+
+/** Throws for a fixed-form line length that is neither a positive integer nor false. */
+function checkLineLength(fixedLineLength) {
+  if (fixedLineLength !== false && !(Number.isInteger(fixedLineLength) && fixedLineLength > 0)) {
+    throw new TypeError(`fixedLineLength must be a positive integer or false, not ${fixedLineLength}`);
+  }
+}
 
 // ---------------------------------------------------------------- languages
 
@@ -35,9 +43,7 @@ function fixedForm(limit) {
  */
 export function getFortranLanguages(options = {}) {
   const { fixedLineLength = 72, directives: withDirectives = true, fypp: withFypp = true } = options;
-  if (fixedLineLength !== false && !(Number.isInteger(fixedLineLength) && fixedLineLength > 0)) {
-    throw new TypeError(`fixedLineLength must be a positive integer or false, not ${fixedLineLength}`);
-  }
+  checkLineLength(fixedLineLength);
   const langs = [free, fixedForm(fixedLineLength)];
   if (withDirectives) langs.push(directives);
   if (withFypp) langs.push(fypp);
@@ -226,6 +232,296 @@ export function transformerFortranDirectives(options = {}) {
         if (!found) return;
         this.addClassToHast(line, found.tone ? [className, found.tone] : className);
         line.properties['data-directive'] = found.kind;
+      });
+    },
+  };
+}
+
+// ---------------------------------------------------------------- links
+
+// The language's words, which never link, though a project may have an entity of the name: statements, attributes,
+// types, and the words inside them (intent's in and out, kind= and len=)
+const KEYWORDS = new Set(`
+  abstract allocatable allocate assign assignment associate asynchronous backspace bind block blockdata byte call case
+  character class close codimension common complex concurrent contains contiguous continue critical cycle data
+  deallocate default deferred dimension do double doublecomplex doubleprecision elemental else elseif elsewhere end
+  endassociate endblock endblockdata endcritical enddo endenum endfile endforall endfunction endif endinterface
+  endmodule endprocedure endprogram endselect endsubmodule endsubroutine endtype endwhere entry enum enumeration
+  enumerator equivalence exit extends external final flush forall format function generic go goto if implicit import
+  impure in include inout inquire integer intent interface intrinsic is kind len logical module namelist none
+  non_intrinsic non_overridable nopass nullify only open operator optional out parameter pass pause pointer precision
+  print private procedure program protected public pure read real recursive result return rewind save select sequence
+  stop submodule subroutine sync target then to type use value volatile wait where while write
+`.trim().split(/\s+/));
+
+// The kinds of an inventory's entities whose names link: not a program's or a block data's, which no code names, nor a
+// type's components and bindings (named only after %), nor files and pages
+const LINKED_KINDS = new Set(['module', 'submodule', 'type', 'interface', 'absinterface', 'subroutine', 'function',
+  'procedure', 'variable', 'parameter', 'enum', 'enumerator']);
+const NAME = /^[a-z]\w*$/;
+
+/**
+ * The names of the inventories' entities, in lower case, each with its link and title (`subroutine linalg::solve`):
+ * the first inventory's, and in it the first entity of a name, as remarkFortran resolves [[name]]. An inventory is a
+ * manifest's `inventory`, or the manifest.
+ */
+function nameIndex(inventories) {
+  const out = new Map();
+  for (const inventory of inventories) {
+    const entities = inventory?.entities ?? inventory?.inventory?.entities;
+    if (!Array.isArray(entities)) continue;
+    for (const e of entities) {
+      if (!e || typeof e.ref !== 'string' || typeof e.url !== 'string' || !e.url || e.ref.includes('%')) continue;
+      const kind = typeof e.kind === 'string' ? e.kind.toLowerCase() : '';
+      if (!LINKED_KINDS.has(kind)) continue;
+      const name = (typeof e.name === 'string' && e.name ? e.name : e.ref.split('::').pop()).toLowerCase();
+      if (NAME.test(name) && !out.has(name)) out.set(name, { href: e.url, title: `${kind} ${e.ref}` });
+    }
+  }
+  return out;
+}
+
+// a number, without the . of an operator after it (1.eq.n), and its kind: 1, 1.5, .5, 1.0d0, 1.0_dp, 4_int64
+const NUMBER = /^(?:\d+(?:\.(?![a-z]+\.)\d*)?|\.\d+)(?:[deq][+-]?\d+)?(?:_(\w+))?/i;
+const OPERATOR = /^\.[a-z]+\./i;
+const LETTER = /[a-z]/i;
+const WORD = /\w/;
+const isQuote = (c) => c === "'" || c === '"';
+
+/**
+ * The names each line of a code block uses in its code: [{ start, end, name, call }], `name` in lower case and `call`
+ * true for the name a CALL statement calls. Comments, strings, directive lines (!$omp, !$acc, !dir$, …), preprocessor
+ * and fypp lines, fypp's ${…}$, @{…}@ and #{…}#, and in fixed form what follows column `limit` (or nothing, for
+ * false) have none; a conditional line (!$ or !@cuf and a blank, C$ in fixed form) is code after its sentinel. Left out
+ * as well: the language's keywords, a name after % (a component or a binding), a name before => (a local name, a
+ * binding or a pointer) and a keyword argument (name= inside parentheses). A number's kind (1.0_dp) is a name.
+ */
+function namesOf(lines, fixedForm, limit) {
+  const out = [];
+  // the statement so far: the quote of a string still open, the parentheses open, the last token (a name in lower
+  // case, or a character), and, in free form, whether the line before ended with &
+  let quote = '';
+  let depth = 0;
+  let prev = '';
+  let continued = false;
+  const restart = () => {
+    quote = '';
+    depth = 0;
+    prev = '';
+  };
+  for (const text of lines) {
+    const names = [];
+    out.push(names);
+    const line = fixedForm && limit ? text.slice(0, limit) : text;
+    let i = 0;
+    if (fixedForm) {
+      const conditional = /^[cC*!]\$(?=[ \t\d]|$)/.test(line);
+      // a comment, debug, preprocessor or blank line: no names, and the statement may go on after it
+      if (!conditional && (/^[cCdD*!#]/.test(line) || !line.trim())) continue;
+      // a character other than a blank or 0 in column 6 continues the statement; after a tab, a digit other than 0
+      const tab = /^[^\t]{0,5}\t/.exec(line);
+      const goesOn = tab ? /[1-9]/.test(line[tab[0].length] ?? '') : line.length > 5 && line[5] !== ' ' && line[5] !== '0';
+      if (!goesOn) restart();
+      i = goesOn ? (tab ? tab[0].length + 1 : 6) : conditional ? 2 : 0;
+    } else {
+      const lead = /^[ \t]*/.exec(line)[0].length;
+      if (quote) {
+        // the string the line before left open goes on, after the & that may start this line
+        i = line[lead] === '&' ? lead + 1 : 0;
+      } else {
+        const sentinel = /^(?:!\$|!@cuf)(?=[ \t&]|$)/i.exec(line.slice(lead));
+        const first = line[lead];
+        // a blank, comment or directive line: no names, and the statement may go on after it
+        if (!sentinel && (first === undefined || first === '!')) continue;
+        if (!sentinel && ((first === '#' && line[lead + 1] !== '{') || (/[$@]/.test(first) && line[lead + 1] === ':'))) {
+          // a preprocessor or fypp line
+          restart();
+          continued = false;
+          continue;
+        }
+        if (!continued) restart();
+        i = lead + (sentinel ? sentinel[0].length : 0);
+        if (continued) i += /^[ \t]*&?/.exec(line.slice(i))[0].length;
+      }
+    }
+    let last = ''; // the line's last character outside its strings and comment
+    for (; i < line.length; i++) {
+      const c = line[i];
+      if (quote) {
+        if (c === quote) {
+          if (line[i + 1] === quote) i++;
+          else {
+            quote = '';
+            prev = c;
+          }
+        }
+        continue;
+      }
+      if (c === ' ' || c === '\t') continue;
+      if (c === '!') break;
+      last = c;
+      if (c === '&') continue;
+      if (isQuote(c)) {
+        quote = c;
+        continue;
+      }
+      if (LETTER.test(c)) {
+        let j = i + 1;
+        while (j < line.length && WORD.test(line[j])) j++;
+        let name = line.slice(i, j).toLowerCase();
+        const quoted = isQuote(line[j]);
+        if (quoted && /^[boz]$/.test(name)) {
+          // a BOZ literal, z'ff'
+          prev = name;
+          i = j - 1;
+          continue;
+        }
+        if (quoted && name.endsWith('_')) name = name.slice(0, -1); // a string's kind, ucs4_'…'
+        let k = j;
+        while (line[k] === ' ' || line[k] === '\t') k++;
+        const arrow = line[k] === '=' && line[k + 1] === '>';
+        const keyword = depth > 0 && line[k] === '=' && line[k + 1] !== '=' && line[k + 1] !== '>';
+        if (name && prev !== '%' && !arrow && !keyword && !KEYWORDS.has(name)) {
+          names.push({ start: i, end: i + name.length, name, call: prev === 'call' });
+        }
+        prev = name;
+        i = j - 1;
+        continue;
+      }
+      if (/\d/.test(c) || (c === '.' && /\d/.test(line[i + 1] ?? ''))) {
+        const m = NUMBER.exec(line.slice(i));
+        const kind = m[1];
+        if (kind && LETTER.test(kind[0]) && !KEYWORDS.has(kind.toLowerCase())) {
+          const end = i + m[0].length;
+          names.push({ start: end - kind.length, end, name: kind.toLowerCase(), call: false });
+        }
+        prev = '0';
+        i += m[0].length - 1;
+        continue;
+      }
+      if (c === '.') {
+        const m = OPERATOR.exec(line.slice(i));
+        if (m) {
+          prev = '.';
+          i += m[0].length - 1;
+          continue;
+        }
+      }
+      if ((c === '$' || c === '@' || c === '#') && line[i + 1] === '{') {
+        // fypp's ${…}$, @{…}@ and #{…}#, which hold Python
+        const close = line.indexOf(`}${c}`, i + 2);
+        if (close < 0) break;
+        prev = c;
+        i = close + 1;
+        continue;
+      }
+      if (c === ';') {
+        restart();
+        continue;
+      }
+      if (c === '(') depth++;
+      else if (c === ')') depth = Math.max(0, depth - 1);
+      prev = c;
+    }
+    // in fixed form, column 6 of the next line says whether the statement, and a string left open, go on
+    if (fixedForm) continue;
+    if (quote) {
+      continued = /&[ \t]*$/.test(line);
+      if (!continued) quote = '';
+    } else continued = last === '&';
+  }
+  return out;
+}
+
+/** Puts each link's range of a line in an <a>: its tokens, cut at the range's ends; a range that cuts other nodes is left. */
+function linkLine(context, line, links, className) {
+  const cuts = [...new Set(links.flatMap((l) => [l.start, l.end]))].sort((a, b) => a - b);
+  // the line's nodes, cut, each with where it starts and ends in the line's text
+  const parts = [];
+  let pos = 0;
+  for (const child of line.children) {
+    const text = textOf(child);
+    const from = pos;
+    pos += text.length;
+    const inside = cuts.filter((c) => c > from && c < pos);
+    const token = child.type === 'element' && child.children?.length === 1 && child.children[0].type === 'text';
+    if (!inside.length || !token) {
+      parts.push({ node: child, from, to: pos });
+      continue;
+    }
+    let at = from;
+    for (const cut of [...inside, pos]) {
+      const value = text.slice(at - from, cut - from);
+      parts.push({ node: { ...child, properties: { ...child.properties }, children: [{ type: 'text', value }] }, from: at, to: cut });
+      at = cut;
+    }
+  }
+  const out = [];
+  let k = 0;
+  for (let i = 0; i < parts.length; i++) {
+    while (k < links.length && links[k].start < parts[i].from) k++;
+    const link = links[k];
+    let j = i;
+    if (link && parts[i].from === link.start) while (j < parts.length && parts[j].to < link.end) j++;
+    if (!link || parts[i].from !== link.start || parts[j]?.to !== link.end) {
+      out.push(parts[i].node);
+      continue;
+    }
+    const a = { type: 'element', tagName: 'a', properties: { href: link.href }, children: parts.slice(i, j + 1).map((p) => p.node) };
+    if (link.title) a.properties.title = link.title;
+    context.addClassToHast(a, className);
+    out.push(a);
+    i = j;
+    k++;
+  }
+  line.children = out;
+}
+
+/**
+ * Links in Fortran code blocks: a name the code uses becomes a link to its page, when it is an entity of the
+ * references (`inventories`, the first that has the name; a type's components and bindings, programs, files and pages
+ * left out) or, failing that, a routine `routines` knows; so a project's dgemm links to the project's page. Names in
+ * comments, strings, directive and preprocessor lines stay plain, as do the language's keywords, a name after %, before
+ * => or as a keyword argument. The link, `<a href title class>`, holds the name's tokens, so it keeps their colours.
+ */
+export function transformerFortranLinks(options = {}) {
+  const { inventories = [], routines, className = 'fdf-code-link', fixedLineLength = 72 } = options ?? {};
+  if (!Array.isArray(inventories) && typeof inventories !== 'function') {
+    throw new TypeError('transformerFortranLinks: inventories must be a list of inventories, or a function that '
+      + 'returns one');
+  }
+  if (routines !== undefined && typeof routines !== 'function') {
+    throw new TypeError('transformerFortranLinks: routines must be a function of a name');
+  }
+  checkLineLength(fixedLineLength);
+  // the names of the inventories, made again when the list holds other inventories (a manifest read again)
+  let seen = null;
+  let index = null;
+  const project = () => {
+    const given = typeof inventories === 'function' ? inventories() : inventories;
+    const list = Array.isArray(given) ? given : [];
+    if (!seen || list.length !== seen.length || list.some((inv, i) => inv !== seen[i])) {
+      seen = [...list];
+      index = nameIndex(list);
+    }
+    return index;
+  };
+  return {
+    name: 'fumadocs-fortran:links',
+    code(node) {
+      const { lang } = this.options;
+      if (!FORTRAN_IDS.has(lang)) return;
+      const fixedForm = FIXED_IDS.has(lang);
+      const lines = node.children.filter((c) => c.type === 'element');
+      const found = namesOf(lines.map(textOf), fixedForm, fixedForm && fixedLineLength);
+      const names = project();
+      lines.forEach((line, i) => {
+        const links = [];
+        for (const { start, end, name, call } of found[i]) {
+          const to = names.get(name) ?? routines?.(name, { call });
+          if (typeof to?.href === 'string' && to.href) links.push({ start, end, href: to.href, title: to.title });
+        }
+        if (links.length) linkLine(this, line, links, className);
       });
     },
   };
