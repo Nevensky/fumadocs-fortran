@@ -1,20 +1,21 @@
 // generate --watch: what a run of generate reads, watched, and the loop that runs generate again when it changes.
 //
 // A change to a source, to a file of an include folder, of pages.dir or of pages.media, or to a file the last run read
-// (an include, wherever it lies) runs generate again once nothing has changed for 50 ms; a change to the config, FORD
-// or fpm.toml file reloads the configuration first. What is watched follows the configuration and the last run's
-// model. fs.watch watches a folder with its sub-folders where Node does so reliably: on macOS and Windows, and on Linux
-// from Node 24 (Node 18 has no recursive watch on Linux, and Node 20's and 22's stop seeing a file once an atomic save,
-// a rename over it, has replaced it). Elsewhere, or when fs.watch fails (too many folders to watch, say), the files'
-// modification times are polled every 500 ms and the folders searched again every 2 s. Nothing is cached between runs:
-// each run reads and builds everything again, and the writer skips the files whose text is unchanged.
+// (an include, wherever it lies, or a file a FORD {!file!} line took in) runs generate again once nothing has changed
+// for 50 ms; a change to the config, FORD or fpm.toml file reloads the configuration first. What is watched follows
+// the configuration and the last run's model and {!file!} lines. fs.watch watches a folder with its sub-folders where
+// Node does so reliably: on macOS and Windows, and on Linux from Node 24 (Node 18 has no recursive watch on Linux, and
+// Node 20's and 22's stop seeing a file once an atomic save, a rename over it, has replaced it). Elsewhere, or when
+// fs.watch fails (too many folders to watch, say), the files' modification times are polled every 500 ms and the
+// folders searched again every 2 s. Nothing is cached between runs: each run reads and builds everything again, and
+// the writer skips the files whose text is unchanged.
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { discover } from './source/files.js';
 import { EXTENSIONS } from './source/form.js';
 import { preprocessors } from './source/command.js';
 import { CONFIG_FILES } from './config/index.js';
+import { sourceFiles } from './extract.js';
 
 /** How long a change waits for the next one before generate runs, in ms. */
 export const DEBOUNCE_MS = 50;
@@ -65,7 +66,7 @@ const isFolder = (p) => statOf(p)?.isDirectory() === true;
  * @property {Set<string>} config the config, FORD and fpm.toml files, and where a config file (in the working folder) or
  *   fpm.toml (at the root) not there yet would be found: a change reloads the configuration
  * @property {Set<string>} sources the sources the last run read
- * @property {Set<string>} read those, and the files they include
+ * @property {Set<string>} read those, the files they include, and the files its FORD {!file!} lines took in
  * @property {Set<string>} folders the folders that hold a file of `read`, and the folders above them
  * @property {string[]} ignore the output folders and the site's public folder, which the runs write
  * @property {Set<string>} extensions the extensions discovery reads, without dots
@@ -77,10 +78,11 @@ const isFolder = (p) => statOf(p)?.isDirectory() === true;
  * @param {{ generate: object, pages?: { dir?: string, media?: string, out?: string },
  *   files?: { config?: string, ford?: string, fpm?: string } }} config a resolved configuration (loadConfig)
  * @param {{ files: Array<{ path: string, includes?: string[] }> } | null} [ir]
- * @param {{ cwd?: string }} [where] the working folder, where a config file would be found
+ * @param {{ cwd?: string, included?: string[] }} [where] the working folder, where a config file would be found; and
+ *   the files the last run's FORD {!file!} lines took in (buildOutputs' `included`, absolute)
  * @returns {WatchTargets}
  */
-export function watchTargets(config, ir = null, { cwd = process.cwd() } = {}) {
+export function watchTargets(config, ir = null, { cwd = process.cwd(), included = [] } = {}) {
   const options = config.generate ?? {};
   const root = path.resolve(options.root ?? '.');
   const at = (p) => path.resolve(root, p);
@@ -96,6 +98,7 @@ export function watchTargets(config, ir = null, { cwd = process.cwd() } = {}) {
   const sources = new Set((ir?.files ?? []).map((f) => at(f.path)));
   const read = new Set(sources);
   for (const f of ir?.files ?? []) for (const i of f.includes ?? []) read.add(at(i));
+  for (const f of included ?? []) read.add(path.resolve(f));
   const folders = new Set();
   for (const f of read) {
     for (let d = path.dirname(f); !folders.has(d); d = path.dirname(d)) {
@@ -146,12 +149,8 @@ export function changeKind(t, file) {
   return kind;
 }
 
-/** The sources discovery finds now, as extract() finds them: absolute paths. */
-function sourcesOf(t) {
-  const o = t.options;
-  const fypp = preprocessors(o)?.fypp ? o.fypp : undefined;
-  return discover(o.sources ?? ['.'], { root: t.root, exclude: o.exclude, extensions: o.extensions, fypp });
-}
+/** The sources discovery finds now, as extract() finds them (sourceFiles): absolute paths. */
+const sourcesOf = (t) => sourceFiles(t.options);
 
 // ---------------------------------------------------------------- fs.watch
 
@@ -374,9 +373,11 @@ function createWatcher({ poll, interval, rescan, onPath, onNote }) {
  * wait.
  * @param {object} o
  * @param {object} o.config the configuration of the first run (loadConfig's)
- * @param {(config: object, how: { first: boolean, reloaded: boolean }) => Promise<{ ok?: boolean, ir?: object }>} o.run
- *   one run of generate: it builds, writes and says what it did; `ir`: the model it read; `ok` false: a setup error
- *   stopped it before it wrote anything (on the first run, the watch then ends)
+ * @param {(config: object, how: { first: boolean, reloaded: boolean }) => Promise<{ ok?: boolean, ir?: object,
+ *   included?: string[] }>} o.run one run of generate: it builds, writes and says what it did; `ir`: the model it read;
+ *   `included`: the files its FORD {!file!} lines took in (buildOutputs' `included`, absolute), watched as its sources
+ *   are; `ok` false: a setup error stopped it before it wrote anything (on the first run, the watch then ends). A run
+ *   that gives no `ir` or no `included` keeps the last run's
  * @param {() => Promise<object>} o.load reads the configuration again, after its config, FORD or fpm.toml file changed
  * @param {AbortSignal} [o.signal] ends the watch, after the run in progress
  * @param {(how: { polling: boolean }) => void} [o.onReady] after the first run, as the watch begins
@@ -396,6 +397,7 @@ export async function watch({
 }) {
   let current = config;
   let ir = null;
+  let included = [];
   let targets = watchTargets(current, null, { cwd });
   let pending = { reload: false, run: false, rescan: false };
   let timer = null;
@@ -427,8 +429,13 @@ export async function watch({
   };
   const rearm = () => {
     if (stopped) return;
-    targets = watchTargets(current, ir, { cwd });
+    targets = watchTargets(current, ir, { cwd, included });
     watcher.arm(targets);
+  };
+  // what a run says it read: its model, and the files its {!file!} lines took in
+  const took = (result) => {
+    if (result?.ir) ir = result.ir;
+    if (Array.isArray(result?.included)) included = result.included;
   };
 
   /** One batch of changes: a reload, a run, or a search of the sources that may end in one. */
@@ -452,8 +459,7 @@ export async function watch({
     }
     if (stopped) return;
     try {
-      const result = await run(current, { first: false, reloaded: batch.reload });
-      if (result?.ir) ir = result.ir;
+      took(await run(current, { first: false, reloaded: batch.reload }));
     } catch (e) {
       report(e);
     }
@@ -491,7 +497,7 @@ export async function watch({
     shut();
     return false;
   }
-  if (first?.ir) ir = first.ir;
+  took(first);
   rearm();
   return new Promise((resolve) => {
     const end = () => {

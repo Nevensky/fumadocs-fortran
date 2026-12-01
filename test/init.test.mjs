@@ -366,13 +366,36 @@ export default async function ({ ok, eq, here, out }) {
   `the differences from FORD: the preprocessor and fpp_extensions, with the file that differs: ${fordPart}`);
   const c10 = await loadConfig({ cwd: t10 });
   eq([c10.files.ford, c10.generate.title, c10.generate.sources, c10.ignored.filter((x) => x.file === c10.files.ford)
-    .map((x) => x.key), c10.generate.cpp.macros.__GFORTRAN__, c10.pages?.out],
-  [path.join(t10, 'ford.md'), 'JSON-Fortran', [path.join(t10, 'src')], IGNORED, true,
-    path.join(t10, 'docs/content/docs/guide')],
-  'the config names ford.md and loads with its settings; media_dir puts the pages in the site');
+    .map((x) => x.key), c10.generate.cpp.macros.__GFORTRAN__, c10.pages?.media, c10.pages?.dir],
+  [path.join(t10, 'ford.md'), 'JSON-Fortran', [path.join(t10, 'src')], IGNORED, true, path.join(t10, 'media'), undefined],
+  'the config names ford.md and loads with its settings, media_dir among them');
   ok(read(t10, CONFIG).startsWith("/** @type {import('fumadocs-fortran').Config} */\nexport default {\n  ford: 'ford.md',\n"
     + '  // the sources: src, from src_dir of ford.md: 2 files, 9 lines: all in free form\n'),
   'the config: ford first, the sources left to its src_dir');
+  // media_dir and no page_dir: no pages entry, as the media go into the reference's folder, as FORD's do
+  ok(!read(t10, CONFIG).includes('pages:')
+    && read(t10, CONFIG).includes("\n  // FORD's media_dir (media): copied into the reference's folder, "
+      + 'docs/content/docs/api/media\n};\n')
+    && r10.stdout.includes("\n  media: media (FORD's media_dir), copied into docs/content/docs/api/media\n")
+    && !/\n {2}pages: /.test(r10.stdout),
+  `media_dir alone: no pages entry; the config and init's summary say where the media go: ${r10.stdout}`);
+  // page_dir and media_dir: the pages go into the site's content folder, the media into the reference's
+  const t10b = tree({ docs: site }, {
+    'doc.md': 'project: P\npage_dir: pages\nmedia_dir: pages/media\n\nIntro.\n',
+    'pages/index.md': 'title: Guide\n\nThe guide.\n',
+    'src/p.f90': 'module p\nend module p\n',
+  });
+  const r10b = await run(t10b, 'init', '--from-ford', 'doc.md');
+  const c10b = await loadConfig({ cwd: t10b });
+  eq([r10b.code, c10b.pages?.dir, c10b.pages?.out, c10b.pages?.media], [0, path.join(t10b, 'pages'),
+    path.join(t10b, 'docs/content/docs/guide'), path.join(t10b, 'pages/media')],
+  `page_dir: its pages go into the site's content folder: ${r10b.stderr}`);
+  ok(read(t10b, CONFIG).includes("\n  // FORD's page_dir: the pages and the files they use go into the site's content folder\n"
+    + "  pages: {\n    out: 'docs/content/docs/guide',\n    baseUrl: '/docs/guide',\n  },\n"
+    + "  // FORD's media_dir (pages/media): copied into the reference's folder, docs/content/docs/api/media\n")
+    && r10b.stdout.includes("\n  pages: docs/content/docs/guide at /docs/guide (FORD's page_dir)\n"
+      + "  media: pages/media (FORD's media_dir), copied into docs/content/docs/api/media\n"),
+  `page_dir and media_dir: a pages entry for the pages, a line for the media: ${r10b.stdout}`);
   // preprocess: false keeps every branch, and defines no guard
   const t11 = tree({ docs: site }, {
     'doc.md': 'project: P\npreprocess: false\n\nIntro.\n',

@@ -112,6 +112,55 @@ export default async function ({ ok, eq, here, out }) {
   ok(named.config.has(at('fpm.toml')) && named.read.size === 0 && named.sources.size === 0,
     'watchTargets before the first run: the configuration\'s files, no model yet');
 
+  // ---- the files a FORD {!file!} line takes in, outside the sources and the include folders: buildOutputs' `included`,
+  // which a run gives the watch, are read as a source is, and a change to one runs generate
+  {
+    const dir = tree({
+      'fumadocs-fortran.config.mjs': config({ sources: { dirs: ['src'] }, output: { dir: 'api', title: 'Notes' } }),
+      'src/one.f90': 'module one\n  !! {!notes/one.md!}\nend module one\n',
+      'notes/one.md': 'The first notes.\n',
+    });
+    const c = await loadConfig({ cwd: dir });
+    const built = await buildOutputs(c.generate);
+    const note = path.join(dir, 'notes/one.md');
+    const withNotes = watchTargets(c, built.ir, { cwd: dir, included: built.included });
+    eq([built.included, withNotes.read.has(note), changeKind(withNotes, note), changeKind(watchTargets(c, built.ir, { cwd: dir }), note)],
+      [[note], true, 'run', null], 'watchTargets: the files {!file!} lines took in are read, and a change to one runs; '
+        + 'without them, nothing watches it');
+    const runs = [];
+    let ready = null;
+    const controller = new AbortController();
+    const done = watch({
+      config: c,
+      load: () => loadConfig({ cwd: dir }),
+      async run(cfg, how) {
+        const b = await buildOutputs(cfg.generate);
+        writeOutputs(b.files, { root: cfg.generate.root });
+        runs.push(how);
+        // the first run says what its {!file!} lines took in; the later ones do not, and the watch keeps it
+        return { ok: true, ir: b.ir, ...(how.first ? { included: b.included } : {}) };
+      },
+      signal: controller.signal,
+      cwd: dir,
+      poll: true,
+      interval: 20,
+      rescan: 60,
+      debounce: 10,
+      onReady: (r) => {
+        ready = r;
+      },
+    });
+    ok(await until(() => ready) && read(dir, 'api/one.mdx')?.includes('The first notes.'), 'watch: the first run takes in the notes');
+    save(dir, 'notes/one.md', 'The edited notes.\n');
+    ok(await until(() => read(dir, 'api/one.mdx')?.includes('The edited notes.')),
+      'polling: an edit of a file a {!file!} line takes in rewrites the page');
+    save(dir, 'notes/one.md', 'The notes, edited again.\n');
+    ok(await until(() => read(dir, 'api/one.mdx')?.includes('The notes, edited again.')) && runs.length === 3,
+      'and again after a run that did not say what it took in: the watch keeps the last run\'s');
+    controller.abort();
+    eq(await done, true, 'watch: the signal ends it');
+  }
+
   // ---- the loop, polling forced: an edit, an include, a new file, a config change, a deletion, files that count for
   // nothing, a stop
   {

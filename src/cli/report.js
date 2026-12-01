@@ -50,14 +50,3 @@ export function shown(file, cwd) {
   const rel = path.relative(cwd, file);
   return rel && !rel.startsWith('..') && !path.isAbsolute(rel) ? rel : file;
 }
-
-/**
- * A command that is not built yet: its run says so, exit 2. A later task replaces the command's file.
- * @param {string} name
- */
-export function notBuilt(name) {
-  return async (flags, io = processIO()) => {
-    say(io, `${name} is not built yet`);
-    return 2;
-  };
-}

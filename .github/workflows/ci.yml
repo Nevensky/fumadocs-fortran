@@ -58,8 +58,9 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-      - name: Fetch the pinned public corpora
-        run: scripts/fetch-corpus.sh
+      # only the corpora scripts/gate.mjs reads: not the showcases' stdlib-fypp, stdlib-ford and fypp
+      - name: Fetch the pinned public corpora the gate reads
+        run: scripts/fetch-corpus.sh lapack json-fortran qe stdlib wannier90 scalapack miniweather
       - name: Check the parser against them (gcc's cpp is the oracle for preprocessing)
         run: node scripts/gate.mjs
 
@@ -80,8 +81,23 @@ jobs:
             --types node types/index.d.ts types/extract.d.ts types/pages.d.ts types/model.d.ts types/config.d.ts \
             types/math.d.ts types/react.d.ts types/shiki.d.ts types/mdx.d.ts types/source.d.ts types/mermaid.d.ts \
             types/remark.d.ts
+      # what would be published, and that it holds the entry points' folders: remark/ (fumadocs-fortran/remark) and
+      # schema/ (the IR's JSON Schema)
       - name: List what would be published
-        run: npm pack --dry-run
+        run: |
+          npm pack --dry-run
+          npm pack --dry-run --json > "$RUNNER_TEMP/pack.json"
+          node --input-type=module -e "
+            const fs = await import('node:fs');
+            const [{ files }] = JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + '/pack.json', 'utf8'));
+            const paths = files.map((f) => f.path);
+            const lacking = ['remark/', 'schema/'].filter((dir) => !paths.some((p) => p.startsWith(dir)));
+            if (lacking.length) {
+              console.error('npm pack lists no file of ' + lacking.join(' or '));
+              process.exit(1);
+            }
+            console.log('the package holds remark/ and schema/');
+          "
       - name: Install the packed package in a new project and use it
         run: |
           npm pack --pack-destination "$RUNNER_TEMP"
@@ -116,6 +132,15 @@ jobs:
           # that the maths is compiled without it)
           npm install react@19 react-dom@19 @mdx-js/mdx@3 remark-gfm@4
           npx fumadocs-fortran check --render -DUSE_MPI modern_ford.F90 -o api
+          # fumadocs-fortran/remark: a site's own page links an entity of the reference just written, through its
+          # manifest's inventory
+          node --input-type=module -e "
+            const { remarkFortran } = await import('fumadocs-fortran/remark');
+            const { compile } = await import('@mdx-js/mdx');
+            const page = String(await compile('See [[dense_matrix]].', { remarkPlugins: [[remarkFortran, { api: 'api' }]] }));
+            if (!page.includes('/docs/api/solver_kernels#dense_matrix')) process.exit(1);
+            console.log('the packed remark plugin links a page to the reference');
+          "
           node --input-type=module -e "
             const { fortranLanguages, fortranRehypeCode } = await import('fumadocs-fortran/shiki');
             const { createRequire } = await import('node:module');

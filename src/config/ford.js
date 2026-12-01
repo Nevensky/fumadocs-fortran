@@ -71,7 +71,8 @@ export const FORD_IGNORED = {
   coloured_edges: 'the graphs are Mermaid diagrams, coloured by style.css',
   graph_dir: 'the graphs are Mermaid blocks in the pages, not image files',
   show_proc_parent: 'the graphs name procedures as their pages do',
-  copy_subdir: "every file of page_dir that is not a page is copied as it is",
+  copy_subdir: 'the files of a folder of pages, and those a page links to, are copied with the pages; copy_subdir in a '
+    + "page's metadata is read",
   creation_date: FOOTER,
   print_creation_date: FOOTER,
   year: FOOTER,
