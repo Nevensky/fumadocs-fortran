@@ -75,36 +75,28 @@ export function transformerFortranNotation(): FortranTransformer;
 export function transformerFortranDirectives(options?: { className?: string }): FortranTransformer;
 
 /**
- * A reference's inventory, as the manifest generate writes in its output folder (`.fumadocs-fortran.json`) holds it:
- * an entity's readable reference (`linalg::solve`), kind, name and page (`/docs/api/linalg#solve`).
+ * A reference's inventory, as the manifest generate writes in its output folder (`.fumadocs-fortran.json`) holds it
+ * (each entity's readable reference, `linalg::solve`, kind, name and page, `/docs/api/linalg#solve`), or the manifest.
  */
-export interface FortranInventory {
-  entities: ReadonlyArray<{ ref: string; kind?: string; name?: string; url: string; [key: string]: unknown }>;
-  [key: string]: unknown;
-}
+type Inventory =
+  | { entities: ReadonlyArray<InventoryEntity>; [key: string]: unknown }
+  | { inventory: { entities: ReadonlyArray<InventoryEntity>; [key: string]: unknown }; [key: string]: unknown };
+type InventoryEntity = { ref: string; kind?: string; name?: string; url: string; [key: string]: unknown };
 
-/** An inventory, or the manifest that holds it. */
-export type FortranInventorySource = FortranInventory | { inventory: FortranInventory; [key: string]: unknown };
-
-/** A link of a code block: its page, and the title its tooltip shows. */
-export interface FortranCodeLink {
-  href: string;
-  title?: string;
-}
-
+/** The options of transformerFortranLinks. */
 export interface FortranLinksOptions {
   /**
-   * The references whose entities' names link, the first that has a name winning: inventories or manifests, or a
-   * function that returns them, which is asked for each code block, so that a reference generated again is read again.
+   * The references whose entities' names link, the first that has a name winning: their inventories (or manifests),
+   * or a function that returns them, asked for each code block, so that a reference generated again is read again.
    * A type's components and bindings, programs, files and pages do not link.
    */
-  inventories?: ReadonlyArray<FortranInventorySource> | (() => ReadonlyArray<FortranInventorySource>);
+  inventories?: ReadonlyArray<Inventory> | (() => ReadonlyArray<Inventory>);
   /**
-   * The link of a name the inventories do not have, or null: library routines. `call` is true for the name a CALL
-   * statement calls. withFortran's `codeLinks` gives the HPC registry's routines (BLAS, LAPACK, ScaLAPACK, MPI, OpenMP
-   * and OpenACC), at the pages their cards link to.
+   * The link of a name the inventories do not have, `{ href, title? }`, or null: library routines. `call` is true for
+   * the name a CALL statement calls. withFortran's `codeLinks` gives the HPC registry's routines (BLAS, LAPACK,
+   * ScaLAPACK, MPI, OpenMP and OpenACC), at the pages their cards link to.
    */
-  routines?: (name: string, context: { call: boolean }) => FortranCodeLink | null | undefined;
+  routines?: (name: string, context: { call: boolean }) => { href: string; title?: string } | null | undefined;
   /** The class of each link (default `fdf-code-link`), which fumadocs-fortran's style.css underlines. */
   className?: string;
   /**
