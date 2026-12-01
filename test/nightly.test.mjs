@@ -21,7 +21,7 @@ import {
   ACCEPT_403, checkUrl, checkUrls, formatSummary, main as linksMain, normalUrl, pageUrls, registryUrls, urlsOf,
   verdict,
 } from '../scripts/links/check-external.mjs';
-import { lookup } from '../registry/read.mjs';
+import { lookup, names as registryNames } from '../registry/read.mjs';
 
 export default async function ({ ok, eq, here, out }) {
   const fixtures = path.join(here, 'fixtures', 'nightly');
@@ -151,8 +151,9 @@ export default async function ({ ok, eq, here, out }) {
     'headings with an anchor, escapes undone, in lower case; none from fenced code or without an anchor');
   eq(missingHeadings(path.join(fixtures, 'pages'), ['dgesv', 'DGEMM', 'zgemm', 'xerbla_array', 'dgesv_work']),
     ['zgemm', 'dgesv_work'], 'the names without a heading');
-  ok(missingHeadings(path.join(fixtures, 'pages')).length === 2265 - 3,
-    "by default, the registry's 2,265 BLAS and LAPACK routines (three of them here)");
+  const routines = registryNames('lapack');
+  ok(routines.length > 2000 && missingHeadings(path.join(fixtures, 'pages')).length === routines.length - 3,
+    `by default, the registry's ${routines.length} BLAS and LAPACK routines (three of them here)`);
 
   // the schema, through a validator as test/lib/schema.mjs gives it: validate(schema, value)
   const schemaFile = path.join(fixtures, 'schema', 'ir.json');
