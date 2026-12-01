@@ -5,8 +5,8 @@ import type { FortranFrontmatter } from './index.js';
 import type { FortranLanguageOptions } from './shiki.js';
 
 /**
- * What withFortran adds to the site's options: maths and graphs, which the pages can have, the grammars', and the
- * search level of the pages that do not give theirs.
+ * What withFortran adds to the site's options: maths and graphs, which the pages can have, the grammars', the search
+ * level of the pages that do not give theirs, the references the site's own pages use, and links in their code.
  */
 export interface FortranMdxOptions {
   /**
@@ -43,6 +43,16 @@ export interface FortranMdxOptions {
    * a function form, which places the rest of the list where applyMdxPreset places a list.
    */
   api?: string | readonly string[];
+  /**
+   * Links in the site's own Fortran code blocks (transformerFortranLinks, of fumadocs-fortran/shiki, after the other
+   * transformers): a name the code uses links to its page when it is an entity of the `api` folders' references, or
+   * else a routine of BLAS, LAPACK, ScaLAPACK, MPI, OpenMP or OpenACC (the pages their cards link to), so that a
+   * project's own dgemm links to the project's page. Names in comments, strings and directives stay plain. A remark
+   * plugin goes into remarkPlugins with it: it makes each page with Fortran code depend on the folders' manifests,
+   * so that a reference generated again updates the links. Default false; it throws a TypeError with preset
+   * 'minimal' or `rehypeCodeOptions: false`, which leave out fumadocs' code blocks.
+   */
+  codeLinks?: boolean;
 }
 
 /**
@@ -50,9 +60,10 @@ export interface FortranMdxOptions {
  * site's own options, with the Fortran grammars and transformers added to fumadocs' code blocks (rehypeCodeOptions,
  * on fumadocs' defaults), the components' text, rather than their tags, in the search records (the filterElement of
  * remarkStructureOptions), as much of it as each page's search level keeps (a remark plugin right before
- * remark-structure, in remarkPlugins), and, on request, maths, graphs and remarkFortran for the site's own pages
- * (`api`, first in remarkPlugins). It throws a TypeError for a `search` other than the three levels, and for an `api`
- * that is neither a folder nor a list of folders.
+ * remark-structure, in remarkPlugins), and, on request, maths, graphs, remarkFortran for the site's own pages
+ * (`api`, first in remarkPlugins) and links in their Fortran code blocks (`codeLinks`). It throws a TypeError for a
+ * `search` other than the three levels, for an `api` that is neither a folder nor a list of folders, and for a
+ * `codeLinks` other than true or false.
  */
 export declare function withFortran<T extends object = {}>(options?: T & FortranMdxOptions): MdxOptions<T>;
 
@@ -68,7 +79,7 @@ export declare function fortranPageSchema<S extends StandardSchema<any, any>>(ba
 type Pluggable = ((...args: any[]) => any) | [(...args: any[]) => any, ...any[]];
 
 /** The site's options with withFortran's: those it sets, typed loosely, as applyMdxPreset takes them. */
-type MdxOptions<T> = Omit<T, 'math' | 'graphs' | 'grammars' | 'search' | 'api'> & {
+type MdxOptions<T> = Omit<T, 'math' | 'graphs' | 'grammars' | 'search' | 'api' | 'codeLinks'> & {
   remarkPlugins?: any;
   rehypePlugins?: any;
   rehypeCodeOptions?: any;
