@@ -286,4 +286,24 @@ export default async function ({ ok, eq, out }) {
       'a fence left open in a list item that the doc goes on after closes in its row');
     eq(await errorOf(after), '', 'and that page compiles');
   }
+
+  // ---- the headings option (SPEC §2.9's guides, the overview's introduction): headings stay headings, with unique ids
+  {
+    const text = ['# Getting started', 'Read this {first}.', '', 'Setext *two*', 'lines', '---', '', '```text', '# not a heading',
+      '```', '', '## Getting started', '', 'Top level', '===', '', '- an item', '', '#hashtag is text', '', '## Links: [[x]]'].join('\n');
+    const d = renderDoc(block(text, 'before'), { headings: true, resolve: (n) => (n === 'x' ? '/x' : null) });
+    eq(d.body.split('\n\n'), ['# Getting started [#getting-started]', 'Read this \\{first\\}.',
+      '## Setext *two* lines [#setext-two-lines]', '```text\n# not a heading\n```', '## Getting started [#getting-started-1]',
+      '# Top level [#top-level]', '- an item', '#hashtag is text', '## Links: [`x`](/x) [#links-x]'],
+    'ATX and setext headings keep their depth and get ids, repeated ids a number; code, list items and #text stay');
+    eq(d.summary, 'Read this \\{first\\}.', 'the summary is the first paragraph, not a heading');
+    eq(renderDoc(block('# Title\ntext', 'before')).body, '**Title**\ntext', 'without the option, a heading is a bold paragraph');
+    const ids = new Set(['modules']);
+    eq([renderDoc(block('## Modules', 'before'), { headings: { ids } }).body,
+      renderDoc(block('## Modules', 'before'), { headings: { ids } }).body, [...ids]],
+    ['## Modules [#modules-1]', '## Modules [#modules-2]', ['modules', 'modules-1', 'modules-2']],
+    'ids taken on the page are kept apart, and the docs of one page share them');
+    eq(renderDoc(block('Text.\n\n@note\n# In a note\n@endnote', 'before'), { headings: true }).body,
+      'Text.\n\n<Callout type="info" title="Note">\n\n**In a note**\n\n</Callout>', 'a note\'s heading stays bold');
+  }
 }
