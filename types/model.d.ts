@@ -16,14 +16,23 @@ export interface FortranIR {
 
 export interface SourceFile {
   path: string;
+  /**
+   * The preprocessor command that ran on the file, whose output was read: `'fypp'` (`fypp.command`) or `'command'`
+   * (`cpp.command`). Its line markers map the output back to the file's own lines.
+   */
+  preprocessor?: 'fypp' | 'command';
   form?: 'free' | 'fixed';
+  /** The file's number of lines (of the file itself, where a preprocessor command ran on it). */
   lines?: number;
-  /** The file has preprocessor directives. */
+  /** The file has preprocessor directives (where fypp ran on it: cpp directives in fypp's output). */
   cpp?: boolean;
   includes?: string[];
   /** Lines in `#if` branches that are switched off. */
   inactiveLines?: number;
-  /** Why the file was not parsed, such as `fypp`. */
+  /**
+   * Why the file was not parsed: `fypp` (a fypp source, with no fypp command), `fypp-failed` or `cpp-failed` (the
+   * command exited with a status other than 0), `preprocessor-missing` (the command could not be started).
+   */
   skipped?: string;
   directives?: Directive[];
 }

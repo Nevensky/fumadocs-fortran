@@ -1,4 +1,5 @@
-// From source files to the IR: form, cpp, includes, the reader and the parser, file by file.
+// From source files to the IR: form, cpp, includes, the reader and the parser, file by file. extract() first runs the
+// preprocessor commands (fypp.command, cpp.command) that the options set, and the files are then read from their output.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -6,14 +7,13 @@ import { resolveForm } from './source/form.js';
 import { CondTable, macroTable, preprocess } from './source/cpp.js';
 import { readEvents, expandIncludes } from './source/reader.js';
 import { discover, readText, toPosix } from './source/files.js';
+import { CPP_DIRECTIVE, HAS_CPP, IS_FYPP, lineCount, preprocessors, runPreprocessors } from './source/command.js';
 import { parseEvents } from './parse/parser.js';
 import { buildIR } from './model/ir.js';
 
 const VERSION = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
 
-const HAS_CPP = /^[ \t]*#[ \t]*(if|ifdef|ifndef|elif|else|endif|define|undef|include|line|error|pragma|\d)/m;
 const HAS_INCLUDE = /^[ \t]*include[ \t]*['"]/im;
-const IS_FYPP = /^[ \t]*#:|\$\{[^}\n]*\}\$|@\{[^}\n]*\}@/m;
 
 /**
  * @typedef {object} ExtractOptions
@@ -21,7 +21,10 @@ const IS_FYPP = /^[ \t]*#:|\$\{[^}\n]*\}\$|@\{[^}\n]*\}@/m;
  * @property {string[]} [sources] files and folders to read (default: the root)
  * @property {string[]} [exclude] globs relative to the root
  * @property {string[]} [extensions] file extensions to read, without dots
- * @property {{ macros?: Record<string, string|number|boolean>, includeDirs?: string[], keepAllBranches?: boolean }} [cpp]
+ * @property {{ macros?: Record<string, string|number|boolean>, includeDirs?: string[], keepAllBranches?: boolean,
+ *   command?: string[]|string }} [cpp] command: run instead of the built-in cpp on the files with directives (extract()
+ *   only)
+ * @property {{ command: string[]|string, extensions?: string[] }} [fypp] run on the fypp sources (extract() only)
  * @property {'free'|'fixed'} [form] force one source form for every file
  * @property {string[]} [fixedExtensions] extensions read as fixed form
  * @property {string[]} [freeExtensions] extensions read as free form
@@ -29,14 +32,27 @@ const IS_FYPP = /^[ \t]*#:|\$\{[^}\n]*\}\$|@\{[^}\n]*\}@/m;
  * @property {object} [marks] doc-comment marks: docmark, predocmark, docmarkAlt, predocmarkAlt, postmark
  */
 
-/** Reads every source and returns the IR. */
+/**
+ * Reads every source and returns the IR. The preprocessor commands the options set run first, in parallel, on the files
+ * that need them (fypp.command on the fypp sources, which are then found in folders too; cpp.command on the other files
+ * with directives); the files are then read from their output.
+ */
 export async function extract(options = {}) {
   const root = path.resolve(options.root ?? '.');
-  const files = discover(options.sources ?? ['.'], { root, exclude: options.exclude, extensions: options.extensions });
-  return extractFiles(files, options);
+  const fypp = preprocessors(options)?.fypp ? options.fypp : undefined;
+  const files = discover(options.sources ?? ['.'], {
+    root, exclude: options.exclude, extensions: options.extensions, fypp,
+  });
+  const outputs = await runPreprocessors(files, { ...options, root });
+  return extractFiles(files, options, outputs.size ? (abs) => outputs.get(abs) ?? readText(abs) : readText);
 }
 
-/** Reads the given files (absolute or relative to `root`) and returns the IR. */
+/**
+ * Reads the given files (absolute or relative to `root`) and returns the IR. It runs no command: `read` gives each file's
+ * text, or, for a file a preprocessor command ran on (as extract() serves them), `{ preprocessor, text, lines }` with
+ * the command's output and the file's own number of lines, or `{ preprocessor, skipped, diagnostic? }` when the command
+ * failed or could not be started.
+ */
 export function extractFiles(files, options = {}, read = readText) {
   const ctx = createContext(options, read);
   const units = files.map((f) => parseOne(path.resolve(ctx.root, f), ctx));
@@ -66,8 +82,12 @@ function createContext(options, read) {
   };
   const includeDirs = (options.cpp?.includeDirs ?? []).map((d) => path.resolve(root, d));
   const cache = new Map();
+  // an included file is read as it is written, even one a preprocessor command ran on as a source of its own
   const readCached = (abs) => {
-    if (!cache.has(abs)) cache.set(abs, read(abs));
+    if (!cache.has(abs)) {
+      const got = read(abs);
+      cache.set(abs, typeof got === 'string' ? got : readText(abs));
+    }
     return cache.get(abs);
   };
   const exists = (abs) => {
@@ -110,10 +130,20 @@ function createContext(options, read) {
 
 function parseOne(abs, ctx) {
   const idx = ctx.fileIndex(abs);
-  const text = ctx.read(abs);
+  const got = ctx.read(abs);
+  // a file a preprocessor command ran on: its output, or why it is skipped
+  const pre = typeof got === 'string' ? null : got;
+  const text = pre ? pre.text : got;
   const info = { path: ctx.rel(idx) };
   const conds = new CondTable();
-  if (/\.fypp$/i.test(abs) || IS_FYPP.test(text)) {
+  if (pre) {
+    info.preprocessor = pre.preprocessor;
+    if (pre.skipped) {
+      info.skipped = pre.skipped;
+      if (pre.diagnostic) ctx.diagnostics.push({ ...pre.diagnostic, file: idx });
+      return { info, roots: [], conds };
+    }
+  } else if (/\.fypp$/i.test(abs) || IS_FYPP.test(text)) {
     info.skipped = 'fypp';
     ctx.diagnostics.push({ code: 'fypp', severity: 'warning', file: idx, line: 1, message: 'fypp source skipped: run fypp first, and give fumadocs-fortran the Fortran it writes' });
     return { info, roots: [], conds };
@@ -122,7 +152,8 @@ function parseOne(abs, ctx) {
   info.form = form;
   const includes = new Set();
   const env = {
-    macros: new Map(ctx.macros),
+    // cpp.command expanded the macros already, so its output is not expanded again
+    macros: pre?.preprocessor === 'command' ? new Map() : new Map(ctx.macros),
     conds,
     keepAll: ctx.keepAll,
     form,
@@ -133,16 +164,19 @@ function parseOne(abs, ctx) {
   };
   let lines;
   let inactive = 0;
-  if (HAS_CPP.test(text)) {
+  // the built-in cpp also follows a command's line markers back to the file's lines
+  const hasCpp = HAS_CPP.test(text);
+  if (hasCpp) {
     const r = preprocess(text, idx, env);
     lines = r.lines;
     inactive = r.inactive.length;
-    info.cpp = true;
   } else {
     lines = text.split('\n').map((s, i) => ({ s, f: idx, n: i + 1, c: 0 }));
   }
+  // the file has cpp directives: cpp.command ran because it has; in fypp's output, those fypp passed on
+  if (pre ? pre.preprocessor === 'command' || CPP_DIRECTIVE.test(text) : hasCpp) info.cpp = true;
   if (lines.length && lines[lines.length - 1].s === '' && lines[lines.length - 1].f === idx) lines.pop();
-  info.lines = text.split('\n').length - (text.endsWith('\n') ? 1 : 0);
+  info.lines = pre ? pre.lines : lineCount(text);
   if (HAS_INCLUDE.test(text) || includes.size) lines = expandIncludes(lines, env);
   const omp = ctx.keepAll || ctx.macros.has('_OPENMP');
   const events = readEvents(lines, { form, fixedLength: ctx.fixedLength, omp });
