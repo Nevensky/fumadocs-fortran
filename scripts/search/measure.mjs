@@ -4,10 +4,12 @@
 // generated with the package's defaults (graphs, embedded source blocks), and their records come through the docs
 // site's MDX setup (records.mjs): once with fumadocs' defaults, which keep each component's element in the records as
 // an HTML tag, and once with the site's own options, which keep the text of the Fortran components and leave their
-// tags out. --sample N measures N pages: the largest half and the half around the median, by MDX bytes. Only figures
-// are printed, no text of the corpus.
+// tags out; each page at its search level, its front matter's `fortran.search` (else the site's withFortran level).
+// --level measures the site's options alone, with every page at each level given instead: full, arguments,
+// entities, several of them comma-separated, or all. --sample N measures N pages: the largest half and the half around
+// the median, by MDX bytes. Only figures are printed, no text of the corpus.
 //
-//   node scripts/search/measure.mjs [<root> [<dir>…]] [-I dir] [-D NAME] [--sample N]
+//   node scripts/search/measure.mjs [<root> [<dir>…]] [-I dir] [-D NAME] [--sample N] [--level LEVELS]
 //
 // It needs the docs site's node_modules (scripts/docs.sh keeps them in a Docker volume). The corpora are fetched by
 // scripts/fetch-corpus.sh. Without a root it measures Reference-LAPACK's library, SRC and BLAS/SRC in .corpus/lapack;
@@ -21,17 +23,26 @@ import { extract, buildPages } from '../../src/index.js';
 import { readText } from '../../src/source/files.js';
 import { loadSite } from './records.mjs';
 
+const LEVELS = ['full', 'arguments', 'entities'];
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const argv = process.argv.slice(2);
 const macros = {};
 const includeDirs = [];
 const pos = [];
 let sample = 0;
+let levels = null;
 for (let i = 0; i < argv.length; i++) {
   if (argv[i] === '-D') macros[argv[++i]] = 1;
   else if (argv[i] === '-I') includeDirs.push(argv[++i]);
   else if (argv[i] === '--sample') sample = Number(argv[++i]);
-  else pos.push(argv[i]);
+  else if (argv[i] === '--level') {
+    const given = String(argv[++i] ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+    levels = given.includes('all') ? LEVELS : LEVELS.filter((l) => given.includes(l));
+    if (!given.length || given.some((l) => l !== 'all' && !LEVELS.includes(l))) {
+      console.error(`--level takes ${LEVELS.join(', ')} or all, or several of them comma-separated`);
+      process.exit(2);
+    }
+  } else pos.push(argv[i]);
 }
 const root = path.resolve(pos[0] ?? path.join(repo, '.corpus/lapack'));
 const dirs = pos.length > 1 ? pos.slice(1) : pos.length ? ['.'] : ['SRC', 'BLAS/SRC'];
@@ -69,13 +80,34 @@ const description = (mdx) => {
   }
 };
 const tagged = /<\/?Fortran[A-Z]/;
+// a page's search level, as generate writes it: `search` of the `fortran` field, the only key indented by two blanks
+// that is so named
+const pageLevel = (mdx) => {
+  const end = mdx.startsWith('---\n') ? mdx.indexOf('\n---\n', 3) : -1;
+  return end < 0 ? undefined : /^ {2}search: "?(full|arguments|entities)"?[ \t]*$/m.exec(mdx.slice(0, end))?.[1];
+};
+// the front matter records.mjs gives the remark plugins (file.data.frontmatter), where withFortran reads the level
+const frontmatter = (search) => (search ? { fortran: { search } } : undefined);
 
-async function measure(which) {
+// The levels apply only where records.mjs passes a page's front matter on, as fumadocs-mdx does: an argument table
+// whose argument has a doc gives a record at full, none at entities
+const probe = '## p [#p]\n\n<FortranArgs>\n<FortranArg name="x">\n\nThe x.\n\n</FortranArg>\n</FortranArgs>\n';
+const applies = (await site.records(probe, 'site', frontmatter('entities'))).contents.length === 0;
+if (!applies) {
+  const why = "scripts/search/records.mjs does not pass a page's front matter to the remark plugins";
+  if (levels) {
+    console.error(`--level cannot apply: ${why}`);
+    process.exit(1);
+  }
+  console.log(`note: every page is at the site's own level, as ${why}`);
+}
+
+async function measure(which, level) {
   const t0 = performance.now();
   const indexes = [];
   let records = 0, withTags = 0;
   for (const p of pages) {
-    const structuredData = await site.records(p.mdx, which);
+    const structuredData = await site.records(p.mdx, which, frontmatter(level ?? pageLevel(p.mdx)));
     const list = [...structuredData.headings, ...structuredData.contents];
     records += list.length;
     withTags += list.filter((r) => tagged.test(r.content)).length;
@@ -106,13 +138,25 @@ const mdxBytes = pages.reduce((n, p) => n + bytes(p), 0);
 const part = pages === all ? '' : ` (the ${top} largest and ${sample - top} around the median)`;
 console.log(`${path.basename(root)} (${dirs.join(', ')}): ${ir.files.length} files, ${pages.length} of ${all.length}`
   + ` pages${part}, ${mb(mdxBytes)} of MDX`);
-const results = {};
-for (const [which, label] of [['defaults', "fumadocs' defaults"], ['site', "the docs site's options"]]) {
-  const r = await measure(which);
-  results[which] = r;
-  console.log(`${label}: ${r.records} records, ${r.withTags} with a Fortran component's tag; index ${mb(r.bytes)} raw,`
-    + ` ${mb(r.gzip)} gzip, ${mb(r.brotli)} brotli; records in ${r.ms[0]} ms, index in ${r.ms[1]} ms`);
+const line = (label, r) => `${label}: ${r.records} records, ${r.withTags} with a Fortran component's tag; index`
+  + ` ${mb(r.bytes)} raw, ${mb(r.gzip)} gzip, ${mb(r.brotli)} brotli; records in ${r.ms[0]} ms, index in ${r.ms[1]} ms`;
+const against = (label, a, b) => `${label}: records ${pct(a.records, b.records)}, raw ${pct(a.bytes, b.bytes)},`
+  + ` gzip ${pct(a.gzip, b.gzip)}, brotli ${pct(a.brotli, b.brotli)}`;
+if (levels) {
+  // the site's options, every page at each level given
+  const results = {};
+  for (const level of levels) {
+    results[level] = await measure('site', level);
+    console.log(line(`the docs site's options, every page at ${level}`, results[level]));
+  }
+  for (const level of levels.slice(1)) {
+    console.log(against(`${level} against ${levels[0]}`, results[levels[0]], results[level]));
+  }
+} else {
+  const results = {};
+  for (const [which, label] of [['defaults', "fumadocs' defaults"], ['site', "the docs site's options"]]) {
+    results[which] = await measure(which);
+    console.log(line(label, results[which]));
+  }
+  console.log(against("the site's options against fumadocs' defaults", results.defaults, results.site));
 }
-const [d, s] = [results.defaults, results.site];
-console.log(`the site's options against fumadocs' defaults: records ${pct(d.records, s.records)},`
-  + ` raw ${pct(d.bytes, s.bytes)}, gzip ${pct(d.gzip, s.gzip)}, brotli ${pct(d.brotli, s.brotli)}`);
