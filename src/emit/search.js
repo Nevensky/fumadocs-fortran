@@ -101,26 +101,28 @@ function tagLine(line) {
  */
 function contentOf(md) {
   let s = '';
-  for (let i = 0; i < md.length;) {
-    const tag = md[i] === '<' ? readTag(md, i) : null;
-    if (tag) {
-      i = tag.end;
-      continue;
-    }
-    if (md[i] === '{' && md[i + 1] === '"') {
+  let last = 0;
+  const at = /[<{]/g;
+  for (let m = at.exec(md); m; m = at.exec(md)) {
+    const i = m.index;
+    let end = -1;
+    let text = '';
+    if (md[i] === '<') end = readTag(md, i)?.end ?? -1;
+    else if (md[i + 1] === '"') {
       const close = braceEnd(md, i);
-      if (close > 0) {
-        try {
-          s += JSON.parse(md.slice(i + 1, close));
-          i = close + 1;
-          continue;
-        } catch {
-          // not a string alone: kept as written
-        }
+      try {
+        const value = close > 0 ? JSON.parse(md.slice(i + 1, close)) : null;
+        if (typeof value === 'string') [end, text] = [close + 1, value];
+      } catch {
+        // not a string alone: kept as written
       }
     }
-    s += md[i++];
+    if (end < 0) continue;
+    s += md.slice(last, i) + text;
+    last = end;
+    at.lastIndex = end;
   }
+  s += md.slice(last);
   return s
     .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
     .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
@@ -271,14 +273,6 @@ export function pageRecords(page) {
   };
 }
 
-/** The records of a page at a level. */
-function recordsAt(records, level) {
-  const base = [...records.page, ...records.headings, ...records.text];
-  if (level === 'full') return [...base, ...records.components];
-  if (level === 'arguments') return [...base, ...records.arguments];
-  return base;
-}
-
 /**
  * The projected bytes of the search index of a reference's pages at each level, as fumadocs' static index would hold
  * their records (INDEX_COST), and the records' count.
@@ -288,17 +282,20 @@ function recordsAt(records, level) {
  */
 export function projectSearch(pages) {
   const out = { full: 0, arguments: 0, entities: 0, records: { full: 0, arguments: 0, entities: 0 } };
-  const cost = (r, url) => INDEX_COST.record + INDEX_COST.content * bytes(r.content)
-    + INDEX_COST.url * (url + (r.anchor ? url + 1 + bytes(r.anchor) : url));
   for (const p of pages) {
     const records = pageRecords(p);
     const url = bytes(p.url ?? '');
-    for (const level of SEARCH_LEVELS) {
-      const list = recordsAt(records, level);
-      out.records[level] += list.length;
-      out[level] += INDEX_COST.heading * records.headings.length;
-      for (const r of list) out[level] += cost(r, url);
-    }
+    // each record once: the levels share their headings and doc text
+    const price = (list) => list.reduce((n, r) => n + INDEX_COST.record + INDEX_COST.content * bytes(r.content)
+      + INDEX_COST.url * (url + (r.anchor ? url + 1 + bytes(r.anchor) : url)), 0);
+    const shared = [...records.page, ...records.headings, ...records.text];
+    const base = price(shared) + INDEX_COST.heading * records.headings.length;
+    out.full += base + price(records.components);
+    out.arguments += base + price(records.arguments);
+    out.entities += base;
+    out.records.full += shared.length + records.components.length;
+    out.records.arguments += shared.length + records.arguments.length;
+    out.records.entities += shared.length;
   }
   for (const level of SEARCH_LEVELS) out[level] = Math.round(INDEX_COST.index + out[level]);
   return out;
