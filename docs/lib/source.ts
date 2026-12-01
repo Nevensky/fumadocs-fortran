@@ -27,20 +27,30 @@ function remarkDropTitles() {
   return (tree: unknown) => drop(tree as MdNode);
 }
 
+/**
+ * The showcases' references, the folders docs/scripts/gen-showcase.mjs writes, relative to docs/, where the site
+ * builds: the site's own pages link their entities ([[name]]) and embed their sections (<auto-fortran entity="…" />),
+ * from the first folder that has the entity. One that is not generated (LAPACK, json-fortran and stdlib need their
+ * corpora) costs nothing: a link to one of its entities then shows as code, and an embed of one fails the build.
+ */
+const showcases = ['modern', 'lapack', 'json-fortran', 'stdlib'].map((name) => `content/docs/showcase/${name}`);
+
 const docs = defineDocs({
   dir: 'content/docs',
   docs: {
     // keep the fumadocs defaults (a collection-level mdxOptions replaces them, applyMdxPreset keeps them) and add
     // fumadocs-fortran's (withFortran): the Fortran grammars in the code blocks, the components' text rather than their
     // tags in the search records, $…$ and $$…$$ maths, set by KaTeX before the code blocks with the package's macros,
-    // and ```mermaid diagrams; and the site's own: the included files' titles dropped, and steps. remarkSteps makes
-    // the headings written `## 1. Title [#id]` a list of numbered steps, and drops the number from the heading; the
-    // explicit id is needed, as these plugins run after remarkHeading, which would otherwise slug the heading with its
-    // number (1-title).
+    // ```mermaid diagrams, and, first among fumadocs' remark plugins, remarkFortran with the showcases' references
+    // (api): [[links]], |aliases|, {!file!} and <auto-fortran> in the site's own pages; and the site's own: the
+    // included files' titles dropped, and steps. remarkSteps makes the headings written `## 1. Title [#id]` a list of
+    // numbered steps, and drops the number from the heading; the explicit id is needed, as these plugins run after
+    // remarkHeading, which would otherwise slug the heading with its number (1-title).
     mdxOptions: applyMdxPreset(
       withFortran({
         math: { remarkMath, rehypeKatex },
         graphs: true,
+        api: showcases,
         remarkPlugins: [remarkDropTitles, remarkSteps],
       }),
     ),
