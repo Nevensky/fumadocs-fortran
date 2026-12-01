@@ -4,11 +4,11 @@ import type { ReactElement, ReactNode } from 'react';
  * Badge kinds with a label of their own. Kinds of entity are filled; HPC models and libraries (omp to cpp) have a
  * colour each, set by the `--fdf-<kind>` variables in style.css; the rest are neutral.
  *
- * On hover a badge, an attribute, an intent, a condition, a shape, the * or : of a character length and the kind or
- * len of a type parameter's type (integer, kind) say what they mean, in a card: the components name the term
- * (data-term, with data-arg for what goes with it, such as self in pass(self)), and style.css has the meanings, once
- * for the page, which an opened row says too. A term it has no meaning for shows no card. A site gives a term a
- * meaning, or rewords one in its own words or language, with a rule outside any @layer, as
+ * On hover a badge, an attribute, an intent, a condition, a shape, the * or : of a character length, the kind or len
+ * of a type parameter's type (integer, kind) and a variant's precision say what they mean, in a card: the components
+ * name the term (data-term, with data-arg for what goes with it, such as self in pass(self)), and style.css has the
+ * meanings, once for the page, which an opened row says too. A term it has no meaning for shows no card. A site gives
+ * a term a meaning, or rewords one in its own words or language, with a rule outside any @layer, as
  * `[data-term='hdf5'] { --fdf-mean: "HDF5: …"; }`, which wins whichever stylesheet comes first: style.css's meanings
  * are in :where(), with no specificity, and in no layer. A shape's words are the components' own, in English.
  */
@@ -153,6 +153,37 @@ export interface FortranGraphProps {
   children?: ReactNode;
 }
 
+export interface FortranIndexProps {
+  /**
+   * A Markdown table, `| Name | Kind | Summary |`, as the generator writes one for each section of a split unit's
+   * index page: a row for each entity, its name a link to the part that holds it, after a span whose id is the
+   * entity's old anchor. The table keeps fumadocs' look, made compact for a few thousand rows.
+   */
+  children?: ReactNode;
+}
+
+export interface FortranVariantsProps {
+  /** What the strip is, for screen readers: the aria-label of its navigation landmark. Default 'Variants'. */
+  title?: string;
+  /** FortranVariant elements, in the order they are drawn: s, d, c, z, then ds and zc, then any others. */
+  children?: ReactNode;
+}
+
+export interface FortranVariantProps {
+  /** The routine's name: 'dgesv'. */
+  name: string;
+  /** Where it is documented: an anchor on the page, '#dgesv', or a page. Without it the variant is text. */
+  href?: string;
+  /**
+   * Its precision letters, drawn before the name: s and d (single and double precision real), c and z (single and
+   * double precision complex), ds and zc (mixed precision, real and complex). They have a card that says what they
+   * mean (the term precision-<letters>, whose meaning style.css has); any other letters have none.
+   */
+  precision?: 's' | 'd' | 'c' | 'z' | 'ds' | 'zc' | (string & {});
+  /** The variant the page is about: drawn filled, and aria-current for screen readers. */
+  current?: boolean;
+}
+
 /** The kinds fortranToc gives a letter: mod, smod, prog, t, i, s, f, v, p and e. */
 export type FortranTocKind =
   | 'module' | 'submodule' | 'program' | 'type' | 'interface' | 'subroutine' | 'function' | 'variable' | 'parameter'
@@ -188,6 +219,18 @@ export declare function FortranSource(props: FortranSourceProps): ReactElement |
 /** A diagram, open or collapsed, with an optional title; nothing without a diagram. */
 export declare function FortranGraph(props: FortranGraphProps): ReactElement | null;
 /**
+ * The index of a split unit's page, around its Markdown table, which style.css makes compact, marking the row under
+ * the pointer and the row a link lands on; nothing without a table.
+ */
+export declare function FortranIndex(props: FortranIndexProps): ReactElement | null;
+/** The variants of a routine, as a strip of FortranVariant links in a navigation landmark; nothing without one. */
+export declare function FortranVariants(props: FortranVariantsProps): ReactElement | null;
+/**
+ * One variant of a strip: its precision letters, whose card says what they mean, then its name, a link or text;
+ * nothing without a name.
+ */
+export declare function FortranVariant(props: FortranVariantProps): ReactElement | null;
+/**
  * fumadocs' table of contents with a letter for each entity's kind. `kinds` maps anchors (without '#') to kinds, as a
  * generated page's frontmatter `fortran.toc` does; returns a new array, and `toc` itself when `kinds` is undefined.
  */
@@ -204,12 +247,15 @@ export declare const fortranComponents: {
   FortranRef: typeof FortranRef;
   FortranSource: typeof FortranSource;
   FortranGraph: typeof FortranGraph;
+  FortranIndex: typeof FortranIndex;
+  FortranVariants: typeof FortranVariants;
+  FortranVariant: typeof FortranVariant;
 };
 /**
  * The components with the links they write to the site's own pages (FortranRef's names, the type names of argument
- * rows and the headers of source blocks) passed through `href`, which gets each link that starts with one / and
- * returns the link to write, such as the path under the base path the site is served from. Without `href`,
- * fortranComponents.
+ * rows, the headers of source blocks and the links of variants) passed through `href`, which gets each link that
+ * starts with one / and returns the link to write, such as the path under the base path the site is served from.
+ * Without `href`, fortranComponents.
  */
 export declare function createFortranComponents(options?: {
   href?: (link: string) => string;

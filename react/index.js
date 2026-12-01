@@ -1,10 +1,11 @@
-// MDX components for generated Fortran pages: badges, argument tables with hover cards, source blocks, graphs, and
-// the kind letters of fumadocs' table of contents. No state, effects or context and no 'use client', so one set
-// renders on the server (React Server Components) and in client-rendered MDX alike: what opens and closes is a
-// <details> element, and the hover cards are CSS. The one hook is useId, which server components have too, for the id
-// that ties a hover card to its name. Props are plain strings, numbers, booleans and objects, as generated MDX writes
-// them. The look is in style.css (.fdf-* classes, on fumadocs' colour variables); the parts outside Markdown carry
-// fumadocs' not-prose class.
+// MDX components for generated Fortran pages: badges, argument tables with hover cards, source blocks, graphs, the
+// index of a page split into parts, the strip of a routine's variants (its precisions), and the kind letters of
+// fumadocs' table of contents. No state, effects or context and no 'use client', so one set renders on the server
+// (React Server Components) and in client-rendered MDX alike: what opens and closes is a <details> element, and the
+// hover cards are CSS. The one hook is useId, which server components have too, for the id that ties a hover card to
+// its name. Props are plain strings, numbers, booleans and objects, as generated MDX writes them. The look is in
+// style.css (.fdf-* classes, on fumadocs' colour variables); the parts outside Markdown carry fumadocs' not-prose
+// class.
 //
 // What a pill, a badge, the * of character(*) or the kind or len of a type parameter's type (integer, kind) means is
 // written once, in style.css: the components name the term (data-term, and data-arg for what goes with it, as self in
@@ -607,6 +608,53 @@ export function FortranGraph({ title, collapsed, children }) {
 }
 
 /**
+ * The index of a unit whose page is split into parts: around a Markdown table, `| Name | Kind | Summary |`, a row for
+ * each entity, its name a link to the part that holds it and its old anchor a span on the row, so that a link from
+ * before the split lands there. The table stays Markdown, in fumadocs' look of tables, which style.css makes compact
+ * for a few thousand rows; it marks the row under the pointer and the row a link lands on. Nothing without a table.
+ */
+export function FortranIndex({ children }) {
+  if (!filled(children)) return null;
+  return h('div', { className: 'fdf-index' }, children);
+}
+
+/**
+ * The variants of a routine, its precisions (sgesv, dgesv, cgesv, zgesv, dsgesv, zcgesv), as a strip of FortranVariant
+ * links at the head of a group page: a navigation landmark, named by `title` for screen readers ('Variants' without
+ * one, or with an empty one). Nothing without a variant, rather than an empty landmark.
+ */
+export function FortranVariants({ title, children }) {
+  if (!filled(children)) return null;
+  return h('nav', { className: 'fdf-variants not-prose', 'aria-label': text(title) || 'Variants' },
+    ...spaced(Children.toArray(children)));
+}
+
+/**
+ * One variant of a FortranVariants strip: its precision letters (`precision`: s, d, c, z, ds, zc), then its name, a
+ * link to it (`href`) or, without one, text. On hover a card says what the precision means: the variant names the
+ * term precision-<letters> (data-term), whose meaning style.css has, as for a badge. The letters are for the eye;
+ * screen readers read the name, whose first letters say the same. `current` marks the variant the page is about
+ * (aria-current), drawn filled. Nothing without a name.
+ */
+export function FortranVariant({ name, href, precision, current }) {
+  const n = text(name);
+  if (!n) return null;
+  const letters = text(precision);
+  const term = slug(letters);
+  const link = safeHref(href);
+  // the class and the term first, as on a badge
+  return h(link ? 'a' : 'span', {
+    className: 'fdf-variant',
+    'data-term': term ? `precision-${term}` : undefined,
+    href: link || undefined,
+    'aria-current': on(current) ? 'true' : undefined,
+  }, ...spaced([
+    letters ? h('span', { className: 'fdf-variant-precision', 'aria-hidden': 'true' }, letters) : null,
+    h('span', { className: 'fdf-variant-name' }, n),
+  ]));
+}
+
+/**
  * fumadocs' table of contents with a letter for each entity's kind: `kinds` maps anchors (without '#') to kinds, as
  * the generated frontmatter's fortran.toc does. Returns a new array; the items it has no kind for stay as they are.
  */
@@ -636,7 +684,8 @@ export function fortranToc(toc, kinds) {
 
 /** The components, to spread into getMDXComponents(). */
 export const fortranComponents = {
-  FortranBadges, FortranBadge, FortranArgs, FortranArg, FortranRef, FortranSource, FortranGraph,
+  FortranBadges, FortranBadge, FortranArgs, FortranArg, FortranRef, FortranSource, FortranGraph, FortranIndex,
+  FortranVariants, FortranVariant,
 };
 
 // a link to a page of the site: a path that starts with one /
@@ -644,9 +693,10 @@ const sitePath = (link) => typeof link === 'string' && /^\/(?!\/)/.test(link);
 
 /**
  * The components with the links they write to the site's own pages passed through `href`: the names of FortranRef,
- * the type names of argument rows and the headers of source blocks. `href` gets each link that starts with one /
- * (such as /docs/api/solver_kernels#dense_matrix) and returns the link to write, such as the path under the base path
- * the site is served from; the other links, such as GitHub's, stay as they are. Without `href`, fortranComponents.
+ * the type names of argument rows, the headers of source blocks and the links of variants. `href` gets each link that
+ * starts with one / (such as /docs/api/solver_kernels#dense_matrix) and returns the link to write, such as the path
+ * under the base path the site is served from; the other links, such as GitHub's or an anchor on the page (#dgesv),
+ * stay as they are. Without `href`, fortranComponents.
  */
 export function createFortranComponents({ href } = {}) {
   if (typeof href !== 'function') return { ...fortranComponents };
@@ -656,6 +706,7 @@ export function createFortranComponents({ href } = {}) {
     FortranArg: (props) => h(FortranArg, { ...props, refs: siteRefs(props.refs, site) }),
     FortranRef: (props) => h(FortranRef, { ...props, href: site(props.href) }),
     FortranSource: (props) => h(FortranSource, { ...props, href: site(props.href) }),
+    FortranVariant: (props) => h(FortranVariant, { ...props, href: site(props.href) }),
   };
 }
 

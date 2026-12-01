@@ -1,7 +1,8 @@
-/* fumadocs-fortran: badges, argument tables, hover cards, source blocks, graphs and the kind letters of the table of
-   contents on generated Fortran pages, the kinds of those pages in the sidebar, the diagrams of the Mermaid component,
-   and directive lines in Fortran code blocks. Plain CSS on fumadocs' --color-fd-* variables: no Tailwind setup, and
-   light and dark follow the site's theme (.dark on <html>). */
+/* fumadocs-fortran: badges, argument tables, hover cards, source blocks, graphs, the index of a page split into parts,
+   the strip of a routine's variants and the kind letters of the table of contents on generated Fortran pages, the
+   kinds of those pages in the sidebar, the diagrams of the Mermaid component, and directive lines in Fortran code
+   blocks. Plain CSS on fumadocs' --color-fd-* variables: no Tailwind setup, and light and dark follow the site's
+   theme (.dark on <html>). */
 
 /* Library, intent and kind colours, a mid tone each. Text mixes the tone with black (light) or white (dark), so one
    value serves both themes; set any of them on :root to change it. The defaults sit in :where(), which has no
@@ -55,8 +56,8 @@
    on a row that exists only under a cpp condition, and .fdf-intent-arrow. */
 
 /* Values shared by the parts, worked out on each so that they follow the theme where they sit */
-.fdf-badges, .fdf-badge, .fdf-args, .fdf-arg, .fdf-ref, .fdf-source, .fdf-graph, .fdf-toc, .fdf-nav-kind,
-.fdf-mermaid, .fdf-mermaid-code {
+.fdf-badges, .fdf-badge, .fdf-args, .fdf-arg, .fdf-ref, .fdf-source, .fdf-graph, .fdf-index, .fdf-variants,
+.fdf-variant, .fdf-toc, .fdf-nav-kind, .fdf-mermaid, .fdf-mermaid-code {
   --fdf-mono: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace);
   --fdf-line: var(--color-fd-border, rgb(204 204 204 / 0.5));
   /* muted text with a fifth of the foreground: fumadocs' muted-foreground alone is under 4.5:1 on some themes */
@@ -566,11 +567,14 @@
    and screen readers leave it out of a row's name, as an opened row lists the same text beside each pill (a row with
    an intent, an attribute or a type parameter's kind or len opens for that). A term without a meaning (a site's own
    badge, an attribute the list lacks) shows no card. */
-.fdf-badge, .fdf-intent, .fdf-flag, .fdf-cond, .fdf-col-shape, .fdf-len, .fdf-type-param { position: relative; }
+.fdf-badge, .fdf-intent, .fdf-flag, .fdf-cond, .fdf-col-shape, .fdf-len, .fdf-type-param, .fdf-variant {
+  position: relative;
+}
 
 .fdf-badge[data-term]:not(:has(> .fdf-badge-note)):hover::after, .fdf-intent[data-term]:hover::after,
 .fdf-flag[data-term]:hover::after, .fdf-cond[data-term]:hover::after, .fdf-col-shape[data-term]:hover::after,
-.fdf-len[data-term]:hover::after, .fdf-type-param[data-term]:hover::after, .fdf-badge:hover > .fdf-badge-note {
+.fdf-len[data-term]:hover::after, .fdf-type-param[data-term]:hover::after, .fdf-variant[data-term]:hover::after,
+.fdf-badge:hover > .fdf-badge-note {
   position: absolute;
   top: calc(100% + 0.25rem);
   inset-inline-start: 0;
@@ -602,14 +606,15 @@
    browsers allow, which an older one does not */
 .fdf-badge[data-term]:not(:has(> .fdf-badge-note)):hover::after, .fdf-intent[data-term]:hover::after,
 .fdf-flag[data-term]:hover::after, .fdf-cond[data-term]:hover::after, .fdf-col-shape[data-term]:hover::after,
-.fdf-len[data-term]:hover::after, .fdf-type-param[data-term]:hover::after, .fdf-badge:hover > .fdf-badge-note::before {
+.fdf-len[data-term]:hover::after, .fdf-type-param[data-term]:hover::after, .fdf-variant[data-term]:hover::after,
+.fdf-badge:hover > .fdf-badge-note::before {
   content: var(--fdf-mean) var(--fdf-also, '');
 }
 
 @supports (content: '' / '') {
   .fdf-badge[data-term]:not(:has(> .fdf-badge-note)):hover::after, .fdf-intent[data-term]:hover::after,
   .fdf-flag[data-term]:hover::after, .fdf-cond[data-term]:hover::after, .fdf-col-shape[data-term]:hover::after,
-  .fdf-len[data-term]:hover::after, .fdf-type-param[data-term]:hover::after,
+  .fdf-len[data-term]:hover::after, .fdf-type-param[data-term]:hover::after, .fdf-variant[data-term]:hover::after,
   .fdf-badge:hover > .fdf-badge-note::before {
     content: var(--fdf-mean) var(--fdf-also, '') / '';
   }
@@ -618,7 +623,7 @@
 @starting-style {
   .fdf-badge[data-term]:not(:has(> .fdf-badge-note)):hover::after, .fdf-intent[data-term]:hover::after,
   .fdf-flag[data-term]:hover::after, .fdf-cond[data-term]:hover::after, .fdf-col-shape[data-term]:hover::after,
-  .fdf-len[data-term]:hover::after, .fdf-type-param[data-term]:hover::after,
+  .fdf-len[data-term]:hover::after, .fdf-type-param[data-term]:hover::after, .fdf-variant[data-term]:hover::after,
   .fdf-badge:hover > .fdf-badge-note { opacity: 0; }
 }
 
@@ -656,13 +661,15 @@
    hovered is an anchor, so that one name serves every card on the page. */
 @supports (anchor-scope: all) and (position-try-fallbacks: flip-inline) {
   .fdf-badge:hover, .fdf-intent[data-term]:hover, .fdf-flag[data-term]:hover, .fdf-cond[data-term]:hover,
-  .fdf-col-shape[data-term]:hover, .fdf-len[data-term]:hover, .fdf-type-param[data-term]:hover {
+  .fdf-col-shape[data-term]:hover, .fdf-len[data-term]:hover, .fdf-type-param[data-term]:hover,
+  .fdf-variant[data-term]:hover {
     anchor-name: --fdf-tip;
   }
 
   .fdf-badge[data-term]:not(:has(> .fdf-badge-note)):hover::after, .fdf-intent[data-term]:hover::after,
   .fdf-flag[data-term]:hover::after, .fdf-cond[data-term]:hover::after, .fdf-col-shape[data-term]:hover::after,
-  .fdf-len[data-term]:hover::after, .fdf-type-param[data-term]:hover::after, .fdf-badge:hover > .fdf-badge-note {
+  .fdf-len[data-term]:hover::after, .fdf-type-param[data-term]:hover::after, .fdf-variant[data-term]:hover::after,
+  .fdf-badge:hover > .fdf-badge-note {
     position: fixed;
     position-anchor: --fdf-tip;
     inset: auto;
@@ -675,9 +682,10 @@
 
 /* Without it (Firefox before 147, Safari before 26), a card in the table's last columns opens towards the table, ending
    where its pill ends, rather than past the table's edge. One in a panel's field starts at the field's edge, as a hover
-   card does; a badge's at its row's, and a FortranRef's in running text, such as a "Calls:" line, at its paragraph's,
-   each kept to that width: from a badge or a name late in its line, a card ran past a phone's edge, where fumadocs'
-   layout cuts it off (overflow-x: clip). A card is then below the field, the row or the paragraph. */
+   card does; a badge's at its row's, a variant's at its strip's, and a FortranRef's in running text, such as a "Calls:"
+   line, at its paragraph's, each kept to that width: from a badge or a name late in its line, a card ran past a
+   phone's edge, where fumadocs' layout cuts it off (overflow-x: clip). A card is then below the field, the row, the
+   strip or the paragraph. */
 @supports not ((anchor-scope: all) and (position-try-fallbacks: flip-inline)) {
   .fdf-arg-row > :is(.fdf-col-intent, .fdf-col-attrs) > [data-term]:hover::after {
     inset-inline-start: auto;
@@ -700,12 +708,14 @@
     max-width: min(18rem, 100%);
   }
 
-  .fdf-badges { position: relative; }
+  .fdf-badges, .fdf-variants { position: relative; }
 
-  .fdf-badges > .fdf-badge { position: static; }
+  .fdf-badges > .fdf-badge, .fdf-variants > .fdf-variant { position: static; }
 
   .fdf-badges > .fdf-badge[data-term]:not(:has(> .fdf-badge-note)):hover::after,
-  .fdf-badges > .fdf-badge:hover > .fdf-badge-note { max-width: min(18rem, 100%); }
+  .fdf-badges > .fdf-badge:hover > .fdf-badge-note, .fdf-variants > .fdf-variant[data-term]:hover::after {
+    max-width: min(18rem, 100%);
+  }
 
   /* The first is the stylesheet's one rule on the page's own markup: a paragraph that holds a FortranRef. All three
      name :has(), so that a browser without it drops them together, and the name stays its card's containing block. */
@@ -955,6 +965,31 @@
 :where([data-term='deferred-length']) {
   --fdf-mean: "Deferred length (len=:): set by allocate, assignment or pointer assignment, or from the actual argument";
 }
+/* the precisions of a routine's variants (FortranVariant), as LAPACK's names give them: s, d, c and z, then the mixed
+   precision ds and zc */
+:where([data-term='precision-s']) {
+  --fdf-mean: "Single precision real (real, or real(real32)): 32-bit floating point, about 7 significant digits";
+}
+:where([data-term='precision-d']) {
+  --fdf-mean: "Double precision real (double precision, or real(real64)): 64-bit floating point, about 16 significant"
+    " digits";
+}
+:where([data-term='precision-c']) {
+  --fdf-mean: "Single precision complex (complex, or complex(real32)): two 32-bit floating-point parts, about 7"
+    " significant digits";
+}
+:where([data-term='precision-z']) {
+  --fdf-mean: "Double precision complex (complex*16, or complex(real64)): two 64-bit floating-point parts, about 16"
+    " significant digits";
+}
+:where([data-term='precision-ds']) {
+  --fdf-mean: "Mixed precision real: a single precision factorisation, then iterative refinement to double precision"
+    " accuracy";
+}
+:where([data-term='precision-zc']) {
+  --fdf-mean: "Mixed precision complex: a single precision factorisation, then iterative refinement to double"
+    " precision accuracy";
+}
 
 /* A badge with a condition says it after what the badge means, on a line of its own: the condition's own badge says
    nothing else. In :where() too, so that a site's [data-term='…'][data-arg] rule rewords it. */
@@ -1135,6 +1170,114 @@
 /* a closed block's chevron points at its title, and turns down as it opens */
 .fdf-source:not([open]) > summary > .fdf-source-end > .fdf-chevron,
 .fdf-graph:not([open]) > summary > .fdf-chevron { transform: rotate(-90deg); }
+
+/* ---- the index of a page split into parts: a row for each entity, in fumadocs' table ---- */
+
+/* A unit of a few thousand entities makes a long table: fumadocs' own, with a third less height to a row, its names
+   without the chip of inline code (a column of thousands of chips is noise) and its kinds muted. A summary of several
+   lines keeps its name and kind on its first line. */
+.fdf-index table { line-height: 1.5; }
+
+.fdf-index :is(th, td) {
+  padding: 0.375rem 0.75rem;
+  vertical-align: baseline;
+}
+
+.fdf-index td:first-child code {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.fdf-index td:nth-child(2) {
+  color: var(--fdf-quiet);
+  white-space: nowrap;
+}
+
+/* without its Summary column (a unit of more than 2,000 entities), as wide as its names and kinds */
+.fdf-index table:not(:has(th:nth-child(3))) { width: auto; }
+
+/* The row under the pointer is tinted, as an argument row is, and so is the row a link to an entity's old anchor lands
+   on (the anchor is a span in its first cell), which stops below fumadocs' header, as a heading does (scroll-m-28). */
+.fdf-index tbody tr:hover { background-color: var(--color-fd-accent, transparent); }
+
+.fdf-index tbody tr:has(:target) {
+  background-color: color-mix(in oklab, var(--color-fd-primary, currentColor) var(--fdf-fill-share), transparent);
+}
+
+.fdf-index [id] { scroll-margin-top: 7rem; }
+
+/* ---- variants: a strip of links to a routine's precisions (sgesv, dgesv, …) at the head of a group page ---- */
+
+.fdf-variants {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+  margin: 0.75rem 0 1.25rem;
+}
+
+.fdf-variants:first-child { margin-top: 0; }
+
+/* a pill, as a badge is, with the precision's letters and the routine's name in code; its card (a meaning, above)
+   says what the precision means */
+.fdf-variant {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.375rem;
+  box-sizing: border-box;
+  max-width: 100%;
+  padding: 0.125rem 0.5rem;
+  border: 1px solid var(--fdf-line);
+  border-radius: 0.625rem;
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+  color: var(--color-fd-foreground, currentColor);
+  text-decoration: none;
+}
+
+.fdf-variant[href] { transition: background-color 0.15s, border-color 0.15s; }
+
+.fdf-variant[href]:hover {
+  border-color: color-mix(in oklab, var(--color-fd-foreground, currentColor) 25%, transparent);
+  background-color: var(--color-fd-accent, transparent);
+}
+
+.fdf-variant[href]:focus-visible {
+  outline: 2px solid var(--color-fd-ring, currentColor);
+  outline-offset: 2px;
+}
+
+/* the variant the page is about: filled, as the badge of an entity is */
+.fdf-variant[aria-current] {
+  border-color: color-mix(in oklab, var(--color-fd-foreground, #0a0a0a) 14%, transparent);
+  background-color: color-mix(in oklab, var(--color-fd-foreground, #0a0a0a) 6%, transparent);
+  font-weight: 500;
+}
+
+/* the letters, as those of the table of contents, a step closer to the pill's edge than its name would be */
+.fdf-variant-precision {
+  --fdf-c: var(--color-fd-muted-foreground, currentColor);
+  flex: none;
+  box-sizing: border-box;
+  min-width: 1.25rem;
+  margin-inline-start: -0.25rem;
+  padding: 0 0.25rem;
+  border-radius: 0.375rem;
+  background-color: color-mix(in oklab, var(--fdf-c) var(--fdf-fill-share), transparent);
+  color: color-mix(in oklab, var(--fdf-c) var(--fdf-text-share), var(--fdf-text-mix));
+  font-family: var(--fdf-mono);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1rem;
+  text-align: center;
+}
+
+.fdf-variant-name {
+  min-width: 0;
+  font-family: var(--fdf-mono);
+  overflow-wrap: anywhere;
+}
 
 /* ---- the table of contents: a letter for each entity's kind (t type, s subroutine, f function, …) ---- */
 
@@ -1324,7 +1467,8 @@
 /* Each piece of code is set apart from the text around it, so that a right-to-left page neither reorders it
    (=> dense_matvec as dense_matvec <=) nor mirrors its brackets. */
 .fdf-arg-name, .fdf-arg-shape, .fdf-arg-decl, .fdf-flag, .fdf-when code, .fdf-cond code, .fdf-arg-field > dd > code,
-.fdf-ref-text, .fdf-ref-title, .fdf-source-title code, .fdf-toc-name {
+.fdf-ref-text, .fdf-ref-title, .fdf-source-title code, .fdf-toc-name, .fdf-index td:first-child code,
+.fdf-variant-precision, .fdf-variant-name {
   direction: ltr;
   unicode-bidi: isolate;
 }
@@ -1370,7 +1514,7 @@
   /* so is the card of what the pointer was on; an opened row prints the meanings beside its pills */
   .fdf-badge[data-term]:not(:has(> .fdf-badge-note)):hover::after, .fdf-intent[data-term]:hover::after,
   .fdf-flag[data-term]:hover::after, .fdf-cond[data-term]:hover::after, .fdf-col-shape[data-term]:hover::after,
-  .fdf-len[data-term]:hover::after, .fdf-type-param[data-term]:hover::after,
+  .fdf-len[data-term]:hover::after, .fdf-type-param[data-term]:hover::after, .fdf-variant[data-term]:hover::after,
   .fdf-badge:hover > .fdf-badge-note { display: none; }
 }
 
@@ -1378,11 +1522,12 @@
 
 @media (prefers-reduced-motion: reduce) {
   .fdf-chevron, .fdf-ref-name[href], .fdf-arg > summary, .fdf-source-head, .fdf-source-link,
-  .fdf-graph > summary, .fdf-ref-name:hover > .fdf-ref-card, .fdf-ref-name:focus > .fdf-ref-card { transition: none; }
+  .fdf-graph > summary, .fdf-variant[href], .fdf-ref-name:hover > .fdf-ref-card,
+  .fdf-ref-name:focus > .fdf-ref-card { transition: none; }
 
   .fdf-badge[data-term]:not(:has(> .fdf-badge-note)):hover::after, .fdf-intent[data-term]:hover::after,
   .fdf-flag[data-term]:hover::after, .fdf-cond[data-term]:hover::after, .fdf-col-shape[data-term]:hover::after,
-  .fdf-len[data-term]:hover::after, .fdf-type-param[data-term]:hover::after,
+  .fdf-len[data-term]:hover::after, .fdf-type-param[data-term]:hover::after, .fdf-variant[data-term]:hover::after,
   .fdf-badge:hover > .fdf-badge-note { transition: none; }
 
   /* no fade; the card still waits a moment before it goes, so that the pointer can reach it */
