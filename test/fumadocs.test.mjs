@@ -459,11 +459,15 @@ export default async function ({ ok, eq }) {
   const mdx = await optional('@mdx-js/mdx');
   const math = await optional('remark-math');
   const katex = await optional('rehype-katex');
-  if (!real || !preset || !mdx || !math || !katex) {
-    console.log('withFortran checks with fumadocs-core skipped: fumadocs-core, fumadocs-mdx, @mdx-js/mdx, remark-math or rehype-katex is not installed');
+  if (!real || !preset || !mdx) {
+    console.log('withFortran checks with fumadocs-core skipped: fumadocs-core, fumadocs-mdx or @mdx-js/mdx is not installed');
     return;
   }
-  {
+  // maths, where the site's packages for it are installed
+  const withMath = math && katex ? { math: { remarkMath: math.default, rehypeKatex: katex.default } } : {};
+  if (!math || !katex) {
+    console.log('withFortran checks of maths, graphs and code skipped: remark-math or rehype-katex is not installed');
+  } else {
     const options = real.withFortran({ math: { remarkMath: math.default, rehypeKatex: katex.default }, graphs: true });
     const processor = await preset.applyMdxPreset(options)('runtime');
     const source = [
@@ -516,7 +520,7 @@ export default async function ({ ok, eq }) {
       '| Name | Kind |', '| --- | --- |', '| `y` | function |', '',
     ].join('\n');
     const records = async (search, level) => {
-      const options = real.withFortran({ math: { remarkMath: math.default, rehypeKatex: katex.default }, graphs: true, search });
+      const options = real.withFortran({ ...withMath, graphs: true, search });
       const processor = await preset.applyMdxPreset(options)('runtime');
       const frontmatter = { title: 'm', ...(level ? { fortran: { kind: 'module', toc: { solve: 'subroutine' }, search: level } } : {}) };
       const file = await mdx.compile({ value: page, path: 'page.mdx', data: { frontmatter, unstable_runtimeOutputs: true } }, processor);
