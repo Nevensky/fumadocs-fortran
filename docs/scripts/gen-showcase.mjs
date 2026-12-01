@@ -10,14 +10,18 @@
 // - modern: examples/modern, the project's own example, from docs/showcase.config.mjs through loadConfig, with a page
 //   of its sources (showcase/sources.mdx). Committed: CI fails when the pages differ from what this writes.
 // - lapack: Reference-LAPACK's gesv, syev and heev, and gemm groups, the three the live site keeps.
-// - --weekly stdlib: stdlib's whole reference, from its fypp sources through its FORD project file where the corpus has
-//   one, with --source link and --graphs units.
+// - json-fortran: JSON-Fortran from its FORD project file, ford.md, as it is (SPEC §2.10): only the output folder, its
+//   URL and the repository's commit are set.
+// - --weekly stdlib: stdlib's whole reference, from its fypp sources through its own FORD project file, its pages
+//   (page_dir) included, with --source link and --graphs units: the stdlib-ford corpus, stdlib's last commit with one.
 // - --weekly lapack: all of LAPACK's BLAS/SRC, SRC and INSTALL, with --source link, in place of the three groups.
 // The corpora are those of scripts/fetch-corpus.sh, in .corpus (or FDF_CORPUS, as that script has it), whose pins give
-// each showcase its repository and commit; the showcases generated from them are git-ignored (docs/.gitignore). A live
-// showcase whose corpus is not fetched is skipped with one line; a weekly leg's corpus must be there. The pages an
-// earlier run wrote for a showcase this run does not generate are removed, so that the site holds what the lists name
-// and a build without the corpora passes check-links.
+// each showcase its repository and commit; the showcases generated from them are git-ignored (docs/.gitignore). A
+// corpus counts as fetched when it was fetched at its pin's commit and has each of its pin's folders. A live showcase
+// whose corpus is not fetched is skipped with one line; a weekly leg's corpus must be there. The pages an earlier run
+// wrote for a showcase this run does not generate are removed, so that the site holds what the lists name and a build
+// without the corpora passes check-links. Besides each showcase's files and diagnostics, it prints the configuration's
+// warnings, the settings of a FORD project file that map to nothing, and what generate() logs (a split's parts).
 //
 // Runs without the site's node_modules (in scripts/dev.sh on a machine without Node).
 import fs from 'node:fs';
@@ -39,15 +43,16 @@ const LAPACK_GROUPS = [
   'SRC/ssyev.f', 'SRC/dsyev.f', 'SRC/cheev.f', 'SRC/zheev.f',
   'BLAS/SRC/sgemm.f', 'BLAS/SRC/dgemm.f', 'BLAS/SRC/cgemm.f', 'BLAS/SRC/zgemm.f',
 ];
-// stdlib's FORD project file, in the stdlib-fypp corpus when its pin has one (SPEC §0.5: stdlib now builds its docs
-// with Sphinx, so a later pin supplies it); without it, fpm.toml and fypp-flags.txt give the settings
+// stdlib's FORD project file, in the stdlib-ford corpus: stdlib's last commit that has one (SPEC §0.5: stdlib builds
+// its docs with Sphinx since), with the sources, pages and example programs it names
 const STDLIB_FORD = 'API-doc-FORD-file.md';
 
 /**
  * The showcases. `folder` is the content folder under showcase/, served at /docs/showcase/<folder>; `runs`, the runs
  * that generate it (live, or a weekly leg); `corpora`, what it is generated from, by their names in
- * scripts/fetch-corpus.sh; `options(c)`, what loadConfig is given for it: a config file, or the command line's layer
- * (paths against the repository's top folder), from its corpora `c`; `line(c)`, its line on the Showcase page;
+ * scripts/fetch-corpus.sh; `options(c)`, what loadConfig is given for it (or a promise of it): a config file, or the
+ * command line's layer (paths against the repository's top folder), from its corpora `c`; `line(c)`, its line on the
+ * Showcase page;
  * `more`, the other content folders or pages it may write, listed after its folder in the sidebar when written;
  * `after(r, config)`, what it writes once generated; `trim`, for a weekly leg, the route that trim-export strips.
  */
@@ -88,33 +93,47 @@ const SHOWCASES = [
       + "comments, under LAPACK's modified BSD licence.",
   },
   {
+    name: 'json-fortran',
+    folder: 'json-fortran',
+    runs: ['live'],
+    corpora: ['json-fortran'],
+    // its FORD project file as it is: the title, summary, sources, comment marks, preprocessor, display and the
+    // introduction are the file's. Only where the reference goes and the commit its source links name are set; the root
+    // is the corpus folder, so that the pages and the source links name the project's own paths.
+    options: ({ 'json-fortran': jf }) => ({
+      cli: {
+        root: jf.dir,
+        ford: path.join(jf.dir, 'ford.md'),
+        output: { dir: `${SHOWCASE}/json-fortran`, baseUrl: '/docs/showcase/json-fortran' },
+        repo: { url: jf.url, rev: jf.commit },
+      },
+    }),
+    line: ({ 'json-fortran': jf }) => `[JSON-Fortran](/docs/showcase/json-fortran): JSON-Fortran ${jf.version}, a JSON `
+      + 'API in modern Fortran, in free form with FORD comments, generated from its FORD project file (`ford.md`) '
+      + 'as it is, under its BSD-style licence.',
+  },
+  {
     name: 'stdlib',
     folder: 'stdlib',
     runs: ['stdlib'],
-    corpora: ['stdlib-fypp', 'fypp'],
-    options: (c) => {
-      const stdlib = c['stdlib-fypp'];
+    corpora: ['stdlib-ford', 'fypp'],
+    options: async (c) => {
+      const stdlib = c['stdlib-ford'];
       const ford = path.join(stdlib.dir, STDLIB_FORD);
-      const flagsFile = path.join(stdlib.dir, 'fypp-flags.txt');
-      if (!fs.existsSync(flagsFile)) {
-        throw new Error(`${shown(flagsFile)} is missing (scripts/fetch-corpus.sh stdlib-fypp writes it)`);
+      if (!fs.existsSync(ford)) {
+        throw new Error(`${shown(ford)} is missing (scripts/fetch-corpus.sh stdlib-ford fetches it)`);
       }
-      const flags = fs.readFileSync(flagsFile, 'utf8').trim().split(/\s+/);
-      const hasFord = fs.existsSync(ford);
-      if (!hasFord) {
-        console.log(`stdlib: ${shown(ford)} is not there, so fpm.toml and fypp-flags.txt give the settings`);
-      }
+      // the FORD file's own fypp command, `preprocessor: fypp` with -D for each of its macros and -I for each of its
+      // include folders, with fypp as scripts/fetch-corpus.sh fetches it, as no fypp is on the PATH
+      const own = (await loadConfig({ cwd: root, cli: { root: stdlib.dir, ford } })).generate.fypp?.command ?? [];
+      const at = own.findIndex((word) => /^fypp(\.py)?$/.test(path.basename(word)));
+      if (at < 0) throw new Error(`${shown(ford)} names no fypp preprocessor`);
       return {
         cli: {
           root: stdlib.dir,
-          // the FORD file's src_dir, else src, with include for cpp as for fypp (SPEC §0.5's command)
-          ...(hasFord ? { ford } : {
-            sources: { dirs: [path.join(stdlib.dir, 'src')] },
-            cpp: { includeDirs: [path.join(stdlib.dir, 'include')] },
-          }),
-          // fypp as scripts/fetch-corpus.sh fetches it, with the flags of stdlib's fpm deployment (the FORD file's
-          // `preprocessor: fypp` names a fypp on the PATH)
-          fypp: { command: ['python3', path.join(c.fypp.dir, 'bin/fypp'), ...flags] },
+          // the FORD file's src_dir, exclude_dir and exclude, macros, include folders, page_dir and media_dir
+          ford,
+          fypp: { command: ['python3', path.join(c.fypp.dir, 'bin/fypp'), ...own.slice(at + 1)] },
           output: {
             dir: `${SHOWCASE}/stdlib`,
             baseUrl: '/docs/showcase/stdlib',
@@ -123,14 +142,14 @@ const SHOWCASES = [
             source: 'link',
             graphs: 'units',
           },
-          // the FORD file's page_dir, when it has one
+          // where the FORD file's page_dir goes
           pages: { out: `${SHOWCASE}/stdlib-guide`, baseUrl: '/docs/showcase/stdlib-guide' },
           repo: { url: stdlib.url, rev: stdlib.commit },
         },
       };
     },
-    line: () => '[stdlib](/docs/showcase/stdlib): the whole of the Fortran standard library, from its fypp sources, as '
-      + 'the weekly scale build generates it.',
+    line: () => '[stdlib](/docs/showcase/stdlib): the whole of the Fortran standard library, from its fypp sources '
+      + 'through its FORD project file, as the weekly scale build generates it.',
     more: ['stdlib-guide'],
     trim: '/docs/showcase/stdlib',
   },
@@ -190,15 +209,15 @@ function shown(p) {
 function readPins() {
   const text = fs.readFileSync(path.join(root, 'scripts/fetch-corpus.sh'), 'utf8');
   const pins = new Map();
-  for (const m of text.matchAll(/^([\w.-]+)\|(https:\/\/[^|\s]+)\|([^|]*)\|([0-9a-f]{40})\|/gm)) {
-    pins.set(m[1], { url: m[2], ref: m[3].trim(), commit: m[4] });
+  for (const m of text.matchAll(/^([\w.-]+)\|(https:\/\/[^|\s]+)\|([^|]*)\|([0-9a-f]{40})\|([^|\n]*)$/gm)) {
+    pins.set(m[1], { url: m[2], ref: m[3].trim(), commit: m[4], dirs: m[5].trim().split(/\s+/).filter(Boolean) });
   }
   return pins;
 }
 
 /**
- * A corpus fetched at its pin: its folder, repository, commit and version (the pin's ref without a leading v); or,
- * when it is not, why, as a string.
+ * A corpus fetched at its pin, with each of the pin's folders, as scripts/fetch-corpus.sh leaves it: its folder,
+ * repository, commit and version (the pin's ref without a leading v); or, when it is not, why, as a string.
  */
 function corpusOf(name, pins) {
   const pin = pins.get(name);
@@ -214,6 +233,9 @@ function corpusOf(name, pins) {
     return `${shown(dir)} is not fetched${commit ? ` at its pin, ${pin.commit.slice(0, 12)}` : ''} `
       + `(scripts/fetch-corpus.sh ${name})`;
   }
+  // a folder added to the pin since the corpus was fetched (the script fetches it again)
+  const lacking = pin.dirs.filter((d) => !fs.existsSync(path.join(dir, d)));
+  if (lacking.length) return `${shown(dir)} lacks ${lacking.join(', ')} (scripts/fetch-corpus.sh ${name})`;
   return { dir, url: pin.url, commit, version: pin.ref.replace(/^v(?=\d)/, '') };
 }
 
@@ -310,16 +332,25 @@ for (const { s, corpora, missing } of planned) {
   }
   let config;
   try {
-    config = await loadConfig({ cwd: root, ...s.options(corpora) });
+    config = await loadConfig({ cwd: root, ...(await s.options(corpora)) });
   } catch (e) {
     // a configuration's error (ConfigError) or a corpus's missing file: one line, no stack
     console.error(`gen-showcase: ${s.name}: ${e.message}`);
     process.exit(1);
   }
   for (const w of config.warnings) console.log(`${s.name}: warning: ${w}`);
+  // the settings of a FORD project file (or of fpm.toml's tables) that map to nothing, a line a file
+  const ignored = new Map();
+  for (const x of config.ignored ?? []) ignored.set(x.file, [...(ignored.get(x.file) ?? []), x.key]);
+  for (const [file, keys] of ignored) {
+    console.log(`${s.name}: ${file ? `${shown(file)}: ` : ''}${keys.length} setting${keys.length === 1 ? '' : 's'} `
+      + `ignored: ${keys.join(', ')}`);
+  }
   const r = await generate(config.generate);
   console.log(`${s.name}: ${r.written.length} files (${r.changed.length} changed, ${r.removed.length} removed), `
     + `${r.diagnostics.length} diagnostics`);
+  // what generate() logs about the pages, such as `split 48 pages into 130 parts`
+  for (const line of r.log ?? []) console.log(`${s.name}: ${line}`);
   for (const d of r.diagnostics.slice(0, SHOWN)) console.log(`  ${d.file}:${d.line}: ${d.message}`);
   if (r.diagnostics.length > SHOWN) console.log(`  … and ${r.diagnostics.length - SHOWN} more`);
   // an error, such as a preprocessor that cannot start, leaves the reference without some of its files
