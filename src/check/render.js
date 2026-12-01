@@ -75,7 +75,7 @@ export function bodyOf(text) {
  */
 export function holdsMaths(text) {
   let fence = null;
-  for (const line of bodyOf(text).split('\n')) {
+  for (const line of bodyOf(text).split(/\r?\n/)) {
     const mark = /^\s*(`{3,}|~{3,})(.*)$/.exec(line);
     if (fence) {
       if (mark && mark[1][0] === fence[0] && mark[1].length >= fence.length && !mark[2].trim()) fence = null;

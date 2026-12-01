@@ -152,6 +152,7 @@ export default async function ({ ok, eq, here, out }) {
     'an escaped dollar': ['It costs \\$5, or \\$6.', false],
     'an escaped backslash, then maths': ['a \\\\$x$', true],
     'fenced code': ['```f90\n!$omp parallel\nx = 1 ! $x$\n```\n\n~~~~\n$y$\n~~~~', false],
+    'fenced code, then maths, with \\r\\n line endings': ['```f90\r\n!$omp parallel\r\n```\r\n\r\nIt is $x$.\r\n', true],
     'inline code': ['Write `$x$` or ``a ` $b$``.', false],
     'a JSX attribute': ['<FortranArg name="c" decl="character :: c = \'$\'" />\n<FortranRef title="$x">y</FortranRef>', false],
     'the front matter': ['---\ntitle: "$x$"\n---\n\nNo maths.', false],

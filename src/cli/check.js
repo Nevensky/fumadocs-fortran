@@ -32,11 +32,12 @@ function listLines(io, lines) {
 function setupMessage(e, site, out, cwd) {
   if (!e.missing.length) return `--render: ${e.message}`;
   const them = e.missing.length === 1 ? 'it' : 'them';
+  const where = whence(site, out, cwd);
   return site
-    ? `--render needs ${and(e.missing)}, which cannot be found from ${whence(site, out, cwd)}, the nearest package.json `
-      + `above the output folder: install ${them} in its folder, the site's`
-    : `--render needs ${and(e.missing)}, which cannot be found from the output folder ${whence(site, out, cwd)}, as no `
-      + `folder above it has a package.json: install ${them} in the site's folder`;
+    ? `--render needs ${and(e.missing)}, which cannot be found from ${where}, the nearest package.json above the `
+      + `output folder: install ${them} in its folder, the site's`
+    : `--render needs ${and(e.missing)}, which cannot be found from the output folder ${where}, as no folder above it `
+      + `has a package.json: install ${them} in the site's folder`;
 }
 
 const check = {
@@ -127,7 +128,8 @@ const check = {
     let broken = 0;
     if (renderer) {
       const t1 = performance.now();
-      // the pages the site builds: those on disk (a missing one is drift already); in prebuild mode, those built
+      // the pages the site builds: those on disk (a missing one is drift already); in prebuild mode, those built in
+      // memory
       const gone = new Set(found?.missing ?? []);
       const pages = [];
       for (const [rel, text] of built.files) {
