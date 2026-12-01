@@ -5,9 +5,11 @@
 // (split.js).
 
 import path from 'node:path';
-import { renderDoc } from '../docs/index.js';
+import { LINK_KINDS, renderDoc } from '../docs/index.js';
+import { externalIndex } from '../model/external.js';
 import { splitTop } from '../parse/text.js';
 import { buildGraphs } from './graphs.js';
+import { fordModules, INVENTORY_VERSION } from './inventory.js';
 import { INTRINSIC_MODULES } from './kinds.js';
 import { classifyLibrary, linkProviders, moduleName, routineCard } from './library.js';
 import { attr, decodeText, escapeText, inlineCode, plainText, yamlString } from './mdx.js';
@@ -28,8 +30,28 @@ import { groupBodies, mergeArgs } from './variants.js';
  *   site without remark-math
  * @property {boolean} [defaultOpen] the output folder starts open in the sidebar
  * @property {(file: string) => string|null} [include] reads FORD's {!file!} includes (generate reads them relative to
- *   the project root, and only from under it); without it they are dropped
- * @property {Record<string, string>} [aliases] FORD's |name| aliases; a name not here stays as written
+ *   includeRoot, and only from under the root); without it they are dropped
+ * @property {Record<string, string>} [aliases] FORD's |name| aliases. As in FORD, the names of `external` stand for
+ *   their addresses, and |url| (the output folder's URL), |page| (pages.baseUrl, with pages.dir; FORD's
+ *   |page|/a/b.html becomes <pages.baseUrl>/a/b) and |media| (<pages.baseUrl>/media, with pages.media) are built in,
+ *   over the others. A name that is none stays as written (alias-unknown, info)
+ * @property {Record<string, string>} [external] FORD's external projects: a name → the address its modules.json is at
+ *   (buildOutputs loads them into `externalProjects`); here only its addresses' aliases
+ * @property {Array<{ name: string, url: string, entities: Array<{ name: string, kinds: string[], url: string,
+ *   module: string, parent?: string, project: string }> }>} [externalProjects] the external projects' entities, as
+ *   buildOutputs loads them (src/model/external.js): links, Uses, Calls and the cards of the names a use of their
+ *   modules gives link to them, after the project's own entities and before the HPC registry
+ * @property {Record<string, string>} [extraMods] FORD's extra_mods: a module outside the project → the URL its uses
+ *   link to (Uses lines, links, and the cards of the names a use of it gives)
+ * @property {{ dir?: string, out?: string, baseUrl?: string, media?: string }} [pages] FORD's page_dir and media_dir:
+ *   here, the URL of the converted pages (baseUrl, default /docs/guide), for [[name(page)]] and the aliases
+ * @property {Array<{ file: string, title?: string }>} [pageFiles] the Markdown files of pages.dir, relative to it, with
+ *   their titles: [[name(page)]] links to <pages.baseUrl>/<file without .md> (an index.md to its folder); generate
+ *   lists them
+ * @property {string} [intro] Markdown after the overview's description, read as a FORD doc with its headings kept (a
+ *   FORD project file's text)
+ * @property {{ version?: string, license?: string, authors?: string[], maintainers?: string[], copyright?: string,
+ *   badges?: string[] }} [project] the overview's line about the project, and its badges (FortranBadge kinds)
  * @property {(file: string) => string|null} [readSource] reads a source file, by its path in the IR (relative to the
  *   project root), for the source blocks. generate reads the files the IR lists (the sources and the files they
  *   include) wherever they lie, and any other file (one a #line marker names) only from under the root. Without it,
@@ -93,6 +115,15 @@ const CONTROLS = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F]/g;
 const MKL_MODULE = /^(?:lapack95|blas95|f95_precision|mkl_\w+)$/i;
 const FORTRAN_MODULES = new Set(['iso_fortran_env', 'iso_c_binding', 'ieee_arithmetic', 'ieee_exceptions',
   'ieee_features']);
+// FORD's order between entities of one name that a link could mean: modules, submodules, types, procedures (generic
+// interfaces among them), source files, abstract interfaces, programs, block data, namelists; then what FORD does not
+// look for in the whole project
+const LINK_RANK = {
+  module: 0, submodule: 1, type: 2, subroutine: 3, function: 3, interface: 3, sourcefile: 4, absinterface: 5, program: 6,
+  blockdata: 7, namelist: 8, common: 8, variable: 9, component: 9, enum: 10, enumerator: 11, binding: 12, final: 12,
+};
+// [[name(subroutine)]] and [[name(function)]] that find none of that kind take any procedure, as FORD's project does
+const LENIENT = { subroutine: 'procedure', function: 'procedure' };
 
 /** The anchor of an entity on its page: lower-case name; operators get fixed slugs. */
 export function anchorOf(e) {
@@ -107,13 +138,22 @@ export function anchorOf(e) {
 }
 
 /**
- * Builds the page model. `diagnostics` holds a `page-over-budget` note (severity info) for each page still over the
- * page budget; `split` how many pages were split, into how many parts, and how many times the pages were rendered.
+ * Builds the page model. `diagnostics` holds, once each, a `link-unresolved` warning for each [[link]] that names
+ * nothing (or a child its parent lacks), and an `alias-unknown` note (info) for each |name| that is no alias, at the
+ * line of the doc block that holds it, then a `page-over-budget` note (info) for each page still over the page budget;
+ * `split` how many pages were split, into how many parts, and how many times the pages were rendered; `inventory` every
+ * entity a link or an embed can name (SPEC §2.6), at its final URL; `modules` the modules as FORD's modules.json lists
+ * them (inventory.js); `resolve` the project's link resolver, by the final URLs, for docs outside the reference (the
+ * converted pages of pages.dir): renderDoc's `resolve`.
  * @param {import('../../types/index.d.ts').FortranIR} ir
  * @param {PageOptions} [opts]
  * @returns {{ pages: Array<{ path: string, url: string, title: string, mdx: string }>, metas: Array<{ path: string, data: object }>,
- *   diagnostics: Array<{ code: string, severity: 'info', file: string, line: number, message: string }>,
- *   split: { pages: number, parts: number, passes: number } }}
+ *   diagnostics: Array<{ code: string, severity: 'warning'|'info', file: string, line: number, message: string }>,
+ *   split: { pages: number, parts: number, passes: number },
+ *   inventory: { version: number, aliases: Record<string, string>, entities: Array<{ ref: string, kind: string,
+ *     name: string, url: string, file: string, anchor: string, summary?: string }> },
+ *   modules: object[],
+ *   resolve: (name: string, child?: string, how?: { kind?: string, childKind?: string }) => import('../docs/index.js').LinkTarget }}
  */
 export function buildPages(ir, opts = {}) {
   const base = (opts.baseUrl ?? '/docs/api').replace(/\/$/, '');
@@ -121,6 +161,7 @@ export function buildPages(ir, opts = {}) {
   const E = ir.entities;
   const all = Object.values(E);
   const children = (e) => (e.children ?? []).map((id) => E[id]).filter(Boolean);
+  const lc = (s) => String(s ?? '').toLowerCase();
   // the interface bodies of separate module procedures by lower-case name, in the IR's order (findInterface)
   let separateBodies = null;
   // for the cards of library routines: the names the project defines (ownNames), whether it uses MKL (usesMkl), the
@@ -228,9 +269,14 @@ export function buildPages(ir, opts = {}) {
   // keep the unit's URL as their page, which link resolution prefers. Each pass of the split sets them anew.
   for (const p of plan) p.url = `${base}/${p.slug}`;
   const partOf = new Map(); // id -> the slug of the part that holds the entity's heading
+  // what the links look in, by the URLs of a pass: each scope's names, and the project's common blocks and namelists
+  const scopes = new Map();
+  const extras = new Map();
   const locate = () => {
     where.clear();
     index.clear();
+    scopes.clear();
+    extras.clear();
     for (const p of plan) {
       const pageUrl = p.url;
       const at = (e) => `${pageUrl}${partOf.has(e.id) ? `/${partOf.get(e.id)}` : ''}#${anchor(e)}`;
@@ -251,20 +297,208 @@ export function buildPages(ir, opts = {}) {
   };
   locate();
   let current = '';
-  const pick = (hits) => (hits.find((h) => h.page === current) ?? hits[0]).url;
-  // [[name]] and [[name:child]]: the child is looked for among the children of `name` only
-  const resolve = (name, child) => {
-    const hits = index.get(String(name).toLowerCase()) ?? [];
-    if (child) {
-      const want = String(child).toLowerCase();
-      for (const h of hits) {
-        const c = children(E[h.id] ?? {}).find((x) => x.name?.toLowerCase() === want);
-        // a component or a binding has no heading of its own: its type's anchor stands for it
-        if (c) return where.get(c.id) ?? h.url;
+
+  // ---- links (SPEC §2.7). FORD's [[name]], [[name(kind)]], [[name:child]] and [[name(kind):child(kind)]] look in the
+  // children of the entity whose doc holds them, then in its parent's (a unit's parent: the units and procedures of its
+  // file), then in the project, then in the external projects (FORD's extra_mods first). Within one place FORD's order
+  // decides between entities of one name (a module before a type, a type before an interface), then the page being
+  // written. An entity without a heading of its own links to the heading that shows it: a component or a binding to its
+  // type's, a generic's interface body or a procedure's internal procedure to its host's, and an argument, a type
+  // parameter, a common block or a namelist to its procedure's or type's. A hidden entity links nowhere.
+  const urlOf = (x) => {
+    if (!x) return null;
+    if (where.has(x.id)) return where.get(x.id);
+    if (!shown(x)) return null;
+    const p = E[x.parent];
+    const under = x.kind === 'component' || x.kind === 'binding'
+      || (x.kind === 'procedure' && (x.scope === 'interface' || x.scope === 'internal'));
+    return under && p ? urlOf(p) : null;
+  };
+  // the kinds of entity an entity is, as LINK_KINDS names them
+  const kindsOf = (x) => {
+    if (x.kind === 'procedure') {
+      const p = E[x.parent];
+      if (x.scope === 'interface' && p?.kind === 'interface') {
+        if (p.ikind === 'abstract') return ['absinterface', 'interface'];
+        if (p.ikind === 'explicit') return ['interface', procKind(x)];
+      }
+      return [procKind(x)];
+    }
+    return x.kind === 'component' ? ['component', 'variable'] : [x.kind];
+  };
+  // a unit's parent scope: the units and external procedures of its file
+  const topOf = new Map();
+  for (const e of all) {
+    if (e.parent) continue;
+    if (!topOf.has(e.file)) topOf.set(e.file, []);
+    topOf.get(e.file).push(e);
+  }
+  /** The names a scope holds (an entity, or `{ file }`), by lower-case name: [{ name, kinds, url, entity? }]. */
+  const entriesOf = (x) => {
+    const key = x.id ?? `\0${x.file}`;
+    if (scopes.has(key)) return scopes.get(key);
+    const names = new Map();
+    scopes.set(key, names);
+    const put = (name, kinds, url, entity) => {
+      if (!name || !url) return;
+      const k = lc(name);
+      if (!names.has(k)) names.set(k, []);
+      names.get(k).push({ name, kinds, url, entity });
+    };
+    for (const c of x.id ? children(x) : topOf.get(x.file) ?? []) {
+      put(c.name, kindsOf(c), urlOf(c), c);
+      if (c.kind !== 'enum') continue;
+      for (const v of c.enumerators ?? []) if (!v.access || display.has(v.access)) put(v.name, ['enumerator', 'variable'], urlOf(c));
+    }
+    if (!x.id) return names;
+    const here = urlOf(x);
+    if (x.kind === 'procedure') {
+      const from = x.args ? x : x.scope === 'separate' ? findInterface(x) ?? x : x;
+      for (const a of [...(from.args ?? []), ...(from.result ? [from.result] : [])]) put(a.name, ['variable'], here);
+    }
+    if (x.kind === 'type') {
+      for (const p of x.params ?? []) put(p.name, ['variable'], here);
+      for (const f of x.finals ?? []) put(f, ['final'], resolve(f) ?? here);
+    }
+    for (const c of x.commons ?? []) put(c.name, ['common'], here);
+    for (const n of x.namelists ?? []) put(n.name, ['namelist'], here);
+    return names;
+  };
+  /** The project's entities of a lower-case name, with its common blocks and namelists. */
+  const projectHits = (key) => {
+    // built once a pass, by the pass's URLs; the empty name marks it built
+    if (!extras.size) {
+      extras.set('', []);
+      for (const e of all) {
+        for (const [list, kind] of [[e.commons, 'common'], [e.namelists, 'namelist']]) {
+          for (const c of list ?? []) {
+            const url = c.name ? urlOf(e) : null;
+            if (!url) continue;
+            if (!extras.has(lc(c.name))) extras.set(lc(c.name), []);
+            extras.get(lc(c.name)).push({ name: c.name, kinds: [kind], url });
+          }
+        }
       }
     }
-    return hits.length ? pick(hits) : null;
+    const out = (index.get(key) ?? []).map((h) => (h.kind === 'enumerator'
+      ? { name: key, kinds: ['enumerator', 'variable'], url: h.url, page: h.page }
+      : { name: key, kinds: kindsOf(E[h.id]), url: h.url, page: h.page, entity: E[h.id] }));
+    return [...out, ...(extras.get(key) ?? [])];
   };
+  // outside the project: FORD's extra_mods, then the external projects' entities (src/model/external.js)
+  const ext = externalIndex(opts.externalProjects ?? []);
+  const extraMods = new Map(Object.entries(opts.extraMods ?? {})
+    .filter(([, v]) => typeof v === 'string' && v).map(([k, v]) => [lc(k), v]));
+  const externalHits = (key) => [
+    ...(extraMods.has(key) ? [{ name: key, kinds: ['module'], url: extraMods.get(key) }] : []),
+    ...ext.find(key).map((e) => ({ name: e.name, kinds: e.kinds, url: e.url, ext: e })),
+  ];
+  /** The candidates that fit the kinds wanted, best first: by FORD's order of kinds, then on the page being written. */
+  const choose = (cands, want) => {
+    const fit = want ? cands.filter((c) => c.kinds.some((k) => want.includes(k))) : cands;
+    const rank = (c) => Math.min(...c.kinds.map((k) => LINK_RANK[k] ?? 99));
+    return fit.map((c, i) => ({ c, r: rank(c), here: c.page === current ? 0 : 1, i }))
+      .sort((a, b) => a.r - b.r || a.here - b.here || a.i - b.i).map((x) => x.c);
+  };
+  // the places a doc's links look in first: an entity's own children and its parent's; a variable's host's
+  const scopesOf = (ctx) => {
+    if (!ctx) return [];
+    if (ctx.host) return [ctx.host];
+    const e = ctx.entity;
+    return [e, e.parent ? E[e.parent] : { file: e.file }].filter(Boolean);
+  };
+  const candidates = (name, want, ctx) => {
+    const key = lc(name);
+    const out = [];
+    for (const s of scopesOf(ctx)) out.push(...choose(entriesOf(s).get(key) ?? [], want));
+    out.push(...choose(projectHits(key), want), ...choose(externalHits(key), want));
+    return out;
+  };
+  const childOf = (c, child, want) => {
+    const key = lc(child);
+    const list = c.entity ? entriesOf(c.entity).get(key) ?? []
+      : c.ext ? (ext.members(c.ext).get(key) ?? []).map((e) => ({ name: e.name, kinds: e.kinds, url: e.url, ext: e })) : [];
+    return choose(list, want)[0]?.url ?? null;
+  };
+  // [[file.f90]] and [[name(sourcefile)]]: a source file, by its path or its name
+  const sourceFiles = new Map();
+  for (const f of ir.files) {
+    for (const k of [lc(f.path), lc(path.posix.basename(f.path))]) if (!sourceFiles.has(k)) sourceFiles.set(k, f);
+  }
+  // [[name(page)]]: a page of pages.dir, by its file's name
+  const pagesBase = String(opts.pages?.baseUrl ?? '/docs/guide').replace(/\/$/, '');
+  const guides = (opts.pageFiles ?? []).map((g) => ({
+    ...g, url: `${pagesBase}/${g.file.replace(/\.md$/i, '').replace(/(^|\/)index$/i, '')}`.replace(/\/$/, '') || '/',
+  }));
+  const beyond = ext.size || extraMods.size ? ' or its external projects' : '';
+  /**
+   * The link resolver of a doc: `ctx` is `{ entity }` for an entity's doc, `{ host }` for a variable's (an argument's,
+   * a result's, a type parameter's, an enumerator's), or null (the project, then the external projects).
+   */
+  const linker = (ctx) => (name, child, how = {}) => {
+    const { kind, childKind } = how;
+    const written = `[[${name}${kind ? `(${kind})` : ''}${child ? `:${child}${childKind ? `(${childKind})` : ''}` : ''}]]`;
+    for (const k of [kind, childKind]) {
+      if (k && !Object.hasOwn(LINK_KINDS, k)) return { unresolved: `${written} links to nothing: ${k} is no kind of entity FORD links to` };
+    }
+    if (kind === 'sourcefile' || kind === 'file' || (!kind && name.includes('.'))) {
+      const f = sourceFiles.get(lc(name));
+      if (!f) return { unresolved: `${written} links to nothing: no source file ${name}` };
+      return opts.repo?.url ? { url: fileHref(f.path), label: name } : { label: shownPath(f.path) };
+    }
+    if (kind === 'page') {
+      const g = guides.find((x) => [lc(path.posix.basename(x.file)), lc(path.posix.basename(x.file).replace(/\.md$/i, ''))]
+        .includes(lc(name)));
+      if (!g) return { unresolved: `${written} links to nothing: ${guides.length ? `no page ${name} in` : 'no page from'} pages.dir` };
+      return { url: g.url, label: g.title || name };
+    }
+    let hits = candidates(name, kind && LINK_KINDS[kind], ctx);
+    if (!hits.length && LENIENT[kind]) hits = candidates(name, LINK_KINDS[LENIENT[kind]], ctx);
+    if (!hits.length) return { unresolved: `${written} links to nothing: no ${kind ? `${kind} ` : ''}${name} in the project${beyond}` };
+    if (!child) return hits[0].url;
+    const want = childKind && LINK_KINDS[childKind];
+    for (const c of hits) {
+      const url = childOf(c, child, want);
+      if (url) return url;
+    }
+    return { url: hits[0].url, unresolved: `${written} links to ${name}, which has no ${childKind ? `${childKind} ` : ''}${child}` };
+  };
+  const projectLink = linker(null);
+  /** A name's URL, in the project or else outside it: for the names the pages write themselves (and Doxygen's \ref). */
+  const resolve = (name, child) => {
+    const r = projectLink(name, child);
+    return typeof r === 'string' ? r : r?.url ?? null;
+  };
+  /** A module's page: the project's module, else FORD's extra_mods, else an external project's. */
+  const moduleUrl = (name) => choose(projectHits(lc(name)), ['module'])[0]?.url ?? extraMods.get(lc(name))
+    ?? ext.module(name)?.url ?? null;
+  /** A name a CALL or a reference names: the project's procedure, else its entity of the name, else an external one. */
+  const callUrl = (name) => {
+    const hits = projectHits(lc(name));
+    return (choose(hits, LINK_KINDS.procedure)[0] ?? choose(hits)[0])?.url
+      ?? choose(externalHits(lc(name)), LINK_KINDS.procedure)[0]?.url ?? null;
+  };
+  /** The entity of a type or a kind name that an external project's module gives, or null. */
+  const externalMember = (mod, name, want) => {
+    const m = ext.module(mod);
+    if (!m) return null;
+    const kinds = want === 'type' ? ['type'] : ['variable'];
+    return (ext.members(m).get(lc(name)) ?? []).find((e) => e.kinds.some((k) => kinds.includes(k))) ?? null;
+  };
+  // the diagnostics of the links and aliases, once each (the split renders a page up to three times)
+  const found = new Map();
+  const note = (d) => {
+    const key = `${d.code}\0${d.file}\0${d.line}\0${d.message}`;
+    if (!found.has(key)) found.set(key, { code: d.code, severity: d.severity, file: d.file, line: d.line, message: d.message });
+  };
+  // FORD's aliases: the site's own, the external projects' addresses, then the built-in url, page and media
+  const aliases = { ...(opts.aliases ?? {}) };
+  for (const [k, v] of Object.entries(opts.external ?? {})) {
+    if (typeof v === 'string' && /^https?:\/\//i.test(v)) aliases[k] = v.replace(/\/$/, '');
+  }
+  aliases.url = base;
+  if (opts.pages?.dir) aliases.page = pagesBase;
+  if (opts.pages?.media) aliases.media = `${pagesBase}/media`;
 
   // ---- graphs, drawn per entity when its section is written. A node links to the entity's heading; a generic's
   // interface body and a type-bound procedure are documented under their generic's and their type's, and a
@@ -304,7 +538,6 @@ export function buildPages(ir, opts = {}) {
   };
 
   // ---- scopes: where a kind name or a derived type named in a declaration comes from, for the rows' refs
-  const lc = (s) => String(s ?? '').toLowerCase();
   const modules = new Map();
   const submodules = new Map();
   for (const e of all) {
@@ -362,11 +595,14 @@ export function buildPages(ir, opts = {}) {
           return { intrinsic: mod, name: item?.name ?? remote, renamed: !!item?.local, use: u, at: x };
         }
       } else {
+        // an external project's module: the name it gives (after the project, before the registry)
+        const external = externalMember(mod, remote, want);
+        if (external) return { external, renamed: !!item?.local, use: u, at: x };
         // a plain use of mpi_f08 or omp_lib gives the names the registry lists for it, as an only list does; so does
         // `use, intrinsic :: omp_lib`, as gfortran keeps its OpenMP modules with the intrinsic ones
         const library = cards ? moduleName(mod, remote, want, { links }) : null;
         if (library) return { library, renamed: !!item?.local, use: u, at: x };
-        if (item) return { outside: mod };
+        if (item) return { outside: mod, name: item.name, renamed: !!item.local, use: u, at: x };
       }
     }
     return null;
@@ -392,7 +628,7 @@ export function buildPages(ir, opts = {}) {
   const summaries = new WeakMap();
   const summaryOf = (x) => {
     if (!summaries.has(x)) {
-      const how = { resolve, name: x.name, math: opts.math, include: opts.include, aliases: opts.aliases };
+      const how = { resolve, name: x.name, math: opts.math, include: opts.include, aliases };
       const s = x.doc?.blocks?.length ? plainText(renderDoc(x.doc.blocks, how).summary) : '';
       summaries.set(x, s ? clip(s, 200) : '');
     }
@@ -402,7 +638,7 @@ export function buildPages(ir, opts = {}) {
   const plainSummaries = new WeakMap();
   const plainSummary = (x) => {
     if (!plainSummaries.has(x)) {
-      const how = { resolve, name: x.name, math: opts.math, include: opts.include, aliases: opts.aliases };
+      const how = { resolve, name: x.name, math: opts.math, include: opts.include, aliases };
       plainSummaries.set(x, x.doc?.blocks?.length ? plainText(renderDoc(x.doc.blocks, how).summary) : '');
     }
     return plainSummaries.get(x);
@@ -413,12 +649,13 @@ export function buildPages(ir, opts = {}) {
     if (!href) return null;
     return withDetail({ href, title: clip(e.kind === 'type' ? typeDecl(e) : varDecl(e), 100) }, summaryOf(e));
   };
+  // a name of an intrinsic module: the compiler's page of the module, or the one FORD's extra_mods gives it
   const intrinsicRef = (written, hit) => {
     const mod = INTRINSIC_MODULES[hit.intrinsic];
     const key = lc(hit.name);
     const meaning = Object.hasOwn(mod.names, key) ? mod.names[key] : null;
     return {
-      href: mod.url,
+      href: extraMods.get(lc(hit.intrinsic)) ?? mod.url,
       title: lc(written) === key ? written : `${written} ⇒ ${hit.name}`,
       detail: meaning ?? `A named constant of the intrinsic module ${hit.intrinsic}`,
       note: `${hit.renamed ? 'Renamed in' : 'From'} the use statement at ${shownPath(hit.at.file)}:${hit.use.line}`,
@@ -433,6 +670,27 @@ export function buildPages(ir, opts = {}) {
     const at = `${shownPath(hit.at.file)}:${hit.use.line}`;
     ref.note = `${hit.renamed ? 'Renamed in' : 'From'} the use of ${hit.use.module} at ${at}`;
     return ref;
+  };
+  // a type or a kind an external project's module gives: its page there
+  const externalRef = (written, hit) => {
+    const e = hit.external;
+    return {
+      href: e.url,
+      title: lc(written) === lc(e.name) ? written : `${written} ⇒ ${e.name}`,
+      detail: `${e.kinds.includes('type') ? 'A derived type' : 'A variable'} of ${e.module}, in the external project ${e.project}`,
+      note: `${hit.renamed ? 'Renamed in' : 'From'} the use of ${hit.use.module} at ${shownPath(hit.at.file)}:${hit.use.line}`,
+    };
+  };
+  // a name an only list or a rename gives from a module outside the project: the URL FORD's extra_mods gives the
+  // module, or no card
+  const outsideRef = (written, hit) => {
+    const href = extraMods.get(lc(hit.outside));
+    if (!href) return null;
+    return {
+      href,
+      title: lc(written) === lc(hit.name) ? written : `${written} ⇒ ${hit.name}`,
+      note: `${hit.renamed ? 'Renamed in' : 'From'} the use of ${hit.use.module} at ${shownPath(hit.at.file)}:${hit.use.line}`,
+    };
   };
   const refCache = new Map();
   // the card for a kind name or a derived type: 1. an entity with a heading, 2. a name of an intrinsic module or of a
@@ -450,7 +708,9 @@ export function buildPages(ir, opts = {}) {
       const title = `${prettyType(p.type) ?? 'integer'}, ${p.attr ?? 'kind'} :: ${p.name}${init}`;
       ref = withDetail({ title }, summaryOf(p));
     } else if (hit?.intrinsic) ref = intrinsicRef(name, hit);
+    else if (hit?.external) ref = externalRef(name, hit);
     else if (hit?.library) ref = libraryRef(name, hit);
+    else if (hit?.outside) ref = outsideRef(name, hit);
     else if (!hit) {
       const fits = (h) => (want === 'type' ? h.kind === 'type' : h.kind === 'variable' && E[h.id]?.parameter);
       const hits = (index.get(lc(name)) ?? []).filter(fits);
@@ -540,7 +800,15 @@ export function buildPages(ir, opts = {}) {
 
   // ---- rendering helpers
   let seq = 0;
-  const docOf = (x, name) => renderDoc(x?.doc?.blocks, { resolve, name, math: opts.math, ns: `n${++seq}`, include: opts.include, aliases: opts.aliases });
+  // a doc on its page: its links look in the entity's children and its parent's first (a variable's in its host's),
+  // and what does not resolve is reported at the doc's lines
+  const docOf = (x, name, host) => {
+    const file = (x?.id ? x : host)?.file ?? '';
+    return renderDoc(x?.doc?.blocks, {
+      resolve: linker(x?.id ? { entity: x } : host ? { host } : null), name, math: opts.math, ns: `n${++seq}`,
+      include: opts.include, aliases, report: (d) => note({ ...d, file }),
+    });
+  };
   const repoHref = (e) => {
     if (!opts.repo?.url) return undefined;
     const file = [opts.repo.root, e.file].filter(Boolean).join('/').replace(/\/+/g, '/');
@@ -549,6 +817,11 @@ export function buildPages(ir, opts = {}) {
   };
   function shownPath(file) {
     return [opts.sourceRoot, file].filter(Boolean).join('/');
+  }
+  /** A source file's page in the repository ([[file.f90]]), with `repo`. */
+  function fileHref(file) {
+    const rel = [opts.repo.root, file].filter(Boolean).join('/').replace(/\/+/g, '/');
+    return `${opts.repo.url.replace(/\/$/, '')}/blob/${opts.repo.rev ?? 'main'}/${rel}`;
   }
   const source = (e) => {
     const lines = attr('line', e.line) + (e.lineEnd && e.lineEnd !== e.line ? attr('lineEnd', e.lineEnd) : '');
@@ -646,8 +919,9 @@ export function buildPages(ir, opts = {}) {
   // every page's fortran.search: the level asked for, or the richest within the search index's budget (search.js)
   const { level } = searchLevel(drafts, search);
   const pages = drafts.map((d) => ({ path: d.path, url: d.url, title: d.title, mdx: `${d.front(level)}\n${d.mdx}` }));
-  // what is over the budget at the end: a part of one entity, which is never split, and what the passes left
-  const diagnostics = [];
+  // the links' and aliases' diagnostics, by file and line, then what is over the budget at the end: a part of one
+  // entity, which is never split, and what the passes left
+  const diagnostics = [...found.values()].sort((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : a.line - b.line));
   if (budget) {
     drafts.forEach((d, k) => {
       const n = bytes(pages[k].mdx);
@@ -681,7 +955,105 @@ export function buildPages(ir, opts = {}) {
     if (list) metas.push({ path: `${p.slug}/meta.json`, data: { title: rendered[k].title, pages: list.map((x) => x.slug) } });
   });
   const split = { pages: parts.size, parts: [...parts.values()].reduce((n, list) => n + list.length, 0), passes };
-  return { pages, metas, diagnostics, split };
+  return { pages, metas, diagnostics, split, inventory: inventoryOf(), modules: modulesOf(), resolve: projectLink };
+
+  // ------------------------------------------------------------ the inventory and modules.json (SPEC §2.6)
+
+  /** A unit's file: its page, or its index page once split. */
+  function unitFile(p) {
+    return parts.has(p) ? `${p.slug}/index.mdx` : `${p.slug}.mdx`;
+  }
+
+  /** The file that holds an entity's section: its part's, once its unit is split, else its unit's page. */
+  function entityFile(p, e) {
+    return partOf.has(e.id) ? `${p.slug}/${partOf.get(e.id)}.mdx` : `${p.slug}.mdx`;
+  }
+
+  /**
+   * Every entity a link or an embed can name, in page order, at its final URL (a part's, for an entity of a split
+   * unit): each unit (`linalg`, its file its page or its index page, no anchor), each headed entity (`linalg::solve`; a
+   * bare name for an external procedure) with the file that holds its section and its anchor, each type's components
+   * and bindings (`linalg::dense_matrix%solve`) and each enum's enumerators, at their type's or enum's heading. Kinds:
+   * module, submodule, program, blockdata, type, interface (a generic), absinterface, subroutine, function (an explicit
+   * interface's body among them), variable, enum, component, binding, enumerator. `summary` is the doc's first
+   * paragraph as plain text, at most 200 characters.
+   */
+  function inventoryOf() {
+    const entities = [];
+    const item = (ref, kind, name, url, file, anchorText, summary) => {
+      const x = { ref, kind, name: name ?? '', url, file, anchor: anchorText };
+      if (summary) x.summary = clip(summary, 200);
+      entities.push(x);
+    };
+    for (const p of plan) {
+      const unit = p.unit ? p.unit.name || (p.unit.kind === 'program' ? 'main' : p.unit.kind) : '';
+      if (p.unit) item(unit, p.unit.kind, p.unit.name, p.url, unitFile(p), '', plainSummary(p.unit));
+      for (const e of headed(p)) {
+        const url = where.get(e.id);
+        if (!url) continue;
+        const ref = p.unit ? `${unit}::${e.name || anchor(e)}` : e.name;
+        const file = entityFile(p, e);
+        const kind = e.kind === 'procedure' ? (kindsOf(e)[0] === 'absinterface' ? 'absinterface' : procKind(e)) : e.kind;
+        item(ref, kind, e.name, url, file, anchor(e), indexSummary(e));
+        if (e.kind === 'type') {
+          for (const c of children(e)) {
+            if ((c.kind === 'component' || c.kind === 'binding') && shown(c)) {
+              item(`${ref}%${c.name}`, c.kind, c.name, url, file, anchor(e), plainSummary(c));
+            }
+          }
+        }
+        if (e.kind === 'enum') {
+          for (const x of e.enumerators ?? []) {
+            if (!x.access || display.has(x.access)) item(p.unit ? `${unit}::${x.name}` : x.name, 'enumerator', x.name, url, file, anchor(e));
+          }
+        }
+      }
+    }
+    return { version: INVENTORY_VERSION, aliases: { ...aliases }, entities };
+  }
+
+  /**
+   * The modules as FORD's modules.json lists them (fordModules in inventory.js): each module's procedures, generic,
+   * explicit and abstract interfaces, types (with their components and bindings) and variables that the pages show,
+   * at their final URLs, relative to the output folder's.
+   */
+  function modulesOf() {
+    const access = (x) => accessOf(x) ?? 'public';
+    const list = plan.filter((p) => p.unit?.kind === 'module').map((p) => {
+      const members = [];
+      for (const c of children(p.unit)) {
+        if (c.kind === 'procedure' && c.scope !== 'internal' && where.has(c.id)) {
+          members.push({ name: c.name, kind: procKind(c), url: where.get(c.id), access: access(c) });
+        } else if (c.kind === 'interface' && (c.ikind === 'abstract' || c.ikind === 'explicit')) {
+          for (const b of children(c)) {
+            if (b.kind !== 'procedure' || !where.has(b.id)) continue;
+            members.push({ name: b.name, kind: c.ikind === 'abstract' ? 'absinterface' : 'interface', url: where.get(b.id),
+              access: access(b), generic: false });
+          }
+        } else if (c.kind === 'interface' && where.has(c.id)) {
+          members.push({ name: c.name, kind: 'interface', url: where.get(c.id), access: access(c), generic: true });
+        } else if (c.kind === 'type' && where.has(c.id)) {
+          const kids = children(c).filter(shown);
+          members.push({
+            name: c.name, kind: 'type', url: where.get(c.id), access: access(c), attribs: c.abstract ? ['abstract'] : [],
+            components: kids.filter((x) => x.kind === 'component').map((x) => ({
+              name: x.name, vartype: x.type?.base ?? '', access: access(x), attribs: [...(x.attrs ?? [])],
+            })),
+            bindings: kids.filter((x) => x.kind === 'binding').map((x) => ({
+              name: x.name, access: access(x), deferred: !!x.deferred, generic: x.binding === 'generic',
+              attribs: [x.nopass && 'nopass', typeof x.pass === 'string' && `pass(${x.pass})`,
+                x.nonOverridable && 'non_overridable'].filter(Boolean),
+            })),
+          });
+        } else if (c.kind === 'variable' && where.has(c.id)) {
+          members.push({ name: c.name, kind: 'variable', url: where.get(c.id), access: access(c), vartype: c.type?.base ?? '',
+            attribs: [...(c.parameter ? ['parameter'] : []), ...(c.attrs ?? [])] });
+        }
+      }
+      return { name: p.unit.name, url: p.url, members };
+    });
+    return fordModules(list, base);
+  }
 
   // ------------------------------------------------------------ pages of a unit or a group
 
@@ -828,6 +1200,16 @@ export function buildPages(ir, opts = {}) {
     const intro = opts.description ?? `Generated by fumadocs-fortran from ${files.length} source file${files.length === 1 ? '' : 's'} (${lines.toLocaleString('en-GB')} lines).`;
     const title = opts.title ?? 'API reference';
     const description = plainText(intro);
+    // after the description: the project's badges and line, then the introduction, a FORD doc whose headings stay
+    // headings (ids apart from the sections' own)
+    const head = [projectLine(opts.project)];
+    if (typeof opts.intro === 'string' && opts.intro.trim()) {
+      const ids = new Set(['modules', 'submodules', 'programs', 'block-data', 'procedures', 'dependencies']);
+      head.push(renderDoc([{ dir: 'before', line: 1, lines: opts.intro.replace(/\r/g, '').split('\n') }], {
+        style: 'ford', resolve: projectLink, math: opts.math, ns: 'intro', include: opts.include, aliases,
+        headings: { ids }, report: (d) => note({ ...d, file: 'output.intro' }),
+      }).body);
+    }
     return {
       path: 'index.mdx',
       url: base,
@@ -836,8 +1218,31 @@ export function buildPages(ir, opts = {}) {
       // the overview's fortran has the search level only: it is no unit's page
       front: (level) => `---\ntitle: ${yamlString(title)}\ndescription: ${yamlString(description)}\n`
         + `fortran:\n  search: ${yamlString(level)}\n---\n`,
-      mdx: `{/* Generated by fumadocs-fortran. Do not edit. */}\n\n${parts.join('\n\n')}\n`,
+      mdx: `{/* Generated by fumadocs-fortran. Do not edit. */}\n\n${[...head, ...parts].filter(Boolean).join('\n\n')}\n`,
     };
+  }
+
+  /**
+   * What the overview says about the project (`project`, from fpm.toml): its badges, then a quiet line with its version,
+   * licence, authors, maintainers and copyright.
+   */
+  function projectLine(project) {
+    if (!project || typeof project !== 'object') return '';
+    const out = [];
+    const kinds = (project.badges ?? []).filter((k) => typeof k === 'string' && k);
+    if (kinds.length) out.push(badges(kinds.map((kind) => ({ kind }))));
+    const names = (list) => {
+      const xs = (Array.isArray(list) ? list : []).filter((x) => typeof x === 'string' && x.trim());
+      return xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`;
+    };
+    const items = [
+      ['Version', project.version], ['Licence', project.license],
+      [project.authors?.length > 1 ? 'Authors' : 'Author', names(project.authors)],
+      [project.maintainers?.length > 1 ? 'Maintainers' : 'Maintainer', names(project.maintainers)],
+      ['Copyright', project.copyright],
+    ].filter(([, v]) => typeof v === 'string' && v.trim()).map(([k, v]) => `${k}: ${escapeText(v.trim(), { links: false })}`);
+    if (items.length) out.push(`<small>${items.join(' · ')}</small>`);
+    return out.join('\n\n');
   }
 
   /**
@@ -920,7 +1325,7 @@ export function buildPages(ir, opts = {}) {
     // argument docs: the procedure's own, else its interface's (by name), else \param
     const inherited = {};
     for (const a of iface?.args ?? []) {
-      const d = docOf(a, a.name).body;
+      const d = docOf(a, a.name, iface).body;
       if (d) inherited[a.name.toLowerCase()] = d;
     }
     // arguments taken from the interface are declared in the interface's scope
@@ -1001,7 +1406,7 @@ export function buildPages(ir, opts = {}) {
   function argRowOf(a, scope, opts = {}) {
     const { params = {}, returns, intents = {}, result = false, called } = opts;
     const key = a.name.toLowerCase();
-    let doc = docOf(a, a.name).body || (Object.hasOwn(params, key) ? params[key] : '') || '';
+    let doc = docOf(a, a.name, scope).body || (Object.hasOwn(params, key) ? params[key] : '') || '';
     if (returns && !doc) doc = returns;
     // F77 code declares no INTENT: Doxygen's \param[in] says it (the declaration stays as written)
     const intent = a.intent ?? (Object.hasOwn(intents, key) ? intents[key] : undefined);
@@ -1065,9 +1470,10 @@ export function buildPages(ir, opts = {}) {
     const doc = docOf(t, t.name);
     if (doc.body) out.push(doc.body);
     if (t.extends) {
-      // the name as the type statement writes it, linked to the heading of the type it names
+      // the name as the type statement writes it, linked to the heading of the type it names, or to its page in an
+      // external project
       const parent = parentOf(t);
-      const url = parent && where.get(parent.id);
+      const url = parent ? where.get(parent.id) : lookupName(t.extends, 'type', t)?.external?.url;
       out.push(`Extends ${url ? `[${inlineCode(t.extends)}](${url})` : inlineCode(t.extends)}.`);
     }
     if (params.length) {
@@ -1077,7 +1483,7 @@ export function buildPages(ir, opts = {}) {
         const type = p.attr ? `${prettyType(p.type) ?? 'integer'}, ${p.attr}` : prettyType(p.type);
         const attrs = p.init !== undefined ? `default ${p.init}` : '';
         const decl = declOf({ ...p, attrs: p.attr ? [p.attr] : [] });
-        return varRow({ ...p, init: undefined }, t, { type, attrs, decl, doc: docOf(p, p.name).body });
+        return varRow({ ...p, init: undefined }, t, { type, attrs, decl, doc: docOf(p, p.name, t).body });
       })));
     }
     const comps = children(t).filter((c) => c.kind === 'component' && shown(c));
@@ -1178,7 +1584,7 @@ export function buildPages(ir, opts = {}) {
    * Rendered apart from the page (its own `ns`), so that the page's footnote labels stay as they are.
    */
   function variantDoc(b) {
-    const how = { resolve, math: opts.math, ns: 'v', include: opts.include, aliases: opts.aliases };
+    const how = { resolve, math: opts.math, ns: 'v', include: opts.include, aliases };
     const own = renderDoc(b.doc?.blocks, { ...how, name: b.name });
     const vars = [...(b.args ?? []), ...(b.result ? [b.result] : [])];
     const docs = vars.map((v) => (v.doc?.blocks?.length ? renderDoc(v.doc.blocks, { ...how, name: v.name }).body : ''));
@@ -1210,7 +1616,7 @@ export function buildPages(ir, opts = {}) {
       name: x.name,
       attrs: [x.init !== undefined && `= ${x.init}`, x.access === 'private' && 'private'].filter(Boolean).join(', '),
       decl: `enumerator :: ${x.name}${x.init !== undefined ? ` = ${x.init}` : ''}`,
-      doc: docOf(x, x.name).body,
+      doc: docOf(x, x.name, en).body,
     }));
     if (rows.length) out.push(argsTable('Enumerators', rows));
     out.push(source(en));
@@ -1303,7 +1709,8 @@ export function buildPages(ir, opts = {}) {
     if (!e.uses?.length) return '';
     const items = e.uses.map((u) => {
       const only = u.only?.map((x) => inlineCode(x.local ? `${x.local} => ${x.name}` : x.name)).join(', ');
-      const target = resolve(u.module) ? `[${inlineCode(u.module)}](${resolve(u.module)})` : inlineCode(u.module);
+      const url = moduleUrl(u.module);
+      const target = url ? `[${inlineCode(u.module)}](${url})` : inlineCode(u.module);
       return `${target}${only ? ` (${only})` : ''}${u.cond ? ` when ${escapeText(prettyCond(u.cond))}` : ''}`;
     });
     return `**Uses:** ${items.join('; ')}`;
@@ -1327,12 +1734,13 @@ export function buildPages(ir, opts = {}) {
   }
 
   /**
-   * A name a procedure or program calls: a link to the project's heading for it; a library routine's card (the
-   * registry's title, summary and page), when the project has nothing of that name and not every call of it goes
-   * through a procedure pointer the caller declares (`local`); else the name as code.
+   * A name a procedure or program calls: a link to the project's heading for it (a procedure's first), else to an
+   * external project's procedure; a library routine's card (the registry's title, summary and page), when neither has
+   * the name and not every call of it goes through a procedure pointer the caller declares (`local`); else the name as
+   * code.
    */
   function callee(e, name, local = false) {
-    const url = resolve(name);
+    const url = callUrl(name);
     if (url) return `[${inlineCode(name)}](${url})`;
     const card = local || !cards ? null : libraryCall(e, name);
     if (!card) return inlineCode(name);

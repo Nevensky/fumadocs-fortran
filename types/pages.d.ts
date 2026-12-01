@@ -27,12 +27,31 @@ export interface RenderedDoc {
 /** Renders the raw doc blocks of one entity in the style they were written in (FORD, Doxygen or LAPACK). */
 export declare function renderDoc(blocks: DocBlock[] | undefined, options?: RenderDocOptions): RenderedDoc;
 
+/**
+ * What a link resolver gives for a name: its URL; or an object, `url` the link (none: the name stays as code), `label`
+ * the text shown instead of the name as written, and `unresolved` the message of a `link-unresolved` diagnostic (a
+ * link that names nothing, or a child its parent lacks while it links to the parent); or null: the name names nothing.
+ */
+export type LinkTarget = string | { url?: string; label?: string; unresolved?: string } | null;
+
+/** A diagnostic of a doc's links and aliases, at the line of the doc block that holds the text. */
+export interface DocDiagnostic {
+  /** `link-unresolved` (a warning): a `[[link]]` that names nothing; `alias-unknown` (info): a `|name|` that is no alias. */
+  code: 'link-unresolved' | 'alias-unknown';
+  severity: 'warning' | 'info';
+  message: string;
+  line: number;
+}
+
 export interface RenderDocOptions {
   /**
-   * The URL of a name the doc links to (FORD's `[[name]]` and `[[name:child]]`, Doxygen's `\ref` and `\see`), or null
-   * when it is unknown; the name is then shown as code.
+   * The link of a name the doc names: FORD's `[[name]]`, `[[name(kind)]]`, `[[name:child]]` and
+   * `[[name(kind):child(kind)]]` (with `how`, the kinds as written, in lower case: module, submodule, type, interface,
+   * absinterface, procedure, subroutine, function, variable, program, blockdata, common, namelist, enum, sourcefile,
+   * page, and FORD's proc, block, file, bound, final, constructor and modproc), and Doxygen's `\ref` and `\see`. A name
+   * that does not resolve is shown as code.
    */
-  resolve?: (name: string, child?: string) => string | null;
+  resolve?: (name: string, child?: string, how?: { kind?: string; childKind?: string }) => LinkTarget;
   /** The style the doc is read in. Default: the one its text shows. */
   style?: 'ford' | 'doxygen' | 'lapack';
   /** The entity's name: a Doxygen `\brief` that only repeats it (BLAS's `\brief \b DGEMM`) is not the summary. */
@@ -43,8 +62,91 @@ export interface RenderDocOptions {
   ns?: string;
   /** Reads FORD's `{!file!}` includes; without it they are dropped. */
   include?: (file: string) => string | null;
-  /** FORD's `|name|` aliases; a name not here stays as written. */
+  /**
+   * FORD's `|name|` aliases; a name not here stays as written. When `page` is one, FORD's `|page|/a/b.html` becomes
+   * `<page>/a/b` (`|page|/a/index.html`: `<page>/a`).
+   */
   aliases?: Record<string, string>;
+  /**
+   * Markdown headings stay headings, each with a unique id written `[#id]` (lower case, punctuation dropped, a hyphen
+   * for each space; `-1`, `-2` after a repeated one), instead of bold paragraphs. `ids` holds the ids taken already on
+   * the page, and gets the doc's.
+   */
+  headings?: boolean | { ids?: Set<string> };
+  /** Called for each `[[link]]` that names nothing (`link-unresolved`) and each `|name|` that is no alias (`alias-unknown`). */
+  report?: (diagnostic: DocDiagnostic) => void;
+}
+
+/** An entity of an external project, as `buildOutputs` reads it from the project's modules.json. */
+export interface ExternalEntity {
+  name: string;
+  /**
+   * What it is: module, subroutine, function, interface, absinterface, type, variable, component (`variable` too) or
+   * binding.
+   */
+  kinds: string[];
+  /** Its page, absolute. */
+  url: string;
+  /** The module whose entry lists it. */
+  module: string;
+  /** A component's or a binding's type. */
+  parent?: string;
+  /** The external project's name. */
+  project: string;
+}
+
+/** An external project (FORD's `external`), loaded. */
+export interface ExternalProject {
+  name: string;
+  /** The address of the folder of its modules.json, ending in `/`. */
+  url: string;
+  entities: ExternalEntity[];
+}
+
+/** An entity of the inventory, in the manifest. */
+export interface InventoryEntity {
+  /**
+   * The readable reference: `linalg` for a unit, `linalg::solve` for its entities, `linalg::dense_matrix%solve` for a
+   * component or a binding, a bare name for an external procedure.
+   */
+  ref: string;
+  /**
+   * module, submodule, program, blockdata, type, interface (a generic), absinterface, subroutine, function, variable,
+   * enum, component, binding or enumerator.
+   */
+  kind: string;
+  name: string;
+  /** Its URL: its part's, for an entity of a split unit. */
+  url: string;
+  /**
+   * The MDX file that holds its section, relative to the output folder: `<slug>.mdx`, `<slug>/<part>.mdx` in a split
+   * unit, `<slug>/index.mdx` for a split unit itself.
+   */
+  file: string;
+  /** Its heading's id (a component's, a binding's and an enumerator's: their type's or enum's); empty for a unit. */
+  anchor: string;
+  /** Its doc's first paragraph, as plain text, at most 200 characters. */
+  summary?: string;
+}
+
+/** The reference's inventory: every entity a link or an embed can name. */
+export interface FortranInventory {
+  version: 1;
+  /** The reference's aliases: `docs.aliases`, the external projects' addresses, and the built-in url, page and media. */
+  aliases: Record<string, string>;
+  entities: InventoryEntity[];
+}
+
+/** An output folder's manifest, `.fumadocs-fortran.json`. */
+export interface FortranManifest {
+  generator: 'fumadocs-fortran';
+  version: string;
+  /** The output folder's URL. */
+  baseUrl?: string;
+  repo?: { url: string; rev: string; root?: string };
+  /** The folder's files, relative to it, sorted, itself left out. */
+  files: string[];
+  inventory?: FortranInventory;
 }
 
 export interface PageOptions {
@@ -69,7 +171,12 @@ export interface PageOptions {
    * project root, and only from under the root); without it they are dropped.
    */
   include?: (file: string) => string | null;
-  /** FORD's `|name|` aliases; a name not here stays as written. */
+  /**
+   * FORD's `|name|` aliases. As in FORD, the names of `external` stand for their addresses, and `|url|` (the output
+   * folder's URL), `|page|` (`pages.baseUrl`, with `pages.dir`; FORD's `|page|/a/b.html` becomes
+   * `<pages.baseUrl>/a/b`) and `|media|` (`<pages.baseUrl>/media`, with `pages.media`) are built in, over the others. A
+   * name that is none stays as written, with an `alias-unknown` diagnostic (info).
+   */
   aliases?: Record<string, string>;
   /**
    * Reads a source file, by its path in the model (relative to the project root), for the source blocks. `generate`
@@ -120,8 +227,9 @@ export interface PageOptions {
    */
   hpcPage?: boolean;
   /**
-   * The overview's introduction: Markdown read as a FORD doc after the description, such as the body of a FORD
-   * project file (without its `[TOC]`).
+   * The overview's introduction: Markdown read as a FORD doc after the description (and the project's line), with its
+   * headings kept as headings, such as the body of a FORD project file (without its `[TOC]`). Its diagnostics are at
+   * `output.intro`.
    */
   intro?: string;
   /**
@@ -137,17 +245,34 @@ export interface PageOptions {
     badges?: string[];
   };
   /**
-   * FORD's external projects, by name: the address of a site, or a folder, whose `modules.json` lists its entities.
-   * Names in the docs, Uses, Calls and cards that the project does not define link to their pages there.
+   * FORD's external projects, by name: the address of a site (whose `<address>/modules.json` is fetched, and kept in
+   * `.fumadocs-fortran-cache/external/<name>.json` under the root for when it cannot be), or a folder holding a
+   * modules.json that fumadocs-fortran wrote. `buildOutputs` and `generate` load them into `externalProjects`: names
+   * in the docs' links, Uses and Calls lines, and the cards of the types and kinds a use of their modules gives, that
+   * the project does not define link to their pages there, before the HPC registry's. A project that cannot be loaded
+   * is left out with an `external-unreachable` warning; a kept copy is used with an `external-cached` warning.
    */
   external?: Record<string, string>;
-  /** FORD's `extra_mods`: a module from outside the project, and the URL its uses link to. */
+  /** The external projects' entities, as `buildOutputs` loads them from `external`. */
+  externalProjects?: ExternalProject[];
+  /**
+   * FORD's `extra_mods`: a module from outside the project, and the URL its uses link to: in Uses lines and links,
+   * and in the cards of the names a use of it gives (an intrinsic module's names too).
+   */
   extraMods?: Record<string, string>;
+  /**
+   * The Markdown files of `pages.dir`, relative to it, with their titles: `[[name(page)]]` links to
+   * `<pages.baseUrl>/<file without .md>` (an `index.md` to its folder), titled. `generate` lists them.
+   */
+  pageFiles?: Array<{ file: string; title?: string }>;
   /** The folder FORD's `{!file!}` includes are read from (FORD's `md_base_dir`), under the root. Default: the root. */
   includeRoot?: string;
   /**
-   * The site's address, such as `https://org.github.io/code`: with it, the reference's `modules.json`, which FORD
-   * projects read as an external project, is written into `public`, with absolute URLs.
+   * The site's address, such as `https://org.github.io/code` (with the site's base path): with it and `public`, the
+   * reference's `modules.json`, which FORD projects and other references read as an external project, is written to
+   * `<public><baseUrl>/modules.json`, in FORD 7.0.13's format: each entity's `external_url` relative to its folder, as
+   * FORD's reader needs, and the folder's address in `ford-metadata.url`. When only one of the two is set, or the
+   * folder does not exist, a `modules-json` diagnostic (info) says why it is not written.
    */
   siteUrl?: string;
   /** The site's public folder, where `modules.json` goes, under the output folder's URL. */
@@ -330,27 +455,51 @@ export interface FortranFrontmatter {
  * of one entity, which is never split, an index page, or a page with no entity to move; `split` counts the pages
  * split, the parts they became and the passes that rendered the pages (1 when none is over the budget, at most 3:
  * a part that the parts' longer URLs took over the budget is packed again).
+ *
+ * Links (FORD's `[[name]]`, `[[name(kind)]]`, `[[name:child]]` and `[[name(kind):child(kind)]]`) look in the children of
+ * the entity whose doc holds them, then in its parent's (a unit's parent: the units and external procedures of its
+ * file; an argument's, a result's, a type parameter's or an enumerator's: its procedure's, type's or enum's), then in
+ * the project, then in FORD's `extraMods` and the external projects. Between entities of one name in one place, FORD's
+ * order decides (a module before a submodule, a type, a procedure or generic interface, an abstract interface, a
+ * program, block data), then the page being written. A kind narrows the search: `[[point(interface)]]` is the generic
+ * of the type `point`'s name. `[[file.f90]]` and `[[name(sourcefile)]]` link to a source file's page in `repo`, or show
+ * its path as code; `[[name(page)]]` to a page of `pageFiles`. An entity without a heading of its own links to the
+ * heading that shows it (a component or a binding to its type's). A link that names nothing is code, with a
+ * `link-unresolved` warning; `[[name:child]]` whose child its parent lacks links to the parent, with the warning.
+ * `diagnostics` holds these, and the `alias-unknown` notes (info), once each, at the doc block's file and line (the
+ * overview's introduction's at `output.intro`), before the `page-over-budget` notes.
+ *
+ * `inventory` lists every entity a link or an embed can name, at its final URL (SPEC §2.6), and `modules` the modules
+ * as FORD's modules.json lists them (each entity's `external_url` relative to the output folder's URL). `resolve` is
+ * the reference's link resolver, by the final URLs (the project, then FORD's `extraMods` and the external projects),
+ * for docs outside the reference, such as the converted pages of `pages.dir`: `renderDoc`'s `resolve`.
  */
-export declare function buildPages(ir: FortranIR, options?: PageOptions): { pages: GeneratedPage[]; metas: Array<{ path: string; data: { title: string; defaultOpen?: boolean; pages: string[] } }>; diagnostics: Diagnostic[]; split: { pages: number; parts: number; passes: number } };
+export declare function buildPages(ir: FortranIR, options?: PageOptions): { pages: GeneratedPage[]; metas: Array<{ path: string; data: { title: string; defaultOpen?: boolean; pages: string[] } }>; diagnostics: Diagnostic[]; split: { pages: number; parts: number; passes: number }; inventory: FortranInventory; modules: Array<Record<string, unknown>>; resolve: NonNullable<RenderDocOptions['resolve']> };
 
 /**
  * Writes pages into a content folder, each only when its text changed, with the folder's manifest
- * (`.fumadocs-fortran.json`: the generator, its version and the folder's files), which lets later runs delete only
- * their own stale files. Paths are relative to `outDir`; the manifest is not among them.
+ * (`.fumadocs-fortran.json`: the generator, its version, the overview's URL, the folder's files and `result`'s
+ * inventory when it has one), which lets later runs delete only their own stale files. Paths are relative to `outDir`;
+ * the manifest is not among them.
  */
-export declare function writePages(result: { pages: GeneratedPage[]; metas: Array<{ path: string; data: object }> }, outDir: string): { written: string[]; changed: string[]; removed: string[] };
+export declare function writePages(result: { pages: GeneratedPage[]; metas: Array<{ path: string; data: object }>; inventory?: FortranInventory }, outDir: string): { written: string[]; changed: string[]; removed: string[] };
 
 /**
  * Reads the sources and builds every file `generate` writes, without writing any: `files` maps each path, relative to
- * the root (`../` when the output folder is outside it), to its text: the pages, the `meta.json` files and the output
- * folder's manifest (`.fumadocs-fortran.json`: `{ generator, version, files }`, the files relative to the folder).
- * Without `readSource`, the source blocks are read from the files the model lists (the sources and the files they
- * include) wherever they lie, and from any other file only under the root; without `include`, FORD's `{!file!}`
- * includes are read relative to `includeRoot`, and only from under the root. `diagnostics` holds a `no-sources`
- * warning (line 0) for each path of `sources` that does not exist or is a folder no file was read from, then the
- * model's diagnostics, then the pages' (`page-over-budget`, info); `pages` are the pages as `buildPages` gives them;
- * `log` the lines to print about the pages besides the diagnostics: `split 2 pages into 7 parts` when pages over the
- * budget were split.
+ * the root (`../` when the output folder is outside it), to its text: the pages, the `meta.json` files, the output
+ * folder's manifest (`.fumadocs-fortran.json`, a `FortranManifest`: `{ generator, version, baseUrl, repo?, files,
+ * inventory }`, the files relative to the folder, the inventory an entity a line) and, with `siteUrl` and an existing
+ * `public` folder, `<public><baseUrl>/modules.json`. Without `readSource`, the source blocks are read from the files
+ * the model lists (the sources and the files they include) wherever they lie, and from any other file only under the
+ * root; without `include`, FORD's `{!file!}` includes are read relative to `includeRoot`, and only from under the
+ * root. The external projects of `external` are loaded first; a fetched modules.json is kept under the root, in
+ * `.fumadocs-fortran-cache/external/`, the only file this writes. With `pages.dir`, its Markdown files are listed for
+ * `[[name(page)]]`. `diagnostics` holds a `no-sources` warning (line 0) for each path of `sources` that does not exist
+ * or is a folder no file was read from, then the model's diagnostics, then the external projects'
+ * (`external-unreachable`, `external-cached`; at `external.<name>`), then the pages' (`link-unresolved`,
+ * `alias-unknown`, `page-over-budget`), then a `modules-json` note (info) when `siteUrl` or `public` is set but
+ * modules.json is not written; `pages` are the pages as `buildPages` gives them; `log` the lines to print about the
+ * pages besides the diagnostics: `split 2 pages into 7 parts` when pages over the budget were split.
  */
 export declare function buildOutputs(options: ExtractOptions & PageOptions & { out: string }): Promise<{ ir: FortranIR; files: Map<string, string>; diagnostics: Diagnostic[]; pages: GeneratedPage[]; log: string[] }>;
 

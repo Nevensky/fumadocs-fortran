@@ -25,6 +25,49 @@ import { extractMath, restoreMath, mathAsText, cleanControls } from './math-span
  * @property {boolean} [deprecated]
  */
 
+/**
+ * What a link resolver gives for a name: its URL; or an object, `url` the link (none: the name stays as code), `label`
+ * the text shown instead of the name as written, and `unresolved` a message for a `link-unresolved` diagnostic (a link
+ * that names nothing, or a child its parent lacks, when it links to the parent); or null: the name names nothing.
+ * @typedef {string | { url?: string, label?: string, unresolved?: string } | null} LinkTarget
+ */
+
+/**
+ * FORD's kinds of entity, as `[[name(kind)]]` and `[[name:child(kind)]]` name them, and the kinds of entity each takes
+ * (the words pages.js and an inventory give the entities): FORD's own (module, submodule, type, interface,
+ * absinterface, procedure, subroutine, function, variable, program, blockdata, common, namelist, enum) with the
+ * synonyms FORD reads (proc, block, file, bound, final, constructor, modproc), and `sourcefile` and `page`.
+ */
+export const LINK_KINDS = {
+  module: ['module'],
+  submodule: ['submodule'],
+  type: ['type'],
+  interface: ['interface', 'absinterface'],
+  absinterface: ['absinterface'],
+  procedure: ['subroutine', 'function', 'interface'],
+  proc: ['subroutine', 'function', 'interface'],
+  modproc: ['subroutine', 'function'],
+  subroutine: ['subroutine'],
+  function: ['function'],
+  variable: ['variable', 'component', 'enumerator'],
+  program: ['program'],
+  blockdata: ['blockdata'],
+  block: ['blockdata'],
+  common: ['common'],
+  namelist: ['namelist'],
+  enum: ['enum', 'enumerator'],
+  bound: ['binding'],
+  binding: ['binding'],
+  final: ['final'],
+  constructor: ['interface'],
+  sourcefile: ['sourcefile'],
+  file: ['sourcefile'],
+  page: ['page'],
+};
+
+/** FORD's links: `[[name]]`, `[[name(kind)]]`, `[[name:child]]`, `[[name(kind):child(kind)]]`; a file name has a dot. */
+const LINK = /\[\[\s*(\w+(?:\.\w+)?)\s*(?:\(\s*(\w+)\s*\))?\s*(?::\s*(\w+)\s*(?:\(\s*(\w+)\s*\))?)?\s*\]\]/g;
+
 const FORD_META = new Set([
   'author', 'date', 'version', 'license', 'copyright', 'category', 'deprecated', 'display', 'graph', 'proc_internals',
   'source', 'summary', 'title', 'media_dir',
@@ -37,15 +80,24 @@ const ENV = { note: ['info', 'Note'], warning: ['warn', 'Warning'], todo: ['info
 /**
  * Renders the doc blocks of one entity.
  * @param {DocBlock[]|undefined} blocks
- * @param {{ resolve?: (name: string, child?: string) => string|null, style?: string, name?: string, math?: 'katex'|'code',
- *   ns?: string, include?: (file: string) => string|null, aliases?: Record<string, string> }} [opts]
- *   math: 'code' shows maths as code, for a site without remark-math; ns: a prefix, unique on the page, for the
- *   doc's footnote and link labels; include: reads a FORD {!file!} include; aliases: FORD's |name| aliases
+ * @param {{ resolve?: (name: string, child?: string, how?: { kind?: string, childKind?: string }) => LinkTarget,
+ *   style?: string, name?: string, math?: 'katex'|'code', ns?: string, include?: (file: string) => string|null,
+ *   aliases?: Record<string, string>, headings?: boolean | { ids?: Set<string> },
+ *   report?: (d: { code: string, severity: 'warning'|'info', message: string, line: number }) => void }} [opts]
+ *   resolve: a name's link (FORD's [[links]] pass the kinds they name, lower-case); math: 'code' shows maths as code,
+ *   for a site without remark-math; ns: a prefix, unique on the page, for the doc's footnote and link labels; include:
+ *   reads a FORD {!file!} include; aliases: FORD's |name| aliases (|page|/a/b.html becomes the page's URL when `page`
+ *   is one); headings: Markdown headings stay headings, each with a unique id ([#id]), instead of bold paragraphs (ids
+ *   taken from `ids`, which gets them); report: a [[link]] that names nothing (link-unresolved, a warning) and an
+ *   alias that is none (alias-unknown, info), at the line of the doc block that holds it
  * @returns {Doc}
  */
 export function renderDoc(blocks, opts = {}) {
   const empty = { style: 'none', summary: '', body: '', params: {}, paramIntents: {}, paramTypes: {}, meta: {} };
   if (!blocks?.length) return empty;
+  // a diagnostic, at the line of the block that holds the text (the first block's line when an include brought it)
+  const report = opts.report;
+  opts = { ...opts, diag: report ? (code, severity, message, text) => report({ code, severity, message, line: lineOf(blocks, text) }) : () => {} };
   const raw = [];
   let end = -1;
   for (const b of blocks) {
@@ -87,12 +139,21 @@ export function dedent(lines) {
   return min === Infinity || min === 0 ? lines.slice() : lines.map((l) => l.slice(Math.min(min, l.length - l.trimStart().length)));
 }
 
-// the first paragraph of prose: not a Callout, a code block or a lone bold title such as **Purpose**
+/** The line of the first block line that holds `text`; the first block's line when none does. */
+function lineOf(blocks, text) {
+  for (const b of blocks) {
+    const k = b.lines.findIndex((l) => l.includes(text));
+    if (k >= 0) return b.line + k;
+  }
+  return blocks[0]?.line ?? 0;
+}
+
+// the first paragraph of prose: not a Callout, a code block, a heading or a lone bold title such as **Purpose**
 const firstParagraph = (md) => {
   const parts = md.split(/\n\s*\n/);
   for (const p of parts) {
     const t = p.trim();
-    if (t && !t.startsWith('<') && !t.startsWith('```') && !/^\*\*[^*]+\*\*$/.test(t)) return t;
+    if (t && !t.startsWith('<') && !t.startsWith('```') && !/^\*\*[^*]+\*\*$/.test(t) && !/^#{1,6}\s/.test(t)) return t;
   }
   return '';
 };
@@ -202,7 +263,7 @@ function renderFord(lines, opts) {
   }
   let rest = lines.slice(i);
   while (rest.length && !rest[0].trim()) rest.shift();
-  if (opts.aliases) rest = fordAliases(rest, opts.aliases);
+  if (opts.aliases) rest = fordAliases(rest, opts.aliases, opts.diag);
   if (opts.ns) rest = namespaceLabels(rest, opts.ns);
   // segments: Markdown, and @note…@endnote environments (Callouts); neither marker counts inside code
   const code = codeLines(rest);
@@ -232,14 +293,27 @@ function renderFord(lines, opts) {
     segments.push({ callout: kind, md: dedent(body).join('\n').trim() });
   }
   segments.push({ md: md.join('\n') });
-  const conv = (s) => safeMarkdown(fordLinks(s, opts.resolve), { math: opts.math });
+  const conv = (s) => safeMarkdown(fordLinks(s, opts), { math: opts.math });
+  // with `headings`, the headings of the text (not of a note) are lifted out before it is made safe, and put back as
+  // headings with ids
+  const ids = !opts.headings ? null : typeof opts.headings === 'object' && opts.headings.ids instanceof Set
+    ? opts.headings.ids : new Set();
+  const text = (s) => {
+    if (!ids) return conv(s);
+    const lifted = liftHeadings(s);
+    return conv(lifted.text).replace(HEADING_MARK, (m, k) => {
+      const h = lifted.heads[Number(k)];
+      const inner = conv(h.text).replace(/\s*\n\s*/g, ' ').trim();
+      return `${'#'.repeat(h.depth)} ${inner} [#${uniqueId(headingSlug(plainText(inner)), ids)}]`;
+    });
+  };
   const parts = [];
   for (const s of segments) {
     if (!s.md.trim() && !s.callout) continue;
     if (s.callout) {
       const [type, title] = ENV[s.callout];
       parts.push(`<Callout type="${type}" title="${title}">\n\n${conv(s.md)}\n\n</Callout>`);
-    } else parts.push(conv(s.md.replace(/^\s*\[TOC\]\s*$/gm, '')).trim());
+    } else parts.push(text(s.md.replace(/^\s*\[TOC\]\s*$/gm, '')).trim());
   }
   const body = [parts.filter(Boolean).join('\n\n'), metaLine(meta)].filter(Boolean).join('\n\n');
   if (meta.deprecated !== undefined && !/^(false|no)$/i.test(meta.deprecated)) {
@@ -250,14 +324,27 @@ function renderFord(lines, opts) {
   return { style: 'ford', summary: firstParagraph(body), body, params: {}, paramIntents: {}, paramTypes: {}, meta };
 }
 
-/** [[name]], [[name(kind)]], [[name:child]] become links, or inline code when they do not resolve. */
-function fordLinks(s, resolve) {
-  return outsideCode(s, (t) => t.replace(/\[\[\s*([A-Za-z_]\w*)\s*(?:\(\s*\w+\s*\))?\s*(?::\s*([A-Za-z_]\w*)\s*(?:\(\s*\w+\s*\))?)?\s*\]\]/g, (m, name, child) => {
+/**
+ * [[name]], [[name(kind)]], [[name:child]] and [[name(kind):child(kind)]] become links, or inline code when they do not
+ * resolve; with a resolver, one that names nothing is reported (link-unresolved).
+ */
+function fordLinks(s, opts) {
+  const resolve = opts.resolve;
+  return outsideCode(s, (t) => t.replace(LINK, (m, name, kind, child, childKind) => {
     const label = child ? `${name}%${child}` : name;
-    const url = resolve?.(name, child) ?? null;
-    return url ? `[${inlineCode(label)}](${url})` : inlineCode(label);
+    const r = resolve ? resolve(name, child, { kind: kind?.toLowerCase(), childKind: childKind?.toLowerCase() }) : null;
+    const hit = typeof r === 'string' ? { url: r } : r;
+    const written = m.replace(/\s+/g, '');
+    if (resolve && (!hit || hit.unresolved)) {
+      opts.diag('link-unresolved', 'warning', hit?.unresolved ?? `${written} links to nothing: no ${name} is known`, m);
+    }
+    const shown = inlineCode(hit?.label ?? label);
+    return hit?.url ? `[${shown}](${hit.url})` : shown;
   }));
 }
+
+/** A resolver's answer as a URL, or null (Doxygen's \ref, \see and \copydoc). */
+const urlOf = (r) => (typeof r === 'string' ? r : r?.url ?? null);
 
 /** Applies `f` to the text outside fenced code blocks and inline code. */
 function outsideCode(s, f) {
@@ -265,10 +352,87 @@ function outsideCode(s, f) {
   return parts.map((p, i) => (i % 2 ? p : f(p))).join('');
 }
 
-/** FORD's |name| aliases, outside code; a name the project does not define stays as written. */
-function fordAliases(lines, aliases) {
+/**
+ * FORD's |name| aliases, outside code. FORD's `|page|/a/b.html` becomes the page's URL, `<page>/a/b` (and
+ * `|page|/a/index.html` the folder's, `<page>/a`). A name that is no alias stays as written, and is reported
+ * (alias-unknown) when it reads as a name, outside a table row.
+ */
+function fordAliases(lines, aliases, diag) {
   const code = codeLines(lines);
-  return lines.map((l, i) => (code[i] || !l.includes('|') ? l : l.replace(/(?<!\\)\|([^ |][^|]*?)\|/g, (m, name, at) => (!inSpan(codeSpans(l), at) && Object.hasOwn(aliases, name) ? aliases[name] : m))));
+  return lines.map((l, i) => {
+    if (code[i] || !l.includes('|')) return l;
+    const spans = codeSpans(l);
+    const row = /^\s*\||\|\s*$/.test(l);
+    return l.replace(/(?<!\\)\|([^ |][^|]*?)\|(\/[^\s|)"'<>]*?\.html(?![\w/-]))?/g, (m, name, html, at) => {
+      if (inSpan(spans, at)) return m;
+      if (Object.hasOwn(aliases, name)) {
+        if (html && name === 'page') return `${aliases.page}${html.replace(/\.html$/, '').replace(/\/index$/, '')}`;
+        return `${aliases[name]}${html ?? ''}`;
+      }
+      if (!row && /^[A-Za-z_][\w.-]*$/.test(name)) diag('alias-unknown', 'info', `|${name}| is no alias: it stays as written`, `|${name}|`);
+      return m;
+    });
+  });
+}
+
+// ---------------------------------------------------------------- headings (the `headings` option)
+
+/** A lifted heading's place in the text: a line of its own, which the rendered text gets back as a heading. */
+const HEADING_MARK = /^(\d+)$/gm;
+
+/**
+ * The text with each Markdown heading outside code (ATX, `# Title`, and setext, a paragraph underlined with `===` or
+ * `---`) put out as a mark on a line of its own, between blank lines; `heads` holds their depths and texts.
+ */
+function liftHeadings(md) {
+  const lines = md.split('\n');
+  const code = codeLines(lines);
+  const out = [];
+  const heads = [];
+  let para = []; // the open paragraph's lines, by their index in `out`, which a setext underline makes a heading
+  const lift = (depth, text) => {
+    heads.push({ depth, text });
+    out.push('', `${heads.length - 1}`, '');
+    para = [];
+  };
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i];
+    if (code[i]) {
+      out.push(l);
+      para = [];
+      continue;
+    }
+    const atx = /^ {0,3}(#{1,6})[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$/.exec(l);
+    if (atx && atx[2].trim()) {
+      lift(atx[1].length, atx[2].trim());
+      continue;
+    }
+    const under = /^ {0,3}(=+|-+)[ \t]*$/.exec(l);
+    if (under && para.length) {
+      const text = para.map((k) => out[k].trim()).join(' ');
+      out.splice(para[0]);
+      lift(under[1][0] === '=' ? 1 : 2, text);
+      continue;
+    }
+    out.push(l);
+    // a paragraph's line: not a blank line, a list item, a quote, a table row, HTML or indented code
+    if (!l.trim() || /^ {0,3}([-*+]|\d{1,9}[.)])(\s|$)|^\s*[>|<]|^ {4}/.test(l) || l.includes('|')) para = [];
+    else para.push(out.length - 1);
+  }
+  return { text: out.join('\n'), heads };
+}
+
+/** A heading's id, as github-slugger makes it: lower case, punctuation dropped, each space a hyphen. */
+function headingSlug(text) {
+  return text.trim().toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, '').replace(/\s/g, '-') || 'section';
+}
+
+/** `base`, or `base-1`, `base-2`, … the first not in `ids`; it joins them. */
+function uniqueId(base, ids) {
+  let id = base;
+  for (let k = 1; ids.has(id); k++) id = `${base}-${k}`;
+  ids.add(id);
+  return id;
 }
 
 /**
@@ -530,7 +694,7 @@ function linkify(s, resolve) {
   return s.split(/[\s,]+/).filter(Boolean).map((w) => {
     if (/^(https?|ftp):\/\//i.test(w)) return escapeText(w);
     const name = w.replace(/\(\)$/, '');
-    const url = /^[A-Za-z_]\w*$/.test(name) ? resolve?.(name) : null;
+    const url = /^[A-Za-z_]\w*$/.test(name) ? urlOf(resolve?.(name)) : null;
     return url ? `[${inlineCode(name)}](${url})` : inlineCode(w);
   }).join(', ');
 }
@@ -574,7 +738,7 @@ function renderDoxyItems(items, resolve, ctx = {}) {
     else if (it.list) out.push(it.list.map((item, k) => `${it.ordered ? `${k + 1}.` : '-'} ${doxyInline(item.join(' ').replace(/\s+/g, ' ').trim(), resolve).replace(/\n+/g, ' ')}`).join('\n'));
     else if (it.figure) out.push(`*${escapeText(decodeRefs(it.figure))}*`);
     else if (it.copy) {
-      const url = resolve?.(it.copy);
+      const url = urlOf(resolve?.(it.copy));
       out.push(`See ${url ? `[${inlineCode(it.copy)}](${url})` : inlineCode(it.copy)}.`);
     } else if (it.code) out.push(codeBlock(dedent(it.code), codeLang(it.lang ?? 'f90', ctx) || 'f90'));
     else if (it.verbatim) {
@@ -694,7 +858,7 @@ function doxyInline(s, resolve) {
     else if (g.mdbold !== undefined) out += emphasis('**', 'strong', doxyInline(g.mdbold, resolve), before, after);
     else if (g.mdem !== undefined) out += emphasis('*', 'em', doxyInline(g.mdem, resolve), before, after);
     else if (g.ref) {
-      const url = resolve?.(g.ref);
+      const url = urlOf(resolve?.(g.ref));
       out += url ? `[${inlineCode(g.ref)}](${url})` : inlineCode(g.ref);
     } else if (g.cite) out += `\\[${text(g.cite)}\\]`;
     else if (g.code !== undefined) out += inlineCode(g.code);
