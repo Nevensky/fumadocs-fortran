@@ -24,7 +24,7 @@ const distinct = (list) => [...new Set(list)];
 
 /** What a variable must share with its counterparts for two bodies to be one group: all but its type and shape. */
 const sameness = (v) => [lc(v.name), v.intent ?? '', !!v.optional, !!v.value,
-  (v.attrs ?? []).map(lc), v.cond ?? []];
+  (v.attrs ?? []).map(lc).sort(), v.cond ?? []];
 
 /**
  * The interface bodies of a generic in groups, in first-seen order: bodies with the same procedure kind (subroutine,
@@ -42,8 +42,8 @@ export function groupBodies(bodies, docText) {
   const groups = new Map();
   for (const b of bodies) {
     // a result named after its function is written '' here, so that the specific procedures' names do not part them
-    const result = b.result ? [lc(b.result.name) === lc(b.name) ? '' : lc(b.result.name), (b.result.attrs ?? []).map(lc)]
-      : null;
+    const result = b.result
+      ? [lc(b.result.name) === lc(b.name) ? '' : lc(b.result.name), (b.result.attrs ?? []).map(lc).sort()] : null;
     const key = JSON.stringify([b.proc ?? '', (b.args ?? []).map(sameness), result, docText(b) ?? '']);
     if (!groups.has(key)) groups.set(key, { key, bodies: [] });
     groups.get(key).bodies.push(b);

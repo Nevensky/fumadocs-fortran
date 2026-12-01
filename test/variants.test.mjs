@@ -42,6 +42,9 @@ export default function ({ ok, eq }) {
     apart('an argument that is not optional stays apart', [arg('x', 'real(sp)', { dims: [':'] }), arg('mask', 'logical')]);
     apart('a value argument stays apart', [arg('x', 'real(sp)', { dims: [':'], value: true }), arg('mask', 'logical', { optional: true })]);
     apart('another attribute stays apart', [arg('x', 'real(sp)', { dims: [':'], attrs: ['allocatable'] }), arg('mask', 'logical', { optional: true })]);
+    eq(names(groupBodies([body('p', [arg('x', 'real(sp)', { attrs: ['pointer', 'contiguous'] })]),
+      body('q', [arg('x', 'real(dp)', { attrs: ['Contiguous', 'pointer'] })])], noDoc)), [['p', 'q']],
+    'the same attributes in another order or case group');
     apart('another condition stays apart', [arg('x', 'real(sp)', { dims: [':'], cond: ['defined(QP)'] }), arg('mask', 'logical', { optional: true })]);
     apart('one argument more stays apart', [...base(), arg('dim', 'integer')]);
     eq(names(groupBodies([body('a', base()), body('b', [arg('X', 'real(dp)', { dims: [':', ':'] }), arg('MASK', 'logical', { optional: true })])], noDoc)),
