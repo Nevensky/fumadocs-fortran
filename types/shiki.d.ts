@@ -76,12 +76,13 @@ export function transformerFortranDirectives(options?: { className?: string }): 
 
 /**
  * A reference's inventory, as the manifest generate writes in its output folder (`.fumadocs-fortran.json`) holds it
- * (each entity's readable reference, `linalg::solve`, kind, name and page, `/docs/api/linalg#solve`), or the manifest.
+ * (each entity's readable reference, `linalg::solve`, kind, name and page, `/docs/api/linalg#solve`), or the manifest:
+ * looser than FortranInventory and FortranManifest (fumadocs-fortran), so that a manifest imported as JSON fits.
  */
-type Inventory =
-  | { entities: ReadonlyArray<InventoryEntity>; [key: string]: unknown }
-  | { inventory: { entities: ReadonlyArray<InventoryEntity>; [key: string]: unknown }; [key: string]: unknown };
-type InventoryEntity = { ref: string; kind?: string; name?: string; url: string; [key: string]: unknown };
+type LinkedInventory =
+  | { entities: ReadonlyArray<LinkedEntity>; [key: string]: unknown }
+  | { inventory: { entities: ReadonlyArray<LinkedEntity>; [key: string]: unknown }; [key: string]: unknown };
+type LinkedEntity = { ref: string; kind?: string; name?: string; url: string; [key: string]: unknown };
 
 /** The options of transformerFortranLinks. */
 export interface FortranLinksOptions {
@@ -90,7 +91,7 @@ export interface FortranLinksOptions {
    * or a function that returns them, asked for each code block, so that a reference generated again is read again.
    * A type's components and bindings, programs, files and pages do not link.
    */
-  inventories?: ReadonlyArray<Inventory> | (() => ReadonlyArray<Inventory>);
+  inventories?: ReadonlyArray<LinkedInventory> | (() => ReadonlyArray<LinkedInventory>);
   /**
    * The link of a name the inventories do not have, `{ href, title? }`, or null: library routines. `call` is true for
    * the name a CALL statement calls. withFortran's `codeLinks` gives the HPC registry's routines (BLAS, LAPACK,
