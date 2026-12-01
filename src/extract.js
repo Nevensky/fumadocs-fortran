@@ -1,5 +1,5 @@
 // From source files to the IR: form, cpp, includes, the reader and the parser, file by file. extract() first runs the
-// preprocessor commands (fypp.command, cpp.command) that the options set, and the files are then read from their output.
+// preprocessor commands (fypp.command, cpp.command) that the options set, and those files are read from their output.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -48,10 +48,10 @@ export async function extract(options = {}) {
 }
 
 /**
- * Reads the given files (absolute or relative to `root`) and returns the IR. It runs no command: `read` gives each file's
- * text, or, for a file a preprocessor command ran on (as extract() serves them), `{ preprocessor, text, lines }` with
- * the command's output and the file's own number of lines, or `{ preprocessor, skipped, diagnostic? }` when the command
- * failed or could not be started.
+ * Reads the given files (absolute or relative to `root`) and returns the IR. It runs no command: `read` gives each
+ * file's text, or, for a file a preprocessor command ran on (as extract() serves them), `{ preprocessor, text, lines }`
+ * with the command's output and the file's own number of lines, or `{ preprocessor, skipped, diagnostic? }` when the
+ * command failed or could not be started.
  */
 export function extractFiles(files, options = {}, read = readText) {
   const ctx = createContext(options, read);
@@ -182,6 +182,8 @@ function parseOne(abs, ctx) {
   const events = readEvents(lines, { form, fixedLength: ctx.fixedLength, omp });
   const pctx = { file: idx, diagnostics: ctx.diagnostics, marks: ctx.marks };
   const roots = parseEvents(events, pctx);
+  // what a command included, as its line markers name it
+  for (const p of pre?.includes ?? []) includes.add(p);
   if (includes.size) info.includes = [...includes].map((p) => toPosix(path.relative(ctx.root, p)));
   if (inactive) info.inactiveLines = inactive;
   if (pctx.fileDirectives) info.directives = pctx.fileDirectives;

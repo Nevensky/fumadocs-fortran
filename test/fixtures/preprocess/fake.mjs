@@ -1,14 +1,15 @@
 // A stand-in preprocessor for test/preprocess.test.mjs, so that the tests need neither fypp nor cpp. Run as
 // `node fake.mjs [options] FILE` (FILE relative to the working folder), it writes FILE to standard output as fypp or
 // cpp would, with their line markers:
-// - --mode fypp (the default): `#:for NAME in [A, B, …]` … `#:endfor` writes its lines once for each value, `${NAME}$`
-//   replaced by it; `#:include "NAME"` writes that file, found in the including file's folder or an -I folder, between
-//   the markers that enter and leave it (`# 1 "include/x.fypp" 1`, `# 9 "src/y.fypp" 2`); other `#:` lines write
-//   nothing. Line markers, `# LINE "FILE"`, only with --line-numbering or -n, and, as fypp writes them, wherever the
-//   output's lines and the file's are out of step.
+// - --mode fypp (the default): `#:for NAME in [A, B, …]` … `#:endfor` writes its lines once for each value,
+//   `${NAME}$` replaced by it; `#:include "NAME"` writes that file, found in the including file's folder or an -I
+//   folder, between the markers that enter and leave it (`# 1 "include/x.fypp" 1`, `# 9 "src/y.fypp" 2`); other `#:`
+//   lines write nothing. Line markers, `# LINE "FILE"`, only with --line-numbering or -n, and, as fypp writes them,
+//   wherever the output's lines and the file's are out of step.
 // - --mode cpp: `#ifdef NAME`, `#ifndef NAME`, `#else` and `#endif`, by the -DNAME flags, with a line marker first and
 //   after each directive, as `cpp -E` writes them. Macros are not expanded.
-// A line FAIL writes `FILE:LINE: error: …` and a second line to standard error, and exits with status 3.
+// A line FAIL writes `FILE:LINE: error: …` and a second line to standard error, and exits with status 3; a line QUIET
+// exits with status 4 and writes nothing; a line KILL stops it with SIGKILL.
 // --log FILE appends a line of JSON for each run: its working folder and its arguments.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -39,15 +40,18 @@ const linesOf = (name) => {
 };
 const main = linesOf(file);
 const fail = main.findIndex((s) => s.trim() === 'FAIL');
-if (fail >= 0) {
-  process.stderr.write(`${file}:${fail + 1}: error: the fake preprocessor stops here\nand says more on a second line\n`);
-  process.exit(3);
-}
-
+if (main.some((s) => s.trim() === 'KILL')) process.kill(process.pid, 'SIGKILL');
+const quiet = main.some((s) => s.trim() === 'QUIET');
 const out = [];
 const marker = (line, name, flag) => out.push(`# ${line} "${name}"${flag ? ` ${flag}` : ''}`);
 
-if (mode === 'cpp') {
+if (fail >= 0) {
+  // the exit status set, not exit(): standard error is written in full first
+  process.stderr.write(`${file}:${fail + 1}: error: the fake preprocessor stops here\nand more on a second line\n`);
+  process.exitCode = 3;
+} else if (quiet) {
+  process.exitCode = 4;
+} else if (mode === 'cpp') {
   // the branches taken, innermost last
   const stack = [];
   const on = () => stack.every((b) => b);
@@ -88,7 +92,8 @@ if (mode === 'cpp') {
       }
       const inc = /^\s*#:include\s+"([^"]+)"/.exec(s);
       if (inc) {
-        const found = [path.dirname(name), ...includeDirs].map((d) => path.join(d, inc[1])).find((p) => fs.existsSync(p));
+        const found = [path.dirname(name), ...includeDirs].map((d) => path.join(d, inc[1]))
+          .find((p) => fs.existsSync(p));
         if (numbering) marker(1, found, 1);
         expected = { name: found, line: 1 };
         render(found, linesOf(found), vars);
@@ -102,4 +107,4 @@ if (mode === 'cpp') {
   };
   render(file, main, {});
 }
-process.stdout.write(`${out.join('\n')}\n`);
+if (fail < 0 && !quiet) process.stdout.write(`${out.join('\n')}\n`);

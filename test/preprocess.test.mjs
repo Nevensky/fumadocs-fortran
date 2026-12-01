@@ -1,5 +1,5 @@
-// Preprocessor commands (src/source/command.js, SPEC §1.7): fypp.command and cpp.command run from the root on the files
-// that need them, here with a stand-in for both (test/fixtures/preprocess/fake.mjs) that writes a file with line
+// Preprocessor commands (src/source/command.js, SPEC §1.7): fypp.command and cpp.command run from the root on the
+// files that need them, here with a stand-in for both (test/fixtures/preprocess/fake.mjs) that writes a file with line
 // markers; the markers map the model back to the files' own lines; a command that fails, and one that cannot be
 // started; .fypp files found in folders; the built-in cpp untouched without cpp.command; extractFiles and parseSource
 // run no command; commands at most as many at a time as Node may use CPUs; GNU cpp itself where it is installed.
@@ -9,7 +9,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { extract, extractFiles, parseSource, discover } from '../src/index.js';
 import {
-  commandArgs, fyppArgs, preprocessors, preprocessorFor, runPreprocessors, pool, parallelism,
+  commandArgs, fyppArgs, preprocessors, preprocessorFor, includedFiles, runPreprocessors, pool, parallelism,
 } from '../src/source/command.js';
 
 export default async function ({ ok, eq, here, out }) {
@@ -19,7 +19,8 @@ export default async function ({ ok, eq, here, out }) {
   const node = process.execPath;
   const nodeName = path.basename(node);
   let n = 0;
-  // a project of its own: the fixture's (src/kinds.fypp, src/legacy.F90, src/plain.f90, include/helpers.fypp) and `files`
+  // a project of its own: the fixture's files (src/kinds.fypp, which includes include/helpers.fypp, src/legacy.F90,
+  // src/plain.f90) and `files`
   const project = (files = {}) => {
     const dir = path.join(out, 'preprocess', `p${++n}`);
     fs.cpSync(path.join(fixtures, 'project'), dir, { recursive: true });
@@ -29,11 +30,12 @@ export default async function ({ ok, eq, here, out }) {
     }
     return dir;
   };
-  // the stand-in's runs, as its --log FILE records them
-  const runs = (log) => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').map((l) => JSON.parse(l)) : []);
+  // the stand-in's runs, as its --log FILE records them: { cwd, args }
+  const runs = (log) => (fs.existsSync(log)
+    ? fs.readFileSync(log, 'utf8').trim().split('\n').map((line) => JSON.parse(line)) : []);
   const entity = (ir, id) => ir.entities[id] ?? {};
   const where = (e) => `${e.file}:${e.line}-${e.lineEnd ?? e.line}`;
-  const args = (e) => (e.args ?? []).map((a) => `${a.name}: ${a.type?.text}${a.cond ? ` if ${a.cond.join(' && ')}` : ''}`);
+  const args = (e) => (e.args ?? []).map((a) => `${a.name}: ${a.type?.text}`);
   const fypp = (log, ...more) => ({ command: [node, fake, '--log', log, '-I', 'include', ...more] });
   const cppCommand = (log, ...more) => [node, fake, '--mode', 'cpp', '--log', log, ...more];
 
@@ -48,40 +50,52 @@ export default async function ({ ok, eq, here, out }) {
   eq([both.fypp.argv, [...both.fypp.extensions], both.cpp.argv, both.fypp.kind, both.cpp.kind],
     [['fypp', '-DX', '--line-numbering'], ['fypp'], ['cpp', '-E'], 'fypp', 'command'],
     'fypp.command (default extensions fypp) and cpp.command, named fypp and command in the model');
-  eq([preprocessors({}), preprocessors({ fypp: { command: '' }, cpp: { command: [], macros: { A: 1 } } })], [null, null],
-    'no command, or an empty one: none runs');
-  const kinds = (h, file, text) => preprocessorFor(file, text, h)?.kind ?? null;
-  const fyppExt = preprocessors({ fypp: { command: 'fypp', extensions: ['F90'] }, cpp: { command: 'cpp' } });
-  eq([kinds(both, '/p/a.fypp', 'module a\nend module\n'), kinds(both, '/p/a.f90', '#:set X = 1\n'),
-    kinds(both, '/p/a.f90', 'x = ${y}$\n'), kinds(both, '/p/a.F90', '#ifdef X\n#endif\n'), kinds(both, '/p/a.f90', 'end\n'),
-    kinds(fyppExt, '/p/a.F90', '#ifdef X\n#endif\n'), kinds(fyppExt, '/p/a.fypp', 'end\n')],
+  eq([preprocessors({}), preprocessors({ fypp: { command: '' }, cpp: { command: [], macros: { A: 1 } } })],
+    [null, null], 'no command, or an empty one: none runs');
+  const kind = (hooks, file, text) => preprocessorFor(file, text, hooks)?.kind ?? null;
+  const onF90 = preprocessors({ fypp: { command: 'fypp', extensions: ['F90'] }, cpp: { command: 'cpp' } });
+  const cppOnly = preprocessors({ cpp: { command: 'cpp' } });
+  const DIRECTIVES = '#ifdef X\n#endif\n';
+  eq([kind(both, '/p/a.fypp', 'module a\nend module\n'), kind(both, '/p/a.f90', '#:set X = 1\n'),
+    kind(both, '/p/a.f90', 'x = ${y}$\n'), kind(both, '/p/a.F90', DIRECTIVES), kind(both, '/p/a.f90', 'end\n'),
+    kind(onF90, '/p/a.F90', DIRECTIVES), kind(onF90, '/p/a.fypp', 'end\n')],
   ['fypp', 'fypp', 'fypp', 'command', null, 'fypp', 'fypp'],
   'fypp runs on .fypp files, on its extensions and on fypp syntax; cpp.command on the other files with directives');
-  const cppOnly = preprocessors({ cpp: { command: 'cpp' } });
-  eq([kinds(cppOnly, '/p/a.fypp', '#ifdef X\n#endif\n'), kinds(cppOnly, '/p/a.F90', '#:if X\n#ifdef Y\n#endif\n#:endif\n')],
+  eq([kind(cppOnly, '/p/a.fypp', DIRECTIVES), kind(cppOnly, '/p/a.F90', `#:if X\n${DIRECTIVES}#:endif\n`)],
     [null, null], 'a fypp source never goes to cpp.command');
+  {
+    const root = project();
+    const marked = '# 0 "src/legacy.F90"\n# 0 "<built-in>"\n# 1 "/usr/include/stdc-predef.h" 1 3 4\n'
+      + '# 1 "include/helpers.fypp" 1\nx\n#line 4 "src/plain.f90"\ny\n# 9 "./src/legacy.F90" 2\n# 2 "gone.h" 1\n';
+    eq(includedFiles(marked, path.join(root, 'src/legacy.F90'), root).map((f) => path.relative(root, f)),
+      [path.join('include', 'helpers.fypp'), path.join('src', 'plain.f90')],
+      'the files a command included: those its markers name, not the file itself, a system header or no file');
+  }
 
-  // ---- fypp through extract(): its output read, with the lines mapped back to the .fypp file and the one it includes
+  // ---- fypp through extract(): its output read, the lines mapped back to the .fypp file and the file it includes
   {
     const root = project();
     const log = path.join(root, 'fypp.log');
     const ir = await extract({ root, sources: ['src'], fypp: fypp(log) });
     eq(ir.files, [
-      { path: 'src/kinds.fypp', preprocessor: 'fypp', form: 'free', lines: 17 },
+      { path: 'src/kinds.fypp', preprocessor: 'fypp', form: 'free', lines: 17, includes: ['include/helpers.fypp'] },
       { path: 'src/legacy.F90', form: 'free', cpp: true, lines: 18, inactiveLines: 5 },
       { path: 'src/plain.f90', form: 'free', lines: 5 },
-    ], 'the .fypp file is found in the folder and read from fypp\'s output; the others as before');
+    ], 'the .fypp file is found in the folder and read from fypp\'s output, with the file it includes; the others as '
+      + 'before');
     eq(['module:kinds_m', 'module:kinds_m/procedure:add_sp', 'module:kinds_m/procedure:add_dp',
       'module:kinds_m/procedure:twice'].map((id) => where(entity(ir, id))),
     ['src/kinds.fypp:3-17', 'src/kinds.fypp:10-14', 'src/kinds.fypp:10-14', 'include/helpers.fypp:2-6'],
     'the markers map each entity to its lines in the fypp source, and in the file it includes');
-    eq([args(entity(ir, 'module:kinds_m/procedure:add_sp')), args(entity(ir, 'module:kinds_m/procedure:add_dp')),
-      entity(ir, 'module:kinds_m/procedure:add_dp').doc?.blocks?.[0]],
-    [['a: real(sp)', 'b: real(sp)'], ['a: real(dp)', 'b: real(dp)'], { dir: 'before', line: 9, lines: [' Adds b to a, in dp.'] }],
-    'a procedure written once for each kind, with its doc comment');
+    const addDp = entity(ir, 'module:kinds_m/procedure:add_dp');
+    eq([args(entity(ir, 'module:kinds_m/procedure:add_sp')), args(addDp), addDp.doc?.blocks?.[0]],
+      [['a: real(sp)', 'b: real(sp)'], ['a: real(dp)', 'b: real(dp)'],
+        { dir: 'before', line: 9, lines: [' Adds b to a, in dp.'] }],
+      'a procedure written once for each kind, with its doc comment');
     eq(ir.diagnostics, [], 'no diagnostics');
     const r = runs(log);
-    eq([r.length, r[0]?.cwd === fs.realpathSync(root), r[0]?.args.slice(-2)], [1, true, ['--line-numbering', 'src/kinds.fypp']],
+    eq([r.length, r[0]?.cwd === fs.realpathSync(root), r[0]?.args.slice(-2)],
+      [1, true, ['--line-numbering', 'src/kinds.fypp']],
       'fypp ran once, from the root, on the file relative to it, with --line-numbering added');
 
     // with -n, nothing is added; a file of another extension in fypp's syntax goes through fypp too
@@ -89,23 +103,26 @@ export default async function ({ ok, eq, here, out }) {
       + '  end subroutine s_${k}$\n#:endfor\nend module loop_m\n' });
     const log2 = path.join(root2, 'fypp.log');
     const ir2 = await extract({ root: root2, sources: ['src/loop.f90'], fypp: fypp(log2, '-n') });
-    eq([runs(log2).map((x) => x.args.filter((a) => /^-n$|^--line-numbering$/.test(a))), ir2.files[0].preprocessor,
+    eq([runs(log2).map((x) => x.args.filter((a) => a === '-n' || a === '--line-numbering')), ir2.files[0].preprocessor,
       ['s_a', 's_b'].map((s) => where(entity(ir2, `module:loop_m/procedure:${s}`)))],
-    [[['-n']], 'fypp', ['src/loop.f90:4-5', 'src/loop.f90:4-5']], 'with -n, no --line-numbering; fypp syntax in a .f90 file');
+    [[['-n']], 'fypp', ['src/loop.f90:4-5', 'src/loop.f90:4-5']],
+    'with -n, no --line-numbering is added; a .f90 file in fypp\'s syntax goes through fypp');
   }
 
   // ---- cpp.command in place of the built-in cpp; the built-in one untouched without it
   {
     const root = project();
     const log = path.join(root, 'cpp.log');
-    const options = { root, sources: ['src'], cpp: { command: cppCommand(log, '-DUSE_MPI'), macros: { WP: 'dp' } } };
+    // the folder, whose .fypp file is not found without fypp.command, and that file named
+    const options = { root, sources: ['src', 'src/kinds.fypp'],
+      cpp: { command: cppCommand(log, '-DUSE_MPI'), macros: { WP: 'dp' } } };
     const ir = await extract(options);
-    const legacy = ir.files.find((f) => f.path === 'src/legacy.F90');
     const total = entity(ir, 'module:legacy_m/procedure:total');
-    eq([legacy, where(total), args(total), entity(ir, 'module:legacy_m').uses?.map((u) => u.module + (u.cond ? '?' : ''))],
-      [{ path: 'src/legacy.F90', preprocessor: 'command', form: 'free', cpp: true, lines: 18 }, 'src/legacy.F90:9-12',
-        ['x: real(WP)', 'comm: type(MPI_Comm)'], ['mpi_f08']],
-      'cpp.command\'s output is read: its branch, the lines mapped back, no conditions, and its macros not expanded again');
+    eq([ir.files.find((f) => f.path === 'src/legacy.F90'), where(total), args(total), total.cond,
+      entity(ir, 'module:legacy_m').uses?.map((u) => `${u.module}${u.cond ? ' if …' : ''}`)],
+    [{ path: 'src/legacy.F90', preprocessor: 'command', form: 'free', cpp: true, lines: 18 }, 'src/legacy.F90:9-12',
+      ['x: real(WP)', 'comm: type(MPI_Comm)'], undefined, ['mpi_f08']],
+    'cpp.command\'s output is read: its branch, its lines mapped back, no conditions, its macros not expanded again');
     eq(runs(log).map((x) => x.args.at(-1)), ['src/legacy.F90'], 'cpp.command ran on the one file with directives');
     eq([ir.files.find((f) => f.path === 'src/kinds.fypp'), ir.diagnostics.map((d) => `${d.file}:${d.line} ${d.code}`)],
       [{ path: 'src/kinds.fypp', skipped: 'fypp' }, ['src/kinds.fypp:1 fypp']],
@@ -114,9 +131,10 @@ export default async function ({ ok, eq, here, out }) {
     const builtin = { root, sources: ['src/legacy.F90'], cpp: { macros: { USE_MPI: 1, WP: 'dp' } } };
     const viaExtract = await extract(builtin);
     const t2 = entity(viaExtract, 'module:legacy_m/procedure:total');
-    eq([viaExtract.files[0], args(t2)], [{ path: 'src/legacy.F90', form: 'free', cpp: true, lines: 18, inactiveLines: 3 },
-      ['x: real(dp)', 'comm: type(MPI_Comm)']], 'without cpp.command, the built-in cpp, its macros and its conditions');
-    eq(t2.cond, ['defined(USE_MPI)'], 'the built-in cpp keeps the branch\'s condition');
+    eq([viaExtract.files[0], args(t2), t2.cond],
+      [{ path: 'src/legacy.F90', form: 'free', cpp: true, lines: 18, inactiveLines: 3 },
+        ['x: real(dp)', 'comm: type(MPI_Comm)'], ['defined(USE_MPI)']],
+      'without cpp.command, the built-in cpp, with its macros and the branch\'s condition');
     eq(JSON.stringify(viaExtract), JSON.stringify(extractFiles([path.join(root, 'src/legacy.F90')], builtin)),
       'without a command, extract() gives what extractFiles gives');
   }
@@ -126,20 +144,28 @@ export default async function ({ ok, eq, here, out }) {
     const root = project({
       'src/bad.fypp': 'module bad_m\n#:set X = 1\nFAIL\nend module bad_m\n',
       'src/bad.F90': 'module badc_m\n#ifdef X\nFAIL\n#endif\nend module badc_m\n',
+      'src/killed.fypp': '#:set X = 1\nKILL\n',
+      'src/quiet.fypp': '#:set X = 1\nQUIET\n',
     });
     const log = path.join(root, 'both.log');
     const ir = await extract({ root, sources: ['src'], fypp: fypp(log), cpp: { command: cppCommand(log) } });
     eq(ir.files.filter((f) => f.skipped).map((f) => `${f.path} ${f.preprocessor} ${f.skipped}`),
-      ['src/bad.F90 command cpp-failed', 'src/bad.fypp fypp fypp-failed'], 'the files whose command failed are skipped');
+      ['src/bad.F90 command cpp-failed', 'src/bad.fypp fypp fypp-failed', 'src/killed.fypp fypp fypp-failed',
+        'src/quiet.fypp fypp fypp-failed'], 'the files whose command failed are skipped');
+    const said = 'error: the fake preprocessor stops here';
     eq(ir.diagnostics, [
-      { code: 'cpp-failed', severity: 'warning', line: 3, message: `${nodeName} exited with status 3: src/bad.F90:3: error: `
-        + 'the fake preprocessor stops here', file: 'src/bad.F90' },
-      { code: 'fypp-failed', severity: 'warning', line: 3, message: `${nodeName} exited with status 3: src/bad.fypp:3: error: `
-        + 'the fake preprocessor stops here', file: 'src/bad.fypp' },
+      { code: 'cpp-failed', severity: 'warning', line: 3, message: `${nodeName} exited with status 3: src/bad.F90:3: `
+        + said, file: 'src/bad.F90' },
+      { code: 'fypp-failed', severity: 'warning', line: 3, message: `${nodeName} exited with status 3: src/bad.fypp:3: `
+        + said, file: 'src/bad.fypp' },
+      { code: 'fypp-failed', severity: 'warning', line: 0, message: `${nodeName} was stopped by SIGKILL`,
+        file: 'src/killed.fypp' },
+      { code: 'fypp-failed', severity: 'warning', line: 0, message: `${nodeName} exited with status 4`,
+        file: 'src/quiet.fypp' },
     ], 'cpp-failed and fypp-failed: warnings with the first line of standard error, at the line it names');
     ok(['module:kinds_m', 'module:legacy_m', 'module:plain_m'].every((id) => ir.entities[id])
       && !ir.entities['module:bad_m'] && !ir.entities['module:badc_m'], 'the other files are read');
-    eq(runs(log).length, 4, 'each command ran on its files: two fypp sources, two with directives');
+    eq(runs(log).length, 6, 'each command ran on its files: four fypp sources, two with directives');
   }
 
   // ---- a command that cannot be started: one error for each command, every file of it skipped
@@ -148,10 +174,10 @@ export default async function ({ ok, eq, here, out }) {
     const ir = await extract({ root, sources: ['src'], fypp: { command: '/nonexistent/fypp-not-here -DX' },
       cpp: { command: ['/nonexistent/cpp-not-here', '-E'] } });
     eq(ir.diagnostics, [
-      { code: 'preprocessor-missing', severity: 'error', line: 0, message: 'cannot start fypp-not-here (fypp.command): not '
-        + 'found', file: 'src/kinds.fypp' },
-      { code: 'preprocessor-missing', severity: 'error', line: 0, message: 'cannot start cpp-not-here (cpp.command): not '
-        + 'found', file: 'src/legacy.F90' },
+      { code: 'preprocessor-missing', severity: 'error', line: 0,
+        message: 'cannot start fypp-not-here (fypp.command): not found', file: 'src/kinds.fypp' },
+      { code: 'preprocessor-missing', severity: 'error', line: 0,
+        message: 'cannot start cpp-not-here (cpp.command): not found', file: 'src/legacy.F90' },
     ], 'preprocessor-missing: an error, once for each command, on the first file it was to run on');
     eq(ir.files.map((f) => `${f.path} ${f.skipped ?? f.form}`), ['src/kinds.fypp preprocessor-missing',
       'src/legacy.F90 preprocessor-missing', 'src/more.fypp preprocessor-missing', 'src/plain.f90 free'],
@@ -165,10 +191,11 @@ export default async function ({ ok, eq, here, out }) {
     eq(rel(discover(['src'], { root })), ['src/legacy.F90', 'src/plain.f90'], 'without fypp, no .fypp file is found');
     eq(rel(discover(['src'], { root, fypp: {} })), ['src/kinds.fypp', 'src/legacy.F90', 'src/plain.f90',
       'src/sub/deep.fypp'], 'with fypp, .fypp files are found, in subfolders too');
-    eq(rel(discover(['src'], { root, fypp: { extensions: ['fyp'] }, extensions: ['f90'] })), ['src/other.fyp',
-      'src/plain.f90'], 'fypp\'s extensions, with the extensions read');
+    eq(rel(discover(['src'], { root, fypp: { extensions: ['fyp'] }, extensions: ['f90'] })),
+      ['src/other.fyp', 'src/plain.f90'], 'with fypp\'s own extensions, those and the extensions read');
     const plain = await extract({ root, sources: ['src'] });
-    eq(plain.files.map((f) => f.path), ['src/legacy.F90', 'src/plain.f90'], 'extract() finds no .fypp file without fypp');
+    eq(plain.files.map((f) => f.path), ['src/legacy.F90', 'src/plain.f90'],
+      'extract() finds no .fypp file without fypp');
   }
 
   // ---- extractFiles and parseSource run no command
@@ -176,9 +203,8 @@ export default async function ({ ok, eq, here, out }) {
     const root = project();
     const log = path.join(root, 'never.log');
     const kindsFile = path.join(root, 'src/kinds.fypp');
-    const legacyFile = path.join(root, 'src/legacy.F90');
     const opts = { root, fypp: fypp(log), cpp: { command: cppCommand(log), macros: { USE_MPI: 1 } } };
-    const viaFiles = extractFiles([kindsFile, legacyFile], opts);
+    const viaFiles = extractFiles([kindsFile, path.join(root, 'src/legacy.F90')], opts);
     const viaSource = parseSource(fs.readFileSync(kindsFile, 'utf8'), { ...opts, path: 'src/kinds.fypp' });
     eq([fs.existsSync(log), viaFiles.files.map((f) => f.skipped ?? f.preprocessor ?? 'built-in'),
       viaFiles.diagnostics.map((d) => d.code), viaSource.files[0].skipped],
@@ -196,16 +222,18 @@ export default async function ({ ok, eq, here, out }) {
     await pool([0, 1, 2, 3, 4, 5, 6], 2, async (x) => {
       started.push(x);
       most = Math.max(most, ++running);
-      await new Promise((r) => setTimeout(r, 5));
+      await new Promise((resolve) => setTimeout(resolve, 5));
       running--;
     });
     eq([most, started], [2, [0, 1, 2, 3, 4, 5, 6]], 'the pool runs at most its limit at a time, in order');
-    const root = project({ 'src/a.fypp': 'module a_m\nend module a_m\n', 'src/b.fypp': 'module b_m\nend module b_m\n' });
+    const root = project({ 'src/a.fypp': 'module a_m\nend module a_m\n',
+      'src/b.fypp': 'module b_m\nend module b_m\n' });
     const log = path.join(root, 'one.log');
     const files = ['src/a.fypp', 'src/b.fypp', 'src/kinds.fypp'].map((f) => path.join(root, f));
     const outputs = await runPreprocessors(files, { root, fypp: fypp(log) }, { limit: 1 });
     eq([[...outputs.values()].map((o) => o.preprocessor), runs(log).map((x) => x.args.at(-1))],
-      [['fypp', 'fypp', 'fypp'], ['src/a.fypp', 'src/b.fypp', 'src/kinds.fypp']], 'one at a time, in order, with a limit of 1');
+      [['fypp', 'fypp', 'fypp'], ['src/a.fypp', 'src/b.fypp', 'src/kinds.fypp']],
+      'one at a time, in order, with a limit of 1');
   }
 
   // ---- on the command line: --fypp, and exit 2 for a command that cannot be started, before anything is written
@@ -213,24 +241,26 @@ export default async function ({ ok, eq, here, out }) {
     const root = project();
     const bin = path.join(repo, 'bin/fumadocs-fortran.js');
     const cli = (...a) => spawnSync(node, [bin, ...a], { cwd: root, encoding: 'utf8' });
-    const command = `${node} ${fake} -I include`;
+    const read = (file) => (fs.existsSync(path.join(root, file)) ? fs.readFileSync(path.join(root, file), 'utf8') : '');
     if (/\s/.test(`${node}${fake}`)) console.log('--fypp on the command line not checked: a path has a blank in it');
     else {
-      const gen = cli('generate', 'src', '-o', 'api', '--fypp', command, '--repo', 'https://example.org/team/code', '--rev', 'v1');
-      const page = fs.existsSync(path.join(root, 'api/kinds_m.mdx')) ? fs.readFileSync(path.join(root, 'api/kinds_m.mdx'), 'utf8') : '';
+      const gen = cli('generate', 'src', '-o', 'api', '--fypp', `${node} ${fake} -I include`,
+        '--repo', 'https://example.org/team/code', '--rev', 'v1');
+      const page = read('api/kinds_m.mdx');
       ok(gen.status === 0 && gen.stderr === '' && page.includes('add_sp') && page.includes('add_dp')
         && page.includes('https://example.org/team/code/blob/v1/src/kinds.fypp#L10-L14'),
       `generate --fypp: the page of the fypp module, linked to the .fypp file's lines: ${gen.stderr}`);
     }
     const dump = cli('dump', 'src', '--fypp', '/nonexistent/fypp-not-here');
-    eq([dump.status, dump.stdout, dump.stderr], [2, '', 'src/kinds.fypp: error: cannot start fypp-not-here (fypp.command): '
-      + 'not found [preprocessor-missing]\n'], 'dump: a fypp command that cannot be started is a setup error, exit 2');
+    eq([dump.status, dump.stdout, dump.stderr], [2, '', 'src/kinds.fypp: error: cannot start fypp-not-here '
+      + '(fypp.command): not found [preprocessor-missing]\n'],
+    'dump: a fypp command that cannot be started is a setup error, exit 2');
     const gen2 = cli('generate', 'src', '-o', 'api2', '--cpp', '/nonexistent/cpp-not-here -E');
     ok(gen2.status === 2 && gen2.stderr.includes('[preprocessor-missing]') && !fs.existsSync(path.join(root, 'api2')),
       `generate: exit 2 before anything is written: ${gen2.stdout}${gen2.stderr}`);
   }
 
-  // ---- GNU cpp itself, where it is installed: its markers (the built-in ones, the system header, an #include)
+  // ---- GNU cpp itself, where it is installed: its markers (its built-in ones, the system header's, an #include)
   {
     const version = spawnSync('cpp', ['--version'], { encoding: 'utf8' });
     if (version.status !== 0 || !/\b(GCC|Free Software Foundation)\b/.test(version.stdout ?? '')) {
@@ -242,12 +272,13 @@ export default async function ({ ok, eq, here, out }) {
       });
       const ir = await extract({ root, sources: ['src/legacy.F90', 'src/withinc.F90'],
         cpp: { command: 'cpp -traditional-cpp -E -DUSE_MPI' } });
-      eq([ir.files.map((f) => `${f.path} ${f.preprocessor} ${f.lines}`), where(entity(ir, 'module:legacy_m/procedure:total')),
-        args(entity(ir, 'module:legacy_m/procedure:total')), where(entity(ir, 'module:withinc_m')),
-        where(entity(ir, 'module:withinc_m/procedure:part')), ir.diagnostics],
-      [['src/legacy.F90 command 18', 'src/withinc.F90 command 5'], 'src/legacy.F90:9-12',
+      const total = entity(ir, 'module:legacy_m/procedure:total');
+      eq([ir.files.map((f) => `${f.path} ${f.preprocessor} ${f.lines} [${f.includes ?? ''}]`), where(total),
+        args(total), where(entity(ir, 'module:withinc_m')), where(entity(ir, 'module:withinc_m/procedure:part')),
+        ir.diagnostics],
+      [['src/legacy.F90 command 18 []', 'src/withinc.F90 command 5 [src/parts.h]'], 'src/legacy.F90:9-12',
         ['x: real(WP)', 'comm: type(MPI_Comm)'], 'src/withinc.F90:1-5', 'src/parts.h:2-4', []],
-      'GNU cpp: its line markers map the model back to the file and the header it includes');
+      'GNU cpp: its line markers map the model back to the file and to the header it includes, the system\'s left out');
     }
   }
 }

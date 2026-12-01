@@ -1,10 +1,11 @@
-// Preprocessor commands: fypp.command runs on fypp sources, cpp.command on the other files with preprocessor directives,
-// in place of the built-in cpp. extract() runs them before it parses; extractFiles then reads each command's output in
-// place of its file. A command runs from the project root on one file, given relative to the root, and writes the file
-// preprocessed, with line markers (`# 12 "src/x.fypp"`), to standard output: the built-in cpp follows the markers back
-// to the file's own lines, so the model points at them. Commands run in parallel, at most as many at a time as Node may
-// use CPUs, and nothing is cached. extractFiles and parseSource run no command.
+// Preprocessor commands: fypp.command runs on fypp sources, cpp.command on the other files with preprocessor
+// directives, in place of the built-in cpp. extract() runs them before it parses; extractFiles then reads each
+// command's output in place of its file. A command runs from the project root on one file, given relative to the root,
+// and writes the file preprocessed, with line markers (`# 12 "src/x.fypp"`), to standard output: the built-in cpp
+// follows the markers back to the file's own lines, so the model points at them. Commands run in parallel, at most as
+// many at a time as Node may use CPUs, and nothing is cached. extractFiles and parseSource run no command.
 
+import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
@@ -22,6 +23,34 @@ export const CPP_DIRECTIVE = /^[ \t]*#[ \t]*(if|ifdef|ifndef|elif|else|endif|def
 /** The number of lines of a text (a final newline ends the last line). */
 export const lineCount = (text) => text.split('\n').length - (text.endsWith('\n') ? 1 : 0);
 
+/** A line marker, `# 12 "file"` with cpp's flags after it, or `#line 12 "file"`: the file's name and the flags. */
+const MARKER = /^[ \t]*#[ \t]*(?:line[ \t]+)?\d+[ \t]+"([^"]*)"([ \t\d]*)\r?$/gm;
+
+/**
+ * The files a command's output came from besides `file`, as its line markers name them (relative to the root), in
+ * the order they first appear: the files it included. System headers (cpp's flag 3) and names that are no file
+ * (`<built-in>`) are left out.
+ * @param {string} text the command's output
+ * @param {string} file the file it ran on (absolute)
+ * @param {string} root
+ * @returns {string[]} absolute paths
+ */
+export function includedFiles(text, file, root) {
+  const found = new Set();
+  for (const m of text.matchAll(MARKER)) {
+    if (/(^|\s)3(\s|$)/.test(m[2])) continue;
+    const abs = path.resolve(root, m[1]);
+    if (abs !== file) found.add(abs);
+  }
+  return [...found].filter((abs) => {
+    try {
+      return fs.statSync(abs).isFile();
+    } catch {
+      return false;
+    }
+  });
+}
+
 /** A command's argument list: an array as it is, a string split at blanks; empty arguments are dropped. */
 export function commandArgs(command) {
   if (command === undefined || command === null) return [];
@@ -29,7 +58,7 @@ export function commandArgs(command) {
   return String(command).trim().split(/\s+/).filter(Boolean);
 }
 
-/** fypp's arguments with `--line-numbering` added unless they have it (or `-n`), so that its output has line markers. */
+/** fypp's arguments with `--line-numbering` added unless they have it (or `-n`), so that its output has markers. */
 export function fyppArgs(argv) {
   return argv.some((a) => a === '--line-numbering' || a === '-n') ? argv : [...argv, '--line-numbering'];
 }
@@ -78,10 +107,11 @@ export const parallelism = () => Math.max(1, typeof os.availableParallelism === 
  * Runs the preprocessor commands the options set on the files that need them, at most `limit` at a time, each from the
  * root with the file appended, relative to the root. Resolves to a Map from each such file (absolute) to what
  * extractFiles reads in its place:
- * - `{ preprocessor, text, lines }`: the command's output, and the number of lines of the file itself;
+ * - `{ preprocessor, text, lines, includes }`: the command's output, the number of lines of the file itself, and the
+ *   files the output's line markers name besides it (includedFiles);
  * - `{ preprocessor, skipped, diagnostic? }`: the command exited with a status other than 0 (`skipped` is
- *   `fypp-failed` or `cpp-failed`, and the diagnostic a warning with the first line of its standard error), or could not
- *   be started (`preprocessor-missing`, an error on the first such file only: the command is not tried again).
+ *   `fypp-failed` or `cpp-failed`, and the diagnostic a warning with the first line of its standard error), or could
+ *   not be started (`preprocessor-missing`, an error on the first such file only: the command is not tried again).
  * The diagnostics have no `file`: extractFiles gives them the file's.
  * @param {string[]} files absolute paths
  * @param {{ root?: string, fypp?: object, cpp?: object }} [options] extract()'s options
@@ -117,7 +147,8 @@ export async function runPreprocessors(files, options = {}, { limit = parallelis
   for (const { file, hook, lines, result } of jobs) {
     const preprocessor = hook.kind;
     if (result?.status === 0) {
-      outputs.set(file, { preprocessor, text: decodeText(result.stdout), lines });
+      const text = decodeText(result.stdout);
+      outputs.set(file, { preprocessor, text, lines, includes: includedFiles(text, file, root) });
     } else if (result) {
       const first = result.stderr.split('\n').map((s) => s.trim()).find(Boolean) ?? '';
       // fypp and gcc begin a message with FILE:LINE:; the line counts when the file is this one
@@ -156,8 +187,8 @@ function argumentFor(root, file) {
 }
 
 /**
- * Runs a command with one more argument, from `cwd`: `{ status, signal, stdout, stderr }` (standard output as bytes, the
- * start of standard error as text), or `{ error }` when it cannot be started.
+ * Runs a command with one more argument, from `cwd`: `{ status, signal, stdout, stderr }` (standard output as bytes,
+ * the start of standard error as text), or `{ error }` when it cannot be started.
  * @param {string[]} argv
  * @param {string} arg
  * @param {string} cwd
@@ -180,9 +211,11 @@ export function runCommand(argv, arg, cwd) {
     child.stderr.on('data', (s) => {
       if (err.length < 8192) err += s;
     });
-    child.on('error', (error) => resolve({ error }));
+    // a command that never started has no process ID: its 'error' says why, and its 'close' is not an exit
+    child.on('error', (error) => {
+      if (child.pid === undefined) resolve({ error });
+    });
     child.on('close', (status, signal) => {
-      // a command that never started has no process ID; its 'error' says why
       if (child.pid !== undefined) resolve({ status, signal, stdout: Buffer.concat(out), stderr: err });
     });
   });
