@@ -2,7 +2,7 @@
 // intrinsic and library calls, conditions, caps, escaping, inheritance, submodules, the overview and null results;
 // and every graph of examples/modern and the fixtures is well-formed Mermaid.
 import path from 'node:path';
-import { extract, extractFiles, parseSource } from '../src/index.js';
+import { buildPages, extract, extractFiles, parseSource } from '../src/index.js';
 import { buildGraphs, mermaidLabel } from '../src/emit/graphs.js';
 import { INTRINSIC_PROCEDURES, INTRINSIC_SUBROUTINES } from '../src/emit/fortran-names.js';
 import { classifyLibrary, libraryLookup } from '../src/emit/library.js';
@@ -1156,7 +1156,7 @@ export default async function ({ ok, eq, here, out }) {
     graphs.push(['overview()', g.overview()]);
     eq(graphs.flatMap(([what, s]) => problems(s).map((p) => `${what}: ${p}`)), [],
       'every graph of examples/modern is well formed');
-    eq(graphs.length, 24, '24 graphs for examples/modern');
+    eq(graphs.length, 25, '25 graphs for examples/modern (the generic sum_squares has one)');
     const one = (what) => read(graphs.find(([w]) => w === what)?.[1] ?? '');
     eq(one('calls(module:solver_kernels/procedure:norm2_parallel)').edges,
       ['norm2_parallel -- "USE_MPI" --> MPI_Allreduce'], 'MPI under its guard');
@@ -1189,6 +1189,26 @@ export default async function ({ ok, eq, here, out }) {
     eq(read(buildGraphs(ir, { shown: pageShown }).calls(solve) ?? '').edges,
       one(`calls(${solve.id})`).edges.filter((x) => !x.endsWith('check_length')),
       'under the page\'s access filter, the public generic solve_dense keeps its private specifics, not a private callee');
+
+    // graphs: { calls: false } (--graphs units) leaves out the procedures' and generics' call graphs, and only those
+    const drawn = (options) => buildPages(ir, { baseUrl: '/docs/m', ...options }).pages.flatMap((p) => [
+      ...p.mdx.matchAll(/<FortranGraph(?: title="([^"]*)")?[^>]*>\n\n```mermaid\n([\s\S]*?)\n```/g)]
+      .map((m) => `${p.path}: ${m[1] ?? 'overview'}: ${/^ {2}n1[[({]+"([^"]*)"/m.exec(m[2])?.[1]}`));
+    const every = drawn({});
+    const units = drawn({ graphs: { calls: false } });
+    const ofEntities = (g) => / Call graph: /.test(g) && !g.startsWith('demo.mdx: Call graph: demo');
+    eq(units, every.filter((g) => !ofEntities(g)), 'calls: false leaves out the call graphs of procedures and generics');
+    eq(every.filter(ofEntities), ['eigen_wrappers.mdx: Call graph: eigh', 'eigen_wrappers.mdx: Call graph: gemm_wrap',
+      'solver_kernels.mdx: Call graph: operator(+)', 'solver_kernels.mdx: Call graph: assignment(=)',
+      'solver_kernels.mdx: Call graph: solve_dense', 'solver_kernels.mdx: Call graph: sum_squares',
+      'solver_kernels.mdx: Call graph: norm2_parallel', 'gtsv.mdx: Call graph: DTRIDS'],
+    'the call graphs it leaves out: procedures, external ones too, and generics');
+    eq([units.filter((g) => g.startsWith('demo.mdx: Call graph')).length, units.filter((g) => / Dependencies: /.test(g)).length,
+      units.filter((g) => / Inheritance: /.test(g)).length, units.filter((g) => / overview: /.test(g)).length], [1, 4, 3, 1],
+    "and those it keeps: a program's call graph, the units' dependencies, the types' inheritance and the overview");
+    eq(drawn({ graphs: { calls: true } }), every, 'calls: true is the default');
+    eq(drawn({ graphs: { calls: false, maxNodes: 3 } }).filter((g) => / Call graph: /.test(g)), ['demo.mdx: Call graph: demo'],
+      'calls: false with the other graph options');
 
     const fixtures = extractFiles(
       ['fixtures/modern/modern_ford.F90', 'fixtures/modern/modern_doxygen.f90', 'fixtures/nasty/nasty.F90'],
