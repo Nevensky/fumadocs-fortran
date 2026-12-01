@@ -1,13 +1,15 @@
 // The reference's files: buildOutputs reads the sources and builds, in memory, every file a run writes (the pages, the
-// meta.json files, each output folder's manifest with the reference's inventory, and the site's modules.json), and
-// writeOutputs writes them into a fumadocs content folder. A manifest lists what was generated, so a later run deletes
-// only its own stale files and never a hand-written page.
+// meta.json files, each output folder's manifest with the reference's inventory, the site's modules.json, and FORD's
+// pages and media: the converted pages of pages.dir with their own folder's manifest, and the files copied with them),
+// and writeOutputs writes them into a fumadocs content folder. A manifest lists what was generated, so a later run
+// deletes only its own stale files and never a hand-written page.
 
 import fs from 'node:fs';
 import path from 'node:path';
 import { extract } from '../extract.js';
 import { loadExternal } from '../model/external.js';
 import { readText, toPosix } from '../source/files.js';
+import { buildGuides, copySkipped, GUIDES_OUT, mediaFiles, scanGuides } from './guides.js';
 import { modulesJsonText } from './inventory.js';
 import { buildPages } from './pages.js';
 
@@ -129,13 +131,13 @@ function prune(file, top) {
 }
 
 /**
- * Writes the files buildOutputs builds, by their path relative to `root`, each only when its text changed. For each
- * manifest among them, the files the manifest already at its place lists and the new one does not are deleted, with the
- * folders under its folder that they leave empty, and the manifest is written last. With `clean`, every file that old
- * manifest lists and every .mdx file under its folder whose banner says fumadocs-fortran generated it (for a folder
- * whose manifest was lost) are deleted first. Throws an OutputError (code `output-unwritable`) when a folder or file
- * cannot be written.
- * @param {Map<string, string>} files
+ * Writes the files buildOutputs builds, by their path relative to `root`, each only when its content changed: a text,
+ * or the bytes of a file copied as it is (an image of FORD's pages or media). For each manifest among them, the files
+ * the manifest already at its place lists and the new one does not are deleted, with the folders under its folder that
+ * they leave empty, and the manifest is written last. With `clean`, every file that old manifest lists and every .mdx
+ * file under its folder whose banner says fumadocs-fortran generated it (for a folder whose manifest was lost) are
+ * deleted first. Throws an OutputError (code `output-unwritable`) when a folder or file cannot be written.
+ * @param {Map<string, string | Uint8Array>} files
  * @param {{ root?: string, clean?: boolean }} [options]
  * @returns {{ written: string[], changed: string[], removed: string[] }} paths relative to `root`, as `files` writes
  *   them; no manifest among them
@@ -165,18 +167,20 @@ export function writeOutputs(files, { root = '.', clean = false } = {}) {
   }
   const written = [];
   const changed = [];
-  const put = (rel, text) => {
+  const put = (rel, data) => {
     const file = at(rel);
+    // a text, or a copied file's bytes
+    const bytes = typeof data === 'string' ? null : Buffer.from(data.buffer, data.byteOffset, data.byteLength);
     let old = null;
     try {
-      old = fs.readFileSync(file, 'utf8');
+      old = fs.readFileSync(file, bytes ? undefined : 'utf8');
     } catch {
       // a new file
     }
-    if (old === text) return;
+    if (bytes ? old !== null && bytes.equals(old) : old === data) return;
     try {
       fs.mkdirSync(path.dirname(file), { recursive: true });
-      fs.writeFileSync(file, text);
+      fs.writeFileSync(file, bytes ?? data);
     } catch (e) {
       throw new OutputError(file, e);
     }
@@ -267,69 +271,44 @@ const isDir = (p) => {
   }
 };
 
-/** A FORD page's title: its `title:` metadata, in the lines at its start (or between `---` lines there). */
-function pageTitle(file) {
-  let lines;
-  try {
-    lines = fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '').replace(/\r/g, '').split('\n');
-  } catch {
-    return undefined;
-  }
-  let i = lines[0]?.trim() === '---' ? 1 : 0;
-  for (; i < lines.length && lines[i].trim() && lines[i].trim() !== '---'; i++) {
-    const m = /^([A-Za-z_]+)\s*:\s*(.*)$/.exec(lines[i]);
-    if (!m && !/^\s/.test(lines[i])) break;
-    if (m && m[1].toLowerCase() === 'title' && m[2].trim()) return m[2].trim();
-  }
-  return undefined;
-}
+/** Whether two paths name the same place. */
+const samePath = (a, b) => path.relative(a, b) === '';
 
-/**
- * The Markdown files of a folder of FORD pages (page_dir), relative to it, in order (dot files and folders left out),
- * with their titles: what [[name(page)]] links to.
- * @param {string} dir
- * @returns {Array<{ file: string, title?: string }>}
- */
-function listPages(dir) {
-  const out = [];
-  const visit = (d, rel) => {
-    let entries;
-    try {
-      entries = fs.readdirSync(d, { withFileTypes: true });
-    } catch {
-      return;
-    }
-    entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
-    for (const e of entries) {
-      if (e.name.startsWith('.')) continue;
-      const r = rel ? `${rel}/${e.name}` : e.name;
-      if (e.isDirectory()) visit(path.join(d, e.name), r);
-      else if (e.isFile() && /\.md$/i.test(e.name)) {
-        const title = pageTitle(path.join(d, e.name));
-        out.push(title ? { file: r, title } : { file: r });
-      }
-    }
-  };
-  visit(dir, '');
-  return out;
+/** A copied file's bytes; null, with a copy-skipped note (info) in `notes`, when it cannot be read. */
+function copyOf(from, root, notes) {
+  try {
+    return fs.readFileSync(from);
+  } catch (e) {
+    notes.push({ code: 'copy-skipped', severity: 'info', file: toPosix(path.relative(root, from)), line: 0,
+      message: `not copied: it cannot be read (${e?.code ?? e?.message ?? e})` });
+    return null;
+  }
 }
 
 /**
  * Reads the sources and builds every file a run of generate writes, without writing any, by its path relative to the
  * root: the pages, the meta.json files, the output folder's manifest (with the reference's inventory, SPEC §2.6) and,
  * with `siteUrl` and an existing `public` folder, the reference's modules.json at `<public><baseUrl>/modules.json`, in
- * FORD's format. Unless `readSource` is given, the source blocks are read from the files the model lists (the sources
- * and the files they include) wherever they lie, and from any other file (one a #line marker names) only under the
- * root; unless `include` is given, FORD's {!file!} includes are read relative to `includeRoot` (default: the root), and
- * only from under the root. The external projects (`external`) are loaded first (src/model/external.js): a fetched
- * modules.json is kept under the root, in .fumadocs-fortran-cache/external/, the one file this function writes.
- * `diagnostics` holds the no-sources warnings of the paths given, then the model's, then the external projects'
- * (`external-unreachable`, `external-cached`), then the pages' (`link-unresolved`, `alias-unknown`,
- * `page-over-budget`), then a `modules-json` note (info) when siteUrl or public is set but modules.json cannot be
- * written; `log` the lines to print about the pages (logLines).
+ * FORD's format. With `pages` (FORD's page_dir and media_dir, SPEC §2.9): pages.media's files, copied as they are into
+ * `<out>/media/`, where FORD puts them (`<output_dir>/media`) and where |media| points, and listed in the output
+ * folder's manifest; and pages.dir's pages, converted to MDX pages under pages.out (default content/docs/guide), with
+ * each folder's meta.json, the files copied with them (src/emit/guides.js) and that folder's own manifest. A copied
+ * file is its bytes (a Uint8Array), every other file its text. Unless `readSource` is given, the source blocks are read
+ * from the files the model lists (the sources and the files they include) wherever they lie, and from any other file
+ * (one a #line marker names) only under the root; unless `include` is given, FORD's {!file!} includes are read relative
+ * to `includeRoot` (default: the root), only from under the root (a converted page's also from its own folder). The
+ * external projects (`external`) are loaded first (src/model/external.js): a fetched modules.json is kept under the
+ * root, in .fumadocs-fortran-cache/external/, the one file this function writes. `diagnostics` holds the no-sources
+ * warnings of the paths given, then the model's, then the external projects' (`external-unreachable`,
+ * `external-cached`), then the pages' (`link-unresolved`, `alias-unknown`, `page-over-budget`), then FORD's pages' and
+ * media's (`pages-folder`, `copy-skipped`, then the converted pages' `link-unresolved`, `alias-unknown`,
+ * `subpage-missing` and `copy-skipped`), then a `modules-json` note (info) when siteUrl or public is set but
+ * modules.json cannot be written; `log` the lines to print about the pages (logLines); `included` the files the
+ * default {!file!} reader read, absolute, sorted, which --watch can watch.
  * @param {import('../extract.js').ExtractOptions & import('./pages.js').PageOptions & { out: string, siteUrl?: string,
  *   public?: string }} options
- * @returns {Promise<{ ir: object, files: Map<string, string>, diagnostics: object[], pages: object[], log: string[] }>}
+ * @returns {Promise<{ ir: object, files: Map<string, string | Uint8Array>, diagnostics: object[], pages: object[],
+ *   log: string[], included: string[] }>}
  */
 export async function buildOutputs(options) {
   const ir = await extract(options);
@@ -337,6 +316,7 @@ export async function buildOutputs(options) {
   const root = path.resolve(options.root ?? '.');
   const under = root.endsWith(path.sep) ? root : root + path.sep;
   const inRoot = (abs) => abs.startsWith(under);
+  const shown = (abs) => toPosix(path.relative(root, abs)) || '.';
   // a reader of the files `may` allows, by their absolute path (against `base`) and their path as given
   const reader = (base, read, may) => (file) => {
     const abs = path.resolve(base, file);
@@ -347,9 +327,21 @@ export async function buildOutputs(options) {
       return null;
     }
   };
-  // FORD's {!file!} includes: from includeRoot, FORD's md_base_dir, and never from outside the root
+  // FORD's {!file!} includes: from includeRoot, FORD's md_base_dir, and never from outside the root; the files read
+  // are kept, for --watch
+  const included = new Set();
+  const readIncluded = (abs) => {
+    if (!inRoot(abs)) return null;
+    try {
+      const text = fs.readFileSync(abs, 'utf8');
+      included.add(abs);
+      return text;
+    } catch {
+      return null;
+    }
+  };
   const includeRoot = path.resolve(root, options.includeRoot ?? '.');
-  const include = options.include ?? reader(includeRoot, (abs) => fs.readFileSync(abs, 'utf8'), inRoot);
+  const include = options.include ?? ((file) => readIncluded(path.resolve(includeRoot, file)));
   // the sources for the source blocks, read as the parser reads them (UTF-8, or Latin-1): the files the parser read,
   // wherever they lie, as `generate ../src` from a site's folder finds them; another file only from under the root
   const listed = new Set(ir.files.flatMap((f) => [f.path, ...(f.includes ?? [])]));
@@ -362,11 +354,25 @@ export async function buildOutputs(options) {
     externalProjects = loaded.projects;
     externalDiagnostics.push(...loaded.diagnostics);
   }
-  // FORD's page_dir: the pages [[name(page)]] links to
-  const pageFiles = options.pageFiles ?? (options.pages?.dir ? listPages(path.resolve(root, options.pages.dir)) : undefined);
+  // FORD's page_dir and media_dir: pages.dir is read first, for the pages [[name(page)]] links to
+  const out = path.resolve(root, options.out);
+  const pages = options.pages && (options.pages.dir || options.pages.media) ? options.pages : null;
+  const guidesOut = pages ? path.resolve(root, pages.out ?? GUIDES_OUT) : null;
+  const guideNotes = [];
+  const folderNote = (file, message) => guideNotes.push({ code: 'pages-folder', severity: 'warning', file, line: 0,
+    message });
+  let scan = null;
+  if (pages?.dir) {
+    const dir = path.resolve(root, pages.dir);
+    if (!isDir(dir)) folderNote('pages.dir', `no folder ${shown(dir)}: no page is converted`);
+    else if (samePath(guidesOut, out)) {
+      folderNote('pages.out', `pages.out is the output folder, ${shown(out)}: the converted pages need a folder of `
+        + 'their own, so none is written');
+    } else scan = scanGuides(pages, { root, exclude: [out, guidesOut, options.public] });
+  }
+  const pageFiles = options.pageFiles ?? scan?.pageFiles ?? (pages?.dir ? [] : undefined);
   const result = buildPages(ir, { ...options, include, readSource, externalProjects, pageFiles });
 
-  const out = path.resolve(root, options.out);
   const key = (rel) => toPosix(path.relative(root, path.join(out, rel)));
   const files = new Map();
   const own = [];
@@ -378,10 +384,52 @@ export async function buildOutputs(options) {
     files.set(key(m.path), metaText(m.data));
     own.push(m.path);
   }
+  // FORD's media_dir: copied as it is into the output folder's media folder, where FORD puts it, listed in its manifest
+  let media = null;
+  if (pages?.media) {
+    const dir = path.resolve(root, pages.media);
+    if (!isDir(dir)) folderNote('pages.media', `no folder ${shown(dir)}: no media file is copied`);
+    else {
+      const found = mediaFiles(dir);
+      media = { dir: path.join(out, 'media'), files: new Set() };
+      for (const f of found.files) {
+        const bytes = copyOf(f.from, root, guideNotes);
+        if (!bytes) continue;
+        files.set(key(`media/${f.path}`), bytes);
+        own.push(`media/${f.path}`);
+        media.files.add(f.path);
+      }
+      for (const s of found.skipped) guideNotes.push(copySkipped(shown(s.from), s.kind));
+    }
+  }
   const base = String(options.baseUrl ?? '/docs/api').replace(/\/$/, '');
   const repo = options.repo?.url ? { url: options.repo.url, rev: options.repo.rev ?? 'main',
     ...(options.repo.root ? { root: options.repo.root } : {}) } : undefined;
   files.set(key(MANIFEST), manifestText(own, { baseUrl: base || '/', repo, inventory: result.inventory }));
+  // FORD's page_dir: the converted pages, their folders' meta.json, the files copied with them, and their folder's own
+  // manifest
+  if (scan) {
+    const g = buildGuides(pages, { root, scan, resolve: result.resolve, aliases: result.inventory?.aliases, include,
+      read: readIncluded, out, baseUrl: base || '/', media, math: options.math });
+    const guideKey = (rel) => toPosix(path.relative(root, path.join(guidesOut, rel)));
+    const mine = [];
+    for (const p of g.pages) {
+      files.set(guideKey(p.path), p.mdx);
+      mine.push(p.path);
+    }
+    for (const m of g.metas) {
+      files.set(guideKey(m.path), metaText(m.data));
+      mine.push(m.path);
+    }
+    for (const c of g.copies) {
+      const bytes = copyOf(c.from, root, guideNotes);
+      if (!bytes) continue;
+      files.set(guideKey(c.path), bytes);
+      mine.push(c.path);
+    }
+    files.set(guideKey(MANIFEST), manifestText(mine, { baseUrl: scan.baseUrl || '/' }));
+    guideNotes.push(...g.diagnostics);
+  }
   // modules.json, which FORD projects and other references read as an external project: with the site's address, into
   // its public folder, under the output folder's URL
   const notes = [];
@@ -403,8 +451,10 @@ export async function buildOutputs(options) {
     }
   }
   const diagnostics = [...sourceDiagnostics(ir, options), ...ir.diagnostics, ...externalDiagnostics, ...result.diagnostics,
-    ...notes];
-  return { ir, files, diagnostics, pages: result.pages, log: logLines(result.split) };
+    ...guideNotes, ...notes];
+  return {
+    ir, files, diagnostics, pages: result.pages, log: logLines(result.split), included: [...included].sort(),
+  };
 }
 
 /**
