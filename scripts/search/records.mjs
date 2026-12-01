@@ -16,9 +16,11 @@ import { pathToFileURL } from 'node:url';
 /**
  * The docs site's MDX setup, bundled into `out`.
  *
- * @returns {Promise<{ records(mdx: string, which: 'site' | 'defaults'): Promise<object>, remarkStructure: object,
- *   createSearchAPI: Function }>} `records` gives a page's structured data (the front matter is read apart, as
- *   fumadocs-mdx does); `remarkStructure` holds the options the site gives remark-structure
+ * @returns {Promise<{ records(mdx: string, which: 'site' | 'defaults', frontmatter?: object): Promise<object>,
+ *   remarkStructure: object, createSearchAPI: Function }>} `records` gives a page's structured data (the front matter
+ *   is read apart, as fumadocs-mdx does, and `frontmatter`, the page's front matter as an object, goes to the remark
+ *   plugins as file.data.frontmatter, where withFortran's search levels read it); `remarkStructure` holds the options
+ *   the site gives remark-structure
  */
 export async function loadSite({ docs, out }) {
   const need = createRequire(path.join(docs, 'package.json'));
@@ -84,10 +86,10 @@ export async function loadSite({ docs, out }) {
   return {
     remarkStructure: own,
     createSearchAPI: m.createSearchAPI,
-    async records(mdx, which) {
+    async records(mdx, which, frontmatter) {
       const head = /^---\r?\n[\s\S]*?\r?\n---\r?\n/.exec(mdx);
       const file = { value: head ? mdx.slice(head[0].length) : mdx, path: path.join(out, 'page.mdx'),
-        data: { unstable_runtimeOutputs: true } };
+        data: { unstable_runtimeOutputs: true, frontmatter: frontmatter ?? {} } };
       const code = String(await m.compile(file, {
         ...sets[which], rehypePlugins: [], outputFormat: 'function-body', development: false,
       }));

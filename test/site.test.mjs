@@ -196,8 +196,8 @@ export default async function ({ ok, eq, here, out }) {
     return out;
   };
   // the generated pages, as docs/lib/source.ts's isGenerated has them
-  const generatedPage = (p) => p.startsWith('docs/content/docs/showcase/modern/')
-    || p === 'docs/content/docs/showcase/sources.mdx';
+  const generatedPage = (p) => p.startsWith('docs/content/docs/showcase/')
+    && p !== 'docs/content/docs/showcase/index.mdx';
   const mdx = (dir) => fs.readdirSync(path.join(repo, dir), { withFileTypes: true }).flatMap((d) => {
     const p = `${dir}/${d.name}`;
     if (d.isDirectory()) return mdx(p);

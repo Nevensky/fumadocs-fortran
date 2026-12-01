@@ -264,10 +264,13 @@ export default async function ({ ok, eq, here, out }) {
   eq([noFord.code, said(noFord), read(base, 'g5/index.mdx')], [2, 'FORD project file not found: missing.md', null],
     'generate: a FORD project file named that is missing, exit 2, nothing written');
   // the commands not built yet
-  for (const c of ['check', 'doctor', 'init', 'trim-export']) {
+  for (const c of ['check', 'doctor', 'init']) {
     const r = await run(base, c);
     eq([r.code, said(r), r.stdout], [2, `${c} is not built yet`, ''], `${c}: not built yet, exit 2`);
   }
+  const noOut = await run(base, 'trim-export');
+  eq([noOut.code, said(noOut), noOut.stdout], [2, 'trim-export needs the folder of a static export, such as out', ''],
+    'trim-export: no folder named, exit 2');
   // the setup errors: the configuration's, a preprocessor that cannot start, an output that cannot be written
   eq([...SETUP_ERRORS].sort(), [...CONFIG_ERRORS, 'preprocessor-missing', 'output-unwritable'].sort(),
     'SETUP_ERRORS: the configuration errors, preprocessor-missing and output-unwritable');

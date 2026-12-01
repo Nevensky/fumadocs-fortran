@@ -55,7 +55,7 @@ export default async function ({ ok, eq, here, out }) {
     '--repo links each entity to its lines in GitHub\'s form, on any host');
 
   // ---- messages
-  for (const name of ['check', 'doctor', 'init', 'trim-export']) {
+  for (const name of ['check', 'doctor', 'init']) {
     const r = run(name);
     eq([r.status, r.stderr], [2, `fumadocs-fortran: ${name} is not built yet\n`], `${name}: a command not built yet`);
   }

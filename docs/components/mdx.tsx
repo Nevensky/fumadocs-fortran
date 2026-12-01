@@ -58,8 +58,8 @@ export function getMDXComponents(components?: MDXComponents, { narrow = true }: 
     // reference's graphs and the pages' own diagrams, drawn by Pele at build time, with a second layout for phones
     // unless `narrow` is false
     Mermaid: (props: { chart: string }) => <Mermaid {...props} href={siteHref} narrow={narrow ? 320 : undefined} />,
-    // FortranBadges, FortranBadge, FortranArgs, FortranArg, FortranRef, FortranSource and FortranGraph, which the
-    // generated pages use
+    // FortranBadges, FortranBadge, FortranArgs, FortranArg, FortranRef, FortranSource, FortranGraph, FortranIndex,
+    // FortranVariants and FortranVariant, which the generated pages use
     ...fortranMdxComponents,
     ...components,
   } satisfies MDXComponents;

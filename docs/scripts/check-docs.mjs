@@ -87,8 +87,11 @@ function fumadocsToc(root) {
   return { file, version, toc: columnOf('nd-toc'), placeholder: columnOf('nd-toc-placeholder') };
 }
 
-/** Whether a page under content/docs is generated: lib/source.ts's isGenerated (the Showcase's reference and sources). */
-const generated = (rel) => rel.startsWith('showcase/modern/') || rel === 'showcase/sources.mdx';
+/**
+ * Whether a page under content/docs is generated: lib/source.ts's isGenerated, every page under showcase/ but its index
+ * (the showcases' references and the sources page).
+ */
+const generated = (rel) => rel.startsWith('showcase/') && rel !== 'showcase/index.mdx';
 
 /**
  * The lines of a Markdown or MDX text, each with whether it lies in a code block: fence is 'open', 'in' or 'close' for
