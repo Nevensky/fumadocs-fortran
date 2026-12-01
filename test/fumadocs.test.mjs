@@ -1,6 +1,7 @@
 // The Fumadocs integration: withFortran and fortranPageSchema (fumadocs-fortran/mdx), fortranPlugin
 // (fumadocs-fortran/source), the Mermaid component (fumadocs-fortran/mermaid) and createFortranComponents
-// (fumadocs-fortran/react). The options, the search levels' plugin and the schema are checked against stand-ins for
+// (fumadocs-fortran/react). The options (remarkFortran's place among them too: test/remark.test.mjs checks the plugin
+// itself), the search levels' plugin and the schema are checked against stand-ins for
 // fumadocs-core's plugins, everywhere; the plugin and the components where React can be imported, the sidebar through
 // fumadocs-core's loader on files in memory where it can be imported too, the Mermaid component where Pele can, and
 // withFortran with fumadocs-core itself, through fumadocs-mdx's applyMdxPreset and MDX, where those can be imported,
@@ -8,6 +9,7 @@
 import { createRequire } from 'node:module';
 import { composeMdx, remarkFortranSearch, wrapSchema } from '../fumadocs/compose.js';
 import { katexMacros } from '../src/docs/math.js';
+import { remarkFortran } from '../remark/index.js';
 
 const optional = async (spec) => {
   try {
@@ -152,6 +154,45 @@ export default async function ({ ok, eq }) {
     ok(same(twice.remarkPlugins, [S]) && levelIn(twice.remarkPlugins) === 'arguments', 'withFortran twice: the plugin once, as first given');
   }
   {
+    // api: remarkFortran first among fumadocs' remark plugins, before remarkHeading (here remarkGfm stands for those
+    // before the site's list), through a function form that places the site's list where applyMdxPreset places one
+    const F = remarkFortran;
+    const optionsOf = (list) => list.find((e) => Array.isArray(e) && e[0] === F)?.[1];
+    const a = compose({ api: 'content/docs/api' });
+    ok(typeof a.remarkPlugins === 'function' && !('api' in a), 'api: remarkPlugins becomes a function form, and api is not passed on');
+    const made = a.remarkPlugins(remarkDefaults());
+    ok(same(made, [F, remarkGfm, S, remarkStructure]), "api: remarkFortran first, the search levels before remarkStructure");
+    eq(optionsOf(made), { api: 'content/docs/api' }, 'remarkFortran gets the folders of api');
+    const list = compose({ api: ['a', 'b'], graphs: true, remarkPlugins: [mine] });
+    ok(same(list.remarkPlugins(remarkDefaults()), [F, remarkGfm, mine, remarkMdxMermaid, S, remarkStructure]),
+      "the site's list where applyMdxPreset puts it, before remarkStructure, with the plugins withFortran adds");
+    // the site's own remarkFortran, with its options: moved first, its options over api's
+    const moved = compose({ api: 'a', remarkPlugins: [mine, [F, { root: 'site', api: 'b' }]] }).remarkPlugins(remarkDefaults());
+    ok(same(moved, [F, remarkGfm, mine, S, remarkStructure]), "the site's own remarkFortran moves first, once");
+    eq(optionsOf(moved), { api: 'b', root: 'site' }, 'with its own options over those of api');
+    const filled = compose({ api: 'a', remarkPlugins: [[F, { root: 'site' }]] }).remarkPlugins(remarkDefaults());
+    eq(optionsOf(filled), { api: 'a', root: 'site' }, "and api's folders where it names none");
+    const alone = compose({ remarkPlugins: [mine, F] }).remarkPlugins(remarkDefaults());
+    ok(same(alone, [F, remarkGfm, mine, S, remarkStructure]) && JSON.stringify(optionsOf(alone)) === '{}',
+      "without api, the site's own remarkFortran moves first all the same");
+    // a function form: remarkFortran before what it makes, unless that has one
+    const fn = compose({ api: 'a', remarkPlugins: (v) => [...v, mine] });
+    ok(same(fn.remarkPlugins(remarkDefaults()), [F, remarkGfm, S, remarkStructure, mine]), 'a function form: remarkFortran before what it makes');
+    const theirs = compose({ api: 'a', remarkPlugins: (v) => [[F, { root: 'x' }], ...v] }).remarkPlugins(remarkDefaults());
+    ok(same(theirs, [F, remarkGfm, S, remarkStructure]) && optionsOf(theirs).root === 'x', 'a function form with its own: that one');
+    const twice = compose({ ...compose({ api: 'a' }), api: 'b' }).remarkPlugins(remarkDefaults());
+    ok(same(twice, [F, remarkGfm, S, remarkStructure]) && optionsOf(twice).api === 'a', 'withFortran twice: remarkFortran once, as first given');
+    // without remark-structure: the site's list before the export of valueToExport, which applyMdxPreset puts last
+    const exportValues = function exportValues() {};
+    ok(same(compose({ api: 'a', remarkStructureOptions: false, valueToExport: ['x'], remarkPlugins: [mine] }).remarkPlugins([remarkGfm, exportValues]),
+      [F, remarkGfm, mine, exportValues]), 'without remark-structure, before the export of valueToExport');
+    ok(same(compose({ api: 'a', remarkStructureOptions: false, remarkPlugins: [mine] }).remarkPlugins([remarkGfm]), [F, remarkGfm, mine]),
+      'and at the end without it');
+    // preset 'minimal': a list, remarkFortran first
+    const minimal = compose({ preset: 'minimal', api: 'a', remarkPlugins: [mine] });
+    ok(same(minimal.remarkPlugins, [F, mine]) && optionsOf(minimal.remarkPlugins).api === 'a', "preset 'minimal': a list, remarkFortran first");
+  }
+  {
     const throws = (f) => {
       try {
         f();
@@ -169,6 +210,12 @@ export default async function ({ ok, eq }) {
       "preset 'minimal' with a remark function, which MDX cannot take");
     eq(['all', 'Full', 1].map((level) => throws(() => compose({ search: level }))),
       Array(3).fill("withFortran: search must be 'full', 'arguments' or 'entities'"), 'a search level of no name');
+    eq([3, '', ['a', ''], { api: 'a' }].map((api) => throws(() => compose({ api }))),
+      Array(4).fill('withFortran: api must be a folder or a list of folders, those generate wrote'), 'an api of no folders');
+    ok(/with preset 'minimal', remarkPlugins must be a list/.test(throws(() => compose({ preset: 'minimal', api: 'a', remarkPlugins: (v) => v }))),
+      "preset 'minimal' with api and a remark function");
+    ok(/remarkPlugins must be a list or a function/.test(throws(() => compose({ api: 'a', remarkStructureOptions: false, remarkPlugins: 'x' }))),
+      'a remarkPlugins that is neither, where remarkFortran goes first');
   }
 
   // ---------------------------------------------------------------- the search levels' plugin, on a tree made by hand
