@@ -1,4 +1,4 @@
-import { isGenerated, source } from '@/lib/source';
+import { isGenerated, largeReferences, source } from '@/lib/source';
 import {
   DocsBody,
   DocsDescription,
@@ -8,7 +8,7 @@ import {
   ViewOptionsPopover,
 } from 'fumadocs-ui/layouts/docs/page';
 import { notFound } from 'next/navigation';
-import { getMDXComponents } from '@/components/mdx';
+import { getMDXComponents, SiteLink } from '@/components/mdx';
 import { PageFooter } from '@/components/page-footer';
 import type { Metadata } from 'next';
 import { createRelativeLink } from 'fumadocs-ui/mdx';
@@ -32,10 +32,12 @@ export default async function Page(props: PageProps<'/docs/[[...slug]]'>) {
 
   const MDX = page.data.body;
   const markdownUrl = getPageMarkdownUrl(page).url;
-  // the Showcase's reference and sources are generated, so their files on GitHub are not ones to edit (their source
+  // the Showcase's references and sources are generated, so their files on GitHub are not ones to edit (their source
   // links point at the Fortran instead), and their last commit dates the generator's run; the Showcase's index is
   // written by hand
   const generated = isGenerated(page);
+  // Large references' settings: a generated page's Mermaid graphs have one layout, without the narrow one for phones
+  const narrow = !(largeReferences && generated);
 
   // the table of contents' column from the first paint: fumadocs-ui gives the layout that column (from xl) by a class
   // of its TOC, which a :has() rule on #nd-docs-layout keys on, and DocsPage renders the TOC after the article, 350 to
@@ -76,10 +78,14 @@ export default async function Page(props: PageProps<'/docs/[[...slug]]'>) {
         </div>
         <DocsBody>
           <MDX
-            components={getMDXComponents({
-              // this allows you to link to other pages with relative file paths
-              a: createRelativeLink(source, page),
-            })}
+            components={getMDXComponents(
+              {
+                // this allows you to link to other pages with relative file paths; SiteLink does not prefetch a page
+                // of a trimmed route
+                a: createRelativeLink(source, page, SiteLink),
+              },
+              { narrow },
+            )}
           />
         </DocsBody>
       </DocsPage>
@@ -98,6 +104,8 @@ export async function generateMetadata(props: PageProps<'/docs/[[...slug]]'>): P
 
   // the page's address as the site links it (the base path, the export's slash); metadataBase gives it its origin
   const url = siteHref(page.url);
+  // Large references' settings: generated pages share the site's Open Graph image, as the og route draws none for them
+  const image = largeReferences && isGenerated(page) ? siteHref('/og/image.png') : getPageImageUrl(page).url;
   return {
     title: page.data.title,
     // a generated page's description is its doc summary, of up to 300 characters; search engines show about 160
@@ -109,7 +117,7 @@ export async function generateMetadata(props: PageProps<'/docs/[[...slug]]'>): P
       url,
       title: page.data.title,
       description: clampText(page.data.description),
-      images: getPageImageUrl(page).url,
+      images: image,
     },
   };
 }

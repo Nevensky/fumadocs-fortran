@@ -9,6 +9,7 @@ import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
 import { fortranPageSchema, withFortran } from 'fumadocs-fortran/mdx';
 import { fortranPlugin } from 'fumadocs-fortran/source';
+import type * as PageTree from 'fumadocs-core/page-tree';
 
 type MdNode = { type: string; depth?: number; children?: MdNode[] };
 
@@ -66,11 +67,63 @@ export const source = loader({
 });
 
 /**
- * Whether a page is generated (the Showcase's reference and its sources page, which docs/scripts/gen-showcase.mjs
- * writes): its file on GitHub is no page to edit, and its last commit dates the generator's run, not the page.
+ * Whether a page is generated: every page under showcase/ but the Showcase's own, which docs/scripts/gen-showcase.mjs
+ * writes (each showcase's reference, and the sources page of examples/modern). Its file on GitHub is no page to edit,
+ * and its last commit dates the generator's run, not the page.
  */
 export function isGenerated(page: { path: string }): boolean {
-  return page.path.startsWith('showcase/modern/') || page.path === 'showcase/sources.mdx';
+  return page.path.startsWith('showcase/') && page.path !== 'showcase/index.mdx';
+}
+
+/** Whether a page is a showcase's overview: the index page of a folder of showcase/. */
+function isShowcaseOverview(page: { path: string } | undefined): boolean {
+  return page !== undefined && /^showcase\/[^/]+\/index\.mdx$/.test(page.path);
+}
+
+// Large references' settings (guides/large-references), each off unless its environment variable is set, so that the
+// live site has none of them; the weekly scale build sets them for its large showcase (docs/scripts/gen-showcase.mjs
+// --weekly prints them).
+
+/**
+ * DOCS_LARGE_REFERENCES=1: the generated pages share the site's Open Graph image, /og/image.png, and the og route draws
+ * none of their own; their Mermaid graphs have one layout, without the narrow one for phones; and the sidebar does not
+ * prefetch the pages its links lead to.
+ */
+export const largeReferences = process.env.DOCS_LARGE_REFERENCES === '1';
+
+/**
+ * DOCS_TRIM_ROUTES, comma-separated (such as /docs/showcase/stdlib, without the base path): the routes whose pages the
+ * postbuild strips of their payload files (fumadocs-fortran trim-export, docs/package.json), so that a click into one
+ * loads the page whole. Links into them do not prefetch, which would fetch the files that are gone (SiteLink and the
+ * Card of components/mdx.tsx), and nor does the sidebar.
+ */
+export const trimmedRoutes = (process.env.DOCS_TRIM_ROUTES ?? '')
+  .split(',')
+  .map((route) => route.trim().replace(/\/+$/, ''))
+  .filter(Boolean)
+  .map((route) => (route.startsWith('/') ? route : `/${route}`));
+
+/** Whether a link leads to a page of a trimmed route: a path on the site, before its ? or #, at or under one. */
+export function isTrimmed(href: string | undefined): boolean {
+  if (!trimmedRoutes.length || !href?.startsWith('/') || href.startsWith('//')) return false;
+  const path = href.replace(/[?#].*$/, '').replace(/\/+$/, '');
+  return trimmedRoutes.some((route) => path === route || path.startsWith(`${route}/`));
+}
+
+/**
+ * The page tree with each showcase's folder replaced by its overview page, for llms.txt: a line a showcase rather than
+ * a line a page, as a reference of stdlib's size has thousands. A generated folder lists its overview among its pages
+ * (meta.json's "index"), so it is looked for there too.
+ */
+function showcasesAsPages(tree: PageTree.Root): PageTree.Root {
+  const overview = (folder: PageTree.Folder) => [folder.index, ...folder.children].find(
+    (node): node is PageTree.Item => node?.type === 'page' && isShowcaseOverview(source.getNodePage(node)),
+  );
+  const collapse = (node: PageTree.Node): PageTree.Node => {
+    if (node.type !== 'folder') return node;
+    return overview(node) ?? { ...node, children: node.children.map(collapse) };
+  };
+  return { ...tree, children: tree.children.map(collapse) };
 }
 
 // The llms files and the Markdown copies of the pages hold plain links, which next/link never sees, so they get here
@@ -99,7 +152,12 @@ function withoutTitles(markdown: string): string {
     .join('\n');
 }
 
-export const docsLlms = llms(source, {
+// llms.txt's index (docsLlms.index()) reads the page tree with a line a showcase (showcasesAsPages); the pages and
+// their Markdown are the source's
+export const docsLlms = llms((): typeof source => ({
+  ...source,
+  getPageTree: (locale?: string) => showcasesAsPages(source.getPageTree(locale)),
+}), {
   renderUrl: (item, { lang }) => {
     const page = source.getNodePage(item, lang);
     return absoluteUrl(page ? getPageMarkdownUrl(page).url : item.url);

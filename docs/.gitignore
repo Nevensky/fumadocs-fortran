@@ -3,6 +3,10 @@
 
 # generated content
 .source
+# the showcases scripts/gen-showcase.mjs generates from the corpora, in CI and on demand (modern is committed)
+/content/docs/showcase/lapack/
+/content/docs/showcase/stdlib/
+/content/docs/showcase/stdlib-guide/
 
 # test & build
 /coverage

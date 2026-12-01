@@ -11,7 +11,7 @@
     "check": "node scripts/check-docs.mjs && node scripts/gen-examples.mjs --check && node scripts/check-cli.mjs && node scripts/check-api.mjs && node scripts/check-readme.mjs",
     "prebuild": "npm run check",
     "build": "next build",
-    "postbuild": "node scripts/check-links.mjs",
+    "postbuild": "node scripts/check-links.mjs && node -e \"const routes = (process.env.DOCS_TRIM_ROUTES ?? '').split(',').map((r) => r.trim()).filter(Boolean); if (routes.length) process.exitCode = require('node:child_process').spawnSync('fumadocs-fortran', ['trim-export', 'out', ...routes.flatMap((r) => ['--route', r])], { stdio: 'inherit', shell: process.platform === 'win32' }).status ?? 1;\"",
     "start": "next start",
     "gen": "node scripts/gen-showcase.mjs && node scripts/gen-examples.mjs",
     "test:get-started": "node scripts/test-get-started.mjs",
