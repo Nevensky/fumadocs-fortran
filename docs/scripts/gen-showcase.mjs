@@ -49,7 +49,7 @@ const STDLIB_FORD = 'API-doc-FORD-file.md';
  * scripts/fetch-corpus.sh; `options(c)`, what loadConfig is given for it: a config file, or the command line's layer
  * (paths against the repository's top folder), from its corpora `c`; `line(c)`, its line on the Showcase page;
  * `more`, the other content folders or pages it may write, listed after its folder in the sidebar when written;
- * `trim`, for a weekly leg, the route that trim-export strips.
+ * `after(r, config)`, what it writes once generated; `trim`, for a weekly leg, the route that trim-export strips.
  */
 const SHOWCASES = [
   {
@@ -100,13 +100,18 @@ const SHOWCASES = [
         throw new Error(`${shown(flagsFile)} is missing (scripts/fetch-corpus.sh stdlib-fypp writes it)`);
       }
       const flags = fs.readFileSync(flagsFile, 'utf8').trim().split(/\s+/);
-      if (!fs.existsSync(ford)) {
+      const hasFord = fs.existsSync(ford);
+      if (!hasFord) {
         console.log(`stdlib: ${shown(ford)} is not there, so fpm.toml and fypp-flags.txt give the settings`);
       }
       return {
         cli: {
           root: stdlib.dir,
-          ...(fs.existsSync(ford) ? { ford } : {}),
+          // the FORD file's src_dir, else src, with include for cpp as for fypp (SPEC §0.5's command)
+          ...(hasFord ? { ford } : {
+            sources: { dirs: [path.join(stdlib.dir, 'src')] },
+            cpp: { includeDirs: [path.join(stdlib.dir, 'include')] },
+          }),
           // fypp as scripts/fetch-corpus.sh fetches it, with the flags of stdlib's fpm deployment (the FORD file's
           // `preprocessor: fypp` names a fypp on the PATH)
           fypp: { command: ['python3', path.join(c.fypp.dir, 'bin/fypp'), ...flags] },
