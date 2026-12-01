@@ -140,7 +140,8 @@ function parseOne(abs, ctx) {
     info.preprocessor = pre.preprocessor;
     if (pre.skipped) {
       info.skipped = pre.skipped;
-      if (pre.diagnostic) ctx.diagnostics.push({ ...pre.diagnostic, file: idx });
+      const d = pre.diagnostic;
+      if (d) ctx.diagnostics.push({ code: d.code, severity: d.severity, file: idx, line: d.line, message: d.message });
       return { info, roots: [], conds };
     }
   } else if (/\.fypp$/i.test(abs) || IS_FYPP.test(text)) {

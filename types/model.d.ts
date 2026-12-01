@@ -26,6 +26,10 @@ export interface SourceFile {
   lines?: number;
   /** The file has preprocessor directives (where fypp ran on it: cpp directives in fypp's output). */
   cpp?: boolean;
+  /**
+   * The files it includes: those `#include` and `include` lines read, and, where a preprocessor command ran on it, the
+   * files its output's line markers name (not system headers).
+   */
   includes?: string[];
   /** Lines in `#if` branches that are switched off. */
   inactiveLines?: number;

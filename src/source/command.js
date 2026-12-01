@@ -75,10 +75,10 @@ export function preprocessors(options = {}) {
   const fyppArgv = commandArgs(options.fypp?.command);
   const cppArgv = commandArgs(options.cpp?.command);
   const fypp = fyppArgv.length ? {
-    kind: 'fypp', setting: 'fypp.command', failed: 'fypp-failed', argv: fyppArgs(fyppArgv),
+    kind: 'fypp', setting: 'fypp.command', argv: fyppArgs(fyppArgv),
     extensions: new Set((options.fypp.extensions ?? ['fypp']).map((e) => String(e).replace(/^\./, ''))),
   } : null;
-  const cpp = cppArgv.length ? { kind: 'command', setting: 'cpp.command', failed: 'cpp-failed', argv: cppArgv } : null;
+  const cpp = cppArgv.length ? { kind: 'command', setting: 'cpp.command', argv: cppArgv } : null;
   return fypp || cpp ? { fypp, cpp } : null;
 }
 
@@ -112,7 +112,7 @@ export const parallelism = () => Math.max(1, typeof os.availableParallelism === 
  * - `{ preprocessor, skipped, diagnostic? }`: the command exited with a status other than 0 (`skipped` is
  *   `fypp-failed` or `cpp-failed`, and the diagnostic a warning with the first line of its standard error), or could
  *   not be started (`preprocessor-missing`, an error on the first such file only: the command is not tried again).
- * The diagnostics have no `file`: extractFiles gives them the file's.
+ * The diagnostics have no `file`: extractFiles gives them theirs.
  * @param {string[]} files absolute paths
  * @param {{ root?: string, fypp?: object, cpp?: object }} [options] extract()'s options
  * @param {{ limit?: number }} [run]
@@ -150,15 +150,18 @@ export async function runPreprocessors(files, options = {}, { limit = parallelis
       const text = decodeText(result.stdout);
       outputs.set(file, { preprocessor, text, lines, includes: includedFiles(text, file, root) });
     } else if (result) {
-      const first = result.stderr.split('\n').map((s) => s.trim()).find(Boolean) ?? '';
+      const said = result.stderr.split('\n').map((s) => s.trim()).find(Boolean) ?? '';
+      const first = said.length > 300 ? `${said.slice(0, 299)}…` : said;
       // fypp and gcc begin a message with FILE:LINE:; the line counts when the file is this one
       const at = /^(.+?):(\d+)(?:-\d+)?(?::\d+)?:/.exec(first);
       const line = at && path.resolve(root, at[1]) === file ? Number(at[2]) : 0;
       const name = path.basename(hook.argv[0]);
-      const how = result.status === null ? `${name} was stopped by ${result.signal}`
-        : `${name} exited with status ${result.status}`;
-      const diagnostic = { code: hook.failed, severity: 'warning', line, message: first ? `${how}: ${first}` : how };
-      outputs.set(file, { preprocessor, skipped: hook.failed, diagnostic });
+      const how = result.status === null ? `was stopped by ${result.signal}` : `exited with status ${result.status}`;
+      const tail = first ? `: ${first}` : '';
+      const diagnostic = preprocessor === 'fypp'
+        ? { code: 'fypp-failed', message: `${name} ${how}${tail}`, severity: 'warning', line }
+        : { code: 'cpp-failed', message: `${name} ${how}${tail}`, severity: 'warning', line };
+      outputs.set(file, { preprocessor, skipped: diagnostic.code, diagnostic });
     } else {
       // never started: the command could not be, on this file or on one before
       const entry = { preprocessor, skipped: 'preprocessor-missing' };
@@ -166,8 +169,9 @@ export async function runPreprocessors(files, options = {}, { limit = parallelis
         told.add(hook);
         const error = missing.get(hook);
         const why = WHY[error?.code] ?? error?.message ?? 'unknown error';
-        const message = `cannot start ${path.basename(hook.argv[0])} (${hook.setting}): ${why}`;
-        entry.diagnostic = { code: 'preprocessor-missing', severity: 'error', line: 0, message };
+        const name = path.basename(hook.argv[0]);
+        entry.diagnostic = { code: 'preprocessor-missing', message: `cannot start ${name} (${hook.setting}): ${why}`,
+          severity: 'error', line: 0 };
       }
       outputs.set(file, entry);
     }

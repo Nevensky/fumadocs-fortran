@@ -154,14 +154,14 @@ export default async function ({ ok, eq, here, out }) {
         'src/quiet.fypp fypp fypp-failed'], 'the files whose command failed are skipped');
     const said = 'error: the fake preprocessor stops here';
     eq(ir.diagnostics, [
-      { code: 'cpp-failed', severity: 'warning', line: 3, message: `${nodeName} exited with status 3: src/bad.F90:3: `
-        + said, file: 'src/bad.F90' },
-      { code: 'fypp-failed', severity: 'warning', line: 3, message: `${nodeName} exited with status 3: src/bad.fypp:3: `
-        + said, file: 'src/bad.fypp' },
-      { code: 'fypp-failed', severity: 'warning', line: 0, message: `${nodeName} was stopped by SIGKILL`,
-        file: 'src/killed.fypp' },
-      { code: 'fypp-failed', severity: 'warning', line: 0, message: `${nodeName} exited with status 4`,
-        file: 'src/quiet.fypp' },
+      { code: 'cpp-failed', severity: 'warning', file: 'src/bad.F90', line: 3,
+        message: `${nodeName} exited with status 3: src/bad.F90:3: ${said}` },
+      { code: 'fypp-failed', severity: 'warning', file: 'src/bad.fypp', line: 3,
+        message: `${nodeName} exited with status 3: src/bad.fypp:3: ${said}` },
+      { code: 'fypp-failed', severity: 'warning', file: 'src/killed.fypp', line: 0,
+        message: `${nodeName} was stopped by SIGKILL` },
+      { code: 'fypp-failed', severity: 'warning', file: 'src/quiet.fypp', line: 0,
+        message: `${nodeName} exited with status 4` },
     ], 'cpp-failed and fypp-failed: warnings with the first line of standard error, at the line it names');
     ok(['module:kinds_m', 'module:legacy_m', 'module:plain_m'].every((id) => ir.entities[id])
       && !ir.entities['module:bad_m'] && !ir.entities['module:badc_m'], 'the other files are read');
@@ -174,10 +174,10 @@ export default async function ({ ok, eq, here, out }) {
     const ir = await extract({ root, sources: ['src'], fypp: { command: '/nonexistent/fypp-not-here -DX' },
       cpp: { command: ['/nonexistent/cpp-not-here', '-E'] } });
     eq(ir.diagnostics, [
-      { code: 'preprocessor-missing', severity: 'error', line: 0,
-        message: 'cannot start fypp-not-here (fypp.command): not found', file: 'src/kinds.fypp' },
-      { code: 'preprocessor-missing', severity: 'error', line: 0,
-        message: 'cannot start cpp-not-here (cpp.command): not found', file: 'src/legacy.F90' },
+      { code: 'preprocessor-missing', severity: 'error', file: 'src/kinds.fypp', line: 0,
+        message: 'cannot start fypp-not-here (fypp.command): not found' },
+      { code: 'preprocessor-missing', severity: 'error', file: 'src/legacy.F90', line: 0,
+        message: 'cannot start cpp-not-here (cpp.command): not found' },
     ], 'preprocessor-missing: an error, once for each command, on the first file it was to run on');
     eq(ir.files.map((f) => `${f.path} ${f.skipped ?? f.form}`), ['src/kinds.fypp preprocessor-missing',
       'src/legacy.F90 preprocessor-missing', 'src/more.fypp preprocessor-missing', 'src/plain.f90 free'],
