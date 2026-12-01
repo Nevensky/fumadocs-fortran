@@ -1,0 +1,204 @@
+# The nightly whole-repository runs (SPEC §3.2) and the weekly scale build (SPEC §3.3).
+#
+# Each night, and by hand, a job per pinned public corpus runs scripts/nightly/run.mjs on it: the corpus fetched at its
+# pin (scripts/fetch-corpus.sh), its model dumped and checked against the IR's schema, its labelled doc blocks counted,
+# its reference generated and checked with check --render, and its counts compared with scripts/nightly/baseline.json:
+# a source file or a program unit lost fails, other changes are reported, and scripts/nightly/allow.json accepts
+# differences with their reasons. LAPACK also checks a heading for each registry routine, and stdlib-fypp its module
+# set against the fpm deployment's. A last job sums the labelled doc blocks over the corpora: at least 38 of the 40 must
+# be attached as labelled (PLAN v0.1). Quantum ESPRESSO and Wannier90 are GPL: their jobs log counts only and upload
+# nothing; the others upload their result (counts and checks, JSON). `run.mjs <corpus> --update` rewrites a corpus's
+# baseline, committed by hand.
+#
+# Each Saturday, and by hand with "weekly", the scale job builds the docs site with one large reference instead: stdlib
+# from its fypp sources through its own FORD project file, or all of Reference-LAPACK, with Large references' settings;
+# the export is trimmed (trim-export) and reported against its budgets (scripts/scale/export-report.mjs): 1,000,000,000
+# bytes in all, 8,000,000 for a page's index.html, 80,000 DOM elements a page. The reports are uploaded, not the
+# exports. The LAPACK leg also checks the registry's 2,265 headings and each page's sidebar (at most 80,000 bytes).
+name: Nightly
+
+on:
+  schedule:
+    # the corpora, each night
+    - cron: '30 3 * * *'
+    # the scale build, on Saturdays
+    - cron: '45 4 * * 6'
+  workflow_dispatch:
+    inputs:
+      weekly:
+        description: Run the weekly scale build instead of the corpora
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  NEXT_TELEMETRY_DISABLED: '1'
+
+jobs:
+  corpus:
+    name: Corpus ${{ matrix.corpus }}
+    if: >-
+      (github.event_name == 'schedule' && github.event.schedule == '30 3 * * *')
+      || (github.event_name == 'workflow_dispatch' && !inputs.weekly)
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        corpus: [lapack, scalapack, json-fortran, qe, wannier90, stdlib, stdlib-fypp, fpm, miniweather]
+        include:
+          # fypp runs the sources, and the module set is compared with the fpm deployment's of the same commit
+          # (SPEC §1.7)
+          - corpus: stdlib-fypp
+            fetch: stdlib-fypp fypp stdlib
+          - corpus: qe
+            gpl: true
+          - corpus: wannier90
+            gpl: true
+    # each corpus's labelled doc blocks attached as labelled, of all (8/8), for the last job: the legs of a matrix give
+    # one set of outputs, each output set by the leg whose corpus it names
+    outputs:
+      labels-lapack: ${{ steps.labels.outputs['labels-lapack'] }}
+      labels-scalapack: ${{ steps.labels.outputs['labels-scalapack'] }}
+      labels-json-fortran: ${{ steps.labels.outputs['labels-json-fortran'] }}
+      labels-qe: ${{ steps.labels.outputs['labels-qe'] }}
+      labels-wannier90: ${{ steps.labels.outputs['labels-wannier90'] }}
+      labels-stdlib: ${{ steps.labels.outputs['labels-stdlib'] }}
+      labels-stdlib-fypp: ${{ steps.labels.outputs['labels-stdlib-fypp'] }}
+      labels-fpm: ${{ steps.labels.outputs['labels-fpm'] }}
+      labels-miniweather: ${{ steps.labels.outputs['labels-miniweather'] }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      # check --render compiles and renders each page with these, as CI's test job installs them
+      - name: Install what check --render renders with
+        run: npm install --no-save --no-package-lock react@19 react-dom@19 @mdx-js/mdx@3 remark-gfm@4 remark-math@6
+      - name: Fetch the corpus at its pin
+        run: scripts/fetch-corpus.sh ${{ matrix.fetch || matrix.corpus }}
+      - name: Dump and check the model, generate, check --render, compare with the baseline
+        run: |
+          node scripts/nightly/run.mjs "$CORPUS" --work "$RUNNER_TEMP/nightly" \
+            --json "$RUNNER_TEMP/nightly/result.json" --summary "$GITHUB_STEP_SUMMARY"
+        env:
+          CORPUS: ${{ matrix.corpus }}
+          # the largest references (stdlib's) hold their model and pages in memory
+          NODE_OPTIONS: --max-old-space-size=8192
+      - name: Pass on the labelled doc blocks' count
+        id: labels
+        if: ${{ !cancelled() }}
+        run: |
+          result="$RUNNER_TEMP/nightly/result.json"
+          [ -f "$result" ] || exit 0
+          count="$(node -p "const l = require(process.argv[1]).checks.labels; l && l.total ? l.correct + '/' + l.total : ''" "$result")"
+          if [ -n "$count" ]; then echo "labels-$CORPUS=$count" >> "$GITHUB_OUTPUT"; fi
+        env:
+          CORPUS: ${{ matrix.corpus }}
+      - name: Upload the result
+        if: ${{ !cancelled() && !matrix.gpl }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: nightly-${{ matrix.corpus }}
+          path: ${{ runner.temp }}/nightly/result.json
+          if-no-files-found: ignore
+          retention-days: 30
+
+  labels:
+    name: Labelled doc blocks, over the corpora
+    needs: corpus
+    if: ${{ !cancelled() && needs.corpus.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      # a corpus whose job stopped before it counted gives no count, and its labels count as not attached
+      - name: At least 38 of the 40 attached as labelled
+        run: node scripts/nightly/run.mjs --labels "$LABELS" --summary "$GITHUB_STEP_SUMMARY"
+        env:
+          LABELS: ${{ toJSON(needs.corpus.outputs) }}
+
+  scale:
+    name: Weekly scale build (${{ matrix.leg }})
+    if: >-
+      (github.event_name == 'schedule' && github.event.schedule == '45 4 * * 6')
+      || (github.event_name == 'workflow_dispatch' && inputs.weekly)
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # stdlib's whole reference from its fypp sources through its own FORD project file, its page_dir included,
+          # with --source link and --graphs units: the stdlib-ford corpus, stdlib's last commit with that file, and fypp
+          - leg: stdlib
+            corpora: stdlib-ford fypp
+          # all of BLAS/SRC, SRC and INSTALL, with --source link
+          - leg: lapack
+            corpora: lapack
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: docs/package-lock.json
+      - run: npm ci
+        working-directory: docs
+      - name: Fetch the corpora at their pins
+        run: scripts/fetch-corpus.sh ${{ matrix.corpora }}
+      # modern and the leg's reference, with Large references' settings (docs/scripts/gen-showcase.mjs prints the
+      # build's settings, which the next step sets)
+      - name: Generate the showcase
+        id: generate
+        run: node docs/scripts/gen-showcase.mjs --weekly "$LEG"
+        env:
+          LEG: ${{ matrix.leg }}
+          NODE_OPTIONS: --max-old-space-size=8192
+      # npm run build checks the pages against the code (prebuild), builds the static export under a base path, then
+      # checks its links and strips the leg's pages of their payload files (postbuild: check-links, then trim-export)
+      - name: Build the static site, check its links and trim it
+        id: build
+        run: npm run build
+        working-directory: docs
+        env:
+          DOCS_EXPORT: '1'
+          DOCS_LARGE_REFERENCES: '1'
+          DOCS_TRIM_ROUTES: /docs/showcase/${{ matrix.leg }}
+          # the build's page workers (docs/next.config.mjs): two, which leaves the largest pages the memory they take
+          DOCS_CPUS: '2'
+          NEXT_PUBLIC_BASE_PATH: /fumadocs-fortran
+      # after the trim, so that the totals are the trimmed export's; exit 1 over a budget
+      - name: Report the export against its budgets
+        id: report
+        run: |
+          node scripts/scale/export-report.mjs docs/out --max-total 1000000000 --max-page 8000000 \
+            --max-elements 80000 > "$RUNNER_TEMP/export-report.md"
+      - name: Put the report into the job summary
+        if: ${{ !cancelled() && (steps.report.outcome == 'success' || steps.report.outcome == 'failure') }}
+        run: cat "$RUNNER_TEMP/export-report.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload the report
+        if: ${{ !cancelled() && (steps.report.outcome == 'success' || steps.report.outcome == 'failure') }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: export-report-${{ matrix.leg }}
+          path: ${{ runner.temp }}/export-report.md
+          retention-days: 90
+      # SPEC §1.8: each of the registry's 2,265 BLAS and LAPACK routines has a heading in the reference
+      - name: The registry's routines each have a heading
+        if: ${{ !cancelled() && matrix.leg == 'lapack' && steps.generate.outcome == 'success' }}
+        run: node scripts/nightly/run.mjs --headings docs/content/docs/showcase/lapack
+      # SPEC §1.5: no page's rendered sidebar (aside#nd-sidebar) over 80,000 bytes
+      - name: The sidebar's bytes
+        if: ${{ !cancelled() && matrix.leg == 'lapack' && steps.build.outcome == 'success' }}
+        run: node scripts/nightly/run.mjs --sidebar docs/out

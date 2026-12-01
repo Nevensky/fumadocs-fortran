@@ -1,0 +1,95 @@
+# The Fumadocs canary (SPEC §3.4): the docs site and the Fumadocs integration's tests against two sets of Fumadocs
+# releases, each week and by hand.
+# - floor: the oldest Fumadocs the package supports, fumadocs-core 16.18.4 and fumadocs-ui 16.18.4 (the site's
+#   fumadocs-ui is @fumadocs/base-ui, by an alias), with fumadocs-mdx 15.5.3, the release that pairs with them (the
+#   last of the 15.5 line, which shipped with core 16.18; SPEC §0.5 item 4);
+# - latest: each of them @latest.
+# Each leg installs the site's packages (npm ci), then its Fumadocs over them (npm install --no-save), generates the
+# showcases from their pinned sources, builds the static export under a base path, whose postbuild checks every link
+# (docs/scripts/check-links.mjs), and runs `node test/run.mjs fumadocs remark` against those versions (the repository's
+# node_modules is the site's, linked by the site's postinstall). The versions go into the job summary. A failure is
+# filed as an issue with its cause.
+name: Fumadocs canary
+
+on:
+  schedule:
+    # Tuesdays
+    - cron: '23 6 * * 2'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  NEXT_TELEMETRY_DISABLED: '1'
+
+jobs:
+  canary:
+    name: Fumadocs ${{ matrix.leg }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - leg: floor
+            core: 16.18.4
+            ui: 16.18.4
+            mdx: 15.5.3
+          - leg: latest
+            core: latest
+            ui: latest
+            mdx: latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: docs/package-lock.json
+      - name: Fetch the showcases' sources
+        run: scripts/fetch-corpus.sh lapack json-fortran
+      - run: npm ci
+        working-directory: docs
+      - name: Install Fumadocs (${{ matrix.leg }})
+        id: install
+        working-directory: docs
+        run: npm install --no-save "fumadocs-core@$CORE" "fumadocs-ui@npm:@fumadocs/base-ui@$UI" "fumadocs-mdx@$MDX"
+        env:
+          CORE: ${{ matrix.core }}
+          UI: ${{ matrix.ui }}
+          MDX: ${{ matrix.mdx }}
+      - name: Put the versions into the job summary
+        working-directory: docs
+        run: |
+          node -e '
+            const row = (name) => {
+              try {
+                const p = require("./node_modules/" + name + "/package.json");
+                return "| " + name + " | " + (p.name === name ? "" : p.name + "@") + p.version + " |";
+              } catch {
+                return "| " + name + " | not installed |";
+              }
+            };
+            const names = ["fumadocs-core", "fumadocs-ui", "fumadocs-mdx", "next", "react"];
+            console.log(["### Fumadocs " + process.argv[1], "", "| Package | Version |", "| --- | --- |",
+              ...names.map(row), ""].join("\n"));
+          ' "$LEG" | tee -a "$GITHUB_STEP_SUMMARY"
+        env:
+          LEG: ${{ matrix.leg }}
+      - name: Generate the showcases
+        run: node docs/scripts/gen-showcase.mjs
+      # npm run build checks the pages against the code (prebuild), builds the static site under /fumadocs-fortran,
+      # and checks every link, anchor and page action of the export (postbuild: docs/scripts/check-links.mjs)
+      - name: Build the static site and check its links
+        run: npm run build
+        working-directory: docs
+        env:
+          DOCS_EXPORT: '1'
+          NEXT_PUBLIC_BASE_PATH: /fumadocs-fortran
+      # also when the build failed, so that a failure says whether the integration's own checks pass
+      - name: Run the Fumadocs integration's and remarkFortran's tests
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: node test/run.mjs fumadocs remark

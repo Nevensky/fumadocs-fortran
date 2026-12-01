@@ -252,15 +252,26 @@ const plainText = (s) => s.replace(/\\([!-/:-@[-`{-~])/g, '$1')
 
 /**
  * The names the generated pages under a folder give their headings with an anchor (`### dgesv [#dgesv]`, as
- * src/emit/pages.js writes an entity's), in lower case.
+ * src/emit/pages.js writes an entity's), outside fenced code, in lower case.
  * @param {string} dir
  * @returns {Set<string>}
  */
 export function headingNames(dir) {
   const out = new Set();
   for (const file of filesUnder(dir, '.mdx')) {
-    for (const m of fs.readFileSync(file, 'utf8').matchAll(/^#{2,6}[ \t]+(.+?)[ \t]+\[#[^\]\s]+\][ \t]*$/gm)) {
-      out.add(plainText(m[1]).toLowerCase());
+    let fence = null;
+    for (const line of fs.readFileSync(file, 'utf8').split(/\r?\n/)) {
+      const mark = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
+      if (fence) {
+        if (mark && mark[1][0] === fence[0] && mark[1].length >= fence.length && !mark[2].trim()) fence = null;
+        continue;
+      }
+      if (mark) {
+        fence = mark[1];
+        continue;
+      }
+      const m = /^#{2,6}[ \t]+(.+?)[ \t]+\[#[^\]\s]+\][ \t]*$/.exec(line);
+      if (m) out.add(plainText(m[1]).toLowerCase());
     }
   }
   return out;
