@@ -1,11 +1,14 @@
 // The reference's files: buildOutputs reads the sources and builds, in memory, every file a run writes (the pages, the
-// meta.json files and each output folder's manifest), and writeOutputs writes them into a fumadocs content folder. A
-// manifest lists what was generated, so a later run deletes only its own stale files and never a hand-written page.
+// meta.json files, each output folder's manifest with the reference's inventory, and the site's modules.json), and
+// writeOutputs writes them into a fumadocs content folder. A manifest lists what was generated, so a later run deletes
+// only its own stale files and never a hand-written page.
 
 import fs from 'node:fs';
 import path from 'node:path';
 import { extract } from '../extract.js';
+import { loadExternal } from '../model/external.js';
 import { readText, toPosix } from '../source/files.js';
+import { modulesJsonText } from './inventory.js';
 import { buildPages } from './pages.js';
 
 export const MANIFEST = '.fumadocs-fortran.json';
@@ -13,9 +16,25 @@ export const MANIFEST = '.fumadocs-fortran.json';
 /** The package's version, which each manifest records; the pages' banners do not, so an upgrade rewrites no page. */
 const VERSION = JSON.parse(fs.readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).version;
 
-/** A manifest's text: the generator, its version, and the files of its folder, relative to it, sorted. */
-export function manifestText(files) {
-  return `${JSON.stringify({ generator: 'fumadocs-fortran', version: VERSION, files: [...files].sort() }, null, 2)}\n`;
+/**
+ * A manifest's text: the generator, its version, the output folder's URL (`baseUrl`) and repository (`repo`) when given,
+ * the files of its folder, relative to it, sorted, and the reference's inventory when given (SPEC §2.6), an entity a
+ * line.
+ * @param {Iterable<string>} files
+ * @param {{ baseUrl?: string, repo?: { url: string, rev?: string, root?: string }, inventory?: { version: number,
+ *   aliases: Record<string, string>, entities: object[] } }} [extra]
+ */
+export function manifestText(files, extra = {}) {
+  const head = { generator: 'fumadocs-fortran', version: VERSION };
+  if (typeof extra.baseUrl === 'string') head.baseUrl = extra.baseUrl;
+  if (extra.repo?.url) head.repo = extra.repo;
+  head.files = [...files].sort();
+  const text = JSON.stringify(head, null, 2);
+  const inv = extra.inventory;
+  if (!inv) return `${text}\n`;
+  const entities = inv.entities.length ? `\n${inv.entities.map((e) => `      ${JSON.stringify(e)}`).join(',\n')}\n    ` : '';
+  return `${text.slice(0, -2)},\n  "inventory": {\n    "version": ${JSON.stringify(inv.version)},\n`
+    + `    "aliases": ${JSON.stringify(inv.aliases)},\n    "entities": [${entities}]\n  }\n}\n`;
 }
 
 /** A meta.json file's text. */
@@ -192,7 +211,8 @@ export function writePages(result, outDir) {
   const files = new Map();
   for (const p of result.pages) files.set(p.path, p.mdx);
   for (const m of result.metas) files.set(m.path, metaText(m.data));
-  files.set(MANIFEST, manifestText(files.keys()));
+  const baseUrl = result.pages.find((p) => p.path === 'index.mdx')?.url;
+  files.set(MANIFEST, manifestText(files.keys(), { baseUrl, inventory: result.inventory }));
   return writeOutputs(files, { root: outDir });
 }
 
@@ -238,15 +258,77 @@ export function logLines(split) {
   return [`split ${count(split.pages, 'page')} into ${count(split.parts, 'part')}`];
 }
 
+/** Whether a path is a folder. */
+const isDir = (p) => {
+  try {
+    return fs.statSync(p).isDirectory();
+  } catch {
+    return false;
+  }
+};
+
+/** A FORD page's title: its `title:` metadata, in the lines at its start (or between `---` lines there). */
+function pageTitle(file) {
+  let lines;
+  try {
+    lines = fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '').replace(/\r/g, '').split('\n');
+  } catch {
+    return undefined;
+  }
+  let i = lines[0]?.trim() === '---' ? 1 : 0;
+  for (; i < lines.length && lines[i].trim() && lines[i].trim() !== '---'; i++) {
+    const m = /^([A-Za-z_]+)\s*:\s*(.*)$/.exec(lines[i]);
+    if (!m && !/^\s/.test(lines[i])) break;
+    if (m && m[1].toLowerCase() === 'title' && m[2].trim()) return m[2].trim();
+  }
+  return undefined;
+}
+
+/**
+ * The Markdown files of a folder of FORD pages (page_dir), relative to it, in order (dot files and folders left out),
+ * with their titles: what [[name(page)]] links to.
+ * @param {string} dir
+ * @returns {Array<{ file: string, title?: string }>}
+ */
+function listPages(dir) {
+  const out = [];
+  const visit = (d, rel) => {
+    let entries;
+    try {
+      entries = fs.readdirSync(d, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+    for (const e of entries) {
+      if (e.name.startsWith('.')) continue;
+      const r = rel ? `${rel}/${e.name}` : e.name;
+      if (e.isDirectory()) visit(path.join(d, e.name), r);
+      else if (e.isFile() && /\.md$/i.test(e.name)) {
+        const title = pageTitle(path.join(d, e.name));
+        out.push(title ? { file: r, title } : { file: r });
+      }
+    }
+  };
+  visit(dir, '');
+  return out;
+}
+
 /**
  * Reads the sources and builds every file a run of generate writes, without writing any, by its path relative to the
- * root: the pages, the meta.json files and the output folder's manifest. Unless `readSource` is given, the source
- * blocks are read from the files the model lists (the sources and the files they include) wherever they lie, and from
- * any other file (one a #line marker names) only under the root; unless `include` is given, FORD's {!file!} includes
- * are read relative to `includeRoot` (default: the root), and only from under the root. `diagnostics` holds the
- * no-sources warnings of the paths given, then the model's, then the pages' (`page-over-budget`, info); `log` the lines
- * to print about the pages (logLines).
- * @param {import('../extract.js').ExtractOptions & import('./pages.js').PageOptions & { out: string }} options
+ * root: the pages, the meta.json files, the output folder's manifest (with the reference's inventory, SPEC §2.6) and,
+ * with `siteUrl` and an existing `public` folder, the reference's modules.json at `<public><baseUrl>/modules.json`, in
+ * FORD's format. Unless `readSource` is given, the source blocks are read from the files the model lists (the sources
+ * and the files they include) wherever they lie, and from any other file (one a #line marker names) only under the
+ * root; unless `include` is given, FORD's {!file!} includes are read relative to `includeRoot` (default: the root), and
+ * only from under the root. The external projects (`external`) are loaded first (src/model/external.js): a fetched
+ * modules.json is kept under the root, in .fumadocs-fortran-cache/external/, the one file this function writes.
+ * `diagnostics` holds the no-sources warnings of the paths given, then the model's, then the external projects'
+ * (`external-unreachable`, `external-cached`), then the pages' (`link-unresolved`, `alias-unknown`,
+ * `page-over-budget`), then a `modules-json` note (info) when siteUrl or public is set but modules.json cannot be
+ * written; `log` the lines to print about the pages (logLines).
+ * @param {import('../extract.js').ExtractOptions & import('./pages.js').PageOptions & { out: string, siteUrl?: string,
+ *   public?: string }} options
  * @returns {Promise<{ ir: object, files: Map<string, string>, diagnostics: object[], pages: object[], log: string[] }>}
  */
 export async function buildOutputs(options) {
@@ -272,7 +354,17 @@ export async function buildOutputs(options) {
   // wherever they lie, as `generate ../src` from a site's folder finds them; another file only from under the root
   const listed = new Set(ir.files.flatMap((f) => [f.path, ...(f.includes ?? [])]));
   const readSource = options.readSource ?? reader(root, readText, (abs, file) => listed.has(file) || inRoot(abs));
-  const result = buildPages(ir, { ...options, include, readSource });
+  // FORD's external projects: their modules.json, fetched (and kept) or read from a folder
+  let externalProjects = options.externalProjects;
+  const externalDiagnostics = [];
+  if (!externalProjects && options.external && Object.keys(options.external).length) {
+    const loaded = await loadExternal(options.external, { root });
+    externalProjects = loaded.projects;
+    externalDiagnostics.push(...loaded.diagnostics);
+  }
+  // FORD's page_dir: the pages [[name(page)]] links to
+  const pageFiles = options.pageFiles ?? (options.pages?.dir ? listPages(path.resolve(root, options.pages.dir)) : undefined);
+  const result = buildPages(ir, { ...options, include, readSource, externalProjects, pageFiles });
 
   const out = path.resolve(root, options.out);
   const key = (rel) => toPosix(path.relative(root, path.join(out, rel)));
@@ -286,8 +378,32 @@ export async function buildOutputs(options) {
     files.set(key(m.path), metaText(m.data));
     own.push(m.path);
   }
-  files.set(key(MANIFEST), manifestText(own));
-  const diagnostics = [...sourceDiagnostics(ir, options), ...ir.diagnostics, ...result.diagnostics];
+  const base = String(options.baseUrl ?? '/docs/api').replace(/\/$/, '');
+  const repo = options.repo?.url ? { url: options.repo.url, rev: options.repo.rev ?? 'main',
+    ...(options.repo.root ? { root: options.repo.root } : {}) } : undefined;
+  files.set(key(MANIFEST), manifestText(own, { baseUrl: base || '/', repo, inventory: result.inventory }));
+  // modules.json, which FORD projects and other references read as an external project: with the site's address, into
+  // its public folder, under the output folder's URL
+  const notes = [];
+  if (options.siteUrl !== undefined || options.public !== undefined) {
+    const site = typeof options.siteUrl === 'string' ? options.siteUrl.replace(/\/$/, '') : '';
+    const pub = typeof options.public === 'string' ? path.resolve(root, options.public) : null;
+    let why = '';
+    if (!/^https?:\/\/[^/]/i.test(site)) {
+      why = site ? `output.siteUrl is no address of a site (https://…): ${site}` : 'output.siteUrl is not set';
+    } else if (!pub) why = 'output.public is not set';
+    else if (!isDir(pub)) why = `the public folder ${toPosix(path.relative(root, pub)) || '.'} does not exist`;
+    if (why) {
+      notes.push({ code: 'modules-json', severity: 'info', file: /siteUrl/.test(why) ? 'output.siteUrl' : 'output.public',
+        line: 0, message: `modules.json is not written: ${why}` });
+    } else {
+      const file = path.join(pub, ...base.split('/').filter(Boolean), 'modules.json');
+      files.set(toPosix(path.relative(root, file)), modulesJsonText(result.modules,
+        { url: `${site}${base}/`, generator: `fumadocs-fortran ${VERSION}` }));
+    }
+  }
+  const diagnostics = [...sourceDiagnostics(ir, options), ...ir.diagnostics, ...externalDiagnostics, ...result.diagnostics,
+    ...notes];
   return { ir, files, diagnostics, pages: result.pages, log: logLines(result.split) };
 }
 
