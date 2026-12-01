@@ -246,8 +246,8 @@ export default async function ({ ok, eq, here, out }) {
     else {
       const rx = await run(clean, 'check', '--render', '-o', path.join(tmp, 'api'));
       eq([rx.code, said(rx), rx.stdout], [2, `--render needs react, react-dom, @mdx-js/mdx and remark-gfm, which cannot be `
-        + `found from ${tmp}, the site's folder (the nearest one with a package.json above the output folder): install `
-        + 'them there', ''], 'packages that cannot be found from the site\'s folder: exit 2, naming them');
+        + `found from ${path.join(tmp, 'package.json')}, the nearest package.json above the output folder: install them `
+        + "in its folder, the site's", ''], 'packages that cannot be found from the site\'s folder: exit 2, naming them');
       let thrown = null;
       try {
         await loadRenderer(tmp);

@@ -19,8 +19,8 @@ import {
 /** The most files, or pages, a list on standard error names; the rest are counted. */
 export const LIMIT = 20;
 
-/** A folder for a message: `.` for the working folder itself, else as `shown` writes a path. */
-const folder = (dir, cwd) => (path.resolve(cwd) === dir ? '.' : shown(dir, cwd));
+/** Where --render imports from, for a message: the site's package.json, or the output folder where there is none. */
+const whence = (site, out, cwd) => (site ? shown(path.join(site, 'package.json'), cwd) : shown(out, cwd));
 
 /** A list's lines, at most LIMIT of them, then how many more there are. */
 function listLines(io, lines) {
@@ -33,9 +33,9 @@ function setupMessage(e, site, out, cwd) {
   if (!e.missing.length) return `--render: ${e.message}`;
   const them = e.missing.length === 1 ? 'it' : 'them';
   return site
-    ? `--render needs ${and(e.missing)}, which cannot be found from ${folder(site, cwd)}, the site's folder (the nearest `
-      + `one with a package.json above the output folder): install ${them} there`
-    : `--render needs ${and(e.missing)}, which cannot be found from the output folder ${folder(out, cwd)}, as no `
+    ? `--render needs ${and(e.missing)}, which cannot be found from ${whence(site, out, cwd)}, the nearest package.json `
+      + `above the output folder: install ${them} in its folder, the site's`
+    : `--render needs ${and(e.missing)}, which cannot be found from the output folder ${whence(site, out, cwd)}, as no `
       + `folder above it has a package.json: install ${them} in the site's folder`;
 }
 
@@ -49,7 +49,9 @@ const check = {
       flag: '--render', summary: "also compile and render each generated page, as the site's build does, with "
         + "@mdx-js/mdx, React and remark-gfm from the site's folder",
     },
-    ...OUTPUT,
+    // generate's options, which give the files check builds; the output folder is the one it compares them with
+    ...OUTPUT.map((s) => (s.key === 'output.dir'
+      ? { ...s, summary: 'the content folder generate writes, which check compares (default content/docs/api)' } : s)),
     ...READING,
     ...CONFIG,
   ],
@@ -80,13 +82,11 @@ const check = {
 
     // what renders the pages, from the site's folder: before the build, so that a package missing stops at once
     let renderer = null;
-    let from = null;
+    const site = flags.render ? siteFolder(out) : null;
     const tLoad = performance.now();
     if (flags.render) {
-      const site = siteFolder(out);
-      from = site ?? out;
       try {
-        renderer = await loadRenderer(from);
+        renderer = await loadRenderer(site ?? out);
       } catch (e) {
         if (!(e instanceof RenderSetupError)) throw e;
         say(io, setupMessage(e, site, out, io.cwd));
@@ -144,7 +144,7 @@ const check = {
       // maths without remark-math: compiled as a site without it compiles it, and said once
       const maths = renderer.math ? new Set() : new Set(pages.filter((p) => holdsMaths(p.mdx)).map((p) => p.path));
       if (maths.size) {
-        say(io, `note: remark-math cannot be found from ${folder(from, io.cwd)}: the maths of `
+        say(io, `note: remark-math cannot be found from ${whence(site, out, io.cwd)}: the maths of `
           + `${count(maths.size, 'page')} is compiled without it`);
       }
       const failures = [];
