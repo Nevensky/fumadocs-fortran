@@ -23,8 +23,9 @@ const generate = {
     ...READING,
     ...CONFIG,
   ],
-  notes: ["FORD's {!file!} includes in doc comments are read relative to docs.includeRoot (FORD's md_base_dir; default "
-    + 'the root: the --root folder, else the config file\'s, else the current folder), and only from under the root.'],
+  notes: ["FORD's {!file!} includes in doc comments are read relative to docs.includeRoot (FORD's md_base_dir; default: "
+    + "the root), and only from under the root. The root is --root, else the config file's root, else the current "
+    + 'folder.'],
   /**
    * Exit 0: the files written, the diagnostics printed; 1: with --strict, a warning or an error diagnostic; 2: a setup
    * error.

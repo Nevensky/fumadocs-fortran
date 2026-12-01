@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { buildOutputs, generate, writePages, buildPages, parseSource } from '../src/index.js';
-import { MANIFEST, writeOutputs, isGeneratedPage, sourceDiagnostics, OutputError } from '../src/emit/generate.js';
+import { MANIFEST, manifestText, writeOutputs, isGeneratedPage, sourceDiagnostics, OutputError } from '../src/emit/generate.js';
 
 export default async function ({ ok, eq, here, out }) {
   const repo = path.dirname(here);
@@ -117,6 +117,15 @@ export default async function ({ ok, eq, here, out }) {
   ok([...outside.files.keys()].every((k) => k.startsWith('../site/api/')), 'an output folder outside the root: ../ paths');
   writeOutputs(outside.files, { root: path.join(p2, 'proj') });
   ok(fs.existsSync(path.join(p2, 'site/api/two.mdx')), 'writeOutputs writes them against the root');
+
+  // ---- several output folders, each with its own manifest (the guides' folder, later): each folder's stale files go
+  const p7 = tree();
+  writeOutputs(new Map([['a/x.mdx', 'x'], [`a/${MANIFEST}`, manifestText(['x.mdx'])], ['b/y.mdx', 'y'],
+    [`b/${MANIFEST}`, manifestText(['y.mdx'])]]), { root: p7 });
+  const w = writeOutputs(new Map([['a/x.mdx', 'x'], [`a/${MANIFEST}`, manifestText(['x.mdx'])],
+    [`b/${MANIFEST}`, manifestText([])]]), { root: p7 });
+  eq([w.written, w.changed, w.removed, fs.existsSync(path.join(p7, 'b/y.mdx'))], [['a/x.mdx'], [], ['b/y.mdx'], false],
+    'writeOutputs: two folders, two manifests; the file only the old manifest of b lists goes');
 
   // ---- no-sources: a path that does not exist, a folder no file was read from
   const p3 = tree({ 'src/one.f90': TWO, 'empty/notes.txt': 'not Fortran' });
