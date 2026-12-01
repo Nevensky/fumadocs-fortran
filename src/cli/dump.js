@@ -185,7 +185,7 @@ async function explainLine({ file, line }, flags, config, io) {
     const span = (x) => x.end - x.line;
     return span(b) < span(a) || (span(b) === span(a) && a.unattached && !b.unattached) ? b : a;
   });
-  io.stdout.write(describe(ir, want, c));
+  io.stdout.write(describe(want, c));
   return 0;
 }
 
@@ -238,7 +238,7 @@ function entityText(e) {
 }
 
 /** The doc comment's account: where, its mark and direction, its lines, then what it documents and the rule, or why not. */
-function describe(ir, file, c) {
+function describe(file, c) {
   const b = c.block;
   const lines = b.lines.length;
   const toward = b.dir === 'before' ? ', for the item after it' : b.dir === 'after' ? ', for the item before it' : '';
