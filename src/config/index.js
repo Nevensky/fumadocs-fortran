@@ -151,7 +151,7 @@ function checkValue(row, v, where) {
  * there. `cli`: the layer of the command line, which may name the config file.
  */
 function checkLayer(layer, { where, ignore = null, cli = false }) {
-  if (!isPlain(layer)) throw new ConfigError('config-import', `${where}: the configuration is not an object`);
+  if (!isPlain(layer)) throw new ConfigError('config-value', `${where}: the configuration is not an object`);
   const out = {};
   const unknown = (key, why) => {
     if (ignore) {

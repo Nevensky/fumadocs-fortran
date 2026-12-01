@@ -406,7 +406,7 @@ export function fordLayer(settings, { dir, root, file, unknown = [], body }) {
   if (preprocess) {
     // its own -D, -U and -I, before those of macro and include, as on FORD's command line
     const folded = foldFlags(pre.argv);
-    Object.assign(macros, folded.macros);
+    for (const [k, v] of Object.entries(folded.macros)) setOwn(macros, k, v);
     includeDirs.unshift(...folded.includes.map(abs));
     // gfortran -E defines __GFORTRAN__ itself; FORD's default command defines it with -D
     if (pre.kind === 'cpp' && pre.prog === 'gfortran' && !Object.hasOwn(macros, '__GFORTRAN__')) {
