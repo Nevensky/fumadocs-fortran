@@ -33,7 +33,7 @@ const VERBATIM = new Set(['code', 'inlineCode', 'math', 'inlineMath', 'html', 'y
   'mdxFlowExpression', 'mdxTextExpression']);
 const isJsx = (node) => node.type === 'mdxJsxFlowElement' || node.type === 'mdxJsxTextElement';
 // where a node comes from: the page itself, or a file it includes (`file`), through the include line `at` of the page
-const TOP = { file: null, at: null };
+const TOP = Object.freeze({ file: null, at: null });
 const isEmbed = (node) => isJsx(node) && node.name === 'auto-fortran';
 
 // fumadocs-core's stringifier, which its search records and processed Markdown are sliced from the source with: the
@@ -182,7 +182,7 @@ class Page {
   /** What the folders give, for a message: their names, and why one has nothing. */
   where() {
     const found = this.inventories();
-    if (!found.length) return 'no reference (remarkFortran was given no api folder)';
+    if (!found.length) return 'the references (remarkFortran was given no api folder)';
     const why = found.filter((i) => i.problem).map((i) => `${this.shown(i.folder)}: ${i.problem}`);
     const folders = found.map((i) => this.shown(i.folder)).join(', ');
     return `the references of ${folders}${why.length ? ` (${why.join('; ')})` : ''}`;
