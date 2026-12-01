@@ -46,23 +46,31 @@ const SINK = { targets: [], sink: true };
 export const DEFAULT_MARKS = { docmark: '!', predocmark: '>', docmarkAlt: '*', predocmarkAlt: '|', postmark: '<' };
 
 /**
- * With `explain` (SPEC §2.13), why each doc block went where it did. A block attached to an entity gets its `rule`:
- * `before` (a before-block documents the next statement), `after-unit` (an after-block on a header documents what the
- * header opens), `after-decl` (on a declaration, every name it declares), `after-line` (on one line of a continued
- * statement, only the names on that line) or `enclosing` (a block on a statement that declares nothing joins the
- * enclosing entity). A block or line attached to nothing goes into `unattached` with one of these reasons.
+ * With `explain` (SPEC §2.13), why each doc block went where it did: a block attached to an entity gets its `rule`, one
+ * of these (PLAN §4's attachment rules 2 to 4), each said in a sentence.
  */
+export const DOC_RULES = Object.freeze({
+  before: 'a before-block documents the next statement, across blank lines, plain comments and banners',
+  'after-unit': 'an after-block on a header documents what the header opens: the unit, procedure, type, interface '
+    + 'block or enum',
+  'after-decl': 'an after-block on a declaration documents every name it declares',
+  'after-line': 'an after-block on one line of a continued statement documents only the names on that line',
+  enclosing: 'a block on a statement that declares nothing joins the enclosing entity',
+});
+
+/** With `explain`, a doc comment attached to nothing goes into the model's `unattached` with one of these reasons. */
 export const UNATTACHED_REASONS = Object.freeze({
   directive: 'a commented-out directive (!!$omp …) is never a doc',
   'commented-code': 'commented-out code (!!$ …) is never a doc',
   banner: 'a banner of rule characters (!!=====) is never a doc',
   executable: 'doc comments in or next to executable code document nothing',
   'mark-off': 'its mark is switched off by the marks in force, so it is a plain comment',
-  local: 'it is on a local variable (of a procedure, a program, a block data or a BLOCK construct), which the model '
-    + 'does not record',
-  'no-item': 'there is nothing for it to document: no statement before an after-block, or none after a before-block in '
-    + 'its scope (an end statement, or the end of the file)',
-  'trailing-before': 'a before-mark trailing a statement documents nothing: the item it would document is not on its line',
+  local: 'it is on a local variable (of a procedure, a program, a block data or a BLOCK construct), which the pages do '
+    + 'not show',
+  'no-item': 'it has nothing to document: an after-block at the start of a file or after an end statement, or a '
+    + 'before-block before an end statement or the end of the file',
+  'trailing-before': 'a before-mark trailing a statement documents nothing: write it on the line above the item, or '
+    + 'use an after-mark',
 });
 
 /** Directives that were commented out with a doc mark: `!!$omp`, `!>$acc`. */
