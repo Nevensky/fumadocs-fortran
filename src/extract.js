@@ -42,12 +42,23 @@ const HAS_INCLUDE = /^[ \t]*include[ \t]*['"]/im;
  */
 export async function extract(options = {}) {
   const root = path.resolve(options.root ?? '.');
-  const fypp = preprocessors(options)?.fypp ? options.fypp : undefined;
-  const files = discover(options.sources ?? ['.'], {
-    root, exclude: options.exclude, extensions: options.extensions, fypp,
-  });
+  const files = sourceFiles(options);
   const outputs = await runPreprocessors(files, { ...options, root });
   return extractFiles(files, options, outputs.size ? (abs) => outputs.get(abs) ?? readText(abs) : readText);
+}
+
+/**
+ * The sources extract() reads, as absolute paths, in discovery's order: those under `sources` (default: the root) with
+ * the extensions read, but those `exclude` matches; with fypp.command set, the fypp sources too. generate --watch
+ * searches for them with the same call (src/watch.js).
+ * @param {ExtractOptions} [options]
+ * @returns {string[]}
+ */
+export function sourceFiles(options = {}) {
+  const fypp = preprocessors(options)?.fypp ? options.fypp : undefined;
+  return discover(options.sources ?? ['.'], {
+    root: path.resolve(options.root ?? '.'), exclude: options.exclude, extensions: options.extensions, fypp,
+  });
 }
 
 /**

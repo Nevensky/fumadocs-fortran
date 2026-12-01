@@ -2,6 +2,7 @@
 // the config file, fpm.toml's [extra.fumadocs-fortran], FORD's settings, fpm.toml itself and the defaults), and
 // flatten, which turns the merged configuration into generate()'s options.
 
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -247,12 +248,16 @@ export function findConfig(cwd = process.cwd()) {
   }
 }
 
-/** A config file's default export, imported again when the file has changed (generate --watch reloads it). */
+/**
+ * A config file's default export, imported again when the file's bytes have changed (generate --watch reloads it): the
+ * import is keyed on a hash of them, not on the file's time, which a file system with coarse times (1 or 2 s) leaves
+ * unchanged by two saves within that time.
+ */
 async function importConfig(file, where) {
   let mod;
   try {
     const url = pathToFileURL(file);
-    url.searchParams.set('mtime', String(fs.statSync(file).mtimeMs));
+    url.searchParams.set('sha1', createHash('sha1').update(fs.readFileSync(file)).digest('hex'));
     mod = await import(url.href);
   } catch (e) {
     throw new ConfigError('config-import', `${where}: ${String(e?.message ?? e).split('\n')[0]}`);

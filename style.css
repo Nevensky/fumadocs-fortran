@@ -743,8 +743,11 @@
 }
 
 /* An opened row's intent, its type parameter's kind or len and the * or : of its length, in words, and its attributes,
-   each beside its meaning: the text of their cards, for the keyboard and for screen readers, which read it here */
-.fdf-arg-field > dd[data-term]::after, .fdf-arg-terms > dd::after { content: var(--fdf-mean); }
+   each beside its meaning: the text of their cards, for the keyboard and for screen readers, which read it here. A
+   merged row's line of several meanings (a variant group's lengths or type parameters) has each in a span of its own
+   term, with "or" between them. */
+.fdf-arg-field > dd[data-term]::after, .fdf-arg-field > dd > .fdf-arg-mean[data-term]::after,
+.fdf-arg-terms > dd::after { content: var(--fdf-mean); }
 
 .fdf-arg-terms {
   display: grid;
@@ -989,6 +992,22 @@
 :where([data-term='precision-zc']) {
   --fdf-mean: "Mixed precision complex: a single precision factorisation, then iterative refinement to double"
     " precision accuracy";
+}
+/* BLAS's routines of two precisions, as their names give them: a real result of complex data (scasum and scnrm2,
+   dzasum and dznrm2), and complex data with a real scalar (csscal and csrot, zdscal and zdrot) */
+:where([data-term='precision-sc']) {
+  --fdf-mean: "Single precision real result of single precision complex data (complex(real32)), as in scasum and"
+    " scnrm2";
+}
+:where([data-term='precision-dz']) {
+  --fdf-mean: "Double precision real result of double precision complex data (complex(real64)), as in dzasum and"
+    " dznrm2";
+}
+:where([data-term='precision-cs']) {
+  --fdf-mean: "Single precision complex data with a single precision real scalar (real32), as in csscal and csrot";
+}
+:where([data-term='precision-zd']) {
+  --fdf-mean: "Double precision complex data with a double precision real scalar (real64), as in zdscal and zdrot";
 }
 
 /* A badge with a condition says it after what the badge means, on a line of its own: the condition's own badge says

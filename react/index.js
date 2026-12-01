@@ -202,6 +202,48 @@ function typeParamOf(t) {
 }
 
 /**
+ * The alternatives of a merged row's type, a variant group's, which the generator writes `real(sp) | real(dp)`: each
+ * as written, with where it starts in the type. A type of one alternative is itself; a `|` inside brackets or quotes
+ * splits nothing.
+ */
+function alternativesOf(t) {
+  const out = [];
+  let depth = 0, quote = '', start = 0;
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i];
+    if (quote) {
+      if (c === quote) quote = '';
+    } else if (c === '"' || c === "'") quote = c;
+    else if (c === '(' || c === '[') depth++;
+    else if (c === ')' || c === ']') depth = Math.max(0, depth - 1);
+    else if (c === '|' && depth === 0) {
+      out.push({ text: t.slice(start, i), at: start });
+      start = i + 1;
+    }
+  }
+  out.push({ text: t.slice(start), at: start });
+  return out;
+}
+
+/** The length of each character type among a type's alternatives, where it stands in the whole type (lengthOf). */
+const lengthsOf = (t) => alternativesOf(t).map(({ text: alt, at }) => {
+  const len = lengthOf(alt);
+  return len && { spec: len.spec, at: len.at < 0 ? -1 : len.at + at };
+}).filter(Boolean);
+
+/** The kind or len of each type parameter's type among a type's alternatives, where it stands (typeParamOf). */
+const typeParamsOf = (t) => alternativesOf(t).map(({ text: alt, at }) => {
+  const param = typeParamOf(alt);
+  return param && { ...param, at: param.at + at };
+}).filter(Boolean);
+
+/** The values of a list once each, in first-seen order. */
+const distinct = (list) => [...new Set(list)];
+
+/** Items with ' or ' between each: the meanings of a merged row's alternatives. */
+const eitherOf = (items) => items.flatMap((x, i) => (i ? [' or ', x] : [x]));
+
+/**
  * What an attribute pill stands for, for its card (the meanings are in style.css, by term): [term, what goes with it].
  * The keyword in lower case and what its brackets hold, as pass and self for pass(self); `default dp` is default and
  * dp, `= 0` init and 0, `=> null()` pointer-init and null(). Nothing for text that is none of these, such as => alone,
@@ -330,13 +372,15 @@ function refsOf(refs) {
 // result's, whose * has a meaning of its own.
 function typeRuns(t, refs, result = false) {
   const code = (s) => h('code', null, s);
-  // what is cut out of the code: [where, how long, the element]
+  // what is cut out of the code: [where, how long, the element]; a merged row's type has a length or a type
+  // parameter's word in each of its alternatives that has one
   const cuts = [];
-  const len = lengthOf(t);
-  const term = len ? lengthTerm(len.spec, result) : '';
-  if (term) cuts.push([len.at, 1, () => h('span', { className: 'fdf-len', 'data-term': term }, code(len.spec))]);
-  const param = typeParamOf(t);
-  if (param) {
+  for (const len of lengthsOf(t)) {
+    const term = lengthTerm(len.spec, result);
+    if (term) cuts.push([len.at, 1, () => h('span', { className: 'fdf-len', 'data-term': term }, code(len.spec))]);
+  }
+  const params = typeParamsOf(t);
+  for (const param of params) {
     cuts.push([param.at, param.word.length,
       () => h('span', { className: 'fdf-type-param', 'data-term': param.term }, code(param.word))]);
   }
@@ -344,7 +388,7 @@ function typeRuns(t, refs, result = false) {
     for (const m of t.matchAll(/[A-Za-z_][\w$]*/g)) {
       // the tail of a longer word (the dp of 2dp) is not a name, nor is the type parameter's kind or len
       if (m.index > 0 && /[\w$]/.test(t[m.index - 1])) continue;
-      if (param && m.index === param.at) continue;
+      if (params.some((param) => m.index === param.at)) continue;
       const ref = refs.get(m[0].toLowerCase());
       if (!ref) continue;
       cuts.push([m.index, m[0].length,
@@ -388,6 +432,26 @@ function shapeWords(dims, codims, attrs) {
 }
 
 /**
+ * The shapes of a merged row, a variant group's, whose dimensions list its bodies' distinct shapes: `(:), (:,:)`, a
+ * scalar written `scalar` (`scalar, (:)`), a coarray's codimensions after its dimensions (`(:)[*], (:,:)[*]`). Each
+ * shape's dimensions and codimensions ('' for none); null when `dims` is one shape's dimensions, `(:,:)` or `:,:`.
+ */
+function shapeListOf(dims) {
+  const items = itemsOf(dims).map(([a, b]) => dims.slice(a, b).trim());
+  const scalar = (x) => /^scalar$/i.test(x);
+  if (items.length < 2 && !scalar(items[0])) return null;
+  const shapes = items.map((x) => {
+    if (scalar(x)) return { dims: '', codims: '' };
+    const end = x.startsWith('(') ? closing(x, 0) : -1;
+    const d = end > 0 ? x.slice(0, end + 1) : '';
+    const cd = x.slice(d.length).trim();
+    const coarray = cd.startsWith('[') && closing(cd, 0) === cd.length - 1;
+    return (d || cd) && (!cd || coarray) ? { dims: d, codims: cd } : null;
+  });
+  return shapes.every(Boolean) ? shapes : null;
+}
+
+/**
  * One row of a FortranArgs table: the name, the type (names in `refs` link and carry a hover card), the shape
  * (dimensions and codimensions), the intent marker (or "result"), and the attributes with the cpp condition the row
  * exists under. Each pill, the shape, the * or : of a character length and the kind or len of a type parameter's type
@@ -399,7 +463,10 @@ function shapeWords(dims, codims, attrs) {
  * length, kind or len of a type parameter, intent in words, or attribute with a term) is a plain row, which does not
  * open: a type, a result, an intent of its own and attributes without a term are all in its cells. In a narrow table
  * the row keeps the name and the intent, and the panel shows the type and the shape too: both are drawn, and the
- * stylesheet shows the one that fits.
+ * stylesheet shows the one that fits. A merged row, which the generator writes once for a variant group's bodies,
+ * lists their distinct shapes in `dims` (`(:), (:,:)`, a scalar as `scalar`) and their distinct types in `type`
+ * (`real(sp) | real(dp)`): its shape's words are each shape's, joined with ' or ', and each alternative of its type has
+ * its own length and type parameter's word, their distinct meanings joined with ' or ' in the opened row.
  */
 export function FortranArg({
   name, type, dims, codims, intent, optional, value, attrs, cond, result, decl, refs, children,
@@ -407,7 +474,9 @@ export function FortranArg({
   const t = text(type);
   let d = text(dims);
   let cd = text(codims);
-  if (d && !d.startsWith('(')) d = `(${d})`;
+  // a merged row lists its group's shapes, as written; one shape's dimensions get their parentheses
+  const shapes = d ? shapeListOf(d) : null;
+  if (d && !shapes && !d.startsWith('(')) d = `(${d})`;
   if (cd && !cd.startsWith('[')) cd = `[${cd}]`;
   // The type is drawn twice, in its cell and in the copy for a narrow table: a new element each time, as a server
   // renders an element it meets twice only once, and the hover cards of both copies would then share one id. The
@@ -444,13 +513,24 @@ export function FortranArg({
 
   const c = text(cond);
   const condEl = c ? h('span', { className: 'fdf-cond', ...termed('when', c) }, 'when ', h('code', null, c)) : null;
-  const words = shapeWords(d, cd, seen);
+  // the shape in words; a merged row's shapes each in words, joined with ' or '
+  const words = shapes
+    ? distinct(shapes.map((x) => (x.dims || x.codims || cd ? shapeWords(x.dims, x.codims || cd, seen) : 'scalar')))
+      .join(' or ')
+    : shapeWords(d, cd, seen);
   // a character type's length: assumed (*) and deferred (:) by their terms, whose meanings style.css writes in, any
-  // other as written, none the default of 1
-  const len = lengthOf(t);
-  const lenTerm = len ? lengthTerm(len.spec, res) : '';
-  // a type parameter's kind or len, whose meaning style.css writes in as it does a * or : length's
-  const param = typeParamOf(t);
+  // other as written, none the default of 1; a merged row's alternatives each their own, the distinct ones joined
+  // with ' or '
+  const lengths = [];
+  for (const len of lengthsOf(t)) {
+    const term = lengthTerm(len.spec, res);
+    const key = term ? `term ${term}` : len.spec ? `spec ${len.spec.toLowerCase()}` : 'default';
+    if (!lengths.some((x) => x.key === key)) lengths.push({ key, term, spec: len.spec });
+  }
+  const lenTerm = lengths.some((x) => x.term);
+  // a type parameter's kind or len, whose meaning style.css writes in as it does a * or : length's; a merged row's
+  // distinct ones
+  const paramTerms = distinct(typeParamsOf(t).map((x) => x.term));
   const dc = text(decl);
   const doc = filled(children) ? children : null;
 
@@ -466,7 +546,7 @@ export function FortranArg({
 
   // An intent, an attribute with a term, or a type parameter's kind or len, is said in words in the panel: without it,
   // the keyboard and screen readers, which get no hover card, would never hear what the pill or the word means.
-  if (!doc && !dc && !words && !c && !lenTerm && !param && !(known && !res) && !flags.some((x) => x.term)) {
+  if (!doc && !dc && !words && !c && !lenTerm && !paramTerms.length && !(known && !res) && !flags.some((x) => x.term)) {
     // nothing to open to: a plain row, and for a narrow table a line with what its hidden cells hold
     const alt = spaced([typeEl(), shapeEl(), ...flags.map((x) => flag(x, true))]);
     return h('div', { className: 'fdf-arg fdf-arg-plain' },
@@ -477,10 +557,18 @@ export function FortranArg({
   const field = (label, content, narrow, props = null) => h('div', {
     className: cx('fdf-arg-field', narrow && 'fdf-arg-narrow'),
   }, h('dt', null, label), h('dd', props, ...content));
-  // the length as written, or for a * or a : nothing: style.css writes in the meaning of the term, as for the intent
-  const length = !len || lenTerm ? null : len.spec
-    ? h('span', { className: 'fdf-arg-type' }, ...typeRuns(len.spec, r))
-    : '1, the default';
+  // A line of what something means: one meaning that is a term is the line's own term, whose meaning style.css writes
+  // in, as for the intent; several are each a span of its own term, or text, joined with ' or '
+  const meaningField = (label, meanings) => {
+    if (!meanings.length) return null;
+    if (meanings.length === 1 && meanings[0].term) return field(label, [], false, { 'data-term': meanings[0].term });
+    return field(label, eitherOf(meanings.map((x) => (x.term
+      ? h('span', { className: 'fdf-arg-mean', 'data-term': x.term }) : x.text()))));
+  };
+  // what each length means: a * or a : its term, another as written, none the default of 1
+  const lengthMeanings = lengths.map((x) => (x.term ? { term: x.term } : {
+    text: () => (x.spec ? h('span', { className: 'fdf-arg-type' }, ...typeRuns(x.spec, r)) : '1, the default'),
+  }));
   // What the intent, a type parameter's kind or len, the attributes and a * or : length mean, which style.css writes in
   // by the term: the meanings of the intent, the type parameter and the length name them, an attribute's stands beside
   // its pill
@@ -489,11 +577,11 @@ export function FortranArg({
     t && field('Type', [typeEl()], true),
     dc && field('Declaration', [h('code', { className: 'fdf-arg-decl' }, dc)]),
     known && !res && field('Intent', [], false, { 'data-term': `intent-${key}` }),
-    param && field('Type parameter', [], false, { 'data-term': param.term }),
+    meaningField('Type parameter', paramTerms.map((term) => ({ term }))),
     flags.length && field('Attributes', [h('dl', { className: 'fdf-arg-terms' },
       ...flags.flatMap((x) => [h('dt', null, flag(x, false)), h('dd', termed(x.term, x.arg))]))]),
     (d || cd) && field('Shape', spaced([h('span', { className: 'fdf-arg-narrow' }, shapeEl()), words]), !words),
-    len && field('Length', length ? [length] : [], false, lenTerm ? { 'data-term': lenTerm } : null),
+    meaningField('Length', lengthMeanings),
     c && field('Exists when', [h('code', null, c)]),
   ].filter(Boolean);
 

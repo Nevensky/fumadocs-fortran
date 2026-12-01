@@ -292,6 +292,22 @@ export default async function ({ ok, eq, here, out }) {
   const imports = await code({ 'fumadocs-fortran.config.mjs': "import 'no-such-package-fdf';\nexport default {};\n" });
   ok(imports.startsWith('config-import') && imports.includes('no-such-package-fdf'),
     `a config file whose import fails names it: ${imports}`);
+  // a config file saved again within a file system's time resolution (1 s, 2 s): its time unchanged, its new text is
+  // read, as the import is keyed on a hash of the bytes; the same bytes again give the module imported before
+  {
+    const dir = tree({ 'fumadocs-fortran.config.mjs': config({ output: { title: 'First' } }) });
+    const file = path.join(dir, 'fumadocs-fortran.config.mjs');
+    const at = new Date('2026-01-02T03:04:05Z');
+    fs.utimesSync(file, at, at);
+    const first = (await loadConfig({ cwd: dir })).generate.title;
+    fs.writeFileSync(file, config({ output: { title: 'Second' } }));
+    fs.utimesSync(file, at, at);
+    const second = (await loadConfig({ cwd: dir })).generate.title;
+    fs.writeFileSync(file, config({ output: { title: 'First' } }));
+    fs.utimesSync(file, at, at);
+    eq([first, second, (await loadConfig({ cwd: dir })).generate.title], ['First', 'Second', 'First'],
+      'a config file changed with its time unchanged is imported again: the import follows its bytes');
+  }
   const toml = await code({ 'fpm.toml': 'name = "x"\nversion = 1.2.3\n' });
   ok(toml.startsWith('config-toml: fpm.toml:2: '), `fpm.toml that does not parse: file and line: ${toml}`);
   ok((await code({ 'ford.md': 'graph: maybe\n' }, { ford: 'ford.md' }))

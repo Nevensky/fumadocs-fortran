@@ -123,7 +123,10 @@ export function makePlan({ project, site, root, mode = 'commit', ford }) {
   const math = has('remark-math') && has('rehype-katex');
   const graphs = has('pele');
   const output = contentFolder(site, ['api', 'fortran', 'fortran-api']);
-  const pages = project.config.pages ? contentFolder(site, ['guide', 'guides', 'fortran-guide']) : null;
+  // FORD's page_dir: its pages go into the site's content folder. media_dir alone needs no folder of pages: generate
+  // copies the media into the reference's folder, <output.dir>/media, FORD's place
+  const pages = project.config.pages?.dir ? contentFolder(site, ['guide', 'guides', 'fortran-guide']) : null;
+  const media = project.config.pages?.media;
   const dirs = project.origin.dirs ?? project.dirs.map(rel);
   return {
     ford: ford ? rel(ford) : undefined,
@@ -144,12 +147,8 @@ export function makePlan({ project, site, root, mode = 'commit', ford }) {
       math,
       graphs,
     },
-    pages: pages ? {
-      out: rel(pages.dir),
-      baseUrl: pages.baseUrl,
-      from: and([project.config.pages.dir ? 'page_dir' : null, project.config.pages.media ? 'media_dir' : null]
-        .filter(Boolean)),
-    } : null,
+    pages: pages ? { out: rel(pages.dir), baseUrl: pages.baseUrl } : null,
+    media: media ? { dir: rel(media), to: `${rel(output.dir)}/media` } : null,
     large: project.lines > LARGE_LINES ? project.lines : 0,
   };
 }
@@ -251,9 +250,12 @@ export function configText(plan) {
   }
   out.push(`${I}},`);
   if (plan.pages) {
-    out.push(...comment(I, `FORD's ${plan.pages.from}: the pages and the files they use go into the site's content `
-      + 'folder'));
+    out.push(...comment(I, "FORD's page_dir: the pages and the files they use go into the site's content folder"));
     out.push(`${I}pages: {`, `${II}out: ${str(plan.pages.out)},`, `${II}baseUrl: ${str(plan.pages.baseUrl)},`, `${I}},`);
+  }
+  if (plan.media) {
+    const { dir, to } = plan.media;
+    out.push(...comment(I, `FORD's media_dir (${dir}): copied into the reference's folder, ${to}`));
   }
   out.push('};');
   return `${out.join('\n')}\n`;
@@ -287,7 +289,8 @@ export function summaryLines(plan) {
   const notes = [o.mode === 'prebuild' ? 'prebuild mode' : null, o.math ? null : 'maths as code',
     o.graphs ? null : 'no graphs'].filter(Boolean);
   lines.push(`output: ${o.dir} at ${o.baseUrl}${notes.length ? `, ${notes.join(', ')}` : ''}`);
-  if (plan.pages) lines.push(`pages: ${plan.pages.out} at ${plan.pages.baseUrl} (FORD's ${plan.pages.from})`);
+  if (plan.pages) lines.push(`pages: ${plan.pages.out} at ${plan.pages.baseUrl} (FORD's page_dir)`);
+  if (plan.media) lines.push(`media: ${plan.media.dir} (FORD's media_dir), copied into ${plan.media.to}`);
   return lines;
 }
 

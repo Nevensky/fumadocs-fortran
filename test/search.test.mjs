@@ -132,11 +132,26 @@ export default async function ({ ok, eq, here, out }) {
   ], 'the doc text: paragraphs without link targets or tags, list items, table rows with their header; no code, maths, '
     + 'badges, source, graph, comment or index table');
   eq(anchors(r.text), ['', '', 's', 's', 's', 's', 's', 's'], 'each record under the heading before it');
-  eq(contents(r.arguments), ['a: The first argument.', 'b', 'c: The third, e.g.'],
-    'arguments: a record per argument, its name and the first sentence of its doc; the name alone without a doc');
+  eq(contents(r.arguments), ['a: The first argument.', 'c: The third, e.g.'],
+    'arguments: a record per documented argument, its name and the first sentence of its doc; none without a doc, as '
+      + "withFortran's search plugin records them");
   eq(contents(r.components), ['The first argument. More about it.', 'Another paragraph.', 'The third, e.g. a scale'],
     "full: the arguments' docs, a record per paragraph, without their code");
-  eq(anchors([...r.arguments, ...r.components]), ['s', 's', 's', 's', 's', 's'], 'argument records stand under their entity');
+  eq(anchors([...r.arguments, ...r.components]), ['s', 's', 's', 's', 's'], 'argument records stand under their entity');
+  // the first sentence as the plugin takes it (fumadocs/compose.js): from the doc's first block of text alone, a code
+  // block's first line among them; LAPACK's type line in italics passed over, but when nothing follows; code spans
+  // whole
+  const argsOf = (...rows) => contents(pageRecords({ mdx: ['<FortranArgs>', ...rows, '</FortranArgs>', ''].join('\n') }).arguments);
+  const row = (name, ...doc) => (doc.length ? [`<FortranArg name="${name}" type="real">`, '', ...doc, '', '</FortranArg>']
+    : [`<FortranArg name="${name}" type="real" />`]);
+  eq(argsOf(...row('d', 'A value with no full stop', '', 'Its second paragraph.'), ...row('lda', '*LDA is INTEGER.*', '',
+    'The leading dimension of A. At least 1.'), ...row('b', '*B is REAL array, dimension (N).*'), ...row('c', '```f90', '',
+    'call solve(a, b)', '```', '', 'Then a paragraph.'), ...row('e', 'Uses `a. b` here. Then more.'), ...row('f'),
+  ...row('g', '- an item. More.', '- another'), ...row('h', '*Its own emphasis is no type line.*', '', 'More.')), [
+    'd: A value with no full stop', 'lda: The leading dimension of A.', 'b: B is REAL array, dimension (N).',
+    'c: call solve(a, b)', 'e: Uses `a. b` here.', 'g: an item.', 'h: Its own emphasis is no type line.'],
+  "the first block only; the type line passed over, kept when alone; a code block's first line; no cut inside code; "
+    + 'no record without a doc; a list item; a paragraph in italics that names no argument, as its text');
   const bodyOnly = pageRecords({ title: 'm', mdx: FIXTURE.slice(FIXTURE.indexOf('\n---\n', 4) + 5) });
   eq([contents(bodyOnly.page), bodyOnly.text.length], [['m'], 8], 'a body without front matter reads the same');
   eq(pageRecords({ mdx: '' }), { page: [], headings: [], text: [], arguments: [], components: [] }, 'an empty page gives nothing');
@@ -150,8 +165,10 @@ export default async function ({ ok, eq, here, out }) {
     end: nested.indexOf(' after') }, 'a tag whose attributes nest braces and hold > in strings');
   eq([readTag('</FortranArgs>')?.closing, readTag('< not a tag'), readTag('<a href="x"')], [true, null, null],
     'a closing tag; not a tag; a tag left open');
-  eq([firstSentence('One. Two.'), firstSentence('No full stop'), firstSentence('  Spaced\n out!  Then'), firstSentence('')],
-    ['One.', 'No full stop', 'Spaced out!', ''], 'the first sentence');
+  eq([firstSentence('One. Two.'), firstSentence('No full stop'), firstSentence('  Spaced\n out!  Then'), firstSentence(''),
+    firstSentence('Call ``f(x). y`` first. Then'), firstSentence('A ` lone tick. Then')],
+  ['One.', 'No full stop', 'Spaced out!', '', 'Call ``f(x). y`` first.', 'A ` lone tick.'],
+  'the first sentence: not cut inside inline code; a lone backtick is text');
 
   // ---- the projection: each record priced as fumadocs' static index stores it
   {
@@ -165,7 +182,7 @@ export default async function ({ ok, eq, here, out }) {
     const fixed = INDEX_COST.index + INDEX_COST.heading * r.headings.length;
     eq([p.full, p.arguments, p.entities], [base.concat(r.components), base.concat(r.arguments), base]
       .map((list) => Math.round(fixed + price(list))), 'the index bytes of each level, by INDEX_COST');
-    eq(p.records, { full: 16, arguments: 16, entities: 13 }, 'the records of each level');
+    eq(p.records, { full: 16, arguments: 15, entities: 13 }, 'the records of each level');
     const two = projectSearch([page, { ...page, url: '/docs/api/n' }]);
     ok(Math.abs(two.full - (2 * p.full - INDEX_COST.index)) <= 1, 'pages add up; the index is counted once');
     eq(projectSearch([]), { full: INDEX_COST.index, arguments: INDEX_COST.index, entities: INDEX_COST.index,
@@ -193,18 +210,19 @@ export default async function ({ ok, eq, here, out }) {
     ok(thrown instanceof TypeError && /search takes auto, full, arguments or entities/.test(thrown.message),
       'an unknown level throws');
 
-    // on generated references: the budget at each level's projection gives that level. examples/modern documents few
-    // arguments, so a record per argument costs more than their docs (arguments over full); a reference whose
-    // arguments have long docs costs less at the arguments level
+    // on generated references: the budget at each level's projection gives that level. A record per documented
+    // argument, as withFortran's search plugin gives it, costs about what full's record of a doc of one sentence costs,
+    // and much less than a long doc's: examples/modern, whose argument docs are mostly a sentence each, costs a little
+    // less at the arguments level; a reference whose arguments have long docs, much less
     const root = path.resolve(here, '..');
     const ir = await extract({ root, sources: ['examples/modern/src'], cpp: { macros: { _OPENMP: 1, USE_MPI: 1 } } });
     const pages = buildPages(ir, { baseUrl: '/docs/m' }).pages;
     const { projection } = searchLevel(pages);
-    ok(projection.arguments > projection.full && projection.full > projection.entities && projection.full < SEARCH_BUDGET,
+    ok(projection.full > projection.arguments && projection.arguments > projection.entities && projection.full < SEARCH_BUDGET,
       `examples/modern: full ${projection.full}, arguments ${projection.arguments}, entities ${projection.entities}`);
-    eq([projection.full, projection.full - 1, projection.entities, projection.entities - 1]
-      .map((budget) => searchLevel(pages, 'auto', budget).level), ['full', 'entities', 'entities', 'entities'],
-    'examples/modern: full at its projection, then entities, also when nothing fits');
+    eq([projection.full, projection.full - 1, projection.arguments - 1, projection.entities, projection.entities - 1]
+      .map((budget) => searchLevel(pages, 'auto', budget).level), ['full', 'arguments', 'entities', 'entities', 'entities'],
+    'examples/modern: full at its projection, then arguments, then entities, also when nothing fits');
     const para = (n) => Array.from({ length: n }, (_, k) => `    !! Paragraph ${k} of a long argument doc, which says a great deal.`);
     const wordy = parseSource(['module w', 'contains', '  subroutine s(a, b)', '    real :: a', ...para(3), '    !!',
       ...para(3), '    real :: b', ...para(4), '  end subroutine', 'end module', ''].join('\n'), { path: 'w.f90' });

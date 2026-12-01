@@ -251,6 +251,23 @@ export default async function ({ ok, eq, out }) {
       'a separate module procedure takes its interface body\'s arguments and their docs');
   }
 
+  // ---- unresolved links, end to end: doctor builds the pages, whose links report a [[link]] that names nothing
+  // (link-unresolved), and lists it in its section, with the doc's file and line
+  {
+    const dir = tree({ 'linked.f90': 'module linked\n  !! See [[nowhere]], and [[linked]] itself.\nend module linked\n' });
+    const text = await run(dir, 'doctor');
+    const json = await run(dir, 'doctor', '--json');
+    const strict = await run(dir, 'doctor', '--strict');
+    const links = JSON.parse(json.stdout).unresolvedLinks;
+    const MESSAGE = '[[nowhere]] links to nothing: no nowhere in the project';
+    eq(links.map((d) => [d.code, d.severity, d.file, d.message]), [['link-unresolved', 'warning', 'linked.f90', MESSAGE]],
+      'doctor --json: the one link that names nothing, from the pages, in unresolvedLinks');
+    const lines = text.stdout.split('\n');
+    ok(text.code === 0 && lines.includes('Unresolved links: 1') && lines.includes(`  linked.f90:${links[0]?.line}: ${MESSAGE}`)
+      && links[0]?.line >= 1, `doctor: its section, a line for the link at the doc's file and line: ${text.stdout}`);
+    eq([strict.code, strict.stdout === text.stdout], [1, true], 'doctor --strict: the unresolved link fails it, exit 1');
+  }
+
   // ---- the sections of the diagnostics other tasks give (links, external projects), by code
   {
     const ir = extractFiles([path.join(base, 'geometry.f90')], { root: base, explain: true });

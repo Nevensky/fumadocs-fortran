@@ -1,8 +1,9 @@
 // The page budget and the split (SPEC §1.1): a unit's page, or a page of external procedures, whose MDX is over the
 // budget becomes a folder of an index page, at the page's URL, and part pages, each holding a run of its headed
-// entities. This file holds the pure part of it: the budget an option gives, the packing of the entities' sections into
-// parts, the rule for slugs (the units' and the parts'), the parts' titles and the index's summaries. pages.js renders
-// the sections, decides which pages split and writes the index and part pages. Pure: no I/O, and no model.
+// entities; a page of one entity stays whole. This file holds the pure part of it: the budget an option gives, which
+// pages split, the packing of the entities' sections into parts, the rule for slugs (the units' and the parts'), the
+// parts' titles and the index's summaries. pages.js renders the sections, measures the pages and writes the index and
+// part pages. Pure: no I/O, and no model.
 
 /** The default page budget: 262,144 bytes (256 KiB) of MDX, about 6 MB of HTML on a fumadocs site. */
 export const MAX_BYTES = 262_144;
@@ -37,6 +38,19 @@ export function budgetOf(split) {
     throw new TypeError(`split.maxBytes takes a number of bytes, not ${JSON.stringify(maxBytes)}`);
   }
   return /** @type {number} */ (maxBytes);
+}
+
+/**
+ * Whether a whole page splits: when its MDX is over the budget and it holds two entities or more. A page of one entity
+ * stays whole, as a part of one entity is never split again: no split makes it smaller, and an index page of one row
+ * would cost a click. Such a page is reported (page-over-budget) as such a part is. With no budget (null) nothing
+ * splits.
+ * @param {number} entities the headed entities the page holds
+ * @param {number} size the page's bytes of MDX
+ * @param {number | null} budget budgetOf's
+ */
+export function splits(entities, size, budget) {
+  return budget !== null && entities > 1 && size > budget;
 }
 
 /**

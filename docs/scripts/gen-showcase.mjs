@@ -14,6 +14,9 @@
 //   URL and the repository's commit are set.
 // - --weekly stdlib: stdlib's whole reference, from its fypp sources through its own FORD project file, its pages
 //   (page_dir) included, with --source link and --graphs units: the stdlib-ford corpus, stdlib's last commit with one.
+//   At the scale of SPEC §1.9's estimate, measured on stdlib's fpm deployment: fypp with -DMAXRANK=4 (the FORD file
+//   has 3), and only the FORD file's exclude_dir left out (its exclude leaves out the eight
+//   src/stdlib_linalg_lapack*.fypp files, which the deployment has).
 // - --weekly lapack: all of LAPACK's BLAS/SRC, SRC and INSTALL, with --source link, in place of the three groups.
 // The corpora are those of scripts/fetch-corpus.sh, in .corpus (or FDF_CORPUS, as that script has it), whose pins give
 // each showcase its repository and commit; the showcases generated from them are git-ignored (docs/.gitignore). A
@@ -28,6 +31,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { generate, loadConfig } from '../../src/index.js';
+import { fordLayer, fordSettings, readFordFile } from '../../src/config/ford.js';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const SHOWCASE = 'docs/content/docs/showcase';
@@ -46,6 +50,8 @@ const LAPACK_GROUPS = [
 // stdlib's FORD project file, in the stdlib-ford corpus: stdlib's last commit that has one (SPEC §0.5: stdlib builds
 // its docs with Sphinx since), with the sources, pages and example programs it names
 const STDLIB_FORD = 'API-doc-FORD-file.md';
+// the highest rank stdlib's fypp sources are expanded to, as in its fpm deployment (SPEC §1.9, §0.6)
+const STDLIB_MAXRANK = 4;
 
 /**
  * The showcases. `folder` is the content folder under showcase/, served at /docs/showcase/<folder>; `runs`, the runs
@@ -54,7 +60,9 @@ const STDLIB_FORD = 'API-doc-FORD-file.md';
  * command line's layer (paths against the repository's top folder), from its corpora `c`; `line(c)`, its line on the
  * Showcase page;
  * `more`, the other content folders or pages it may write, listed after its folder in the sidebar when written;
- * `after(r, config)`, what it writes once generated; `trim`, for a weekly leg, the route that trim-export strips.
+ * `adjust(config, c)`, what it changes in the configuration loadConfig gives, before generate (a line to print, or
+ * nothing); `after(r, config)`, what it writes once generated; `trim`, for a weekly leg, the route that trim-export
+ * strips.
  */
 const SHOWCASES = [
   {
@@ -131,9 +139,10 @@ const SHOWCASES = [
       return {
         cli: {
           root: stdlib.dir,
-          // the FORD file's src_dir, exclude_dir and exclude, macros, include folders, page_dir and media_dir
+          // the FORD file's src_dir, exclude_dir and exclude (adjust leaves out the latter), macros, include folders,
+          // page_dir and media_dir
           ford,
-          fypp: { command: ['python3', path.join(c.fypp.dir, 'bin/fypp'), ...own.slice(at + 1)] },
+          fypp: { command: ['python3', path.join(c.fypp.dir, 'bin/fypp'), ...withMaxRank(own.slice(at + 1))] },
           output: {
             dir: `${SHOWCASE}/stdlib`,
             baseUrl: '/docs/showcase/stdlib',
@@ -147,6 +156,14 @@ const SHOWCASES = [
           repo: { url: stdlib.url, rev: stdlib.commit },
         },
       };
+    },
+    // the FORD file's exclude_dir alone: a layer's exclusions add to those of the FORD file below it, so they are set
+    // here, after loadConfig
+    adjust: (config, c) => {
+      const ford = path.join(c['stdlib-ford'].dir, STDLIB_FORD);
+      config.generate.exclude = excludeDirsOf(ford, config.generate.root);
+      return `fypp with -DMAXRANK=${STDLIB_MAXRANK}, and only the FORD file's exclude_dir left out `
+        + `(${config.generate.exclude.join(', ') || 'none'}), as SPEC §1.9 measured stdlib`;
     },
     line: () => '[stdlib](/docs/showcase/stdlib): the whole of the Fortran standard library, from its fypp sources '
       + 'through its FORD project file, as the weekly scale build generates it.',
@@ -178,6 +195,35 @@ const SHOWCASES = [
     trim: '/docs/showcase/lapack',
   },
 ];
+
+/** fypp's arguments with MAXRANK set to STDLIB_MAXRANK: each -DMAXRANK=… (or -D MAXRANK=…) changed, else one added. */
+function withMaxRank(args) {
+  const want = `MAXRANK=${STDLIB_MAXRANK}`;
+  let found = false;
+  const out = args.map((word, i) => {
+    if (/^-DMAXRANK(=|$)/.test(word)) {
+      found = true;
+      return `-D${want}`;
+    }
+    if (args[i - 1] === '-D' && /^MAXRANK(=|$)/.test(word)) {
+      found = true;
+      return want;
+    }
+    return word;
+  });
+  return found ? out : [...out, `-D${want}`];
+}
+
+/**
+ * The globs of sources.exclude that a FORD project file's exclude_dir gives, as loadConfig makes them (relative to
+ * `root`), without those of its exclude.
+ */
+function excludeDirsOf(file, root) {
+  const { meta } = readFordFile(fs.readFileSync(file, 'utf8'));
+  const { settings } = fordSettings({ meta }, path.basename(file));
+  settings.delete('exclude');
+  return fordLayer(settings, { dir: path.dirname(file), root, file }).layer.sources?.exclude ?? [];
+}
 
 const USAGE = 'usage: node docs/scripts/gen-showcase.mjs [--weekly stdlib|lapack]';
 const LEGS = ['stdlib', 'lapack'];
@@ -339,6 +385,8 @@ for (const { s, corpora, missing } of planned) {
     process.exit(1);
   }
   for (const w of config.warnings) console.log(`${s.name}: warning: ${w}`);
+  const adjusted = s.adjust?.(config, corpora);
+  if (adjusted) console.log(`${s.name}: ${adjusted}`);
   // the settings of a FORD project file (or of fpm.toml's tables) that map to nothing, a line a file
   const ignored = new Map();
   for (const x of config.ignored ?? []) ignored.set(x.file, [...(ignored.get(x.file) ?? []), x.key]);

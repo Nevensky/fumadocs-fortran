@@ -11,33 +11,19 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { LINK_FALLBACK, LINK_KINDS, LINK_RANK } from '../src/docs/index.js';
+
+export { LINK_KINDS };
 
 /** The manifest's name, as src/emit/generate.js writes it. */
 export const MANIFEST = '.fumadocs-fortran.json';
 
-/**
- * FORD's kinds, as [[name(kind)]] gives them, each with the kinds of the inventory it stands for: the generator's
- * words (subroutine, function, parameter, as the table of contents' letters have them) and the model's (procedure,
- * binding, component).
- */
-export const KINDS = {
-  module: ['module'],
-  submodule: ['submodule'],
-  type: ['type'],
-  interface: ['interface'],
-  absinterface: ['absinterface', 'interface', 'subroutine', 'function', 'procedure'],
-  procedure: ['procedure', 'subroutine', 'function', 'binding'],
-  subroutine: ['subroutine', 'procedure', 'binding'],
-  function: ['function', 'procedure', 'binding'],
-  variable: ['variable', 'parameter', 'component'],
-  program: ['program'],
-  blockdata: ['blockdata'],
-  common: ['common'],
-  namelist: ['namelist'],
-  enum: ['enum', 'enumerator'],
-  sourcefile: ['sourcefile'],
-  page: ['page'],
-};
+// The kinds an entity of the inventory is, as the generated pages read [[name(kind)]] (LINK_KINDS, in
+// src/docs/index.js): its own, and those its kind also stands for there. An abstract interface's body is an interface
+// too, and a component and an enumerator are variables.
+const ALSO = { absinterface: ['interface'], component: ['variable'], enumerator: ['variable'] };
+const kindsOf = (lkind) => (Object.hasOwn(ALSO, lkind) ? [lkind, ...ALSO[lkind]] : [lkind]);
+const rankOf = (e) => Math.min(...kindsOf(e.lkind).map((k) => (Object.hasOwn(LINK_RANK, k) ? LINK_RANK[k] : 99)));
 
 const manifests = new Map(); // manifest path -> { stamp, inventory }
 const texts = new Map(); // file path -> { stamp, text }
@@ -118,20 +104,33 @@ function load(folder, manifest, stamp) {
   };
 }
 
-/** The entities of `list` of a FORD kind, or all of them without one. */
-export const ofKind = (list, kind) => (kind ? list.filter((e) => (KINDS[kind] ?? [kind]).includes(e.lkind)) : list);
+/**
+ * The entities of `list` that a FORD kind takes, as LINK_KINDS has it (FORD's synonyms among them), or all of them
+ * without one; best first, as the generated pages choose: by FORD's order of kinds (LINK_RANK), then in the inventory's
+ * order.
+ */
+export function ofKind(list, kind) {
+  const want = kind ? (Object.hasOwn(LINK_KINDS, kind) ? LINK_KINDS[kind] : [kind]) : null;
+  const fit = want ? list.filter((e) => kindsOf(e.lkind).some((k) => want.includes(k))) : list;
+  return fit.map((e, i) => ({ e, rank: rankOf(e), i })).sort((a, b) => a.rank - b.rank || a.i - b.i).map((x) => x.e);
+}
 
 /**
  * The entity a FORD link stands for in one inventory: [[name]], [[name(kind)]], [[name:child]] and
- * [[name(kind):child(kind)]], names in any case. A name is an entity's (a type's components and bindings are only
- * its children); sourcefile and page are looked for by file name. A child is looked for among the entity's children,
- * and an entity whose children do not have it stands for the child, as on the generated pages.
+ * [[name(kind):child(kind)]], names in any case, kinds as the generated pages read them (LINK_KINDS, with FORD's
+ * synonyms, and its order between entities of one name). A name is an entity's (a type's components and bindings are
+ * only its children); sourcefile (or file) and page are looked for by file name. [[name(subroutine)]] or
+ * [[name(function)]] that finds none of that kind takes any procedure, as FORD does. A child is looked for among the
+ * entity's children, and an entity whose children do not have it stands for the child, as on the generated pages.
  */
 export function findLink(inventory, { name, kind, child, childKind }) {
   const lname = name.toLowerCase();
-  const parents = kind === 'sourcefile' || kind === 'page'
+  const byFile = kind === 'page' || (kind && (LINK_KINDS[kind] ?? []).includes('sourcefile'));
+  const entities = byFile ? [] : (inventory.byName.get(lname) ?? []).filter((e) => !e.member);
+  let parents = byFile
     ? ofKind(inventory.entities, kind).filter((e) => e.lname === lname || path.posix.basename(e.lref) === lname)
-    : ofKind((inventory.byName.get(lname) ?? []).filter((e) => !e.member), kind);
+    : ofKind(entities, kind);
+  if (!parents.length && Object.hasOwn(LINK_FALLBACK, kind ?? '')) parents = ofKind(entities, LINK_FALLBACK[kind]);
   if (!child) return parents[0] ?? null;
   const lchild = child.toLowerCase();
   const named = inventory.byName.get(lchild) ?? [];
@@ -160,8 +159,8 @@ export function findEntities(inventory, spec, kind) {
 }
 
 /** The FORD kind an inventory kind is, for a message: itself, or the first that stands for it. */
-export const fordKind = (lkind) => (Object.hasOwn(KINDS, lkind) ? lkind
-  : Object.keys(KINDS).find((k) => KINDS[k].includes(lkind)) ?? lkind);
+export const fordKind = (lkind) => (Object.hasOwn(LINK_KINDS, lkind) ? lkind
+  : Object.keys(LINK_KINDS).find((k) => LINK_KINDS[k].includes(lkind)) ?? lkind);
 
 /** A generated file's text, read again when it changes; null when it cannot be read. */
 export function readText(file) {

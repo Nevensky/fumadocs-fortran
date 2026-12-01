@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { buildOutputs, buildPages, extract, generate } from '../src/index.js';
-import { budgetOf, clipText, MAX_BYTES, pack, rangeOf, RESERVE, slugger, SUMMARY_LIMIT } from '../src/emit/split.js';
+import { budgetOf, clipText, MAX_BYTES, pack, rangeOf, RESERVE, slugger, splits, SUMMARY_LIMIT } from '../src/emit/split.js';
 import { logLines } from '../src/emit/generate.js';
 import { compareAnchors, main as compareMain, pageAnchors, readPages } from '../scripts/scale/compare-anchors.mjs';
 
@@ -77,6 +77,11 @@ export default async function ({ ok, eq, here, out }) {
       'TypeError: split.maxBytes takes a number of bytes, not "256k"', 'TypeError: split takes false or { maxBytes }, not 1000',
       'TypeError: split takes false or { maxBytes }, not null'], 'a budget that is no number of bytes is refused');
     eq(MAX_BYTES - RESERVE, 260096, 'parts are packed up to maxBytes - 2048');
+    // which pages split (SPEC §0.6): over the budget, with two entities or more; a page of one entity stays whole, as
+    // a part of one entity does, and is reported
+    eq([splits(2, 1001, 1000), splits(2, 1000, 1000), splits(1, 5000, 1000), splits(0, 5000, 1000), splits(40, 1e6, null)],
+      [true, false, false, false, false], 'a page splits over the budget with two entities or more; a page of one '
+        + 'entity or none stays whole, and nothing splits without a budget');
     const cap = MAX_BYTES - RESERVE;
     eq(pack([cap - 100, 100], cap), [[0, 1]], 'entities that take exactly maxBytes - 2048 share a part');
     eq(pack([cap - 100, 101], cap), [[0], [1]], 'one byte over, and the second starts a part');

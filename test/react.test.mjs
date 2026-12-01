@@ -127,6 +127,9 @@ const PILL_TERMS = ['intent-in', 'intent-out', 'intent-inout', 'result', 'alloca
 // the precisions of a routine's variants, as LAPACK's names give them: s, d, c, z, then the mixed precision ds and zc
 const PRECISIONS = ['s', 'd', 'c', 'z', 'ds', 'zc'];
 const VARIANT_TERMS = PRECISIONS.map((p) => `precision-${p}`);
+// and BLAS's routines of two precisions: scasum and scnrm2, dzasum and dznrm2, csscal and csrot, zdscal and zdrot
+const BLAS_PRECISIONS = ['sc', 'dz', 'cs', 'zd'];
+const BLAS_TERMS = BLAS_PRECISIONS.map((p) => `precision-${p}`);
 
 export default async function ({ ok, eq }) {
   // ---------------------------------------------------------------- source rules: one set for server and client
@@ -343,8 +346,9 @@ export default async function ({ ok, eq }) {
       if (m) for (const t of m[1].matchAll(/\[data-term='([\w-]+)'\](\[data-arg\])?/g)) meanings.set(t[1] + (t[2] ? '+arg' : ''), said(decls[0]));
     }
   }
-  eq([...BADGE_TERMS, ...PILL_TERMS, ...VARIANT_TERMS].filter((t) => !meanings.has(t)), [], 'every term the components write has a meaning, a precision\'s too');
-  eq([...meanings.keys()].filter((t) => !BADGE_TERMS.includes(t) && !PILL_TERMS.includes(t) && !VARIANT_TERMS.includes(t)), [], 'and only those');
+  eq([...BADGE_TERMS, ...PILL_TERMS, ...VARIANT_TERMS, ...BLAS_TERMS].filter((t) => !meanings.has(t)), [],
+    'every term the components write has a meaning, a precision\'s too, BLAS\'s two-letter ones among them');
+  eq([...meanings.keys()].filter((t) => ![BADGE_TERMS, PILL_TERMS, VARIANT_TERMS, BLAS_TERMS].some((list) => list.includes(t))), [], 'and only those');
   eq([...meanings].filter(([, m]) => !m || m.length > 120 || /[\n;{}]/.test(m.replace(/\{arg\}/g, ''))).map(([t]) => t), [], 'each meaning is one line of at most 120 characters');
   const mean = (t) => meanings.get(t) ?? '';
   // the subtle ones
@@ -400,6 +404,13 @@ export default async function ({ ok, eq }) {
     'complex, or complex(real32)', 'complex*16, or complex(real64)'], "each names its Fortran types, LAPACK's and those of iso_fortran_env's kinds");
   ok(['ds', 'zc'].every((p) => /single precision factorisation/.test(mean(`precision-${p}`)) && /refinement to double precision accuracy/.test(mean(`precision-${p}`))),
     'mixed precision: a single precision factorisation, refined to double precision accuracy');
+  // BLAS's routines of two precisions (scasum, dznrm2, csscal, zdscal, …), whose strip names its letters: a real result
+  // of complex data, or complex data with a real scalar, in the precisions of the letters, and the routines named
+  eq(BLAS_TERMS.map((t) => mean(t).split(' (')[0]), ['Single precision real result of single precision complex data',
+    'Double precision real result of double precision complex data', 'Single precision complex data with a single precision real scalar',
+    'Double precision complex data with a double precision real scalar'], "BLAS's sc, dz, cs and zd say what their letters stand for");
+  ok([['sc', 'scasum', 'scnrm2', 'real32'], ['dz', 'dzasum', 'dznrm2', 'real64'], ['cs', 'csscal', 'csrot', 'real32'], ['zd', 'zdscal', 'zdrot', 'real64']]
+    .every(([p, ...words]) => words.every((w) => mean(`precision-${p}`).includes(w))), 'and name their kinds and their routines');
 
   // the cards: the ::after of what they explain, drawn while it is hovered, in the look of a hover card
   const CARD_ON = ['.fdf-badge[data-term]:not(:has(> .fdf-badge-note)):hover::after', '.fdf-intent[data-term]:hover::after', '.fdf-flag[data-term]:hover::after',
@@ -421,8 +432,10 @@ export default async function ({ ok, eq }) {
   // screen readers would read a card into the name of its row: an opened row says the same
   eq(contentAt("@supports (content: '' / '')"), ["content: var(--fdf-mean) var(--fdf-also, '') / ''"], 'and has no text for screen readers, where browsers allow');
   const shows = rules.filter(([, decls]) => decls.some((d) => d.startsWith('content:') && d.includes('var(--fdf-mean)'))).flatMap(([sels]) => sels);
-  eq([...new Set(shows.filter((s) => !s.includes(':hover')))], ['.fdf-arg-field > dd[data-term]::after', '.fdf-arg-terms > dd::after'],
-    'a card shows only on hover; an opened row says the meanings of its intent and its attributes always');
+  eq([...new Set(shows.filter((s) => !s.includes(':hover')))], ['.fdf-arg-field > dd[data-term]::after',
+    '.fdf-arg-field > dd > .fdf-arg-mean[data-term]::after', '.fdf-arg-terms > dd::after'],
+  "a card shows only on hover; an opened row says the meanings of its intent, its attributes and a merged row's "
+    + 'alternatives always');
   eq(decl('.fdf-arg-terms > dd::after', 'content'), ['var(--fdf-mean)'], 'and there screen readers read them');
   // in :where(), as the meanings are: a site's [data-term='mpi'][data-arg] rule rewords it, whichever stylesheet comes first
   eq(decl(ALSO, '--fdf-also').map(said), ['\\A Only when the preprocessor condition {arg} holds'],
@@ -830,6 +843,49 @@ export default async function ({ ok, eq }) {
       [[['span.fdf-flag', 'kind', undefined], ['span.fdf-flag', 'default', 'dp']], [['kind', 'kind', undefined], ['default dp', 'default', 'dp']], ['Type', 'Declaration', 'Attributes']],
       'a hand-written attrs="kind" is a pill with the same term, beside its meaning in the opened row, and no Type parameter line');
 
+    // ---- a merged row of a variant group, which the generator writes once for interface bodies that differ only in
+    // types and shapes (stdlib's mean over real(sp), real(dp), … and ranks 1 to 4): its dims list the distinct shapes,
+    // a scalar written `scalar`, and its type the distinct types, `real(sp) | real(dp)`
+    const shapeCell = (dims) => cellOf(arg({ name: 'x', type: 'real(sp) | real(dp)', intent: 'in', dims }), 'shape');
+    eq([shapeCell('(:), (:,:)'), shapeCell('scalar, (:)')], ['<code class="fdf-arg-shape"><span class="fdf-arg-dims">(:), (:,:)</span></code>',
+      '<code class="fdf-arg-shape"><span class="fdf-arg-dims">scalar, (:)</span></code>'], "a merged row's shapes as written: no parentheses around the list");
+    eq([shape('(:), (:,:)'), shape('scalar, (:)'), shape('(:), scalar'), shape('(:)[*], (:,:)[*]'), shape('(n), (m)'),
+      shape('(:), (:,:,:)', '', 'allocatable'), shape('scalar'), shape('(:), (:)')], ['rank 1, assumed shape or rank 2, assumed shape',
+      'scalar or rank 1, assumed shape', 'rank 1, assumed shape or scalar', 'rank 1, assumed shape; coarray or rank 2, assumed shape; coarray',
+      'rank 1, explicit shape', 'rank 1, deferred shape or rank 3, deferred shape', 'scalar', 'rank 1, assumed shape'],
+    "a merged row's shape in words: each shape's words, joined with ' or ', a scalar's 'scalar', the same words once (before, "
+      + "(:), (:,:) read as one shape of rank 2, and scalar, (:) as (scalar, (:)))");
+    eq(shapeTerm({ dims: 'scalar, (:,:)' }), [['span.fdf-col-shape', 'shape', 'scalar or rank 2, assumed shape']], 'and its card says them');
+    eq([shape(':,:'), shape('(:,:)'), shape('lda, *')], ['rank 2, assumed shape', 'rank 2, assumed shape', 'rank 2, assumed size'],
+      'dimensions without parentheses are still one shape');
+    // each alternative of the type: its length's * or : and its type parameter's word have their cards, and an opened row
+    // says their distinct meanings, joined with ' or ': each a span of its term, whose meaning style.css writes in
+    const MEAN = (term) => `<span class="fdf-arg-mean" data-term="${term}"></span>`;
+    const lines = (type, label) => {
+      const out = arg({ name: 'c', type, decl: 'd' });
+      const f = fieldsOf(out).find(([l]) => l === label);
+      return [termsOf(cellOf(out, 'type')).map(([, term]) => term), f && (f[3] || f[1])];
+    };
+    eq(['character(len=*) | character(len=:)', 'character(len=*) | character(len=*, kind=ck)', 'character(len=10) | character(len=*)',
+      'real(sp) | character(len=n)', 'character | character(len=:)', 'real(sp) | real(dp)'].map((t) => lines(t, 'Length')), [
+      [['assumed-length', 'deferred-length'], `${MEAN('assumed-length')} or ${MEAN('deferred-length')}`],
+      [['assumed-length', 'assumed-length'], ASSUMED],
+      [['assumed-length'], `<span class="fdf-arg-type"><code>10</code></span> or ${MEAN('assumed-length')}`],
+      [[], '<span class="fdf-arg-type"><code>n</code></span>'],
+      [['deferred-length'], `1, the default or ${MEAN('deferred-length')}`],
+      [[], undefined],
+    ], "a merged type's lengths: each * or : with its card; the Length line their distinct meanings with ' or ', one alone as for "
+      + 'one type; a type without a character alternative has none');
+    eq(['integer, kind | integer(int8), len', 'integer, kind | integer(int8), kind', 'integer, len | real'].map((t) => lines(t, 'Type parameter')), [
+      [['kind', 'len'], `${MEAN('kind')} or ${MEAN('len')}`], [['kind', 'kind'], 'data-term="kind"'], [['len'], 'data-term="len"']],
+    "a merged type's type parameters: each word with its card; the Type parameter line their distinct meanings with ' or '");
+    eq(textOf(wide(arg({ name: 'c', type: 'character(len=*) | character(len=:)', decl: 'd' }))), 'c character(len=*) | character(len=:) — Declaration d Length or',
+      'the row reads as written; the meanings, which style.css writes in, are not in the markup');
+    const SP = { href: '/docs/api/kinds#sp', title: 'integer, parameter :: sp = kind(1.0)' };
+    eq((cellOf(arg({ name: 'x', type: 'real(sp) | real(dp)', refs: { sp: SP, dp: DP }, decl: 'd' }), 'type').match(/class="fdf-ref"/g) ?? []).length, 2,
+      "each alternative's kind name links, as in one type");
+    ok(!arg({ name: 'c', type: 'character(len=*) | character(len=:)' }).includes('fdf-arg-plain'), 'a merged type with a * or : length opens a row');
+
     // ---- an intent and attributes open a row: its panel says what they mean for the keyboard and screen readers, who
     // get no hover card (the docs' own <FortranArg name="info" type="integer" intent="out" /> said it to no one)
     const info2 = arg({ name: 'info', type: 'integer', intent: 'out', optional: true });
@@ -1002,9 +1058,10 @@ export default async function ({ ok, eq }) {
       '<span class="fdf-variant" data-term="precision-d"><span class="fdf-variant-precision" aria-hidden="true">d</span> <span class="fdf-variant-name">dgesv</span></span>',
       'without href: a span, with the same term and text');
     eq(textOf(variant({ name: 'dsgesv', href: '#dsgesv', precision: 'ds' })), 'ds dsgesv', 'the letters and the name read apart');
-    eq([...PRECISIONS, 'DS', ' zc ', 'q'].map((precision) => termsOf(variant({ name: 'x', href: '#x', precision }))),
-      [...VARIANT_TERMS, 'precision-ds', 'precision-zc', 'precision-q'].map((t) => [['a.fdf-variant', t, undefined]]),
-      'each precision is the term precision-<letters>, in lower case; other letters name one too, which has no meaning and shows no card');
+    eq([...PRECISIONS, ...BLAS_PRECISIONS, 'DS', ' zc ', 'q'].map((precision) => termsOf(variant({ name: 'x', href: '#x', precision }))),
+      [...VARIANT_TERMS, ...BLAS_TERMS, 'precision-ds', 'precision-zc', 'precision-q'].map((t) => [['a.fdf-variant', t, undefined]]),
+      "each precision is the term precision-<letters>, in lower case, BLAS's two-letter ones too; other letters name one "
+        + 'too, which has no meaning and shows no card');
     eq(variant({ name: 'my_solve', href: '#my_solve' }), '<a class="fdf-variant" href="#my_solve"><span class="fdf-variant-name">my_solve</span></a>',
       'no precision: the name alone, with no term and no card');
     eq([true, 'true', false, 'false', undefined].map((current) => /aria-current="([^"]*)"/.exec(variant({ name: 'dgesv', href: '/x', precision: 'd', current }))?.[1]),
@@ -1069,12 +1126,14 @@ export default async function ({ ok, eq }) {
           attrs: 'allocatable, pointer, target, contiguous, value, save, volatile, asynchronous, protected, external, intrinsic, bind(c), nopass, pass, pass(self), non_overridable, kind, len, default dp, = 0, => null(), device, managed, pinned, rank(2)',
         }),
         h(FortranArg, { name: 't', type: 'character(:)', attrs: 'deferred, private, public, parameter' }),
-        h(FortranArg, { name: 'k', type: 'integer, kind', attrs: 'default dp' }), h(FortranArg, { name: 'n', type: 'integer, len' })),
+        h(FortranArg, { name: 'k', type: 'integer, kind', attrs: 'default dp' }), h(FortranArg, { name: 'n', type: 'integer, len' }),
+        h(FortranArg, { name: 'm', type: 'character(len=*) | character(len=:)', dims: 'scalar, (:)' })),
       h(FortranRef, { title: 't' }, 'n'),
       h(FortranSource, { file: 'a.f90', line: 1, href: 'https://example.org' }), h(FortranSource, { file: 'a.f90', line: 1, href: 'https://example.org' }, 'code'),
       h(FortranGraph, { title: 'g' }, 'd'), h(FortranGraph, { title: 'g', collapsed: true }, 'd'),
       h(FortranIndex, null, TABLE),
       h(FortranVariants, null, ...gesv, h(FortranVariant, { name: 'my_solve' }), h(FortranVariant, { name: 'dgesv', href: '#dgesv', precision: 'd', current: true })),
+      h(FortranVariants, null, ...BLAS_PRECISIONS.map((p) => h(FortranVariant, { name: `${p}x`, href: `#${p}x`, precision: p }))),
       ...fortranToc(toc, kinds).map((item) => item.title)));
     // the sidebar's letters, which fortranPlugin (../fumadocs/source.js) gives the generated pages, one of each kind
     const { fortranPlugin } = await import('../fumadocs/source.js');

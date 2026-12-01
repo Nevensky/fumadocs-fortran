@@ -1,6 +1,6 @@
 // The command line: main() finds the command, reads its options and runs it. Each command is a module of this folder,
 // { name, summary, usage, options, run(flags, io) → Promise<exit code> }, with `paths` when its operands are the paths
-// to read and `notes` for the foot of its help; a command not built yet exits 2 saying so.
+// to read and `notes` for the foot of its help.
 //
 // Exit codes: 0 for --help and --version, and as each command says; 2 for no command (the help is printed), an unknown
 // command or option, a bad value, and a setup error (SETUP_ERRORS) in any command.

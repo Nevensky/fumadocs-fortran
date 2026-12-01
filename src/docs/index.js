@@ -65,6 +65,22 @@ export const LINK_KINDS = {
   page: ['page'],
 };
 
+/**
+ * FORD's order between entities of one name that a link could mean, by the kinds of LINK_KINDS' lists, the lowest
+ * first: modules, submodules, types, procedures (generic interfaces among them), source files, abstract interfaces,
+ * programs, block data, namelists; then what FORD does not look for in the whole project. An entity of several kinds
+ * ranks as the lowest of them. The generated pages (src/emit/pages.js) and a site's pages (remark/inventory.js) choose
+ * by it.
+ */
+export const LINK_RANK = {
+  module: 0, submodule: 1, type: 2, subroutine: 3, function: 3, interface: 3, sourcefile: 4, absinterface: 5,
+  program: 6, blockdata: 7, namelist: 8, common: 8, variable: 9, component: 9, enum: 10, enumerator: 11, binding: 12,
+  final: 12,
+};
+
+/** [[name(subroutine)]] and [[name(function)]] that find none of that kind take any procedure, as FORD does. */
+export const LINK_FALLBACK = { subroutine: 'procedure', function: 'procedure' };
+
 /** FORD's links: `[[name]]`, `[[name(kind)]]`, `[[name:child]]`, `[[name(kind):child(kind)]]`; a file name has a dot. */
 const LINK = /\[\[\s*(\w+(?:\.\w+)?)\s*(?:\(\s*(\w+)\s*\))?\s*(?::\s*(\w+)\s*(?:\(\s*(\w+)\s*\))?)?\s*\]\]/g;
 
