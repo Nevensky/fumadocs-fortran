@@ -12,6 +12,11 @@ export interface FortranIR {
   /** Every entity under its ID, in source order. */
   entities: Record<string, Entity>;
   diagnostics: Diagnostic[];
+  /**
+   * Only with the `explain` option: the doc comments attached to nothing, in the order of the files and lines, each with
+   * its reason. Empty when every doc comment was attached.
+   */
+  unattached?: UnattachedBlock[];
 }
 
 export interface SourceFile {
@@ -85,6 +90,42 @@ export interface DocBlock {
   lines: string[];
   /** A comment trailing the statement on its own line. */
   inline?: boolean;
+  /**
+   * Only with the `explain` option: the rule that attached the block. `before`: a before-block documents the next
+   * statement. `after-unit`: an after-block on a header (of a unit, a procedure, a type, an interface block or an enum)
+   * documents what the header opens. `after-decl`: on a declaration, every name it declares. `after-line`: on one line
+   * of a continued statement, only the names on that line. `enclosing`: a block on a statement that declares nothing
+   * joins the enclosing entity.
+   */
+  rule?: 'before' | 'after-unit' | 'after-decl' | 'after-line' | 'enclosing';
+  /** Only with the `explain` option: the mark of the block's first line as written: `!>`, `!!`, `!<`, `C>`, `*>`, … */
+  mark?: string;
+  /** Only with the `explain` option, and only where it is not its entity's file: the file the block is in (an include). */
+  file?: string;
+}
+
+/** A doc comment attached to nothing (the model's `unattached`, with the `explain` option), with its reason. */
+export interface UnattachedBlock {
+  file: string;
+  /** The way its mark points, where the marks in force give it one. */
+  dir?: 'before' | 'after';
+  line: number;
+  /** The last line, when it spans more than one. */
+  end?: number;
+  /** The comment lines after their mark, unprocessed. */
+  lines: string[];
+  /** A comment trailing a statement on its line. */
+  inline?: boolean;
+  /** The mark of its first line as written: `!>`, `!!`, `!<`, `C>`, … */
+  mark: string;
+  /**
+   * Why it documents nothing. `directive`: a commented-out directive (`!!$omp …`). `commented-code`: commented-out code
+   * (`!!$ …`). `banner`: a line of rule characters (`!!=====`). `executable`: in or next to executable code. `mark-off`:
+   * written with a default mark that the marks in force switch off, so a plain comment. `local`: on a local variable,
+   * which the model does not record. `no-item`: nothing to document (an after-block with no statement before it, a
+   * before-block with none after it in its scope). `trailing-before`: a before-mark trailing a statement.
+   */
+  reason: 'directive' | 'commented-code' | 'banner' | 'executable' | 'mark-off' | 'local' | 'no-item' | 'trailing-before';
 }
 
 export interface Doc {
