@@ -269,6 +269,24 @@ export default async function ({ ok, eq, here, out }) {
   const fromJs = await generate({ root: copy, out: 'api-js', ir: JSON.stringify(model) });
   eq(fromJs.written.sort(), [...sourceRun.files.keys()].filter((k) => !k.endsWith('.fumadocs-fortran.json'))
     .map((k) => k.slice('api/'.length)).sort(), "generate({ ir }) with the model's JSON writes the pages the sources give");
+  // every output from a model: the reference's pages and manifest (with its inventory), FORD's pages and media, and
+  // modules.json in the site's public folder
+  const project = path.join(dir, 'pages');
+  fs.cpSync(path.join(here, 'fixtures/pages'), project, { recursive: true });
+  fs.mkdirSync(path.join(project, 'public'), { recursive: true });
+  const every = { root: project, sources: ['src'], out: 'content/docs/api', siteUrl: 'https://example.org/site',
+    public: 'public', pages: { dir: 'doc', out: 'content/docs/guide', baseUrl: '/docs/guide', media: 'doc/media' } };
+  const everyBySources = await buildOutputs(every);
+  const everyByModel = await buildOutputs({ ...every, ir: asJson(everyBySources.ir) });
+  const keys = [...everyBySources.files.keys()];
+  const same = (a, b) => (typeof a === 'string' ? a === b : b instanceof Uint8Array && Buffer.from(a).equals(Buffer.from(b)));
+  ok(keys.some((k) => k.startsWith('content/docs/guide/')) && keys.some((k) => k.startsWith('content/docs/api/media/'))
+    && keys.includes('public/docs/api/modules.json')
+    && JSON.parse(everyBySources.files.get('content/docs/api/.fumadocs-fortran.json')).inventory?.entities.length > 0,
+  `the pages fixture gives every kind of output: ${keys.join(', ')}`);
+  eq([...everyByModel.files.keys()], keys, 'buildOutputs({ ir }): every output, the guides, the media and modules.json too');
+  eq(keys.filter((k) => !same(everyBySources.files.get(k), everyByModel.files.get(k))), [],
+    'buildOutputs({ ir }): each output as the sources give it');
   let thrown = null;
   try {
     await buildOutputs({ root: copy, out: 'api-2', ir: { ...model, irVersion: '2.0' } });
