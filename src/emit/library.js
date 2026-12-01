@@ -3,8 +3,9 @@
 // the call graphs. Node only: it reads registry/*.json, through registry/read.mjs, the first time a name is looked up,
 // and gives nothing once that fails, so that the pages show the names as they did before the registry.
 
-import { libraryOf } from '../../registry/read.mjs';
+import { libraryOf, lookup } from '../../registry/read.mjs';
 import { BLAS_ROUTINES } from './fortran-names.js';
+import { familyLine, familyOf } from './variants.js';
 
 /**
  * A lookup of names over `read` (the registry's libraryOf): the registry's answer for a name, by its lower-case
@@ -161,26 +162,144 @@ function linkOf(hit, { links = {}, mkl = false } = {}) {
 }
 
 /**
- * The card of a library routine a "Calls:" line names: { href, title, detail }, the title such as `subroutine
- * MPI_Allreduce (MPI)`, the detail the registry's summary; null when `name` is no routine the registry knows, is an
- * intrinsic procedure and `intrinsic` is false, or is a function and `called` is true (a CALL statement names it, so
- * it is some other subroutine of that name). A CALL of a name that has two meanings names the subroutine: `call
- * reshape` is ScaLAPACK's, not the intrinsic function RESHAPE.
+ * The registry's answer for a library routine a procedure calls (`called`: a CALL statement names it) or references,
+ * or null: when `name` is no routine the registry knows, is an intrinsic procedure and `intrinsic` is false, or is a
+ * function and `called` is true (a CALL statement names it, so it is some other subroutine of that name). A CALL of a
+ * name that has two meanings names the subroutine: `call reshape` is ScaLAPACK's, not the intrinsic function RESHAPE.
+ * The answer is libraryOf's: { lib, library, name, section, entry, link }.
+ * @param {string} name the routine's own name (after any rename of a use statement)
+ * @param {{ intrinsic?: boolean, called?: boolean, find?: typeof findLibrary }} [options]
+ */
+export function routineHit(name, { intrinsic = true, called = false, find = findLibrary } = {}) {
+  const hit = find(name, { subroutine: called });
+  if (!isRoutine(hit) || (!intrinsic && hit.lib === 'intrinsics')) return null;
+  if (called && hit.entry.kind === 'function') return null;
+  return hit;
+}
+
+/**
+ * What a library is called in the pages' words, by the registry's answer for one of its names: BLAS, LAPACK,
+ * ScaLAPACK (its tools and REDIST too), PBLAS, BLACS, MPI, OpenMP, OpenACC or intrinsic.
+ * @param {{ lib: string, library?: string }} hit
+ */
+export function libraryLabel(hit) {
+  return LABELS[hit.library] || LABELS[hit.lib] || hit.lib;
+}
+
+// What the registry's hint tags tell a caller, in our own words (SPEC §3.6), in the order a card's note gives them.
+// `ld` lists the bounds of the routine's leading dimensions where the registry has them.
+const HINT_ORDER = ['coll', 'nb', 'wsq', 'ld', 'info', 'desc', 'ierr'];
+const HINTS = {
+  coll: (hit) => (hit.lib === 'mpi' ? 'Collective: every process of the communicator has to make this call.'
+    : 'Collective: every process of its scope (a row, a column or the whole grid) has to make this call.'),
+  nb: () => 'Nonblocking: it hands back a request, which MPI_Wait or MPI_Test completes.',
+  wsq: (hit) => (hit.lib === 'scalapack'
+    ? 'Workspace query: with LWORK = -1 it only works out the workspace sizes it needs.'
+    : 'Workspace query: with LWORK = -1 it only returns the best workspace size, in WORK(1).'),
+  ld: (hit) => {
+    const ld = hit.entry.ld && typeof hit.entry.ld === 'object' ? Object.entries(hit.entry.ld) : [];
+    // names in capitals, as LAPACK's documentation writes them, but max and min: LDA ≥ max(1,N)
+    const upper = (s) => String(s).replace(/[A-Za-z_]\w*/g, (w) => (/^(?:max|min)$/i.test(w) ? w.toLowerCase()
+      : w.toUpperCase()));
+    return ld.length ? `Leading dimensions: ${ld.map(([k, v]) => `${upper(k)} ≥ ${upper(v)}`).join(', ')}.`
+      : 'Leading dimensions: each at least the number of rows its array holds.';
+  },
+  info: (hit) => (hit.lib === 'scalapack'
+    ? 'INFO is 0 on success; -(100·i + j) means entry j of array argument i is wrong, and -i scalar argument i.'
+    : 'INFO is 0 on success; -i means argument i is wrong, and a positive value that the computation failed.'),
+  desc: () => 'Array descriptors: DESCINIT sets them up, and NUMROC gives the local sizes.',
+  ierr: () => 'In mpi_f08 the ierror argument may be left out; with mpi and mpif.h it is required.',
+};
+
+/** The tags hintsOf reads, in the order of a card's note. */
+export const HINT_TAGS = Object.freeze([...HINT_ORDER]);
+
+/**
+ * The hints of a library routine's registry tags (SPEC §3.6: LWORK = -1 queries, leading dimensions, INFO, array
+ * descriptors, collective and nonblocking calls, mpi_f08's optional ierror), one sentence a tag, in HINT_TAGS' order,
+ * joined by a blank; '' when it has none.
+ * @param {{ lib: string, entry: { tags?: string[], ld?: Record<string, string> | null } }} hit
+ */
+export function hintsOf(hit) {
+  const tags = new Set(hit?.entry?.tags ?? []);
+  return HINT_ORDER.filter((t) => tags.has(t)).map((t) => HINTS[t](hit)).join(' ');
+}
+
+/** A BLAS or LAPACK routine's family line (variants.js), such as `?gesv: s [d] c z; ds zc`; '' for any other. */
+export function familyLineOf(hit) {
+  return hit?.lib === 'lapack' ? familyLine(familyOf(hit.name), hit.name) : '';
+}
+
+/** A text that ends as a sentence does: a full stop after it, unless it ends in one, or in ? ! or …. */
+const sentence = (s) => (/[.!?…]$/.test(s) ? s : `${s}.`);
+
+/**
+ * The card of a library routine (routineHit's answer): { href, title, detail, note }, the title such as `subroutine
+ * MPI_Allreduce (MPI)`, the detail the registry's summary, then a BLAS or LAPACK routine's family line on a line of
+ * its own (`?gesv: s [d] c z; ds zc`, the summary ending as a sentence), the note its hints (hintsOf); a part it does
+ * not have is left out.
+ * @param {NonNullable<ReturnType<typeof routineHit>>} hit
+ * @param {{ mkl?: boolean, links?: Record<string, string> }} [options] links: the providers linkProviders checked
+ */
+export function cardOf(hit, { mkl = false, links } = {}) {
+  const e = hit.entry;
+  const word = e.kind === 'subroutine' || e.kind === 'function' ? `${e.kind} ` : '';
+  const label = (hit.lib === 'intrinsics' && e.module) || libraryLabel(hit);
+  const card = { title: `${word}${hit.name} (${label})` };
+  const href = linkOf(hit, { links, mkl });
+  if (href) card.href = href;
+  const summary = e.summary ? clip(e.summary, 200) : '';
+  const family = familyLineOf(hit);
+  const detail = family ? [summary && sentence(summary), family].filter(Boolean).join('\n') : summary;
+  if (detail) card.detail = detail;
+  const note = hintsOf(hit);
+  if (note) card.note = note;
+  return card;
+}
+
+/**
+ * The card of a library routine a "Calls:" line names (cardOf), or null where routineHit gives none.
  * @param {string} name the routine's own name (after any rename of a use statement)
  * @param {{ mkl?: boolean, links?: Record<string, string>, intrinsic?: boolean, called?: boolean,
  *   find?: typeof findLibrary }} [options] links: the providers linkProviders checked
  */
 export function routineCard(name, { mkl = false, links, intrinsic = true, called = false, find = findLibrary } = {}) {
-  const hit = find(name, { subroutine: called });
-  if (!isRoutine(hit) || (!intrinsic && hit.lib === 'intrinsics')) return null;
-  const e = hit.entry;
-  if (called && e.kind === 'function') return null;
-  const word = e.kind === 'subroutine' || e.kind === 'function' ? `${e.kind} ` : '';
-  const label = (hit.lib === 'intrinsics' && e.module) || LABELS[hit.library] || LABELS[hit.lib] || hit.lib;
-  const card = { title: `${word}${hit.name} (${label})` };
-  const href = linkOf(hit, { links, mkl });
+  const hit = routineHit(name, { intrinsic, called, find });
+  return hit ? cardOf(hit, { mkl, links }) : null;
+}
+
+const DIRECTIVES = { omp: ['openmp', 'OpenMP'], acc: ['openacc', 'OpenACC'] };
+const directiveMemo = new Map();
+
+/**
+ * The card of an OpenMP or OpenACC directive (`family` omp or acc, `construct` as the parser names it: parallel do,
+ * declare target, routine): { href, title, detail }, the title the directive as written with its model
+ * (`!$omp parallel do (OpenMP)`), the detail the registry's summary, the link its page in the specification, by the
+ * providers `links` names (an OpenMP version; libgomp has no pages for directives, so they link as by default). Null
+ * for a construct the registry does not have, for another family, and when the registry cannot be read.
+ * @param {string} family
+ * @param {string} construct
+ * @param {{ links?: Record<string, string> }} [options]
+ */
+export function directiveCard(family, construct, { links = {} } = {}) {
+  if (!Object.hasOwn(DIRECTIVES, family) || !construct) return null;
+  const [lib, label] = DIRECTIVES[family];
+  const key = `${family}\0${construct.toLowerCase()}`;
+  if (!directiveMemo.has(key)) {
+    let entry = null;
+    try {
+      entry = lookup(lib, construct, { section: 'directives' });
+    } catch {
+      // no registry: no card
+    }
+    directiveMemo.set(key, entry);
+  }
+  const entry = directiveMemo.get(key);
+  if (!entry) return null;
+  const card = { title: `!$${family} ${construct} (${label})` };
+  const href = linkOf({ lib, entry, link: entry.links?.spec ?? null }, { links });
   if (href) card.href = href;
-  if (e.summary) card.detail = clip(e.summary, 200);
+  if (entry.summary) card.detail = clip(entry.summary, 200);
   return card;
 }
 

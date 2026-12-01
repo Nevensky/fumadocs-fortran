@@ -59,8 +59,8 @@ export default async function ({ ok, eq, here, out }) {
   const repo = { url: 'https://github.com/o/r', rev: 'v1' };
   const { pages, metas } = buildPages(ir, { baseUrl: '/docs/m', display: ['public', 'protected', 'private'], repo });
   const page = (p) => pages.find((x) => x.path === p)?.mdx ?? '';
-  eq(pages.map((p) => p.path), ['index.mdx', 'eigen_wrappers.mdx', 'solver_kernels.mdx', 'solver_kernels_lapack.mdx', 'demo.mdx', 'gtsv.mdx'], 'one page per unit, and LAPACK-style routines by \\ingroup');
-  eq(metas[0].data.pages, ['index', '---Modules---', 'eigen_wrappers', 'solver_kernels', '---Submodules---', 'solver_kernels_lapack', '---Programs---', 'demo', '---Procedures---', 'gtsv'], 'meta.json with separators');
+  eq(pages.map((p) => p.path), ['index.mdx', 'hpc.mdx', 'eigen_wrappers.mdx', 'solver_kernels.mdx', 'solver_kernels_lapack.mdx', 'demo.mdx', 'gtsv.mdx'], 'one page per unit, and LAPACK-style routines by \\ingroup; the hpc page after the overview');
+  eq(metas[0].data.pages, ['index', 'hpc', '---Modules---', 'eigen_wrappers', 'solver_kernels', '---Submodules---', 'solver_kernels_lapack', '---Programs---', 'demo', '---Procedures---', 'gtsv'], 'meta.json with separators');
   const sk = page('solver_kernels.mdx');
   ok(sk.startsWith('---\ntitle: "solver_kernels"\ndescription: '), 'front matter');
   ok(/\n## Types\n[\s\S]*\n## Interfaces\n[\s\S]*\n## Procedures\n[\s\S]*\n## Variables\n[\s\S]*\n## Enumerations\n/.test(sk), 'sections in order');
@@ -498,9 +498,16 @@ export default async function ({ ok, eq, here, out }) {
       'an MPI handle type from mpi_f08, in an argument and a component: its line, its page and the module');
 
     // a library routine's card: its name as the code writes it, the registry's title, summary and page (`hit`, the
-    // registry's entry, when the name has two meanings)
-    const card = (name, title, { written = name, hit = reg(name), href = hit.link } = {}) => `<FortranRef href="${href}" `
-      + `title="${title}" detail="${hit.entry.summary}">\`${written}\`</FortranRef>`;
+    // registry's entry, when the name has two meanings), a BLAS or LAPACK routine's family line after its summary, on a
+    // line of its own (so the detail is a JS string), and its hints as the note (test/hpc-page.test.mjs has their words)
+    const card = (name, title, { written = name, hit = reg(name), href = hit.link } = {}) => {
+      const family = library.familyLineOf(hit);
+      const summary = hit.entry.summary;
+      const detail = family ? `detail={${JSON.stringify(`${/[.!?…]$/.test(summary) ? summary : `${summary}.`}\n${family}`)}}`
+        : `detail="${summary}"`;
+      const note = library.hintsOf(hit);
+      return `<FortranRef href="${href}" title="${title}" ${detail}${note ? ` note="${note}"` : ''}>\`${written}\`</FortranRef>`;
+    };
     ok(page('solver_kernels_lapack.mdx').includes('**Calls:** [`check_length`](/docs/m/solver_kernels#check_length), '
       + `${card('dgesv', 'subroutine dgesv (LAPACK)')}\n`),
     'a LAPACK routine in a Calls line; a project procedure links');
@@ -820,7 +827,8 @@ export default async function ({ ok, eq, here, out }) {
 
     // MKL's modules link BLAS, LAPACK and ScaLAPACK to oneMKL's pages; what MKL does not document stays on Netlib
     const mkl = buildPages(parseSource('module m\n  use lapack95\ncontains\n  subroutine s()\n    call dgesv()\n'
-      + '    call blacs_get()\n  end subroutine\nend module m\n', { root: out, path: 'mkl.f90' })).pages[1].mdx;
+      + '    call blacs_get()\n  end subroutine\nend module m\n', { root: out, path: 'mkl.f90' })).pages
+      .find((x) => x.path === 'm.mdx').mdx;
     ok(mkl.includes(card('dgesv', 'subroutine dgesv (LAPACK)', { href: reg('dgesv').entry.links.mkl }))
       && reg('dgesv').entry.links.mkl.startsWith('https://www.intel.com/')
       && mkl.includes(card('blacs_get', 'subroutine blacs_get (BLACS)')), 'MKL when the code uses lapack95');
@@ -873,16 +881,27 @@ export default async function ({ ok, eq, here, out }) {
       classOf(at(np('solver_kernels.mdx'), 'dense_matvec'), 'dgemv')], ['fdfExternal', 'fdfExternal', 'fdfBlas'],
     'the graphs know BLAS by name only');
     const graphless = (mdx) => mdx.replace(/```mermaid\n[\s\S]*?\n```/g, '');
-    const strip = (mdx) => graphless(mdx).replace(/<FortranRef [^>]*>(`[^`]*`)<\/FortranRef>/g, '$1')
+    const strip = (mdx) => graphless(mdx)
+      .replace(/<FortranRef (?:[^>"{]|"[^"]*"|\{"(?:[^"\\]|\\.)*"\})*>(`[^`]*`)<\/FortranRef>/g, '$1')
       .replace(/ refs=\{\{"MPI_Comm"[^\n]*\}\}\}/g, '');
-    eq(pages.map((x) => strip(x.mdx)), none.map((x) => graphless(x.mdx)), 'everything else is the same');
+    // the hpc page is the registry's too: without it, the routines it knows by name alone (below)
+    const but = (list) => list.filter((x) => x.path !== 'hpc.mdx');
+    eq(but(pages).map((x) => strip(x.mdx)), but(none).map((x) => graphless(x.mdx)), 'everything else is the same');
+    const sectionsOf = (mdx) => [...mdx.matchAll(/^## (.*)$/gm)].map((m) => m[1]);
+    eq([sectionsOf(np('hpc.mdx')), np('hpc.mdx').includes('- `MPI_Allreduce`: [`norm2_parallel`]'),
+      np('hpc.mdx').includes('- `dgemv`: [`dense_matvec`]'), np('hpc.mdx').includes('- `!$omp parallel do`: ')],
+    [['OpenMP', 'OpenACC', 'MPI', 'BLAS', 'Coarrays'], true, true, true],
+    'no registry: the hpc page has the directives, MPI and BLAS by their names, no card, and no LAPACK or ScaLAPACK');
 
     // hpc.cards: false leaves the names as code, as without the registry, and the graphs as the registry colours them
     const all3 = ['public', 'protected', 'private'];
     const off = buildPages(ir, { baseUrl: '/docs/m', display: all3, repo, hpc: { cards: false } }).pages;
     const graphsOf = (mdx) => [...mdx.matchAll(/```mermaid\n[\s\S]*?\n```/g)].map((m) => m[0]);
-    eq(off.map((x) => graphless(x.mdx)), none.map((x) => graphless(x.mdx)),
+    eq(but(off).map((x) => graphless(x.mdx)), but(none).map((x) => graphless(x.mdx)),
       'hpc.cards: false: no card in Calls lines, on MPI_Comm or on any library name, as without the registry');
+    const offHpc = off.find((x) => x.path === 'hpc.mdx').mdx;
+    eq([offHpc.includes('<FortranRef'), sectionsOf(offHpc), offHpc.includes('- `dgesv` (`?gesv: s [d] c z; ds zc`): ')],
+      [false, sectionsOf(page('hpc.mdx')), true], 'and the hpc page has no card, but the registry\'s sections and families');
     eq(off.map((x) => graphsOf(x.mdx)), pages.map((x) => graphsOf(x.mdx)), 'and the graphs keep the registry\'s colours');
     eq(buildPages(ir, { baseUrl: '/docs/m', display: all3, repo, hpc: { cards: true } }).pages.map((x) => x.mdx),
       pages.map((x) => x.mdx), 'hpc.cards: true is the default');
@@ -897,8 +916,8 @@ export default async function ({ ok, eq, here, out }) {
     const linked = (links, file = 'wins_m.mdx', from = libsIr) => buildPages(from, { baseUrl: '/docs/m', hpc: { links } })
       .pages.find((x) => x.path === file).mdx;
     eq(linked({}), lp('wins_m.mdx'), 'no providers: the defaults');
-    const hrefIn = (mdx, written) => new RegExp(`<FortranRef href="([^"]*)" title="[^"]*"(?: detail="[^"]*")?>`
-      + `\`${written}\`</FortranRef>`).exec(mdx)?.[1];
+    const hrefIn = (mdx, written) => new RegExp('<FortranRef href="([^"]*)" title="[^"]*"'
+      + `(?: detail=(?:"[^"]*"|\\{"(?:[^"\\\\]|\\\\.)*"\\}))?(?: note="[^"]*")?>\`${written}\`</FortranRef>`).exec(mdx)?.[1];
     const L = (name, provider, hit = reg(name)) => hit.entry.links[provider];
     const toolsReshape = libraryOf('reshape', { subroutine: true });
     // every page asked for below exists, and is not the default's, so that each check shows its provider at work
@@ -978,7 +997,8 @@ export default async function ({ ok, eq, here, out }) {
       'a unit only links');
     ok(esk.includes('```f90 lineNumbers=36\n  integer, parameter, public :: max_order = 64 !! largest supported order\n```'), 'a variable\'s line');
     ok(p('gtsv.mdx').includes('```f77 lineNumbers=93\n      SUBROUTINE DTRIDS( N, NRHS, DL, D, DU, B, LDB, INFO )\n'), 'fixed form is f77');
-    const capped = buildPages(ir, { baseUrl: '/docs/m', readSource, sourceMaxLines: 10 }).pages[2].mdx;
+    const capped = buildPages(ir, { baseUrl: '/docs/m', readSource, sourceMaxLines: 10 }).pages
+      .find((x) => x.path === 'solver_kernels.mdx').mdx;
     ok(capped.includes(`${range} />`) && capped.includes('```f90 lineNumbers=42\n'), 'an entity longer than sourceMaxLines only links');
     const tallSrc = `module big\ncontains\n  subroutine tall()\n${'    continue\n'.repeat(450)}`
       + '  end subroutine\nend module big\n';
@@ -1061,6 +1081,69 @@ export default async function ({ ok, eq, here, out }) {
     eq(ov.diagnostics.map((d) => `${d.file}:${d.line} ${d.code}`), ['output.intro:1 link-unresolved'],
       'a link of the introduction that names nothing, at output.intro');
     ok(!buildPages(ir, { baseUrl: '/docs/m', project: {} }).pages[0].mdx.includes('<small>'), 'no line for an empty project');
+  }
+
+  // ---- FORD's |media| (pages.media): the path from each page to <out>/media, where generate copies the media, and an
+  // image of a copied file (mediaFiles) kept, from the copy; the overview's introduction (a FORD project file's text)
+  // reads its page/ links as |page| and its media/ images so, and leaves out its abbreviation definitions
+  {
+    const src = [
+      '!> The logo: ![Logo](|media|/logo.png), <img src="|media|/icons/a b.png" alt="Icon">, ![Gone](|media|/gone.png),',
+      '!> `![Code](|media|/logo.png)` and [the notes](|media|/notes.pdf).',
+      '!>',
+      '!> ```',
+      '!> ![Fenced](|media|/logo.png)',
+      '!> ```',
+      'module pics',
+      'contains',
+      '  !> Plots, as ![Plot](|media|/logo.png "a title") does.',
+      '  subroutine plot()',
+      '  end subroutine',
+      '  !> Plots again.',
+      '  subroutine replot()',
+      '  end subroutine',
+      'end module pics',
+    ].join('\n');
+    const mir = parseSource(src, { root: out, path: 'pics.f90' });
+    const media = { pages: { media: 'doc/media' }, mediaFiles: ['logo.png', 'icons/a b.png'] };
+    const whole = buildPages(mir, media);
+    const pics = whole.pages.find((x) => x.path === 'pics.mdx').mdx;
+    ok(pics.includes('The logo: ![Logo](./media/logo.png), ![Icon](<./media/icons/a b.png>), *Gone*,'),
+      `|media| from <slug>.mdx is ./media; an image of a copied file is kept, an HTML one as Markdown; another shows its alt text: ${pics}`);
+    ok(pics.includes('`![Code](|media|/logo.png)` and [the notes](./media/notes.pdf).')
+      && pics.includes('```\n![Fenced](|media|/logo.png)\n```'), 'code keeps its text; a link to a copied file is ./media too');
+    ok(pics.includes('Plots, as ![Plot](./media/logo.png "a title") does.'), 'an entity\'s doc, with the image\'s title');
+    eq(whole.inventory.aliases, { url: '/docs/api', media: './media' },
+      'the inventory\'s |media|: ./media, relative to the manifest\'s folder');
+    const noList = buildPages(mir, { pages: { media: 'doc/media' } }).pages.find((x) => x.path === 'pics.mdx').mdx;
+    ok(noList.includes('The logo: *Logo*, ') && noList.includes('[the notes](./media/notes.pdf)'),
+      'without mediaFiles, the images show their alt text, as before');
+    const split = buildPages(mir, { ...media, split: { maxBytes: 800 } });
+    const parts = split.pages.filter((x) => x.path.startsWith('pics/'));
+    ok(parts.length > 1 && parts.find((x) => x.path === 'pics/index.mdx')?.mdx.includes('![Logo](../media/logo.png)')
+      && parts.some((x) => x.path !== 'pics/index.mdx' && x.mdx.includes('![Plot](../media/logo.png "a title")')),
+    `a split unit's index page and parts are one folder down: ../media (${parts.map((x) => x.path)})`);
+    eq(split.inventory.aliases.media, './media', 'and the inventory\'s stays ./media');
+    const intro = 'See [Workflow](page/contributing/Workflow.html), [CoC](./page/coc.html#x) and '
+      + '<a href="page/a.html">A</a>.\n\n![Logo](media/logo.png), ![Gone](media/gone.png) and ![Alias](|media|/logo.png)\n\n'
+      + '*[API]: Application Programming Interface\n\n```\n*[kept]: in code\n```';
+    const ovOf = (more) => buildPages(mir, { ...media, ...more, intro }).pages.find((x) => x.path === 'index.mdx').mdx;
+    const ov = ovOf({ pages: { dir: 'doc', media: 'doc/media' } });
+    ok(ov.includes('See [Workflow](/docs/guide/contributing/Workflow), [CoC](/docs/guide/coc#x) and '
+      + '[A](/docs/guide/a).') && ov.includes('![Logo](./media/logo.png), *Gone* and ![Alias](./media/logo.png)'),
+    `the introduction's page/ links are the converted pages', and its media/ images are kept: ${ov}`);
+    ok(!ov.includes('Application Programming Interface') && ov.includes('*[kept]: in code'),
+      'its abbreviation definitions are left out, but in code');
+    ok(ovOf({}).includes('See [Workflow](page/contributing/Workflow.html), '), 'without pages.dir, a page link stays');
+  }
+
+  // ---- the search level buildPages chose, and for auto the bytes projected at it (generate's log line)
+  {
+    const auto = buildPages(ir, { baseUrl: '/docs/m' }).search;
+    const set = buildPages(ir, { baseUrl: '/docs/m', search: 'entities' }).search;
+    ok(auto.level === 'full' && Number.isInteger(auto.bytes) && auto.bytes > 32_000 && auto.bytes < 8_000_000,
+      `auto: the level, and the bytes of index projected at it: ${JSON.stringify(auto)}`);
+    eq(set, { level: 'entities', bytes: null }, 'a level asked for: no projection');
   }
 
   // ---- front matter: the page's kind and what each heading is, for the kind letters in the table of contents
@@ -1340,7 +1423,7 @@ export default async function ({ ok, eq, here, out }) {
     ok(esc.includes('<FortranArgs title="Result of norm_r" columns="type intent">\n<FortranArg name="r" type="real" result decl="real :: r" />'),
       'the result of an interface body is a result row');
     const cufft = buildPages(parseSource('module fft\n  use cufft\nend module\n', { root: out, path: 'fft.f90' }));
-    ok(cufft.pages[1].mdx.includes('<FortranBadge kind="cuda" label="CUDA Fortran" />'),
+    ok(cufft.pages.find((x) => x.path === 'fft.mdx').mdx.includes('<FortranBadge kind="cuda" label="CUDA Fortran" />'),
       'a module using an NVIDIA library module (cufft) gets the CUDA badge');
     const bare = buildPages(parseSource('module bare\n  enum, bind(c)\n    enumerator :: a, b\n  end enum\nend module\n', { root: out, path: 'bare.f90' }));
     ok(bare.pages[1].mdx.includes('<FortranArgs title="Enumerators" columns="">\n<FortranArg name="a" decl="enumerator :: a" />'),
