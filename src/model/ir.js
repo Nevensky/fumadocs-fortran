@@ -1,11 +1,58 @@
 // The intermediate representation (IR): every documented entity under a stable ID, the files read, and diagnostics.
+// Frozen at 1.0: types/model.d.ts and schema/ir-1.json describe it field for field. A 1.x minor version only adds
+// optional fields; readIR takes any 1.x, ignores the fields it does not know and refuses another major version.
 //
 // IDs are lower-case paths of kind-tagged segments, such as module:json_value_module/type:json_core/binding:add_by_path.
 // They hold no line numbers, so they survive edits. Unnamed interfaces and enums are numbered within their parent
 // (`interface:@1`); external procedures that clash across files take an `@path` suffix, and clashes within one parent
 // (two cpp branches defining the same name) a `~2` suffix.
 
-export const IR_VERSION = '1.0-draft';
+export const IR_VERSION = '1.0';
+
+/** The major version this reader takes. */
+const MAJOR = 1;
+
+/** An error of readIR: `code` is `ir-version` (another major version) or `ir-invalid` (no model). */
+function irError(code, message, cause) {
+  const e = new Error(message, cause ? { cause } : undefined);
+  e.code = code;
+  return e;
+}
+
+/** A plain object: not null, not a list. */
+const isObject = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
+
+/**
+ * Reads a model, as dump writes it or another producer of IR 1.x does: its JSON text, or the object that text parses
+ * to. It checks the version (any 1.x; `1.0-draft`, which 0.1 wrote, is a 1.x too) and that the model has its lists,
+ * and returns the model as it is: fields it does not know stay, and nothing reads them. Throws an error whose `code` is
+ * `ir-version` for another major version, or `ir-invalid` for text that is not JSON, or JSON that is no model.
+ * @param {string | object} json
+ * @returns {object} the model
+ */
+export function readIR(json) {
+  let ir = json;
+  if (typeof json === 'string') {
+    try {
+      ir = JSON.parse(json);
+    } catch (e) {
+      throw irError('ir-invalid', `not an IR: the text is not JSON (${String(e?.message ?? e).split('\n')[0]})`, e);
+    }
+  }
+  if (!isObject(ir)) throw irError('ir-invalid', 'not an IR: a JSON object is expected');
+  const version = ir.irVersion;
+  if (typeof version !== 'string' || !version) throw irError('ir-invalid', 'not an IR: it has no irVersion');
+  const major = /^(\d+)\./.exec(version)?.[1];
+  if (major === undefined || Number(major) !== MAJOR) {
+    throw irError('ir-version', `IR version ${version} is not supported (this reader takes ${MAJOR}.x)`);
+  }
+  const want = [['files', 'a list', Array.isArray], ['entities', 'an object', isObject],
+    ['diagnostics', 'a list', Array.isArray]];
+  for (const [key, what, is] of want) {
+    if (!is(ir[key])) throw irError('ir-invalid', `not an IR: ${key} should be ${what}`);
+  }
+  return ir;
+}
 
 const SEG = { blockdata: 'blockdata' };
 

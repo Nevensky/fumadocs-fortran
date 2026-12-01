@@ -1,0 +1,652 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nevensky.github.io/fumadocs-fortran/schema/ir-1.json",
+  "title": "FortranIR",
+  "description": "fumadocs-fortran's intermediate model (IR) of a Fortran project, version 1.x: what `fumadocs-fortran dump` prints and `generate --from-ir` reads, field for field with types/model.d.ts. A 1.x minor version only adds optional fields, so a model validates against the schema of its own version and of every later 1.x; a reader takes any 1.x, ignores the fields it does not know and refuses another major version. The fields marked explain-only are there only when the model was read with the `explain` option.",
+  "type": "object",
+  "properties": {
+    "irVersion": {
+      "description": "The model's version: 1.0, or a later 1.x.",
+      "type": "string",
+      "pattern": "^1\\.(0|[1-9][0-9]*)$"
+    },
+    "generator": {
+      "description": "What wrote the model: fumadocs-fortran and its version.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "version": { "type": "string" }
+      },
+      "required": ["name", "version"],
+      "additionalProperties": false
+    },
+    "options": {
+      "description": "The cpp settings the model was read with, which decide the branches it holds.",
+      "type": "object",
+      "properties": {
+        "macros": {
+          "description": "The macros defined, as -D defines them: a name and its value.",
+          "type": "object",
+          "additionalProperties": { "type": ["string", "number", "boolean"] }
+        },
+        "keepAllBranches": {
+          "description": "Every #if branch was kept instead of evaluated.",
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "files": {
+      "description": "The files read, in the order they were read.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/SourceFile" }
+    },
+    "entities": {
+      "description": "Every entity under its ID, in source order.",
+      "type": "object",
+      "additionalProperties": { "$ref": "#/$defs/Entity" }
+    },
+    "diagnostics": {
+      "description": "What the reading found: unclosed units, includes not found, files skipped, ...",
+      "type": "array",
+      "items": { "$ref": "#/$defs/Diagnostic" }
+    },
+    "unattached": {
+      "description": "Explain-only: the doc comments attached to nothing, in the order of the files and lines.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/UnattachedBlock" }
+    }
+  },
+  "required": ["irVersion", "generator", "files", "entities", "diagnostics"],
+  "additionalProperties": false,
+  "$defs": {
+    "SourceFile": {
+      "description": "A file read.",
+      "type": "object",
+      "properties": {
+        "path": {
+          "description": "Relative to the project root, with / between folders.",
+          "type": "string"
+        },
+        "preprocessor": {
+          "description": "The preprocessor command run on the file: fypp (fypp.command) or command (cpp.command).",
+          "enum": ["fypp", "command"]
+        },
+        "form": { "enum": ["free", "fixed"] },
+        "lines": {
+          "description": "The file's number of lines (of the file itself, where a preprocessor command ran on it).",
+          "type": "integer",
+          "minimum": 0
+        },
+        "cpp": {
+          "description": "The file has preprocessor directives.",
+          "type": "boolean"
+        },
+        "includes": {
+          "description": "The files it includes, relative to the project root.",
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "inactiveLines": {
+          "description": "Lines in #if branches that are switched off.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "skipped": {
+          "description": "Why the file was not parsed: fypp, fypp-failed, cpp-failed or preprocessor-missing.",
+          "type": "string"
+        },
+        "directives": {
+          "description": "The directives outside every program unit.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/Directive" }
+        }
+      },
+      "required": ["path"],
+      "additionalProperties": false
+    },
+    "Diagnostic": {
+      "description": "Something the reading found.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string" },
+        "severity": { "enum": ["error", "warning", "info"] },
+        "file": {
+          "description": "The file, relative to the project root.",
+          "type": "string"
+        },
+        "line": {
+          "description": "Its line; 0 for the whole file.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "message": { "type": "string" }
+      },
+      "required": ["code", "severity", "file", "line", "message"],
+      "additionalProperties": false
+    },
+    "EntityKind": {
+      "enum": ["module", "submodule", "program", "blockdata", "procedure", "interface", "type", "component", "binding",
+        "variable", "enum"]
+    },
+    "FortranType": {
+      "description": "A type as declared, or as the implicit rules give it.",
+      "type": "object",
+      "properties": {
+        "base": {
+          "description": "integer, real, complex, logical, character, double precision, double complex, byte, type, class, procedure, typeof or classof.",
+          "type": "string"
+        },
+        "kind": {
+          "description": "The kind as written, or the derived type, or the procedure's interface.",
+          "type": ["string", "null"]
+        },
+        "len": {
+          "description": "The character length as written.",
+          "type": ["string", "null"]
+        },
+        "params": {
+          "description": "The type parameters of a parameterised derived type, as written: k=dp,kl=*.",
+          "type": "string"
+        },
+        "text": {
+          "description": "The type specification as written, without blanks: real(dp), character(len=*).",
+          "type": "string"
+        },
+        "implicit": {
+          "description": "Typed by the implicit rules, not declared.",
+          "type": "boolean"
+        }
+      },
+      "required": ["base", "kind", "len", "text"],
+      "additionalProperties": false
+    },
+    "DocBlock": {
+      "description": "A doc comment: a block of comment lines with the same mark.",
+      "type": "object",
+      "properties": {
+        "dir": {
+          "description": "Which way it points: it documents the item after it (before) or before it (after).",
+          "enum": ["before", "after"]
+        },
+        "line": { "type": "integer", "minimum": 0 },
+        "end": {
+          "description": "The last line, when the block spans more than one.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "lines": {
+          "description": "The comment lines after their mark, unprocessed.",
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "inline": {
+          "description": "A comment trailing the statement on its own line.",
+          "type": "boolean"
+        },
+        "rule": {
+          "description": "Explain-only: the rule that attached the block.",
+          "enum": ["before", "after-unit", "after-decl", "after-line", "enclosing"]
+        },
+        "mark": {
+          "description": "Explain-only: the mark of the block's first line as written: !>, !!, !<, C>, *>, ...",
+          "type": "string"
+        },
+        "file": {
+          "description": "Explain-only, and only where it is not its entity's file: the file the block is in (an include).",
+          "type": "string"
+        }
+      },
+      "required": ["dir", "line", "lines"],
+      "additionalProperties": false
+    },
+    "UnattachedBlock": {
+      "description": "Explain-only: a doc comment attached to nothing, with its reason.",
+      "type": "object",
+      "properties": {
+        "file": { "type": "string" },
+        "dir": {
+          "description": "The way its mark points, where the marks in force give it one.",
+          "enum": ["before", "after"]
+        },
+        "line": { "type": "integer", "minimum": 0 },
+        "end": {
+          "description": "The last line, when it spans more than one.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "lines": {
+          "description": "The comment lines after their mark, unprocessed.",
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "inline": {
+          "description": "A comment trailing a statement on its line.",
+          "type": "boolean"
+        },
+        "mark": {
+          "description": "The mark of its first line as written.",
+          "type": "string"
+        },
+        "reason": {
+          "description": "Why it documents nothing.",
+          "enum": ["directive", "commented-code", "banner", "executable", "mark-off", "local", "no-item",
+            "trailing-before"]
+        }
+      },
+      "required": ["file", "line", "lines", "mark", "reason"],
+      "additionalProperties": false
+    },
+    "Doc": {
+      "description": "An entity's documentation: its doc comments, unprocessed.",
+      "type": "object",
+      "properties": {
+        "blocks": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/DocBlock" }
+        }
+      },
+      "required": ["blocks"],
+      "additionalProperties": false
+    },
+    "Variable": {
+      "description": "A dummy argument, or a function's result.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "type": {
+          "description": "Its type; null when no declaration gives one and implicit none is in force.",
+          "anyOf": [{ "$ref": "#/$defs/FortranType" }, { "type": "null" }]
+        },
+        "intent": { "enum": ["in", "out", "inout"] },
+        "optional": { "type": "boolean" },
+        "value": { "type": "boolean" },
+        "dims": {
+          "description": "The array spec as written, a bound each.",
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "codims": {
+          "description": "The coarray spec as written, a cobound each.",
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "init": {
+          "description": "The initial value as written, without its = or =>.",
+          "type": "string"
+        },
+        "pointerInit": {
+          "description": "The initial value is a pointer's (=> null()).",
+          "type": "boolean"
+        },
+        "attrs": {
+          "description": "Other attributes as written: pointer, allocatable, target, contiguous, ...",
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "cond": {
+          "description": "The cpp conditions it sits under, when they differ from its procedure's.",
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "doc": { "$ref": "#/$defs/Doc" },
+        "typeInHeader": {
+          "description": "On a function's result: its type is written in the function's header.",
+          "type": "boolean"
+        }
+      },
+      "required": ["name"],
+      "additionalProperties": false
+    },
+    "TypeParam": {
+      "description": "A type parameter of a parameterised derived type, with its declaration.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "attr": {
+          "description": "kind or len; absent when the type's statements do not declare it.",
+          "enum": ["kind", "len"]
+        },
+        "type": { "$ref": "#/$defs/FortranType" },
+        "init": {
+          "description": "Its default value as written.",
+          "type": "string"
+        },
+        "doc": { "$ref": "#/$defs/Doc" }
+      },
+      "required": ["name"],
+      "additionalProperties": false
+    },
+    "Use": {
+      "description": "A USE statement.",
+      "type": "object",
+      "properties": {
+        "module": { "type": "string" },
+        "line": { "type": "integer", "minimum": 0 },
+        "nature": { "enum": ["intrinsic", "non_intrinsic"] },
+        "only": {
+          "description": "The names of use m, only: ..., each with its local name when renamed.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": { "type": "string" },
+              "local": { "type": "string" }
+            },
+            "required": ["name"],
+            "additionalProperties": false
+          }
+        },
+        "renames": {
+          "description": "The renames of use m, local => name (without only).",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": { "type": "string" },
+              "local": { "type": "string" }
+            },
+            "required": ["name"],
+            "additionalProperties": false
+          }
+        },
+        "cond": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      },
+      "required": ["module", "line"],
+      "additionalProperties": false
+    },
+    "Call": {
+      "description": "A CALL statement.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "description": "The procedure, as written; through components, its path: self%solver%run.",
+          "type": "string"
+        },
+        "line": { "type": "integer", "minimum": 0 },
+        "cond": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "local": {
+          "description": "The call goes through a procedure pointer the caller declares.",
+          "const": true
+        }
+      },
+      "required": ["name", "line"],
+      "additionalProperties": false
+    },
+    "Directive": {
+      "description": "A compiler directive: OpenMP, OpenACC, CUDA Fortran, an OpenMP !$ line, or a vendor's.",
+      "type": "object",
+      "properties": {
+        "family": {
+          "description": "omp, acc, cuf, cond (an OpenMP !$ line) or vendor.",
+          "type": "string"
+        },
+        "construct": {
+          "description": "parallel do, declare target, routine, ...; a vendor directive's sentinel; empty for a !$ line.",
+          "type": "string"
+        },
+        "line": { "type": "integer", "minimum": 0 },
+        "lineEnd": {
+          "description": "The last line of a continued directive.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "end": {
+          "description": "An end directive.",
+          "type": "boolean"
+        },
+        "clauses": {
+          "description": "The clauses as written; for a !$ line or a vendor directive, the text after the sentinel.",
+          "type": "string"
+        },
+        "sentinel": {
+          "description": "A vendor directive's sentinel: dir, dec, gcc, ...",
+          "type": "string"
+        },
+        "cond": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      },
+      "required": ["family", "construct", "line"],
+      "additionalProperties": false
+    },
+    "Entity": {
+      "description": "A module, submodule, program, block data, procedure, interface, type, component, binding, variable or enum. Which fields an entity has depends on its kind.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "Its ID, the key it has in entities: lower-case, kind-tagged segments, such as module:json_value_module/type:json_core/binding:add_by_path.",
+          "type": "string"
+        },
+        "kind": { "$ref": "#/$defs/EntityKind" },
+        "name": {
+          "description": "As spelled in the source; empty for unnamed interfaces, enums and main programs.",
+          "type": "string"
+        },
+        "parent": {
+          "description": "The ID of the entity it is defined in.",
+          "type": "string"
+        },
+        "children": {
+          "description": "The IDs of the entities defined in it, in source order.",
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "file": {
+          "description": "The file it starts in, relative to the project root.",
+          "type": "string"
+        },
+        "line": { "type": "integer", "minimum": 0 },
+        "lineEnd": {
+          "description": "Its last line, where it spans more than one.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "cond": {
+          "description": "The cpp conditions it sits under, such as defined(USE_MPI).",
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "access": { "enum": ["public", "private"] },
+        "doc": { "$ref": "#/$defs/Doc" },
+        "implicit": {
+          "description": "A main program without a PROGRAM statement.",
+          "type": "boolean"
+        },
+        "proc": { "enum": ["subroutine", "function", "procedure"] },
+        "scope": {
+          "description": "external, module, internal, interface (an interface body) or separate (a separate module procedure).",
+          "enum": ["external", "module", "internal", "interface", "separate"]
+        },
+        "prefix": {
+          "description": "The prefixes as written: pure, elemental, recursive, ...",
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "bind": {
+          "description": "The text inside bind(...): c, name=\"f_\" for a procedure, c for a type or an enum.",
+          "type": "string"
+        },
+        "args": {
+          "description": "Absent for a separate module procedure that takes its arguments from its interface.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/Variable" }
+        },
+        "result": { "$ref": "#/$defs/Variable" },
+        "separate": {
+          "description": "A separate module procedure, or its interface body.",
+          "type": "boolean"
+        },
+        "uses": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/Use" }
+        },
+        "calls": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/Call" }
+        },
+        "refs": {
+          "description": "Names referenced with parentheses that are not local arrays: candidate procedure references.",
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "hpc": {
+          "description": "The directives in it, and whether it uses coarrays.",
+          "type": "object",
+          "properties": {
+            "directives": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/Directive" }
+            },
+            "coarray": { "type": "boolean" }
+          },
+          "additionalProperties": false
+        },
+        "commons": {
+          "description": "Its common blocks: each one's name (empty for the blank common), members and line.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": { "type": "string" },
+              "members": {
+                "type": "array",
+                "items": { "type": "string" }
+              },
+              "line": { "type": "integer", "minimum": 0 }
+            },
+            "required": ["name", "members", "line"],
+            "additionalProperties": false
+          }
+        },
+        "namelists": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": { "type": "string" },
+              "members": {
+                "type": "array",
+                "items": { "type": "string" }
+              },
+              "line": { "type": "integer", "minimum": 0 }
+            },
+            "required": ["name", "members", "line"],
+            "additionalProperties": false
+          }
+        },
+        "ikind": { "enum": ["generic", "operator", "assignment", "dtio", "abstract", "explicit"] },
+        "procedures": {
+          "description": "The specific procedures of a generic interface's module procedure and procedure statements, or of a generic binding.",
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "statement": {
+          "description": "A generic interface declared by a generic :: statement outside a type, not by an interface block.",
+          "type": "boolean"
+        },
+        "extends": { "type": "string" },
+        "abstract": { "type": "boolean" },
+        "params": {
+          "description": "Its type parameters, in the order of the type's statement.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/TypeParam" }
+        },
+        "finals": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "sequence": { "type": "boolean" },
+        "binding": { "enum": ["procedure", "generic"] },
+        "impl": {
+          "description": "The procedure a binding binds, after =>.",
+          "type": "string"
+        },
+        "iface": {
+          "description": "The interface of procedure(iface).",
+          "type": "string"
+        },
+        "deferred": { "type": "boolean" },
+        "nopass": { "type": "boolean" },
+        "pass": {
+          "description": "pass(name)'s name, or true for pass alone.",
+          "anyOf": [{ "type": "string" }, { "const": true }]
+        },
+        "nonOverridable": { "type": "boolean" },
+        "ancestor": {
+          "description": "The module a submodule extends.",
+          "type": "string"
+        },
+        "parentSubmodule": {
+          "description": "The submodule a submodule extends, when it extends one.",
+          "type": "string"
+        },
+        "type": {
+          "description": "Its type; null for a name that only a PARAMETER statement gives.",
+          "anyOf": [{ "$ref": "#/$defs/FortranType" }, { "type": "null" }]
+        },
+        "dims": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "codims": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "init": { "type": "string" },
+        "pointerInit": {
+          "description": "The initial value is a pointer's (=> null()).",
+          "type": "boolean"
+        },
+        "parameter": {
+          "description": "A named constant.",
+          "type": "boolean"
+        },
+        "attrs": {
+          "description": "Other attributes as written: pointer, allocatable, target, contiguous, ...",
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "intent": {
+          "description": "As written on a variable or a component; Fortran allows it only on dummy arguments.",
+          "enum": ["in", "out", "inout"]
+        },
+        "optional": {
+          "description": "As written on a variable or a component; Fortran allows it only on dummy arguments.",
+          "type": "boolean"
+        },
+        "value": {
+          "description": "As written on a variable or a component; Fortran allows it only on dummy arguments.",
+          "type": "boolean"
+        },
+        "enumeration": {
+          "description": "An enumeration type (Fortran 2023), not a C-interoperable enum.",
+          "type": "boolean"
+        },
+        "enumerators": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": { "type": "string" },
+              "init": { "type": "string" },
+              "access": { "enum": ["public", "private"] },
+              "doc": { "$ref": "#/$defs/Doc" }
+            },
+            "required": ["name"],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": ["id", "kind", "name", "file", "line"],
+      "additionalProperties": false
+    }
+  }
+}

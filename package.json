@@ -43,6 +43,7 @@
     "remark",
     "react",
     "registry",
+    "schema",
     "shiki",
     "types",
     "style.css",
@@ -84,6 +85,7 @@
       "default": "./shiki/index.js"
     },
     "./shiki/*.json": "./shiki/*.json",
+    "./schema/ir-1.json": "./schema/ir-1.json",
     "./style.css": "./style.css",
     "./package.json": "./package.json"
   },

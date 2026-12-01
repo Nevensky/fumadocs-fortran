@@ -1,12 +1,16 @@
 // generate: writes the API reference as MDX pages into a fumadocs content folder. buildOutputs builds every file in
 // memory; nothing is written when a setup error stops the run; the writer then writes the files that changed and
 // deletes the stale ones its manifest lists. With --watch, it then runs again whenever what it reads changes
-// (src/watch.js), printing a line a run, until SIGINT or SIGTERM stops it (exit 0).
+// (src/watch.js), printing a line a run, until SIGINT or SIGTERM stops it (exit 0). With --from-ir FILE, the pages are
+// built from a model that dump wrote, and no source is read.
 
+import fs from 'node:fs';
+import path from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { buildOutputs, writeOutputs } from '../emit/generate.js';
+import { readIR } from '../model/ir.js';
 import { POLL_MS, watch } from '../watch.js';
-import { OUTPUT, READING, CONFIG } from './args.js';
+import { OUTPUT, READING, CONFIG, UsageError } from './args.js';
 import { isSetupError, resolveOptions } from './config.js';
 import {
   count, diagnosticLine, failed, printDiagnostics, printWarnings, processIO, say, setupErrors, shown,
@@ -34,6 +38,10 @@ const generate = {
       flag: '--watch', summary: 'then go on watching the sources, the include folders, the config, FORD and fpm.toml '
         + 'files and pages.dir, and write the reference again whenever one changes, until Ctrl+C',
     },
+    {
+      flag: '--from-ir', value: 'FILE', summary: 'build the pages from FILE, a model as dump writes it (IR 1.x), '
+        + 'instead of reading the sources',
+    },
     ...READING,
     ...CONFIG,
   ],
@@ -44,23 +52,60 @@ const generate = {
     + 'or fpm.toml file changed; each run after the first prints one line (updated 2 files in 180 ms), and the '
     + `diagnostics that are new. It uses fs.watch on macOS, Windows and Linux from Node 24; elsewhere, or with ${WATCH_ENV}`
     + '=poll (for a network drive, or a folder mounted into a container), it reads the files\' times every 500 ms and '
-    + 'searches the folders again every 2 s.'],
+    + 'searches the folders again every 2 s.',
+  '--from-ir takes a model of any IR version 1.x and refuses another major version. The reading options do nothing '
+    + "with it, and the model's paths are relative to the root: the source blocks come from the files under the root "
+    + 'that are there, and an entity whose file is not links to its lines instead.'],
   /**
    * Exit 0: the files written, the diagnostics printed (with --watch: stopped by SIGINT or SIGTERM); 1: with --strict,
-   * a warning or an error diagnostic (not with --watch); 2: a setup error (with --watch: before the first run wrote).
+   * a warning or an error diagnostic (not with --watch); 2: a setup error (with --watch: before the first run wrote),
+   * or a --from-ir FILE that cannot be read or holds no model of IR version 1.x.
    * @param {Record<string, unknown> & { _: string[] }} flags
    * @param {{ cwd: string, stdout: { write(s: string): unknown }, stderr: { write(s: string): unknown } }} [io]
    */
   async run(flags, io = processIO()) {
     const t0 = performance.now();
+    const fromIr = flags.fromIr === undefined ? null : String(flags.fromIr);
+    if (fromIr !== null && flags.watch) {
+      throw new UsageError('--from-ir reads no sources, so --watch has nothing to watch');
+    }
+    if (fromIr !== null && flags._.length) {
+      throw new UsageError(`--from-ir takes no paths, not ${flags._.join(' ')}: the model comes from ${fromIr}`);
+    }
     const config = await resolveOptions(generate, flags, io);
     printWarnings(io, config);
     if (flags.watch) return watching(config, flags, io, t0);
-    const r = await once(config, io, { clean: flags.clean === true, t0 });
+    const ir = fromIr === null ? undefined : readModel(fromIr, io.cwd);
+    const r = await once(config, io, { clean: flags.clean === true, t0, ir });
     if (!r.ok) return 2;
     return failed(r.built.diagnostics, { strict: config.strict, warnings: config.warnings }) ? 1 : 0;
   },
 };
+
+/**
+ * --from-ir FILE: the model, read (against the working folder) and checked by readIR. Throws a UsageError (exit 2) when
+ * the file cannot be read or holds no model of IR version 1.x, with readIR's message.
+ * @param {string} file
+ * @param {string} cwd
+ * @returns {object}
+ */
+function readModel(file, cwd) {
+  let text;
+  try {
+    text = fs.readFileSync(path.resolve(cwd, file), 'utf8');
+  } catch (e) {
+    if (e?.code === 'ENOENT') throw new UsageError(`IR file not found: ${file}`);
+    // EACCES: permission denied, open '/x' → permission denied
+    const reason = /^[A-Z]+: (.+?)(?:, \w+(?: '.*')?)?$/.exec(e?.message ?? '')?.[1] ?? String(e?.message ?? e);
+    throw new UsageError(`cannot read ${file}: ${reason}`);
+  }
+  try {
+    return readIR(text);
+  } catch (e) {
+    if (e?.code === 'ir-version' || e?.code === 'ir-invalid') throw new UsageError(e.message);
+    throw e;
+  }
+}
 
 /**
  * The diagnostics on standard error: the first 20, and every page-over-budget note after them, which come last and
@@ -75,11 +120,13 @@ function printAll(io, diagnostics) {
  * One run: the files built, and written unless a setup error stops it (`ok` false: the setup errors printed, nothing
  * written). A first run prints its counts (`N files (C changed, R removed) from S sources in T ms`), the lines
  * buildOutputs logs (`split 2 pages into 7 parts`) and the diagnostics; a later run of --watch prints one line,
- * `updated 2 files in 180 ms`, then the log lines and diagnostics that the run before (`before`) did not have.
+ * `updated 2 files in 180 ms`, then the log lines and diagnostics that the run before (`before`) did not have. With
+ * `ir` (--from-ir), the pages are built from that model.
  * @returns {Promise<{ ok: boolean, built: Awaited<ReturnType<typeof buildOutputs>> }>}
  */
-async function once(config, io, { clean = false, t0 = performance.now(), before = null, reloaded = false } = {}) {
-  const options = clean ? { ...config.generate, clean: true } : config.generate;
+async function once(config, io, { clean = false, t0 = performance.now(), before = null, reloaded = false, ir } = {}) {
+  const options = clean || ir ? { ...config.generate, ...(clean ? { clean: true } : {}), ...(ir ? { ir } : {}) }
+    : config.generate;
   const built = await buildOutputs(options);
   const setup = setupErrors(built.diagnostics);
   if (setup.length) {
@@ -137,7 +184,8 @@ async function watching(config, flags, io, t0) {
       async run(c, { first, reloaded }) {
         const r = await once(c, io, first ? { clean: flags.clean === true, t0 } : { before, reloaded });
         if (r.ok) before = { log: r.built.log ?? [], diagnostics: new Set(r.built.diagnostics.map(diagnosticLine)) };
-        return { ok: r.ok, ir: r.built.ir };
+        // the {!file!} includes read, which the next run's watch adds to what it reads
+        return { ok: r.ok, ir: r.built.ir, included: r.built.included };
       },
       onReady: ({ polling }) => io.stdout.write(`watching for changes${polling ? `, polling every ${POLL_MS} ms` : ''} `
         + '(Ctrl+C to stop)\n'),

@@ -8,7 +8,7 @@ export { detectForm, formFromPath, resolveForm, EXTENSIONS } from './source/form
 export { evaluate } from './source/cpp.js';
 export { DEFAULT_MARKS } from './parse/parser.js';
 export { parseDirective } from './parse/directives.js';
-export { IR_VERSION } from './model/ir.js';
+export { IR_VERSION, readIR } from './model/ir.js';
 export { renderDoc } from './docs/index.js';
 export { katexMacros, normaliseTex } from './docs/math.js';
 export { buildPages, anchorOf, prettyType, prettyCond } from './emit/pages.js';
