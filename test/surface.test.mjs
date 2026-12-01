@@ -1,5 +1,6 @@
-// What a reader of the package sees besides the pages: the command line's help, its messages and counts, and each
-// entry point's exports, which are the names its types declare, no more and no fewer.
+// What a reader of the package sees besides the pages: the command line's help (the commands, the options they share,
+// each command's own), its messages and counts, and each entry point's exports, which are the names its types declare,
+// no more and no fewer.
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -20,17 +21,24 @@ export default async function ({ ok, eq, here, out }) {
     }
   };
 
-  // ---- the help
+  // ---- the help: the commands there are, the options they share, and each command's own
   const help = run('--help').stdout;
-  const commands = /\nCommands:\n((?: {2}\S.*\n)+)/.exec(help)?.[1] ?? '';
-  eq(commands.split('\n').filter(Boolean).map((l) => l.trim().split(/\s/)[0]), ['dump', 'generate'],
-    'the help lists the two commands there are');
-  ok(!/\bv0\.\d|\bM\d\b|\binit\b|\bdoctor\b/.test(help), 'the help names no milestone and no command to come');
-  const shared = 'Options for generate (and -D, -I, --all-branches, --form, --fixed-length, --exclude as for dump):';
-  ok(help.includes(`\n${shared}\n`),
-    'the help says that generate takes the reading options of dump, --fixed-length among them');
+  const commands = /\nCommands:\n((?: {2}.*\n)+)/.exec(help)?.[1] ?? '';
+  eq(commands.split('\n').filter((l) => /^ {2}\S/.test(l)).map((l) => l.trim().split(/\s/)[0]),
+    ['dump', 'generate', 'check', 'doctor', 'init', 'trim-export'], 'the help lists the commands there are');
+  ok(!/\bv0\.\d|\bM\d\b/.test(help), 'the help names no milestone');
+  ok(/\nReading options \(dump and generate\):\n/.test(help) && help.includes('\n  --fixed-length N ')
+    && /\nConfig options \(dump and generate\):\n/.test(help) && help.includes('\n  --strict '),
+  'the help lists the reading options, --fixed-length among them, the config options and --strict, with the commands '
+    + 'that take them');
+  ok(!/\n {2}(?:--title|--summary|--clean)\b/.test(help), "the help leaves each command's own options to its help");
+  const dumpHelp = run('dump', '--help').stdout;
+  const genHelp = run('generate', '--help').stdout;
+  ok(dumpHelp.includes('\n  --summary ') && !/\n {2}--title\b/.test(dumpHelp) && genHelp.includes('\n  --title TEXT ')
+    && !/\n {2}--summary\b/.test(genHelp) && /\nReading options:\n[\s\S]*\n {2}--fixed-length N /.test(genHelp),
+  "each command's help lists the options it takes, generate's the reading options, --fixed-length among them");
   const repoLine = 'link each entity to its lines in this GitHub repository (URL/blob/REV/FILE#L10-L20)';
-  ok(new RegExp(`\\n {2}--repo URL +${repoLine.replace(/[()/]/g, '\\$&')}\\n`).test(help) && !help.includes('GitLab'),
+  ok(new RegExp(`\\n {2}--repo URL +${repoLine.replace(/[()/]/g, '\\$&')}\\n`).test(genHelp) && !genHelp.includes('GitLab'),
     '--repo: the help names the link form generate writes, GitHub\'s');
 
   // generate takes --fixed-length: past column 72 the header goes on, so with the default the unit is a main program
@@ -47,11 +55,13 @@ export default async function ({ ok, eq, here, out }) {
     '--repo links each entity to its lines in GitHub\'s form, on any host');
 
   // ---- messages
-  for (const name of ['init', 'check', 'doctor', 'gen']) {
+  for (const name of ['check', 'doctor', 'init', 'trim-export']) {
     const r = run(name);
-    eq([r.status, r.stderr], [2, `fumadocs-fortran: unknown command ${name}; the commands are dump and generate\n`],
-      `${name}: an unknown command, and the commands there are`);
+    eq([r.status, r.stderr], [2, `fumadocs-fortran: ${name} is not built yet\n`], `${name}: a command not built yet`);
   }
+  const unknown = run('gen');
+  eq([unknown.status, unknown.stderr], [2, 'fumadocs-fortran: unknown command gen; the commands are dump, generate, '
+    + 'check, doctor, init and trim-export\n'], 'gen: an unknown command, and the commands there are');
   // a fypp source is skipped with a warning that says what to do, and the counts read as English
   put('macros.fypp', '#:set KINDS = ["sp", "dp"]\nmodule m\nend module m\n');
   const fypp = run('generate', 'macros.fypp', '-o', 'fypp');

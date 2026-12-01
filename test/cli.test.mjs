@@ -1,0 +1,357 @@
+// The command line (src/cli/, SPEC §2.1): the dispatcher, today's messages and exit codes (all but the one with no
+// command, which is now 2), each command's help, --flag=value, the values checked, the repeatable flags, the
+// configuration it reads (a config file found from a sub-folder, --config, --ford, --root), and each row of the
+// exit-code table, the commands not built yet included. Most runs call main() in this process; a few run the binary.
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { main, COMMANDS } from '../src/cli/index.js';
+import { parseArgs, firstOperand, READING, CONFIG, OUTPUT, KEY_OPTIONS, GLOBAL, UsageError } from '../src/cli/args.js';
+import { resolveOptions, SETUP_ERRORS, isSetupError } from '../src/cli/config.js';
+import { failed, setupErrors, diagnosticLine } from '../src/cli/report.js';
+import { optionText } from '../src/cli/help.js';
+import { KEYS, CONFIG_ERRORS } from '../src/config/index.js';
+
+export default async function ({ ok, eq, here, out }) {
+  const repo = path.dirname(here);
+  const bin = path.join(repo, 'bin/fumadocs-fortran.js');
+  const version = JSON.parse(fs.readFileSync(path.join(repo, 'package.json'), 'utf8')).version;
+  // a folder of files under a repository root of its own (a .git folder), so that discovery stops there
+  let trees = 0;
+  const tree = (files = {}) => {
+    const dir = path.join(out, 'cli', `t${++trees}`);
+    fs.mkdirSync(path.join(dir, '.git'), { recursive: true });
+    for (const [name, text] of Object.entries(files)) {
+      fs.mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
+      fs.writeFileSync(path.join(dir, name), text);
+    }
+    return dir;
+  };
+  // a run of main() with its own streams
+  const run = async (cwd, ...argv) => {
+    let stdout = '';
+    let stderr = '';
+    const io = { cwd, stdout: { write: (s) => { stdout += s; } }, stderr: { write: (s) => { stderr += s; } } };
+    const code = await main(argv, io);
+    return { code, stdout, stderr };
+  };
+  // its message, after `fumadocs-fortran: `
+  const said = (r) => r.stderr.replace(/^fumadocs-fortran: /, '').trimEnd();
+  const read = (dir, file) => {
+    try {
+      return fs.readFileSync(path.join(dir, file), 'utf8');
+    } catch {
+      return null;
+    }
+  };
+  const config = (obj) => `/** @type {import('fumadocs-fortran').Config} */\nexport default ${JSON.stringify(obj)};\n`;
+  const ONE = 'module one\ncontains\n  subroutine s()\n  end subroutine s\nend module one\n';
+  const TWO = 'module two\nend module two\n';
+  const FYPP = '#:set KINDS = ["sp", "dp"]\nmodule m\nend module m\n';
+  const OPEN = 'module open\n';
+  const base = tree({ 'one.f90': ONE, 'macros.fypp': FYPP, 'open.f90': OPEN, 'empty/.keep': '' });
+
+  // ---- no command, --help, --version: the "none" row of the exit codes
+  const help = await run(base, '--help');
+  eq([help.code, help.stderr], [0, ''], '--help: exit 0');
+  ok(help.stdout.startsWith('Usage: fumadocs-fortran <command> [options]\n'), '--help: the usage first');
+  const commands = /\nCommands:\n((?: {2}\S.*\n(?: {4,}\S.*\n)*)+)/.exec(help.stdout)?.[1] ?? '';
+  eq(commands.split('\n').filter((l) => /^ {2}\S/.test(l)).map((l) => l.trim().split(/\s/)[0]),
+    ['dump', 'generate', 'check', 'doctor', 'init', 'trim-export'], '--help lists every command, the unbuilt ones too');
+  eq((await run(base, '-h')).stdout, help.stdout, '-h is --help');
+  for (const v of ['--version', '-v']) {
+    eq(await run(base, v), { code: 0, stdout: `${version}\n`, stderr: '' }, `${v} prints the version`);
+  }
+  eq((await run(base, 'dump', '--version')).stdout, `${version}\n`, '--version after a command too');
+  const none = await run(base);
+  eq([none.code, none.stdout, none.stderr], [2, help.stdout, ''], 'no command: the help, exit 2 (was 1)');
+  eq([(await run(base, '-D', 'X')).code, (await run(base, '-D', 'X')).stdout], [2, help.stdout],
+    'options and no command: the help, exit 2');
+
+  // ---- today's messages, word for word, and their exit code 2
+  const cmdList = 'dump, generate, check, doctor, init and trim-export';
+  const messages = [
+    [['frob'], `unknown command frob; the commands are ${cmdList}`],
+    [['gen'], `unknown command gen; the commands are ${cmdList}`],
+    [['dump', '--frob'], 'unknown option --frob'],
+    [['--frob', 'dump'], 'unknown option --frob'],
+    [['dump', '--frob=1'], 'unknown option --frob'],
+    [['frob', '--frob'], 'unknown option --frob'],
+    [['dump', '-'], 'unknown option -'],
+    [['dump', '--'], 'unknown option --'],
+    [['dump', '-ofile.json'], 'unknown option -ofile.json'],
+    [['dump', '-I'], '-I needs a value'],
+    [['generate', '-o'], '-o needs a value'],
+    [['generate', '--title'], '--title needs a value'],
+    [['generate', '--math', 'tex'], '--math takes katex or code'],
+    [['generate', '--source', 'none'], '--source takes embed or link'],
+    [['generate', '--library-cards', 'off'], '--library-cards takes registry or none'],
+    [['generate', '--links', 'mpi'], '--links takes library=provider pairs, comma-separated, such as mpi=mpich, not mpi'],
+    [['generate', '--links', 'pvm=x'], '--links: unknown library "pvm"; the libraries are lapack (BLAS and LAPACK), '
+      + 'scalapack (with PBLAS, BLACS, its tools and REDIST), mpi, openmp, openacc and intrinsics'],
+    [['generate', '--links', 'mpi=lam'], '--links: mpi takes openmpi, mpich or standard, not "lam"'],
+    // units is new, so the message names it
+    [['generate', '--graphs', 'dot'], '--graphs takes mermaid, none or units'],
+    // new checks of values
+    [['dump', '--form', 'modern'], '--form takes free or fixed'],
+    [['dump', '--fixed-length', '80'], '--fixed-length takes 0, 72 or 132, not 80'],
+    [['dump', '--fixed-length=wide'], '--fixed-length takes 0, 72 or 132, not wide'],
+    [['generate', '--split', '0'], '--split takes a size such as 256k, 1m or 300000 (bytes), or none, not 0'],
+    [['generate', '--split', '12x'], '--split takes a size such as 256k, 1m or 300000 (bytes), or none, not 12x'],
+    [['generate', '--search', 'fast'], '--search takes auto, full, arguments or entities'],
+    [['generate', '--display', 'public,secret'],
+      '--display takes public, protected and private, comma-separated, not public,secret'],
+    [['generate', '--source-max-lines', 'many'], '--source-max-lines takes a number of lines, not many'],
+    [['dump', '-D', '1X'], '-D takes NAME or NAME=VALUE, not 1X'],
+    [['dump', '-D1X'], '-D takes NAME or NAME=VALUE, not 1X'],
+    // a switch takes no value
+    [['generate', '--clean=yes'], '--clean takes no value'],
+    [['dump', '--strict=true'], '--strict takes no value'],
+    // an option of another command
+    [['dump', '--title', 'T'], '--title is an option of generate, not of dump'],
+    [['generate', '--summary'], '--summary is an option of dump, not of generate'],
+    [['check', '--strict'], '--strict is an option of dump and generate, not of check'],
+    [['init', '-DX'], '-D is an option of dump and generate, not of init'],
+  ];
+  for (const [argv, message] of messages) {
+    const r = await run(base, ...argv);
+    eq([r.code, said(r), r.stdout], [2, message, ''], `fumadocs-fortran ${argv.join(' ')}`);
+  }
+  // a mistake wins over --help, as it always did; --help with an unknown command prints the help
+  eq([(await run(base, '--frob', '--help')).code, said(await run(base, '--help', '--frob'))], [2, 'unknown option --frob'],
+    'a mistake in the options wins over --help');
+  eq([(await run(base, 'frob', '--help')).code, (await run(base, 'frob', '--help')).stdout], [0, help.stdout],
+    '--help with an unknown command: the help, exit 0, as before');
+
+  // ---- each command's help lists only the options it takes
+  const everySpec = [...new Map([...COMMANDS.flatMap((c) => c.options), ...GLOBAL].map((s) => [optionText(s), s]))
+    .values()];
+  const listsOption = (text, spec) => new RegExp(`\\n {2}${optionText(spec).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?: {2,}|\\n)`)
+    .test(text);
+  for (const c of COMMANDS) {
+    const r = await run(base, c.name, '--help');
+    ok(r.code === 0 && r.stdout.startsWith(`Usage: fumadocs-fortran ${c.usage}`), `${c.name} --help: exit 0, its usage`);
+    const takes = new Set([...c.options, GLOBAL[0]].map(optionText));
+    const wrong = everySpec.filter((s) => listsOption(r.stdout, s) !== takes.has(optionText(s))).map(optionText);
+    eq(wrong, [], `${c.name} --help lists the options it takes, and no other`);
+    eq((await run(base, '--help', c.name)).stdout, r.stdout, `--help before ${c.name}: its help too`);
+  }
+  // the main help: the commands, the shared groups, --strict, and no command's own option
+  const shared = [...READING, ...CONFIG, ...GLOBAL];
+  eq(everySpec.filter((s) => listsOption(help.stdout, s) !== shared.includes(s)).map(optionText), [],
+    '--help lists the reading options, the config options (--config, --ford, --root), --strict, --help and --version');
+  ok(/\nReading options \(dump and generate\):\n/.test(help.stdout) && /\nConfig options \(dump and generate\):\n/
+    .test(help.stdout), '--help names the commands that take each group');
+  ok(['--config FILE', '--ford FILE', '--root DIR', '--strict'].every((t) => CONFIG.some((s) => optionText(s) === t))
+    && CONFIG.length === 4, 'the config options are --config FILE, --ford FILE, --root DIR and --strict');
+  ok(help.stdout.split('\n').every((l) => l.length <= 120), 'the help wraps at 120 columns');
+  const gen = (await run(base, 'generate', '--help')).stdout;
+  ok(/\n {2}--repo URL +link each entity to its lines in this GitHub repository \(URL\/blob\/REV\/FILE#L10-L20\)\n/.test(gen),
+    "generate's help: --repo in its words");
+  ok(['--description TEXT', '--default-open', '--clean'].every((t) => new RegExp(`\\n {2}${t} `).test(gen)),
+    "generate's help: the new flags --description, --default-open and --clean");
+
+  // ---- the options generated from KEYS: every row with a flag, by its key
+  eq(KEY_OPTIONS.map((s) => s.key).sort(), KEYS.filter((k) => k.flag).map((k) => k.key).sort(),
+    'each KEYS row with a flag is an option');
+  for (const s of KEY_OPTIONS) {
+    const row = KEYS.find((k) => k.key === s.key);
+    ok(s.flag === row.flag && s.alias === row.alias && s.value === row.value && s.summary === row.summary
+      && !!s.repeat === !!row.repeat, `${s.flag}: as its KEYS row ${row.key} says`);
+  }
+  eq([...OUTPUT.map((s) => s.flag)].filter((f) => !generateTakes(f)), [], 'generate takes every output option');
+  function generateTakes(flag) {
+    return COMMANDS.find((c) => c.name === 'generate').options.some((s) => s.flag === flag);
+  }
+  ok(COMMANDS.find((c) => c.name === 'dump').options.every((s) => !s.key || !s.key.startsWith('output.')),
+    "dump's -o is its own option, not output.dir");
+
+  // ---- the parser: --flag=value, attached short options, operands, repeatable flags, the last value
+  const specs = [...COMMANDS.find((c) => c.name === 'generate').options, ...GLOBAL];
+  const p = parseArgs(['--title=Hello', 'src', '-DA', '-D', 'B=2', '-Iinc', '-I', 'inc2', '--exclude', 'x/**',
+    '--exclude=y/**', '--links', 'mpi=mpich', '--links=openmp=6.0', '--display', 'public', '--display', 'private',
+    '--fixed-length=132', '--graphs', 'units', '--split', 'none', '--library-cards', 'none', '--default-open', 'lib'],
+  specs);
+  eq([p._, p['output.title'], p['cpp.macros'], p['cpp.includeDirs'], p['sources.exclude'], p['hpc.links'],
+    p['output.display'], p['sources.fixedLength'], p['output.graphs'], p['output.split'], p['hpc.cards'],
+    p['output.defaultOpen']],
+  [['src', 'lib'], 'Hello', { A: true, B: '2' }, ['inc', 'inc2'], ['x/**', 'y/**'], { mpi: 'mpich', openmp: '6.0' },
+    ['private'], 132, 'units', false, false, true],
+  'parseArgs: --flag=value, -DNAME and -Idir, operands; the repeatable flags add, any other option takes its last value');
+  eq(firstOperand(['-o', 'x', '--title=T', '-DA', 'generate', 'src'], specs), 4,
+    'the command is the first operand: an option\'s value is none');
+  let thrown = null;
+  try {
+    parseArgs(['--nope'], specs);
+  } catch (e) {
+    thrown = e;
+  }
+  ok(thrown instanceof UsageError && thrown.code === 'usage', 'a mistake throws a UsageError');
+
+  // ---- --flag=value, options before the command, and the values written
+  const eqRun = await run(base, '--out=o1', 'generate', 'one.f90', '--title=Hello', '--description=A test.',
+    '--default-open', '--base-url=/docs/x');
+  const o1 = read(base, 'o1/index.mdx') ?? '';
+  ok(eqRun.code === 0 && o1.startsWith('---\ntitle: "Hello"\ndescription: "A test."\n'),
+    `--flag=value, and options before the command: ${said(eqRun)}`);
+  eq(JSON.parse(read(base, 'o1/meta.json') ?? '{}').defaultOpen, true, '--default-open opens the folder in the sidebar');
+  ok(o1.includes('href="/docs/x/one"'), '--base-url=URL');
+
+  // ---- dump and generate: their output, as before
+  const dumped = await run(base, 'dump', 'one.f90');
+  const ir = JSON.parse(dumped.stdout || '{}');
+  eq([dumped.code, ir.files?.map((f) => f.path), dumped.stderr], [0, ['one.f90'], ''], 'dump: the model as JSON, exit 0');
+  const sum = await run(base, 'dump', '--summary', 'one.f90');
+  ok(sum.code === 0 && /\n\n1 file, 5 lines, 2 entities, 0 diagnostics, \d+ ms\n$/.test(sum.stdout), `dump --summary: ${sum.stdout}`);
+  const toFile = await run(base, 'dump', 'one.f90', '-o', 'one.json');
+  ok(toFile.code === 0 && toFile.stdout === '' && JSON.parse(read(base, 'one.json') ?? '{}').files?.length === 1,
+    'dump -o FILE writes the JSON there');
+  const generated = await run(base, 'generate', 'one.f90', '-o', 'g1');
+  ok(generated.code === 0 && /^(\d+) files \(\1 changed, 0 removed\) from 1 source in \d+ ms\n$/.test(generated.stdout)
+    && generated.stderr === '', `generate: its counts, exit 0: ${generated.stdout}`);
+  const again = await run(base, 'generate', 'one.f90', '-o', 'g1');
+  ok(/^\d+ files \(0 changed, 0 removed\) from 1 source in \d+ ms\n$/.test(again.stdout), 'a second run changes nothing');
+  const warned = await run(base, 'generate', 'macros.fypp', '-o', 'g2');
+  ok(warned.code === 0 && /; 1 diagnostic\n$/.test(warned.stdout) && warned.stderr === 'macros.fypp:1: warning: fypp '
+    + 'source skipped: run fypp first, and give fumadocs-fortran the Fortran it writes [fypp]\n',
+  `generate: a diagnostic as FILE:LINE: SEVERITY: MESSAGE [CODE], exit 0: ${warned.stdout}${warned.stderr}`);
+  eq(diagnosticLine({ file: 'src', line: 0, severity: 'warning', message: 'no such file or folder', code: 'no-sources' }),
+    'src: warning: no such file or folder [no-sources]', 'a diagnostic of a whole path has no line');
+
+  // ---- --clean on the command line
+  fs.writeFileSync(path.join(base, 'g1', 'orphan.mdx'), '---\ntitle: x\n---\n\n{/* Generated by fumadocs-fortran from '
+    + 'gone.f90. Do not edit. */}\n');
+  fs.writeFileSync(path.join(base, 'g1', 'notes.mdx'), '---\ntitle: Notes\n---\n\nWritten by hand.\n');
+  const cleaned = await run(base, 'generate', 'one.f90', '-o', 'g1', '--clean');
+  ok(cleaned.code === 0 && /^(\d+) files \(\1 changed, 1 removed\)/.test(cleaned.stdout) && !read(base, 'g1/orphan.mdx')
+    && read(base, 'g1/notes.mdx') !== null, `generate --clean: what fumadocs-fortran wrote goes, a page written by hand stays: ${cleaned.stdout}`);
+
+  // ---- no-sources: a path that does not exist, a folder with no Fortran file
+  const missing = await run(base, 'dump', 'nowhere');
+  eq([missing.code, missing.stderr], [0, 'nowhere: warning: no such file or folder [no-sources]\n'],
+    'dump: a missing path is a no-sources warning on standard error');
+  const empty = await run(base, 'generate', 'empty', '-o', 'g3');
+  ok(empty.code === 0 && /from 0 sources in \d+ ms; 1 diagnostic\n$/.test(empty.stdout)
+    && empty.stderr === 'empty: warning: no Fortran file in this folder [no-sources]\n',
+  `generate: a folder with no Fortran file is a no-sources warning: ${empty.stdout}${empty.stderr}`);
+
+  // ---- the exit codes of each command (SPEC §2.1's table)
+  // dump: 0 the model printed; 1 an error diagnostic, and with --strict a warning; 2 usage or setup
+  eq((await run(base, 'dump', 'open.f90')).code, 0, 'dump: a warning, exit 0');
+  eq((await run(base, 'dump', 'open.f90', '--strict')).code, 1, 'dump --strict: a warning, exit 1');
+  eq((await run(base, 'dump', 'nowhere', '--strict')).code, 1, 'dump --strict: a no-sources warning, exit 1');
+  eq((await run(base, 'dump', '--frob')).code, 2, 'dump: a usage error, exit 2');
+  const noConfig = await run(base, 'dump', '--config', 'missing.mjs');
+  eq([noConfig.code, said(noConfig)], [2, 'config file not found: missing.mjs'], 'dump: a setup error, exit 2');
+  ok(failed([{ severity: 'error' }], { errors: true }) && !failed([{ severity: 'warning' }], { errors: true })
+    && failed([{ severity: 'warning' }], { errors: true, strict: true }) && !failed([{ severity: 'info' }], { strict: true }),
+  "dump's rule: an error diagnostic fails the run (exit 1), a warning only with strict, an info never");
+  // generate: 0 written; 1 with --strict a warning or an error; 2 usage or setup
+  eq((await run(base, 'generate', 'open.f90', '-o', 'g4')).code, 0, 'generate: a warning, exit 0');
+  const strictGen = await run(base, 'generate', 'open.f90', '-o', 'g4', '--strict');
+  ok(strictGen.code === 1 && /open\.f90:1: warning: .* \[unclosed\]/.test(strictGen.stderr)
+    && /; 1 diagnostic\n$/.test(strictGen.stdout), 'generate --strict: a warning, the pages written, exit 1');
+  ok(!failed([{ severity: 'error' }]) && failed([{ severity: 'error' }], { strict: true })
+    && failed([], { strict: true, warnings: ['ford.md: x'] }),
+  "generate's rule: an error diagnostic fails the run only with strict, as a configuration's warning does");
+  const unwritable = await run(base, 'generate', 'one.f90', '-o', 'one.f90/out');
+  eq([unwritable.code, said(unwritable), unwritable.stdout], [2, 'cannot write one.f90/out: not a directory', ''],
+    'generate: an output folder that cannot be written is a setup error, exit 2');
+  const unwritableDump = await run(base, 'dump', 'one.f90', '-o', 'one.f90/x.json');
+  eq([unwritableDump.code, said(unwritableDump)], [2, 'cannot write one.f90/x.json: not a directory'],
+    'dump -o: a file that cannot be written, exit 2');
+  const noFord = await run(base, 'generate', '--ford', 'missing.md', '-o', 'g5');
+  eq([noFord.code, said(noFord), read(base, 'g5/index.mdx')], [2, 'FORD project file not found: missing.md', null],
+    'generate: a FORD project file named that is missing, exit 2, nothing written');
+  // the commands not built yet
+  for (const c of ['check', 'doctor', 'init', 'trim-export']) {
+    const r = await run(base, c);
+    eq([r.code, said(r), r.stdout], [2, `${c} is not built yet`, ''], `${c}: not built yet, exit 2`);
+  }
+  // the setup errors: the configuration's, a preprocessor that cannot start, an output that cannot be written
+  eq([...SETUP_ERRORS].sort(), [...CONFIG_ERRORS, 'preprocessor-missing', 'output-unwritable'].sort(),
+    'SETUP_ERRORS: the configuration errors, preprocessor-missing and output-unwritable');
+  const diags = [{ code: 'fypp', severity: 'warning' }, { code: 'preprocessor-missing', severity: 'error' }];
+  eq(setupErrors(diags).map((d) => d.code), ['preprocessor-missing'], 'a preprocessor-missing diagnostic is a setup error');
+  ok(isSetupError({ code: 'config-key' }) && !isSetupError({ code: 'ENOENT' }) && !isSetupError(null),
+    'isSetupError: by the code');
+
+  // ---- the configuration: a config file in a parent folder, found from a sub-folder
+  const proj = tree({
+    'fumadocs-fortran.config.mjs': config({ sources: { dirs: ['src'] }, output: { dir: 'site/api', title: 'From the config' } }),
+    'src/one.f90': ONE, 'src/two.f90': TWO, 'sub/deeper/.keep': '',
+  });
+  const found = await run(path.join(proj, 'sub/deeper'), 'generate');
+  ok(found.code === 0 && / from 2 sources in /.test(found.stdout)
+    && (read(proj, 'site/api/index.mdx') ?? '').startsWith('---\ntitle: "From the config"\n'),
+  `a config file in a parent folder, found from a sub-folder: its paths against its folder: ${found.stdout}${found.stderr}`);
+  // paths given on the command line are against the working folder, and replace the config's
+  const given = await run(path.join(proj, 'src'), 'generate', 'one.f90', '--title', 'Given');
+  ok(given.code === 0 && /from 1 source/.test(given.stdout)
+    && (read(proj, 'site/api/index.mdx') ?? '').startsWith('---\ntitle: "Given"\n'),
+  'paths and options on the command line: against the working folder, over the config');
+  // --config names another file; a bad key in it is a setup error
+  fs.writeFileSync(path.join(proj, 'other.mjs'), config({ sources: { dirs: ['src/two.f90'] }, output: { dir: 'other' } }));
+  const other = await run(proj, 'generate', '--config', 'other.mjs');
+  ok(other.code === 0 && /from 1 source/.test(other.stdout) && read(proj, 'other/two.mdx') !== null,
+    '--config FILE: that file instead of the one found');
+  fs.writeFileSync(path.join(proj, 'bad.mjs'), config({ outptu: { dir: 'x' } }));
+  const bad = await run(proj, 'dump', '--config=bad.mjs');
+  eq([bad.code, said(bad)], [2, 'bad.mjs: unknown key outptu'], 'a config file with an unknown key: exit 2');
+  // --ford: a FORD project file's settings; its warnings, which --strict fails on
+  const fordTree = tree({ 'doc/ford.md': 'project: From FORD\nsrc_dir: ../src\nfpp_extensions: F90\n', 'src/one.f90': ONE });
+  const ford = await run(fordTree, 'generate', '--ford', 'doc/ford.md', '-o', 'api');
+  ok(ford.code === 0 && (read(fordTree, 'api/index.mdx') ?? '').startsWith('---\ntitle: "From FORD"\n')
+    && /from 1 source/.test(ford.stdout) && /^fumadocs-fortran: warning: .*fpp_extensions/m.test(ford.stderr),
+  `--ford FILE: its settings, against its folder, and its warnings: ${ford.stdout}${ford.stderr}`);
+  eq((await run(fordTree, 'generate', '--ford', 'doc/ford.md', '-o', 'api', '--strict')).code, 1,
+    "--strict: a configuration's warning fails the run");
+  // --root: the defaults against it, the paths given against the working folder
+  const rooted = tree({ 'proj/src/one.f90': ONE });
+  const r1 = await run(rooted, 'generate', '--root', 'proj');
+  ok(r1.code === 0 && read(rooted, 'proj/content/docs/api/one.mdx') !== null && /from 1 source/.test(r1.stdout),
+    '--root DIR: the sources and the output folder by default under it');
+
+  // ---- repeatable flags add to the config's lists; the other options replace the config's values
+  const lists = tree({
+    'fumadocs-fortran.config.mjs': config({
+      cpp: { macros: { C: 1 }, includeDirs: ['inc1'] }, sources: { exclude: ['old/**'] },
+      output: { display: ['public'] }, hpc: { links: { mpi: 'mpich' } },
+    }),
+  });
+  const dumpCmd = COMMANDS.find((c) => c.name === 'dump');
+  const genCmd = COMMANDS.find((c) => c.name === 'generate');
+  const flags = parseArgs(['-I', 'inc2', '-DA', '--exclude', 'new/**'], dumpCmd.options);
+  const resolved = await resolveOptions(dumpCmd, flags, { cwd: lists });
+  eq([resolved.generate.cpp.includeDirs, resolved.generate.cpp.macros, resolved.generate.exclude],
+    [[path.join(lists, 'inc1'), path.join(lists, 'inc2')], { C: 1, A: true }, ['old/**', 'new/**']],
+    'resolveOptions: -I, -D and --exclude add to the config\'s lists');
+  const over = await resolveOptions(genCmd, parseArgs(['--display', 'private', '--links', 'openmp=6.0', 'src'],
+    genCmd.options), { cwd: lists });
+  eq([over.generate.display, over.generate.hpc.links, over.generate.sources],
+    [['private'], { mpi: 'mpich', openmp: '6.0' }, [path.join(lists, 'src')]],
+    'resolveOptions: --display replaces the config\'s list, --links merges, the paths are sources.dirs');
+  const deep = path.join(lists, 'deep');
+  fs.mkdirSync(deep, { recursive: true });
+  eq((await resolveOptions(dumpCmd, { _: ['x.f90'] }, { cwd: deep })).generate.sources, [path.join(deep, 'x.f90')],
+    'resolveOptions: an operand against the working folder');
+  eq((await resolveOptions({ options: [] }, { _: ['x.f90'] }, { cwd: deep })).generate.sources, [lists],
+    'resolveOptions: the operands of a command without paths are no sources');
+
+  // ---- the binary: exit codes through the process, and a large model to a pipe
+  const proc = (...argv) => spawnSync(process.execPath, [bin, ...argv], { cwd: base, encoding: 'utf8' });
+  const bare = proc();
+  eq([bare.status, bare.stdout], [2, help.stdout], 'the binary: no command, the help and exit 2');
+  eq([proc('--version').status, proc('--version').stdout], [0, `${version}\n`], 'the binary: --version');
+  const piped = spawnSync(process.execPath, [bin, 'dump', path.join(repo, 'examples/modern/src')],
+    { cwd: base, encoding: 'utf8', maxBuffer: 1 << 26 });
+  let model = null;
+  try {
+    model = JSON.parse(piped.stdout);
+  } catch {
+    // not JSON: the check below says so
+  }
+  ok(piped.status === 0 && model?.files?.length === 3, 'the binary: the whole model through a pipe, exit 0');
+  eq([proc('frob').status, proc('frob').stderr], [2, `fumadocs-fortran: unknown command frob; the commands are ${cmdList}\n`],
+    'the binary: a message and exit 2');
+}

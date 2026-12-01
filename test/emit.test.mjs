@@ -954,7 +954,7 @@ export default async function ({ ok, eq, here, out }) {
   {
     const bin = path.join(root, 'bin/fumadocs-fortran.js');
     const run = (...args) => spawnSync(process.execPath, [bin, ...args], { cwd: root, encoding: 'utf8' });
-    ok(run('--help').stdout.includes('--source MODE'), '--source is in the help');
+    ok(run('generate', '--help').stdout.includes('--source MODE'), "--source is in generate's help");
     const bad = run('generate', '--source', 'inline');
     ok(bad.status === 2 && bad.stderr.includes('--source takes embed or link'), '--source is checked');
     const dir = path.join(out, 'cli-pages');
@@ -963,14 +963,14 @@ export default async function ({ ok, eq, here, out }) {
     const read = () => fs.readFileSync(path.join(dir, 'solver_kernels.mdx'), 'utf8');
     ok(cli().status === 0 && read().includes('lineNumbers='), 'the command line embeds sources by default');
     ok(cli('--source', 'link').status === 0 && !read().includes('lineNumbers='), 'and only links with --source link');
-    ok(run('--help').stdout.includes('--graphs MODE'), '--graphs is in the help');
+    ok(run('generate', '--help').stdout.includes('--graphs MODE'), "--graphs is in generate's help");
     const badGraphs = run('generate', '--graphs', 'svg');
-    ok(badGraphs.status === 2 && badGraphs.stderr.includes('--graphs takes mermaid or none'), '--graphs is checked');
+    ok(badGraphs.status === 2 && badGraphs.stderr.includes('--graphs takes mermaid, none or units'), '--graphs is checked');
     ok(read().includes('```mermaid\n'), 'the command line draws graphs by default');
     ok(cli('--graphs', 'none').status === 0 && !read().includes('<FortranGraph'), 'and none with --graphs none');
     // --library-cards and --links: the registry's cards, and the pages they link to, as hpc.cards and hpc.links
-    ok(['--library-cards MODE', '--links LIST'].every((x) => run('--help').stdout.includes(x)),
-      '--library-cards and --links are in the help');
+    ok(['--library-cards MODE', '--links LIST'].every((x) => run('generate', '--help').stdout.includes(x)),
+      "--library-cards and --links are in generate's help");
     const failed = (...args) => {
       const r = run('generate', ...args);
       return r.status === 2 ? r.stderr.trim() : `status ${r.status}`;
@@ -1019,10 +1019,11 @@ export default async function ({ ok, eq, here, out }) {
     ok(fromSite.status === 0 && shapes.includes('<FortranSource file="../src/shapes.f90" line={3} lineEnd={4}>\n\n'
       + '```f90 lineNumbers=3\n  subroutine grow()\n  end subroutine\n```'),
     'generate ../src, run from a site\'s folder, embeds the sources');
-    const help = run('--help').stdout.replace(/\s+/g, ' ');
+    const help = run('generate', '--help').stdout.replace(/\s+/g, ' ');
     ok(help.includes('read from the files parsed (those given and the files they include) wherever they lie')
-      && help.includes('includes in doc comments are read relative to the current folder, and only from under it'),
-    'the help says where the sources and FORD\'s includes are read from');
+      && help.includes('includes in doc comments are read relative to docs.includeRoot')
+      && help.includes('and only from under the root'),
+    'generate\'s help says where the sources and FORD\'s includes are read from');
   }
 
   // ---- graphs: a card around a ```mermaid block, open for a unit's dependencies and the overview, collapsed for an
