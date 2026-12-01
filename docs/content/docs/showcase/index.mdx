@@ -1,11 +1,15 @@
 ---
 title: Showcase
-description: The reference generated for examples/modern, the project's own example, beside its sources.
+description: References that fumadocs-fortran generated for its own example and for real libraries, such as LAPACK.
 ---
 
-The pages under examples/modern are what fumadocs-fortran writes for the example in the repository's
-`examples/modern/src`, with nothing edited by hand. [Example sources](/docs/showcase/sources) shows the Fortran they
-come from, so that a procedure's entry can be compared with its code.
+Each showcase is what fumadocs-fortran writes for a body of Fortran code, with nothing edited by hand:
+
+<include>../../../snippets/showcase/list.mdx</include>
+
+examples/modern is the repository's own example, and its pages are committed with it. The other showcases are
+generated from their projects' sources, fetched at pinned commits, each time the site is built, and the list above
+holds those that this build generated.
 
 ## What the example holds
 
@@ -33,26 +37,42 @@ It has no CUDA Fortran, no include files, no fypp and no block data.
 - [gtsv](/docs/showcase/modern/gtsv), the page of the external subroutine DTRIDS;
 - [Example sources](/docs/showcase/sources), the three files.
 
-## How it is generated
+## How they are generated
 
-`docs/scripts/gen-showcase.mjs` calls `generate()` of the [JavaScript API](/docs/reference/javascript) with these
-options:
+`docs/scripts/gen-showcase.mjs` generates every showcase. For examples/modern, it reads the options of
+`docs/showcase.config.mjs` through `loadConfig()` of the [JavaScript API](/docs/reference/javascript), and gives them
+to `generate()`:
 
-<include lang="js" meta='title="docs/scripts/gen-showcase.mjs"'>../../../scripts/gen-showcase.mjs#generate</include>
+<include lang="js" meta='title="docs/showcase.config.mjs"'>../../../showcase.config.mjs</include>
 
 `_OPENMP` and `USE_MPI` are defined, so the pages show what the example has under `#ifdef _OPENMP` and
 `#ifdef USE_MPI`: the use of omp_lib and mpi_f08, the MPI badge and the `comm` argument of norm2_parallel, which a
 build without these macros leaves out. Private entities are shown as well as public and protected ones. From the
-repository's top folder, this command writes the same pages, but for the overview's description, which has no flag:
+repository's top folder, this command writes the same pages:
 
 ```bash
-node bin/fumadocs-fortran.js generate examples/modern/src -o docs/content/docs/showcase/modern \
-  --base-url /docs/showcase/modern --title examples/modern -D_OPENMP -DUSE_MPI \
-  --display public,protected,private --repo https://github.com/Nevensky/fumadocs-fortran
+node bin/fumadocs-fortran.js generate --config docs/showcase.config.mjs
 ```
+
+The LAPACK showcase holds the gesv, syev and heev, and gemm groups of Reference-LAPACK: 14 files, a page for each
+group that their `\ingroup` commands name. To generate it as well, fetch its sources into `.corpus`, then run the
+script, both from the repository's top folder:
+
+```bash
+scripts/fetch-corpus.sh lapack
+```
+
+```bash
+node docs/scripts/gen-showcase.mjs
+```
+
+Without a showcase's sources, the script skips it with one line. All of LAPACK, and stdlib, are generated every week
+in CI instead (`--weekly lapack` and `--weekly stdlib`), to check that a reference of that size still fits GitHub
+Pages.
 
 ## Licence
 
-The example is under the MIT licence, as the rest of the repository is. The pages also show material from other
-projects under their own licences: the HPC registry's names and summaries of library routines, whose notices are in
-`registry/NOTICE`, and the code blocks' grammars, whose notice is in `shiki/NOTICE`.
+The example is under the MIT licence, as the rest of the repository is. The LAPACK showcase's doc comments and code
+are Reference-LAPACK's, under its modified BSD licence, and each entry links to the file it comes from. The pages
+also show material from other projects under their own licences: the HPC registry's names and summaries of library
+routines, whose notices are in `registry/NOTICE`, and the code blocks' grammars, whose notice is in `shiki/NOTICE`.

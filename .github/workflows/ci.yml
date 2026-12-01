@@ -128,10 +128,15 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: docs/package-lock.json
-      - name: Check that the generated showcase pages are up to date
+      # the showcases as docs.yml generates them before its build: with the sources of those that are not committed
+      # (LAPACK's groups), fetched at their pins; examples/modern's pages are committed, and must be what the generator
+      # writes
+      - name: Fetch the showcases' sources
+        run: scripts/fetch-corpus.sh lapack json-fortran
+      - name: Generate the showcases, and check that the committed ones are up to date
         run: |
           node docs/scripts/gen-showcase.mjs
-          git diff --exit-code -- docs/content/docs/showcase
+          git diff --exit-code -- docs/content/docs/showcase/modern docs/content/docs/showcase/sources.mdx
       # the README and the contributor guide: their prose, their links (absolute, as they are read on GitHub, on npm
       # and on the site), the README's install line against Get started's, and the code-to-page map; the build's
       # prebuild runs it again, and here it fails before the install
