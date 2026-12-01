@@ -182,6 +182,17 @@ export default async function ({ ok, eq, here, out }) {
     ok(fs.existsSync(path.join(t8, 'outside/page/index.txt')), '... and nothing outside the export is deleted');
   }
 
+  // ---- an export without trailingSlash (pages as name.html): nothing planned, and a warning
+  const t10 = tree({ 'out/index.html': 'home', 'out/docs/api.html': 'api', 'out/docs/api.txt': 'api payload',
+    'out/docs/api/__next._tree.txt': 'tree', 'out/docs/api/one.html': 'one', 'out/docs/api/one.txt': 'one payload',
+    'out/docs/api/two.html': 'two', 'out/docs/api/two/__next._tree.txt': 'tree' });
+  const before10 = filesUnder(path.join(t10, 'out'));
+  const flat = await run(t10, 'trim-export', 'out');
+  eq([flat.code, flat.stdout, said(flat)], [0, '/docs/api: 0 pages; removed 0 files, 0 bytes\n', 'warning: /docs/api has '
+    + 'no page folders (with an index.html) but 2 pages written as name.html: trim-export takes an export built with '
+    + 'trailingSlash: true'], 'an export without trailingSlash: a warning, and exit 0');
+  eq(filesUnder(path.join(t10, 'out')), before10, '... and nothing is deleted');
+
   // ---- the command line: usage mistakes (exit 2) and the help
   const usage = [
     [[], 'trim-export needs the folder of a static export, such as out'],

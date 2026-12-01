@@ -136,6 +136,11 @@ const trimExport = {
       const sum = (k) => done.reduce((n, x) => n + x[k], 0);
       io.stdout.write(line('in all', { pages: sum('pages'), files: sum('files'), bytes: sum('bytes') }));
     }
+    // an export without trailingSlash: its pages are name.html files, with no folder of their own to trim
+    for (const r of plan.routes.filter((x) => !x.within && !x.pages && x.flat)) {
+      say(io, `warning: ${r.route} has no page folders (with an index.html) but ${pages(r.flat)} written as name.html: `
+        + 'trim-export takes an export built with trailingSlash: true');
+    }
     return 0;
   },
 };

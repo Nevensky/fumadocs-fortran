@@ -56,20 +56,26 @@ const byName = (a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
 
 /**
  * The page folders under a folder (itself included, unless it is the export's root) and their payload files, in the
- * order of their paths. Symbolic links are not followed.
+ * order of their paths; and the pages written as `name.html` files, as an export without trailingSlash writes them,
+ * which have no page folder. Symbolic links are not followed.
  * @param {string} dir
  * @param {string} root the export's folder, whose own files are never planned
- * @param {(page: string, files: Array<{ path: string, bytes: number }>) => void} visit
+ * @param {{ pages: number, flat: number, files: Array<{ path: string, bytes: number }> }} found
  */
-function walk(dir, root, visit) {
+function walk(dir, root, found) {
   const entries = fs.readdirSync(dir, { withFileTypes: true }).sort(byName);
-  if (dir !== root && entries.some((e) => e.isFile() && e.name === 'index.html')) {
-    visit(dir, entries.filter((e) => e.isFile() && isPayloadFile(e.name)).map((e) => {
-      const file = path.join(dir, e.name);
-      return { path: file, bytes: fs.lstatSync(file).size };
-    }));
+  if (dir !== root) {
+    if (entries.some((e) => e.isFile() && e.name === 'index.html')) {
+      found.pages++;
+      for (const e of entries) {
+        if (!e.isFile() || !isPayloadFile(e.name)) continue;
+        const file = path.join(dir, e.name);
+        found.files.push({ path: file, bytes: fs.lstatSync(file).size });
+      }
+    }
+    found.flat += entries.filter((e) => e.isFile() && e.name !== 'index.html' && e.name.endsWith('.html')).length;
   }
-  for (const e of entries) if (e.isDirectory()) walk(path.join(dir, e.name), root, visit);
+  for (const e of entries) if (e.isDirectory()) walk(path.join(dir, e.name), root, found);
 }
 
 /**
@@ -88,6 +94,8 @@ function walk(dir, root, visit) {
  * @property {number} pages the page folders under it (with an index.html), the export's root left out
  * @property {TrimFile[]} files the payload files of those pages: index.txt and __next.*.txt
  * @property {number} bytes their sizes together
+ * @property {number} flat the pages under it written as `name.html` (an export without trailingSlash), whose files
+ *   are not planned
  */
 
 /**
@@ -104,7 +112,8 @@ export function planTrim(out, routes) {
   const items = routes.map((route) => {
     const segments = routeSegments(route);
     if (!segments) throw new TypeError(`not a route: ${JSON.stringify(route)}`);
-    return { route: routeText(segments), segments, dir: routeFolder(root, segments), pages: 0, files: [], bytes: 0 };
+    return { route: routeText(segments), segments, dir: routeFolder(root, segments), pages: 0, files: [], bytes: 0,
+      flat: 0 };
   });
   const under = (inner, outer) => outer.segments.length <= inner.segments.length
     && outer.segments.every((s, i) => s === inner.segments[i]);
@@ -115,11 +124,8 @@ export function planTrim(out, routes) {
       r.within = by.route;
       continue;
     }
-    walk(r.dir, root, (page, files) => {
-      r.pages++;
-      r.files.push(...files);
-      for (const f of files) r.bytes += f.bytes;
-    });
+    walk(r.dir, root, r);
+    r.bytes = r.files.reduce((n, f) => n + f.bytes, 0);
   }
   const planned = items.filter((r) => r.dir && !r.within);
   return {
