@@ -1,7 +1,9 @@
 // FORD's [[links]] and |aliases| in the pages (SPEC §2.7): each kind, a kind that decides between a type and a generic
 // of one name, the order a link looks in, source files with and without a repository, pages, the built-in aliases, and
 // the diagnostics, once each, at the line of the doc block that holds them.
-import { buildPages, parseSource } from '../src/index.js';
+import fs from 'node:fs';
+import path from 'node:path';
+import { buildOutputs, buildPages, parseSource } from '../src/index.js';
 import { renderDoc } from '../src/docs/index.js';
 
 const SOURCE = [
@@ -179,6 +181,22 @@ export default async function ({ ok, eq, out }) {
   ok(more.pages.find((x) => x.path === 'm.mdx')?.mdx.includes('[`m`](/d/m), [`f`](/d/m#f), [`t%b`](/d/m#t), '
     + '[`t%destroy`](/d/m#destroy), [`f`](/d/m#f), [`d`](/d/d) and `more.f90`.') && !more.diagnostics.length,
   'module, procedure, a binding (bound), a final procedure (its heading), modproc, block and file');
+
+  // ---- buildOutputs lists the pages of pages.dir, with the titles of their FORD metadata
+  const dir = path.join(out, 'links-pages');
+  fs.rmSync(dir, { recursive: true, force: true });
+  for (const [f, text] of Object.entries({
+    'm.f90': '!> [[home(page)]], [[intro(page)]], [[intro.md(page)]] and [[notes(page)]].\nmodule m\nend module m\n',
+    'pages/home.md': 'title: Home\nauthor: A\n\nThe home page.\n', 'pages/sub/intro.md': '---\ntitle: Introduction\n---\n\nText.\n',
+    'pages/sub/notes.md': 'Notes without a title.\n', 'pages/.hidden/x.md': 'title: Hidden\n',
+  })) {
+    fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true });
+    fs.writeFileSync(path.join(dir, f), text);
+  }
+  const listed = await buildOutputs({ root: dir, sources: ['m.f90'], out: 'api', pages: { dir: 'pages', baseUrl: '/g' } });
+  ok([...listed.files].find(([k]) => k === 'api/m.mdx')?.[1].includes('[`Home`](/g/home), [`Introduction`](/g/sub/intro), '
+    + '[`Introduction`](/g/sub/intro) and [`notes`](/g/sub/notes).') && !listed.diagnostics.length,
+  'a page by its name, with or without .md, titled by its metadata (FORD\'s lines or between --- lines)');
 
   // ---- renderDoc: the resolver gets the kinds, in lower case; a resolver's object answers
   const seen = [];
