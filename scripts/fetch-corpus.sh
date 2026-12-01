@@ -4,7 +4,8 @@
 # out (a sparse, blob-filtered, shallow fetch), with the top-level files. The sources are data: nothing in them is built
 # or run, except fypp, the preprocessor that stdlib-fypp and stdlib-ford need (python3 .corpus/fypp/bin/fypp, a
 # single-file script; BSD-2-Clause). Some corpora are GPL (Quantum ESPRESSO, Wannier90); they are never committed here,
-# and only counts are recorded. miniWeather (BSD-2-Clause) is the showcase's OpenMP/OpenACC/MPI code.
+# and only counts are recorded. miniWeather (BSD-2-Clause) is the showcase's OpenMP/OpenACC/MPI code. fpm (MIT) is the
+# Fortran package manager's own source at a release, for the nightly runs (scripts/nightly/run.mjs).
 #
 #   scripts/fetch-corpus.sh            every corpus
 #   scripts/fetch-corpus.sh lapack qe  some of them
@@ -41,6 +42,7 @@ fypp|https://github.com/aradi/fypp|3.2|b8dd58b946a0165a95f5630bfa8b45b1509d0dac|
 scalapack|https://github.com/Reference-ScaLAPACK/scalapack|v2.2.3|3e0da655fb07de5f1d76d6afb43f16ae17ca98c4|SRC PBLAS/SRC TOOLS
 wannier90|https://github.com/wannier-developers/wannier90|v4.0.3|971c8b64bfe703c747a52655e1d59936597fe8ea|src
 miniweather|https://github.com/mrnorman/miniWeather|main (2025-08-11)|b001069e1f7654914744641013e2bd408a9206fb|fortran
+fpm|https://github.com/fortran-lang/fpm|v0.14.0|2067ebc702bab579c50a2bc84b109aa56621c827|src
 '
 
 # The fypp flags of stdlib's fpm deployment at stdlib-fypp's commit: config/fypp_deployment.py --deploy_stdlib_fpm, as

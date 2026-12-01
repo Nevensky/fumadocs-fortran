@@ -1,0 +1,34 @@
+---
+title: "A page with links"
+description: "Front matter counts too: https://front.example.org/x is reserved, https://www.front-matter.org/page is not."
+---
+
+{/* A fixture of test/nightly.test.mjs: the external URLs check-external.mjs takes from a page, and those it leaves. */}
+
+A [link](https://netlib.org/lapack/explore-html/dd/d09/group__gemm.html#gemm) and the same page again,
+[gemm](https://netlib.org/lapack/explore-html/dd/d09/group__gemm.html#other), checked once, without its fragment.
+
+[https://github.com/owner/repo/blob/main/src/a\_b.f90](https://github.com/owner/repo/blob/main/src/a_b.f90)
+
+<FortranSource file="src/a.f90" line={3} lineEnd={9} href="https://github.com/owner/repo/blob/main/src/a.f90#L3-L9" />
+
+<FortranArg name="x" refs={{"dp":{"href":"https://gcc.gnu.org/onlinedocs/gfortran/ISO_005fFORTRAN_005fENV.html","title":"dp"}}} />
+
+See https://en.wikipedia.org/wiki/Fortran_(programming_language), and www.fortran-lang.org.
+
+A query: [q](https://www.mpich.org/static/docs/v5.0.2/www3/MPI_Send.html?a=1&amp;b=2).
+
+Inline code is no link: `https://inline.code.org/x`, nor ``a `https://double.code.org/y` b``.
+
+```fortran
+! https://in.a.fence.org/no
+```
+
+~~~
+https://in.a.tilde.fence.org/no
+~~~
+
+Local and reserved: http://localhost:3000/x, https://example.com/y, https://docs.example/z, [a page](/docs/api/x),
+[mail](mailto:someone@somewhere.org), [ftp](ftp://ftp.netlib.org/lapack).
+
+A link that ends a sentence: https://www.openmp.org/spec-html/5.2/openmp.html.

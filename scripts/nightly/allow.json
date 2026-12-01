@@ -1,0 +1,3 @@
+{
+  "$comment": "Differences the nightly accepts, by corpus, each with its reason: { \"field\": \"units\", \"to\": 1234, \"reason\": \"…\" } for a count against baseline.json, { \"module\": \"name\", \"reason\": \"…\" } for a module only one of stdlib-fypp and stdlib has. See scripts/nightly/compare.mjs."
+}

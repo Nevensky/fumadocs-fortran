@@ -1,0 +1,51 @@
+# The external link check (SPEC §3.5), each week and by hand: every external URL of the live site's generated
+# showcases and of the HPC registry, each once (scripts/links/check-external.mjs): a HEAD request, then a GET on 403
+# or 405; 8 requests at a time, 2 to a host; a 20 s timeout; 2 retries on 429 and 5xx. 404, 410 and a host name that
+# does not resolve fail; 403 from intel.com and mpich.org is accepted, as they answer scripts so (PLAN §13); anything
+# else is listed as unchecked. The job summary lists the failures and the unchecked URLs by host. A dead link is fixed
+# in the registry's builders (scripts/registry) or in the generator.
+name: External links
+
+on:
+  schedule:
+    # Wednesdays
+    - cron: '7 6 * * 3'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  links:
+    name: External links
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      # the live site's showcases, as docs.yml generates them: examples/modern, and LAPACK's groups and json-fortran
+      # from their pinned sources
+      - name: Fetch the showcases' sources
+        run: scripts/fetch-corpus.sh lapack json-fortran
+      - name: Generate the showcases
+        run: node docs/scripts/gen-showcase.mjs
+      # the links into this repository (the showcases' source links) answer 404 to a script while it is private
+      - name: Check the repository's visibility
+        id: visibility
+        run: echo "private=$(gh api "repos/$GITHUB_REPOSITORY" --jq '.private')" >> "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Check the external links
+        run: |
+          skip=''
+          if [ "$PRIVATE" = true ]; then
+            skip="--skip https://github.com/$GITHUB_REPOSITORY/"
+            echo "::notice::The repository is private, so its own links are not checked."
+          fi
+          node scripts/links/check-external.mjs --summary "$GITHUB_STEP_SUMMARY" $skip
+        env:
+          PRIVATE: ${{ steps.visibility.outputs.private }}
