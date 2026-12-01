@@ -1,0 +1,293 @@
+{
+  "about": [
+    "PLAN §13's labelled doc blocks (SPEC §3.2): eight from each of the five pinned corpora of scripts/fetch-corpus.sh,",
+    "chosen to exercise different attachment rules and labelled by reading the code as its author meant it, not by running",
+    "the parser. file is relative to the corpus folder; line falls in the doc block; expect is the ID of the entity whose",
+    "doc holds that block (an argument, a function result, a type parameter or an enumerator is its entity's ID, '#' and",
+    "its name in lower case), or null for a block that documents nothing; why names the rule and says what the block is.",
+    "json-fortran is read with its FORD project file (ford.md), whose comment marks its author wrote it for. Quantum",
+    "ESPRESSO and Wannier90 are GPL: their labels are references, with no text of theirs."
+  ],
+  "labels": [
+    {
+      "corpus": "json-fortran",
+      "file": "src/json_parameters.F90",
+      "line": 69,
+      "expect": "module:json_parameters/variable:default_real_fmt",
+      "why": "before: a !> block above #ifdef, #elif and #else branches documents the declaration in the branch that is compiled; each branch declares default_real_fmt."
+    },
+    {
+      "corpus": "json-fortran",
+      "file": "src/json_value_module.F90",
+      "line": 5,
+      "expect": "module:json_value_module",
+      "why": "before: a plain ! line of the !> block that opens at line 2, above the module statement; the project's FORD file sets predocmark_alt to >, so plain ! lines continue such a block."
+    },
+    {
+      "corpus": "json-fortran",
+      "file": "src/json_value_module.F90",
+      "line": 186,
+      "expect": "module:json_value_module/type:json_core/component:err_message",
+      "why": "after-decl: the !! lines below a component declaration that has no comment of its own document that component."
+    },
+    {
+      "corpus": "json-fortran",
+      "file": "src/json_value_module.F90",
+      "line": 334,
+      "expect": "module:json_value_module/type:json_core/binding:get_child",
+      "why": "before: an empty !> line that opens the block (a plain ! line continues it under the project's marks) just above the generic binding get_child."
+    },
+    {
+      "corpus": "json-fortran",
+      "file": "src/json_value_module.F90",
+      "line": 913,
+      "expect": "module:json_value_module/type:json_core/binding:check_for_duplicate_keys",
+      "why": "after a line: a !! trailing the continuation line of a binding statement, a line that holds only the procedure bound; the statement declares one binding."
+    },
+    {
+      "corpus": "json-fortran",
+      "file": "src/json_value_module.F90",
+      "line": 974,
+      "expect": "module:json_value_module/interface:@1/procedure:json_array_callback_func",
+      "why": "after-unit: a !! line below the header of an interface body, in the module's only abstract interface."
+    },
+    {
+      "corpus": "json-fortran",
+      "file": "src/json_value_module.F90",
+      "line": 1008,
+      "expect": "module:json_value_module/interface:@1/procedure:string_to_real_func#use_quiet_nan",
+      "why": "after-decl: the second line of a !! comment that trails a dummy argument's declaration continues that argument's doc."
+    },
+    {
+      "corpus": "json-fortran",
+      "file": "src/json_value_module.F90",
+      "line": 1551,
+      "expect": null,
+      "why": "nothing: a !! trailing a local variable of json_value_clone_func_nonrecursive; local variables are not entities."
+    },
+    {
+      "corpus": "lapack",
+      "file": "BLAS/SRC/dgemm.f",
+      "line": 28,
+      "expect": "procedure:dgemm",
+      "why": "before: the Purpose block of a BLAS routine's *> header."
+    },
+    {
+      "corpus": "lapack",
+      "file": "BLAS/SRC/dnrm2.f90",
+      "line": 1,
+      "expect": "procedure:dnrm2",
+      "why": "before: the free-form !> line that opens the header of DNRM2, 87 lines above its function statement, across plain comments."
+    },
+    {
+      "corpus": "lapack",
+      "file": "INSTALL/LAPACK_version.f",
+      "line": 21,
+      "expect": "program:lapack_version",
+      "why": "before: a *> \\ingroup line in the header of a main program."
+    },
+    {
+      "corpus": "lapack",
+      "file": "SRC/dgedmd.f90",
+      "line": 972,
+      "expect": null,
+      "why": "nothing: a !< comment in the executable part of DGEDMD that numbers a step of the algorithm."
+    },
+    {
+      "corpus": "lapack",
+      "file": "SRC/dgesv.f",
+      "line": 3,
+      "expect": "procedure:dgesv",
+      "why": "before: the \\brief of the header's first *> block, 120 lines above the SUBROUTINE statement, across plain comments, the other *> blocks and banners."
+    },
+    {
+      "corpus": "lapack",
+      "file": "SRC/dladiv.f",
+      "line": 173,
+      "expect": "procedure:dladiv1",
+      "why": "before: a *> line between the END of DLADIV and the next SUBROUTINE statement documents DLADIV1, the file's second routine."
+    },
+    {
+      "corpus": "lapack",
+      "file": "SRC/iparam2stage.F",
+      "line": 143,
+      "expect": "procedure:iparam2stage",
+      "why": "before: the Further Details part of the *> header of an INTEGER FUNCTION whose header is continued, in a fixed-form file that cpp reads."
+    },
+    {
+      "corpus": "lapack",
+      "file": "SRC/la_constants.f90",
+      "line": 15,
+      "expect": "module:la_constants",
+      "why": "before: a !> \\ingroup line in the header of a module."
+    },
+    {
+      "corpus": "stdlib",
+      "file": "src/stdlib_ascii.f90",
+      "line": 71,
+      "expect": "module:stdlib_ascii/interface:to_lower",
+      "why": "before: a !> block above a generic interface that has the name of its one specific function."
+    },
+    {
+      "corpus": "stdlib",
+      "file": "src/stdlib_blas_level2_pac.f90",
+      "line": 9,
+      "expect": "submodule:stdlib_blas:stdlib_blas_level2_pac/procedure:stdlib_sspmv",
+      "why": "enclosing: !! lines below a USE statement, which declares nothing, document the separate module procedure that holds it."
+    },
+    {
+      "corpus": "stdlib",
+      "file": "src/stdlib_codata.f90",
+      "line": 12,
+      "expect": "module:stdlib_codata/variable:alpha_particle_electron_mass_ratio",
+      "why": "after a line: a !! trailing the last line of a declaration continued over four lines, whose name is on the first."
+    },
+    {
+      "corpus": "stdlib",
+      "file": "src/stdlib_io.f90",
+      "line": 1200,
+      "expect": "module:stdlib_io/procedure:savetxt_rspf#header",
+      "why": "after-decl: Doxygen's !< trailing a dummy argument's declaration."
+    },
+    {
+      "corpus": "stdlib",
+      "file": "src/stdlib_kinds.f90",
+      "line": 14,
+      "expect": "module:stdlib_kinds/variable:dp",
+      "why": "before: a !> line above a module parameter's declaration."
+    },
+    {
+      "corpus": "stdlib",
+      "file": "src/stdlib_linalg_cholesky.f90",
+      "line": 21,
+      "expect": "submodule:stdlib_linalg:stdlib_linalg_cholesky/procedure:stdlib_linalg_s_cholesky_inplace#lower",
+      "why": "before: a !> line above a dummy argument's declaration, in a separate module procedure of a submodule."
+    },
+    {
+      "corpus": "stdlib",
+      "file": "src/stdlib_linalg_cholesky.f90",
+      "line": 41,
+      "expect": null,
+      "why": "nothing: a !> comment in the executable part, about the statements after it."
+    },
+    {
+      "corpus": "stdlib",
+      "file": "src/stdlib_sparse_constants.f90",
+      "line": 9,
+      "expect": "module:stdlib_sparse_constants/enum:@1#sparse_lower",
+      "why": "after-decl: a !! trailing an enumerator of the module's unnamed enum."
+    },
+    {
+      "corpus": "qe",
+      "file": "PW/src/add_vuspsi_acc.f90",
+      "line": 268,
+      "expect": null,
+      "why": "nothing: an OpenACC directive commented out with the doc mark (!!$acc), in a run of commented-out code."
+    },
+    {
+      "corpus": "qe",
+      "file": "PW/src/buffers.f90",
+      "line": 48,
+      "expect": "module:buiol/variable:size0",
+      "why": "after-decl: a !! line below a module parameter whose declaration ends in a plain comment."
+    },
+    {
+      "corpus": "qe",
+      "file": "PW/src/divide_et_impera.f90",
+      "line": 91,
+      "expect": "procedure:global_kpoint_index#ik_g",
+      "why": "after-decl: a !! line below the declaration of a function's result variable, named by its RESULT clause."
+    },
+    {
+      "corpus": "qe",
+      "file": "PW/src/electrons.f90",
+      "line": 12,
+      "expect": "procedure:electrons",
+      "why": "after-unit: the !! lines below an external subroutine's header, past a plain rule comment, document the subroutine."
+    },
+    {
+      "corpus": "qe",
+      "file": "PW/src/scf_mod.f90",
+      "line": 10,
+      "expect": "module:scf",
+      "why": "after-unit: the !! lines below a module statement, past a plain rule comment, document the module."
+    },
+    {
+      "corpus": "qe",
+      "file": "PW/src/scf_mod.f90",
+      "line": 44,
+      "expect": "module:scf/type:scf_type",
+      "why": "after-unit: a !! line below a derived type's header documents the type."
+    },
+    {
+      "corpus": "qe",
+      "file": "PW/src/scf_mod.f90",
+      "line": 62,
+      "expect": "module:scf/type:scf_type/component:nsg",
+      "why": "after-decl: the third of four !! lines below a component's declaration."
+    },
+    {
+      "corpus": "qe",
+      "file": "PW/src/scf_mod.f90",
+      "line": 117,
+      "expect": "module:scf/procedure:create_scf_type#rho",
+      "why": "after-decl: a !! line below a dummy argument's declaration; the argument has the name of a module variable."
+    },
+    {
+      "corpus": "wannier90",
+      "file": "src/comms.F90",
+      "line": 308,
+      "expect": "module:w90_comms/procedure:comms_array_split#counts",
+      "why": "after-decl: a !! trailing a dummy argument's declaration."
+    },
+    {
+      "corpus": "wannier90",
+      "file": "src/kmesh.F90",
+      "line": 35,
+      "expect": "module:w90_kmesh",
+      "why": "after-unit: !! lines below the module statement, after a blank line, document the module."
+    },
+    {
+      "corpus": "wannier90",
+      "file": "src/kmesh.F90",
+      "line": 75,
+      "expect": "module:w90_kmesh/procedure:kmesh_get",
+      "why": "after-unit: a !! line below a continued module procedure header, between plain rule comments."
+    },
+    {
+      "corpus": "wannier90",
+      "file": "src/postw90/dos.F90",
+      "line": 559,
+      "expect": "module:w90_dos/procedure:dos_get_k",
+      "why": "before: a Doxygen !> block with \\param lines, then a blank line and a plain rule comment, above a module procedure."
+    },
+    {
+      "corpus": "wannier90",
+      "file": "src/types.F90",
+      "line": 49,
+      "expect": null,
+      "why": "nothing: a rule of = characters written with the doc mark, one of the two that frame the doc of the type whose header is the line above."
+    },
+    {
+      "corpus": "wannier90",
+      "file": "src/types.F90",
+      "line": 73,
+      "expect": "module:w90_types/type:timing_data_type",
+      "why": "after-unit: a !! trailing a derived type's header."
+    },
+    {
+      "corpus": "wannier90",
+      "file": "src/types.F90",
+      "line": 80,
+      "expect": "module:w90_types/variable:nmax",
+      "why": "after-decl: a !! trailing a module parameter's declaration."
+    },
+    {
+      "corpus": "wannier90",
+      "file": "src/types.F90",
+      "line": 100,
+      "expect": "module:w90_types/type:ws_distance_type/component:irdist",
+      "why": "after-decl: the second of five !! lines below a component whose declaration ends in a plain comment."
+    }
+  ]
+}
