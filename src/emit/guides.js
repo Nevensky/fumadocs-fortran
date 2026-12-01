@@ -14,7 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { codeLines, dedent, renderDoc } from '../docs/index.js';
 import { toPosix } from '../source/files.js';
-import { escapeText, yamlString } from './mdx.js';
+import { escapeText, safeInline, yamlString } from './mdx.js';
 
 /** The folder the converted pages go to, relative to the root, and its URL, when pages.out and pages.baseUrl are not
  * given: the defaults of the configuration's keys. */
@@ -35,6 +35,12 @@ const DOC_META = /^( {0,3}(?:author|date|version|license|copyright|category|depr
 const INCLUDE = /\{!\s*(.+?)\s*!\}/g;
 // how deep includes nest: markdown-include has no limit, and a file that includes itself would never end
 const INCLUDE_DEPTH = 16;
+// a Markdown image: its alt text, its destination and its title
+const IMAGE = /!\[((?:[^\[\]\\]|\\.)*)\]\([ \t]*(<[^<>\n]*>|(?:[^\s()\\]|\\.|\([^\s()]*\))+)([ \t]+(?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'))?[ \t]*\)/g;
+// an image lifted out of a page's text while renderDoc renders it (a mark of its own, as the maths and the tags have)
+const LIFTED = /(\d+)/g;
+// a destination that is no relative path: a URL, a site path, an anchor
+const ABSOLUTE = /^(?:[A-Za-z][A-Za-z0-9+.-]*:|[/#])/;
 // FORD's folders of the reference's pages, one folder up from page_dir (<output_dir>/page), and the kinds [[links]]
 // name them by
 const FORD_FOLDERS = {
@@ -418,6 +424,21 @@ function destinations(line) {
   return out;
 }
 
+/** An HTML attribute's value in a tag's attributes, or undefined. */
+function attrOf(attrs, name) {
+  const m = new RegExp(`(?:^|\\s)${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'=<>\`]+))`, 'i').exec(attrs);
+  return m ? (m[1] ?? m[2] ?? m[3]) : undefined;
+}
+
+/** A path as written in a destination, decoded where it can be. */
+function decoded(url) {
+  try {
+    return decodeURI(url);
+  } catch {
+    return url;
+  }
+}
+
 /** Whether a path is a file. */
 const isFile = (p) => {
   try {
@@ -523,13 +544,7 @@ export function buildGuides(pages, options = {}) {
       }
       const [, raw, suffix] = /^([^?#]*)(.*)$/.exec(written);
       if (!raw) return null;
-      let p = raw;
-      try {
-        p = decodeURI(raw);
-      } catch {
-        // as written
-      }
-      let t = path.posix.normalize(join(page.folder, p));
+      let t = path.posix.normalize(join(page.folder, decoded(raw)));
       // FORD's page_dir is <output_dir>/page: one folder up is the reference
       if (t === '..' || t.startsWith('../')) {
         const r = t === '..' ? '' : t.slice(3);
@@ -567,24 +582,59 @@ export function buildGuides(pages, options = {}) {
     const code = codeLines(expanded.lines);
     const lines = expanded.lines.map((line, k) => {
       if (code[k] || !/[\]<]/.test(line)) return line;
-      let text = line;
-      for (const d of destinations(line).sort((a, b) => b.start - a.start)) {
+      // read from the left, so that the diagnostics come in the line's order, and put in from the right
+      const edits = [];
+      for (const d of destinations(line).sort((a, b) => a.start - b.start)) {
         const angle = d.url.startsWith('<') && d.url.endsWith('>');
         const url = target(angle ? d.url.slice(1, -1) : d.url, expanded.origins[k]);
-        if (url !== null) text = text.slice(0, d.start) + (angle ? `<${url}>` : url) + text.slice(d.end);
+        if (url !== null) edits.push({ ...d, url: angle ? `<${url}>` : url });
       }
+      let text = line;
+      for (const d of edits.reverse()) text = text.slice(0, d.start) + d.url + text.slice(d.end);
       return text;
     });
+    // ---- the images: renderDoc shows an image with a relative path as its alt text (in the reference, its file would
+    // not import), so those whose file is copied with the page, or into the media, are lifted out while it renders
+    // and put back after; an HTML image with a relative path becomes a Markdown one, which remark-image imports
+    const aliases = media ? { ...(options.aliases ?? {}), media: relativeUrl(here, media.dir) } : options.aliases ?? {};
+    const shipped = (url) => {
+      const abs = path.resolve(here, decoded(url.replace(/[?#].*$/, '')));
+      const inPages = path.relative(outDir, abs);
+      if (inPages && !inPages.startsWith('..') && !path.isAbsolute(inPages) && copies.has(toPosix(inPages))) return true;
+      const inMedia = media ? path.relative(media.dir, abs) : '';
+      return !!inMedia && !inMedia.startsWith('..') && !path.isAbsolute(inMedia) && media.files.has(toPosix(inMedia));
+    };
+    const images = [];
+    for (let k = 0; k < lines.length; k++) {
+      if (code[k] || !/!\[|<img\b/i.test(lines[k])) continue;
+      const spans = codeSpans(lines[k]);
+      lines[k] = lines[k].replace(/<img\b([^>]*?)\/?>/gi, (m, attrs, at) => {
+        const src = attrOf(attrs, 'src');
+        if (inSpan(spans, at) || !src || ABSOLUTE.test(src)) return m;
+        const title = attrOf(attrs, 'title');
+        return `![${(attrOf(attrs, 'alt') ?? '').replace(/[[\]\\]/g, '\\$&')}](<${src}>${title
+          ? ` "${title.replace(/["\\]/g, '\\$&')}"` : ''})`;
+      });
+      const now = codeSpans(lines[k]);
+      lines[k] = lines[k].replace(IMAGE, (m, alt, dest, title, at) => {
+        if (inSpan(now, at)) return m;
+        const url = (dest.startsWith('<') ? dest.slice(1, -1) : dest)
+          .replace(/\|([^ |][^|]*?)\|/g, (a, name) => (Object.hasOwn(aliases, name) ? aliases[name] : a));
+        if (ABSOLUTE.test(url) || url.includes('|') || !shipped(url)) return m;
+        images.push(`![${safeInline(alt)}](${/[\s<>]/.test(url) ? `<${url}>` : url}${title ?? ''})`);
+        return `\uE050${images.length - 1}\uE051`;
+      });
+    }
     // a body that starts with a key renderDoc reads as metadata (Summary: …) keeps it as text
     const first = lines.findIndex((l) => l.trim());
     if (first >= 0 && !code[first]) lines[first] = lines[first].replace(DOC_META, '$1\\:');
-    // ---- the body, a FORD doc: |media| the path from this page to the media
-    const aliases = media ? { ...(options.aliases ?? {}), media: relativeUrl(here, media.dir) } : options.aliases;
+    // ---- the body, a FORD doc, with |media| the path from this page to the media
     const doc = renderDoc([{ dir: 'before', line: page.start, lines }], {
       style: 'ford', resolve, aliases, math: options.math, headings: { ids: new Set() },
       report: (d) => note({ code: d.code, severity: d.severity, file,
         line: expanded.origins[d.line - page.start] ?? page.start, message: d.message }),
     });
+    doc.body = doc.body.replace(LIFTED, (m, n) => images[Number(n)] ?? '');
     const front = [`title: ${yamlString(page.title)}`];
     if (page.author) front.push(`author: ${yamlString(page.author)}`);
     if (page.date) front.push(`date: ${yamlString(page.date)}`);
