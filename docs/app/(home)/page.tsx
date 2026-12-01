@@ -222,6 +222,7 @@ export default async function HomePage() {
                 href="https://docs.open-mpi.org/en/v5.0.x/man-openmpi/man3/MPI_Allreduce.3.html"
                 title="subroutine MPI_Allreduce (MPI)"
                 detail="Combines values from all processes and distributes the result back to all processes."
+                note="Collective: every process of the communicator has to make this call. In mpi_f08 the ierror argument may be left out; with mpi and mpif.h it is required."
               >
                 <code>MPI_Allreduce</code>
               </FortranRef>{' '}
