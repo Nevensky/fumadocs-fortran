@@ -1,7 +1,8 @@
 // The command line (src/cli/, SPEC §2.1): the dispatcher, today's messages and exit codes (all but the one with no
 // command, which is now 2), each command's help, --flag=value, the values checked, the repeatable flags, the
-// configuration it reads (a config file found from a sub-folder, --config, --ford, --root), and each row of the
-// exit-code table. Most runs call main() in this process; a few run the binary.
+// configuration it reads (a config file found from a sub-folder, --config, --ford, --root), each row of the exit-code
+// table (generate --from-ir's and check's among them) and the lines generate prints after its counts. Most runs call
+// main() in this process; a few run the binary. test/ir.test.mjs has the rest of --from-ir.
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -113,6 +114,12 @@ export default async function ({ ok, eq, here, out }) {
     [['check', '--clean'], '--clean is an option of generate, not of check'],
     [['trim-export', '--strict'], '--strict is an option of dump, generate, check and doctor, not of trim-export'],
     [['init', '-DX'], '-D is an option of dump, generate, check and doctor, not of init'],
+    // --from-ir: a model instead of the sources
+    [['generate', '--from-ir'], '--from-ir needs a value'],
+    [['dump', '--from-ir', 'x.json'], '--from-ir is an option of generate, not of dump'],
+    [['generate', '--from-ir', 'missing.json'], 'IR file not found: missing.json'],
+    [['generate', '--from-ir', 'x.json', '--watch'], '--from-ir reads no sources, so --watch has nothing to watch'],
+    [['generate', '--from-ir', 'x.json', 'src'], '--from-ir takes no paths, not src: the model comes from x.json'],
   ];
   for (const [argv, message] of messages) {
     const r = await run(base, ...argv);
@@ -151,8 +158,8 @@ export default async function ({ ok, eq, here, out }) {
   const gen = (await run(base, 'generate', '--help')).stdout;
   ok(/\n {2}--repo URL +link each entity to its lines in this GitHub repository \(URL\/blob\/REV\/FILE#L10-L20\)\n/.test(gen),
     "generate's help: --repo in its words");
-  ok(['--description TEXT', '--default-open', '--clean'].every((t) => new RegExp(`\\n {2}${t} `).test(gen)),
-    "generate's help: the new flags --description, --default-open and --clean");
+  ok(['--description TEXT', '--default-open', '--clean', '--watch', '--from-ir FILE'].every((t) => new RegExp(`\\n {2}${t} `)
+    .test(gen)), "generate's help: the new flags --description, --default-open, --clean, --watch and --from-ir FILE");
 
   // ---- the options generated from KEYS: every row with a flag, by its key
   eq(KEY_OPTIONS.map((s) => s.key).sort(), KEYS.filter((k) => k.flag).map((k) => k.key).sort(),
@@ -263,6 +270,22 @@ export default async function ({ ok, eq, here, out }) {
   const unwritableDump = await run(base, 'dump', 'one.f90', '-o', 'one.f90/x.json');
   eq([unwritableDump.code, said(unwritableDump)], [2, 'cannot write one.f90/x.json: not a directory'],
     'dump -o: a file that cannot be written, exit 2');
+  // generate --from-ir: 0 from a model that dump wrote; 2 for a model of another major version, nothing written
+  eq((await run(base, 'dump', 'one.f90', '-o', 'model.json')).code, 0, 'dump -o model.json');
+  const fromIr = await run(base, 'generate', '--from-ir', 'model.json', '-o', 'g7');
+  ok(fromIr.code === 0 && /^\d+ files \(\d+ changed, 0 removed\) from 1 source in \d+ ms\n$/.test(fromIr.stdout)
+    && read(base, 'g7/one.mdx') === read(base, 'g1/one.mdx'), `generate --from-ir: the pages of the model, exit 0: ${fromIr.stdout}`);
+  fs.writeFileSync(path.join(base, 'model2.json'), JSON.stringify({ ...JSON.parse(read(base, 'model.json')), irVersion: '2.0' }));
+  const major = await run(base, 'generate', '--from-ir', 'model2.json', '-o', 'g8');
+  eq([major.code, said(major), read(base, 'g8/index.mdx')], [2, 'IR version 2.0 is not supported (this reader takes 1.x)', null],
+    'generate --from-ir: a model of another major version, exit 2, nothing written');
+  // the lines generate prints about its pages after its counts: a page over the budget split into parts
+  const many = tree({ 'many.f90': `module many\ncontains\n${['a', 'b', 'c'].map((x) => `  !> Procedure ${x}, documented at `
+    + `some length so that the page goes over the budget.\n  subroutine ${x}(v)\n    real, intent(in) :: v !! a value\n  `
+    + `end subroutine ${x}\n`).join('')}end module many\n` });
+  const split = await run(many, 'generate', 'many.f90', '-o', 'api', '--split', '1k');
+  ok(split.code === 0 && /^\d+ files \(\d+ changed, 0 removed\) from 1 source in \d+ ms(; \d+ diagnostics?)?\nsplit 1 page into \d+ parts\n$/
+    .test(split.stdout), `generate: the split line after the counts: ${split.stdout}`);
   const noFord = await run(base, 'generate', '--ford', 'missing.md', '-o', 'g5');
   eq([noFord.code, said(noFord), read(base, 'g5/index.mdx')], [2, 'FORD project file not found: missing.md', null],
     'generate: a FORD project file named that is missing, exit 2, nothing written');
@@ -274,6 +297,15 @@ export default async function ({ ok, eq, here, out }) {
   const noOut = await run(base, 'trim-export');
   eq([noOut.code, said(noOut), noOut.stdout], [2, 'trim-export needs the folder of a static export, such as out', ''],
     'trim-export: no folder named, exit 2');
+  // check: 0 when the files are what generate writes; 1 when one differs; 2 for a setup error
+  const checked = tree({ 'fumadocs-fortran.config.mjs': config({ sources: { dirs: ['src'] }, output: { dir: 'api' } }),
+    'src/one.f90': ONE });
+  eq((await run(checked, 'generate')).code, 0, 'check: the reference generated');
+  const same = await run(checked, 'check');
+  eq([same.code, same.stderr], [0, ''], 'check: the files are what generate writes, exit 0');
+  fs.appendFileSync(path.join(checked, 'api/one.mdx'), '\nEdited by hand.\n');
+  eq((await run(checked, 'check')).code, 1, 'check: a file differs, exit 1');
+  eq([(await run(checked, 'check', '--config', 'missing.mjs')).code], [2], 'check: a setup error, exit 2');
   // the setup errors: the configuration's, a preprocessor that cannot start, an output that cannot be written
   eq([...SETUP_ERRORS].sort(), [...CONFIG_ERRORS, 'preprocessor-missing', 'output-unwritable'].sort(),
     'SETUP_ERRORS: the configuration errors, preprocessor-missing and output-unwritable');
