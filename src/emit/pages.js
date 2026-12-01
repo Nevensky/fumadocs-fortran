@@ -148,6 +148,8 @@ const WRAPPED = {
 const HPC_SECTION = { mpi: 'mpi', omp: 'omp', acc: 'acc', cuda: 'cuda' };
 // what the MPI badge of a user of MPI's Fortran header says (mpifUsers, in buildPages), as MPI deprecates the header
 const MPIF_TITLE = "include 'mpif.h' (deprecated: use mpi_f08)";
+// a line that includes the header: Fortran's include, in free or fixed form, or cpp's #include
+const MPIF_LINE = /^[ \t]*(?:#[ \t]*)?include[ \t]*(?:'mpif\.h'|"mpif\.h"|<mpif\.h>)/i;
 // a lifted image of the copied media (lifter, in buildPages)
 const LIFTED = /(\d+)/g;
 // a Markdown image: its alt text, its destination and its title (as guides.js reads one)
@@ -1983,22 +1985,33 @@ export function buildPages(ir, opts = {}) {
   }
 
   /**
-   * The entities that include MPI's Fortran header, mpif.h, whose use MPI deprecates: where the include was not found
-   * (an include-missing diagnostic, as where mpif.h comes with the MPI library), the innermost procedure or unit that
-   * holds its line; where it was, the procedure or unit whose declarations it brought.
+   * The entities that include MPI's Fortran header, mpif.h, whose use MPI deprecates: the innermost procedure or unit
+   * that holds an include line of it, where the include was not found (an include-missing diagnostic, as where mpif.h
+   * comes with the MPI library) or, in a file whose includes list it, where the source shows the line (read as the
+   * source blocks are, with readSource); and the procedure or unit whose declarations it brought.
    */
   function mpifUsers() {
     if (mpif) return mpif;
     mpif = new Set();
     const owners = all.filter((x) => x.kind === 'procedure' || UNITS.has(x.kind));
-    for (const d of ir.diagnostics ?? []) {
-      if (d.code !== 'include-missing' || !/\bmpif\.h$/i.test(d.message ?? '')) continue;
+    const mark = (file, line) => {
       let best = null;
       for (const x of owners) {
-        if (x.file !== d.file || !(x.line <= d.line) || !((x.lineEnd ?? x.line) >= d.line)) continue;
+        if (x.file !== file || !(x.line <= line) || !((x.lineEnd ?? x.line) >= line)) continue;
         if (!best || x.line >= best.line) best = x;
       }
       if (best) mpif.add(best.id);
+    };
+    for (const d of ir.diagnostics ?? []) {
+      if (d.code === 'include-missing' && /\bmpif\.h$/i.test(d.message ?? '')) mark(d.file, d.line);
+    }
+    if (typeof opts.readSource === 'function') {
+      for (const f of ir.files ?? []) {
+        if (!(f.includes ?? []).some((p) => /(?:^|\/)mpif\.h$/i.test(p))) continue;
+        (linesOf(f.path) ?? []).forEach((l, i) => {
+          if (MPIF_LINE.test(l)) mark(f.path, i + 1);
+        });
+      }
     }
     for (const x of all) {
       if (x.parent && /(?:^|\/)mpif\.h$/i.test(x.file ?? '') && E[x.parent] && E[x.parent].file !== x.file) {
