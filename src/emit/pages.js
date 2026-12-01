@@ -143,7 +143,8 @@ export function anchorOf(e) {
  * line of the doc block that holds it, then a `page-over-budget` note (info) for each page still over the page budget;
  * `split` how many pages were split, into how many parts, and how many times the pages were rendered; `inventory` every
  * entity a link or an embed can name (SPEC §2.6), at its final URL; `modules` the modules as FORD's modules.json lists
- * them (inventory.js).
+ * them (inventory.js); `resolve` the project's link resolver, by the final URLs, for docs outside the reference (the
+ * converted pages of pages.dir): renderDoc's `resolve`.
  * @param {import('../../types/index.d.ts').FortranIR} ir
  * @param {PageOptions} [opts]
  * @returns {{ pages: Array<{ path: string, url: string, title: string, mdx: string }>, metas: Array<{ path: string, data: object }>,
@@ -151,7 +152,8 @@ export function anchorOf(e) {
  *   split: { pages: number, parts: number, passes: number },
  *   inventory: { version: number, aliases: Record<string, string>, entities: Array<{ ref: string, kind: string,
  *     name: string, url: string, file: string, anchor: string, summary?: string }> },
- *   modules: object[] }}
+ *   modules: object[],
+ *   resolve: (name: string, child?: string, how?: { kind?: string, childKind?: string }) => import('../docs/index.js').LinkTarget }}
  */
 export function buildPages(ir, opts = {}) {
   const base = (opts.baseUrl ?? '/docs/api').replace(/\/$/, '');
@@ -953,7 +955,7 @@ export function buildPages(ir, opts = {}) {
     if (list) metas.push({ path: `${p.slug}/meta.json`, data: { title: rendered[k].title, pages: list.map((x) => x.slug) } });
   });
   const split = { pages: parts.size, parts: [...parts.values()].reduce((n, list) => n + list.length, 0), passes };
-  return { pages, metas, diagnostics, split, inventory: inventoryOf(), modules: modulesOf() };
+  return { pages, metas, diagnostics, split, inventory: inventoryOf(), modules: modulesOf(), resolve: projectLink };
 
   // ------------------------------------------------------------ the inventory and modules.json (SPEC §2.6)
 

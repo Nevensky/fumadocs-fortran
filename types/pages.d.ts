@@ -470,9 +470,11 @@ export interface FortranFrontmatter {
  * overview's introduction's at `output.intro`), before the `page-over-budget` notes.
  *
  * `inventory` lists every entity a link or an embed can name, at its final URL (SPEC §2.6), and `modules` the modules
- * as FORD's modules.json lists them (each entity's `external_url` relative to the output folder's URL).
+ * as FORD's modules.json lists them (each entity's `external_url` relative to the output folder's URL). `resolve` is
+ * the reference's link resolver, by the final URLs (the project, then FORD's `extraMods` and the external projects),
+ * for docs outside the reference, such as the converted pages of `pages.dir`: `renderDoc`'s `resolve`.
  */
-export declare function buildPages(ir: FortranIR, options?: PageOptions): { pages: GeneratedPage[]; metas: Array<{ path: string; data: { title: string; defaultOpen?: boolean; pages: string[] } }>; diagnostics: Diagnostic[]; split: { pages: number; parts: number; passes: number }; inventory: FortranInventory; modules: Array<Record<string, unknown>> };
+export declare function buildPages(ir: FortranIR, options?: PageOptions): { pages: GeneratedPage[]; metas: Array<{ path: string; data: { title: string; defaultOpen?: boolean; pages: string[] } }>; diagnostics: Diagnostic[]; split: { pages: number; parts: number; passes: number }; inventory: FortranInventory; modules: Array<Record<string, unknown>>; resolve: NonNullable<RenderDocOptions['resolve']> };
 
 /**
  * Writes pages into a content folder, each only when its text changed, with the folder's manifest

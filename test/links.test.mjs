@@ -156,6 +156,11 @@ export default async function ({ ok, eq, out }) {
     'geometry.f90:44 warning link-unresolved: [[nothing]] links to nothing: no nothing in the project',
   ], 'each link that names nothing and each alias that is none, once, at its line');
 
+  // ---- buildPages' resolver, for docs outside the reference (the converted pages): the project, by the final URLs
+  eq([built.resolve('point', 'x'), built.resolve('move', undefined, { kind: 'subroutine' }), built.resolve('nothing')],
+    [`${G}#point`, `${G}#move`, { unresolved: '[[nothing]] links to nothing: no nothing in the project' }],
+    'buildPages gives its resolver');
+
   // ---- the other kinds: module, procedure, FORD's bound, final, modproc, block and file
   const more = buildPages(parseSource([
     '!> [[m(module)]], [[f(procedure)]], [[t:b(bound)]], [[t(type):destroy(final)]], [[f(modproc)]], [[d(block)]] and '
