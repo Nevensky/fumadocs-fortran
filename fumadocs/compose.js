@@ -11,18 +11,24 @@ const FORTRAN_ELEMENT = /^Fortran[A-Z]/;
 // it as remarkStructureDefaultOptions.filterElement
 const STATIC_TAGS = /^(File|TypeTable|Callout|Card)$/;
 
+/** The search levels of a page, richest first: its front matter's `fortran.search`, or withFortran's `search`. */
+export const SEARCH_LEVELS = ['full', 'arguments', 'entities'];
+
 const pluginOf = (entry) => (Array.isArray(entry) ? entry[0] : entry);
 const hasPlugin = (list, plugin) => Array.isArray(list) && list.some((entry) => pluginOf(entry) === plugin);
 const usable = (p) => typeof p === 'function' || (Array.isArray(p) && typeof p[0] === 'function');
 
 /**
- * The MDX options of withFortran: `options` as fumadocs-mdx's applyMdxPreset takes them, with `math`, `graphs` and
- * `grammars`, and `plugins`, from fumadocs-core/mdx-plugins: { rehypeCode, rehypeCodeDefaultOptions, remarkMdxMermaid,
- * remarkStructure, remarkStructureDefaultOptions }.
+ * The MDX options of withFortran: `options` as fumadocs-mdx's applyMdxPreset takes them, with `math`, `graphs`,
+ * `grammars` and `search`, and `plugins`, from fumadocs-core/mdx-plugins: { rehypeCode, rehypeCodeDefaultOptions,
+ * remarkMdxMermaid, remarkStructure, remarkStructureDefaultOptions }.
  */
 export function composeMdx(options = {}, plugins = {}) {
   if (!options || typeof options !== 'object') throw new TypeError('withFortran: options must be an object');
-  const { math, graphs, grammars, ...rest } = options;
+  const { math, graphs, grammars, search, ...rest } = options;
+  if (search !== undefined && !SEARCH_LEVELS.includes(search)) {
+    throw new TypeError("withFortran: search must be 'full', 'arguments' or 'entities'");
+  }
   const minimal = rest.preset === 'minimal';
   const out = { ...rest };
 
@@ -57,7 +63,7 @@ export function composeMdx(options = {}, plugins = {}) {
       grammars);
   }
   // search: the components' text in the records, not their tags; the other elements as the site's filter, or
-  // fumadocs' default, has them
+  // fumadocs' default, has them; and the records of the components by each page's search level
   if (rest.remarkStructureOptions !== false) {
     const own = rest.remarkStructureOptions ?? {};
     const keep = own.filterElement ?? plugins.remarkStructureDefaultOptions?.filterElement
@@ -66,8 +72,28 @@ export function composeMdx(options = {}, plugins = {}) {
       ...own,
       filterElement: (node) => !FORTRAN_ELEMENT.test(node.name ?? '') && keep(node),
     };
+    out.remarkPlugins = addSearch(out.remarkPlugins, [remarkFortranSearch, { level: search ?? 'full' }], plugins);
   }
   return out;
+}
+
+/**
+ * The remark plugins with the search levels' plugin right before remark-structure, after the site's own plugins and
+ * those withFortran adds: at the end of a list, which applyMdxPreset places before remarkStructure, and into what a
+ * function form makes of fumadocs' list.
+ */
+function addSearch(own, entry, plugins) {
+  if (typeof own === 'function') {
+    return (list) => {
+      const made = own(list);
+      if (!Array.isArray(made) || hasPlugin(made, entry[0])) return made;
+      const at = made.findIndex((item) => pluginOf(item) === plugins.remarkStructure);
+      return at < 0 ? [...made, entry] : [...made.slice(0, at), entry, ...made.slice(at)];
+    };
+  }
+  const list = own ?? [];
+  if (!Array.isArray(list)) throw new TypeError('withFortran: remarkPlugins must be a list or a function');
+  return hasPlugin(list, entry[0]) ? list : [...list, entry];
 }
 
 /**
@@ -116,6 +142,160 @@ function addKatex(own, katex, plugins, minimal) {
   };
 }
 
+// ---------------------------------------------------------------- the search levels
+
+// The components that give search no records at any level: an index page's table, source blocks and graphs
+const NO_RECORDS = new Set(['FortranIndex', 'FortranSource', 'FortranGraph']);
+const isElement = (node) => node.type === 'mdxJsxFlowElement' || node.type === 'mdxJsxTextElement';
+
+/**
+ * The remark plugin of the search levels, which withFortran places after the site's plugins and right before
+ * remark-structure. A page's level is its front matter's `fortran.search` (fumadocs-mdx sets file.data.frontmatter
+ * before the remark plugins run), else `level`, withFortran's `search`, else full:
+ * - full: the text of every component, as remark-structure gives it;
+ * - arguments: an argument table (FortranArgs), or an argument row on its own (FortranArg), gives one record per
+ *   documented argument, `<name>: <first sentence of its doc>`, rather than its text;
+ * - entities: argument tables and rows give nothing, so that headings and doc text are left.
+ * At every level FortranIndex, FortranSource and FortranGraph give nothing. remark-structure takes the records a node
+ * has in `data.structuredData` in the place of its own and skips its children, but only for a node with a position:
+ * so they are set on parsed nodes only, never on those a plugin made. Each record has the id of the heading before it,
+ * as remarkHeading sets it (data.hProperties.id).
+ */
+export function remarkFortranSearch({ level = 'full' } = {}) {
+  return (tree, file) => {
+    const own = file?.data?.frontmatter?.fortran?.search;
+    const at = SEARCH_LEVELS.includes(own) ? own : level;
+    let heading;
+    const give = (node, contents) => {
+      node.data = { ...node.data, structuredData: { contents } };
+    };
+    const visit = (node) => {
+      if (node.type === 'heading') {
+        const id = node.data?.hProperties?.id;
+        if (typeof id === 'string') heading = id;
+        return;
+      }
+      if (isElement(node) && node.position) {
+        if (NO_RECORDS.has(node.name)) return give(node, []);
+        if (at !== 'full' && (node.name === 'FortranArgs' || node.name === 'FortranArg')) {
+          const args = at === 'entities' ? [] : node.name === 'FortranArg' ? [node] : argsOf(node);
+          return give(node, args.map(argRecord).filter(Boolean).map((content) => ({ heading, content })));
+        }
+      }
+      for (const child of node.children ?? []) visit(child);
+    };
+    visit(tree);
+  };
+}
+
+/** The FortranArg rows of a FortranArgs table, in order. */
+function argsOf(node, out = []) {
+  for (const child of node.children ?? []) {
+    if (isElement(child) && child.name === 'FortranArg') out.push(child);
+    else argsOf(child, out);
+  }
+  return out;
+}
+
+const attributeOf = (node, key) => {
+  const attr = node.attributes?.find((a) => a.type === 'mdxJsxAttribute' && a.name === key);
+  return typeof attr?.value === 'string' ? attr.value : undefined;
+};
+
+/** An argument's record, `<name>: <first sentence of its doc>`, as Markdown, as records are; '' without a doc. */
+function argRecord(arg) {
+  const name = attributeOf(arg, 'name');
+  const sentence = firstSentence(arg.children ?? [], name);
+  if (!sentence) return '';
+  return name ? `${escapeMarkdown(name)}: ${sentence}` : sentence;
+}
+
+/**
+ * The first sentence of a doc: in its first block of text (a paragraph, or the first line of a code block, in a list
+ * or a callout too), up to the first `.`, `?` or `!` before a blank or the end. A first paragraph that is the line in
+ * italics that the generator writes for LAPACK's "X is DOUBLE PRECISION array, dimension (N)" is passed over, and
+ * taken only when nothing follows it.
+ */
+function firstSentence(nodes, name) {
+  let skipped = '';
+  let blocks = 0;
+  const typeLine = name ? new RegExp(`^\\s*${name.replace(/[^\w]/g, '\\$&')}\\s+is\\s`, 'i') : null;
+  for (const { block, tokens } of textBlocks(nodes)) {
+    if (!tokens.some((t) => t.value.trim())) continue;
+    if (blocks++ === 0 && typeLine && block.type === 'paragraph' && block.children.length === 1
+      && block.children[0].type === 'emphasis' && typeLine.test(tokens.map((t) => t.value).join(''))) {
+      skipped = sentenceOf(tokens);
+      continue;
+    }
+    return sentenceOf(tokens);
+  }
+  return skipped;
+}
+
+/** The blocks of text of a doc, in order, as inline tokens: paragraphs and headings, and a code block's first line. */
+function* textBlocks(nodes) {
+  for (const node of nodes) {
+    if (node.type === 'paragraph' || node.type === 'heading') yield { block: node, tokens: inlineTokens(node.children) };
+    else if (node.type === 'code') {
+      const line = String(node.value ?? '').split('\n').find((l) => l.trim()) ?? '';
+      yield { block: node, tokens: [{ kind: 'text', value: line }] };
+    } else if (node.children && node.type !== 'table') yield* textBlocks(node.children);
+  }
+}
+
+/**
+ * Inline content as tokens of text, code and maths: links and elements give their content (as remark-structure
+ * replaces them, and the Fortran components' tags), emphasis its text; images and expressions give nothing.
+ */
+function inlineTokens(nodes, out = []) {
+  for (const node of nodes ?? []) {
+    if (node.type === 'text') out.push({ kind: 'text', value: node.value });
+    else if (node.type === 'inlineCode') out.push({ kind: 'code', value: node.value });
+    else if (node.type === 'inlineMath') out.push({ kind: 'math', value: node.value });
+    else if (node.type === 'break') out.push({ kind: 'text', value: ' ' });
+    else if (node.type !== 'image' && node.type !== 'imageReference' && node.children) inlineTokens(node.children, out);
+  }
+  return out;
+}
+
+/** The tokens up to the end of their first sentence, as one line of Markdown. */
+function sentenceOf(tokens) {
+  let out = '';
+  for (let i = 0; i < tokens.length; i++) {
+    const { kind, value } = tokens[i];
+    if (kind === 'code') {
+      out += codeSpan(value);
+      continue;
+    }
+    if (kind === 'math') {
+      out += `$${value}$`;
+      continue;
+    }
+    const end = /[.!?](?=\s|$)/g;
+    for (let m = end.exec(value); m; m = end.exec(value)) {
+      const cut = m.index + 1;
+      const next = tokens[i + 1];
+      if (cut < value.length || !next || (next.kind === 'text' && /^\s/.test(next.value))) {
+        return oneLine(out + escapeMarkdown(value.slice(0, cut)));
+      }
+    }
+    out += escapeMarkdown(value);
+  }
+  return oneLine(out);
+}
+
+const oneLine = (s) => s.replace(/\s+/g, ' ').trim();
+// the characters that would start Markdown or HTML in the search dialog, which reads a record as Markdown
+const escapeMarkdown = (s) => s.replace(/[\\`*<[\]&]/g, '\\$&');
+
+function codeSpan(value) {
+  const v = value.replace(/\s+/g, ' ');
+  let fence = '`';
+  while (v.includes(fence)) fence += '`';
+  const pad = v.startsWith('`') || v.endsWith('`') ? ' ' : '';
+  return `${fence}${pad}${v}${pad}${fence}`;
+}
+
 // ---------------------------------------------------------------- the page schema
 
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -133,6 +313,11 @@ function readFortran(data) {
       if (typeof kind !== 'string') return issue('Expected a string', 'toc', anchor);
     }
   }
+  if (f.search !== undefined && !SEARCH_LEVELS.includes(f.search)) {
+    return issue("Expected 'full', 'arguments' or 'entities'", 'search');
+  }
+  if (f.part !== undefined && typeof f.part !== 'string') return issue('Expected a string', 'part');
+  if (f.split !== undefined && typeof f.split !== 'boolean') return issue('Expected true or false', 'split');
   return { value: f };
 }
 
