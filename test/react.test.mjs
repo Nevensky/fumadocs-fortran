@@ -4,7 +4,8 @@
 import fs from 'node:fs';
 
 const read = (rel) => fs.readFileSync(new URL(rel, import.meta.url), 'utf8');
-const COMPONENTS = ['FortranBadges', 'FortranBadge', 'FortranArgs', 'FortranArg', 'FortranRef', 'FortranSource', 'FortranGraph'];
+const COMPONENTS = ['FortranBadges', 'FortranBadge', 'FortranArgs', 'FortranArg', 'FortranRef', 'FortranSource', 'FortranGraph', 'FortranIndex',
+  'FortranVariants', 'FortranVariant'];
 const NAMES = [...COMPONENTS, 'fortranToc', 'fortranComponents', 'createFortranComponents'];
 const HPC = ['omp', 'acc', 'offload', 'mpi', 'coarray', 'cuda', 'blas', 'lapack', 'scalapack', 'cpp'];
 const COLUMNS = ['type', 'shape', 'intent', 'attrs'];
@@ -123,6 +124,9 @@ const PILL_TERMS = ['intent-in', 'intent-out', 'intent-inout', 'result', 'alloca
   'optional', 'value', 'save', 'volatile', 'asynchronous', 'protected', 'external', 'intrinsic', 'bind', 'nopass', 'pass',
   'pass+arg', 'non_overridable', 'kind', 'len', 'default+arg', 'init+arg', 'pointer-init+arg', 'device', 'managed', 'pinned',
   'rank+arg', 'shape+arg', 'assumed-length', 'assumed-length-result', 'deferred-length'];
+// the precisions of a routine's variants, as LAPACK's names give them: s, d, c, z, then the mixed precision ds and zc
+const PRECISIONS = ['s', 'd', 'c', 'z', 'ds', 'zc'];
+const VARIANT_TERMS = PRECISIONS.map((p) => `precision-${p}`);
 
 export default async function ({ ok, eq }) {
   // ---------------------------------------------------------------- source rules: one set for server and client
@@ -135,7 +139,7 @@ export default async function ({ ok, eq }) {
   // U+FE0E keeps ↔ a text glyph; written out, it is invisible, and an editor can drop it unseen
   ok(src.includes("arrow: '↔\\uFE0E'") && !src.includes(String.fromCharCode(0xfe0e)), 'the variation selector after ↔ is written as an escape');
   const exported = [...src.matchAll(/^export (?:function|const) (\w+)/gm)].map((m) => m[1]);
-  eq(exported, NAMES, 'react/index.js exports the seven components, fortranToc, fortranComponents and createFortranComponents');
+  eq(exported, NAMES, 'react/index.js exports the ten components, fortranToc, fortranComponents and createFortranComponents');
   eq([...dts.matchAll(/^export declare (?:function|const) (\w+)/gm)].map((m) => m[1]), NAMES, 'types/react.d.ts declares the same names');
   for (const fn of COMPONENTS.slice(1)) {
     const iface = `${fn}Props`;
@@ -277,9 +281,10 @@ export default async function ({ ok, eq }) {
 
   // right to left: the bidi algorithm reordered the code (real(dp), allocatable :: a(:,:) as (:,:)real(dp), allocatable
   // :: a, and => dense_matvec as dense_matvec <=)
-  const LTR = ['.fdf-arg-name', '.fdf-arg-shape', '.fdf-arg-decl', '.fdf-flag', '.fdf-when code', '.fdf-cond code', '.fdf-arg-field > dd > code', '.fdf-ref-text', '.fdf-ref-title', '.fdf-source-title code', '.fdf-toc-name'];
+  const LTR = ['.fdf-arg-name', '.fdf-arg-shape', '.fdf-arg-decl', '.fdf-flag', '.fdf-when code', '.fdf-cond code', '.fdf-arg-field > dd > code', '.fdf-ref-text', '.fdf-ref-title', '.fdf-source-title code', '.fdf-toc-name',
+    '.fdf-index td:first-child code', '.fdf-variant-precision', '.fdf-variant-name'];
   eq(LTR.filter((s) => decl(s, 'direction')[0] !== 'ltr' || decl(s, 'unicode-bidi')[0] !== 'isolate'), [],
-    'names (in rows, hover cards and the table of contents), shapes, declarations, flags, conditions, card titles and file paths read left to right, set apart from a right-to-left page');
+    'names (in rows, hover cards, the table of contents, an index and a strip of variants), shapes, declarations, flags, conditions, card titles, file paths and precisions read left to right, set apart from a right-to-left page');
   // a type is set apart in the direction of its first letter, always a Fortran keyword's: direction: ltr would pass to
   // its hover cards, which then opened past the table's edge on a right-to-left page
   eq([decl('.fdf-arg-type', 'unicode-bidi'), decl('.fdf-arg-type', 'direction')], [['plaintext'], []], 'a type reads left to right, and its cards keep the page\'s direction');
@@ -325,7 +330,7 @@ export default async function ({ ok, eq }) {
   eq([decl('.fdf-ref-card', 'position')[0], decl('.fdf-ref-card', 'top')[0], decl('.fdf-ref-card', 'inset-inline-start')[0]], ['absolute', 'calc(100% + 0.25rem)', '0'],
     'without anchor positioning the card is placed as before');
   const upward = ['fdf-args', 'fdf-arg', 'fdf-arg-row', 'fdf-col-type', 'fdf-arg-type', 'fdf-arg-panel', 'fdf-arg-fields', 'fdf-arg-field', 'fdf-arg-alt', 'fdf-ref', 'fdf-ref-name',
-    'fdf-col-shape', 'fdf-col-intent', 'fdf-col-attrs', 'fdf-badges', 'fdf-badge', 'fdf-intent', 'fdf-flag', 'fdf-cond', 'fdf-len', 'fdf-type-param'];
+    'fdf-col-shape', 'fdf-col-intent', 'fdf-col-attrs', 'fdf-badges', 'fdf-badge', 'fdf-intent', 'fdf-flag', 'fdf-cond', 'fdf-len', 'fdf-type-param', 'fdf-variants', 'fdf-variant'];
   eq(rules.flatMap(([sels, decls]) => sels.filter((s) => upward.some((c) => new RegExp(`\\.${c}(?![\\w-])[^ >+~]*$`).test(s)))
     .flatMap((s) => decls.filter((d) => /^(?:overflow(?:-x|-y)?|contain|content-visibility)\s*:/.test(d) && !/:\s*visible$/.test(d)).map((d) => `${s} { ${d} }`))), [],
   'nothing on the way up from a hover card or the card of a pill clips it');
@@ -338,8 +343,8 @@ export default async function ({ ok, eq }) {
       if (m) for (const t of m[1].matchAll(/\[data-term='([\w-]+)'\](\[data-arg\])?/g)) meanings.set(t[1] + (t[2] ? '+arg' : ''), said(decls[0]));
     }
   }
-  eq([...BADGE_TERMS, ...PILL_TERMS].filter((t) => !meanings.has(t)), [], 'every term the components write has a meaning');
-  eq([...meanings.keys()].filter((t) => !BADGE_TERMS.includes(t) && !PILL_TERMS.includes(t)), [], 'and only those');
+  eq([...BADGE_TERMS, ...PILL_TERMS, ...VARIANT_TERMS].filter((t) => !meanings.has(t)), [], 'every term the components write has a meaning, a precision\'s too');
+  eq([...meanings.keys()].filter((t) => !BADGE_TERMS.includes(t) && !PILL_TERMS.includes(t) && !VARIANT_TERMS.includes(t)), [], 'and only those');
   eq([...meanings].filter(([, m]) => !m || m.length > 120 || /[\n;{}]/.test(m.replace(/\{arg\}/g, ''))).map(([t]) => t), [], 'each meaning is one line of at most 120 characters');
   const mean = (t) => meanings.get(t) ?? '';
   // the subtle ones
@@ -386,10 +391,20 @@ export default async function ({ ok, eq }) {
   // the badge stands for any OpenMP target directive: declare target and target data run no work on the device
   ok(/target directives/.test(mean('offload')) && /code and data/.test(mean('offload')) && !/^Offloads work/.test(mean('offload')),
     'offload: OpenMP target directives, for code and data on an accelerator');
+  // a variant's precision (FortranVariant): what its letters stand for in LAPACK's names, the Fortran types they take,
+  // their bits; and the mixed precision of dsgesv and zcgesv
+  eq(VARIANT_TERMS.map((t) => mean(t).split(/ \(|:/)[0]), ['Single precision real', 'Double precision real', 'Single precision complex',
+    'Double precision complex', 'Mixed precision real', 'Mixed precision complex'], 'each precision says what its letters stand for');
+  eq(PRECISIONS.slice(0, 4).map((p) => /(\d+)-bit/.exec(mean(`precision-${p}`))?.[1]), ['32', '64', '32', '64'], 'single precision is 32-bit floating point, double 64-bit');
+  eq(PRECISIONS.slice(0, 4).map((p) => /\((.*)\):/.exec(mean(`precision-${p}`))?.[1]), ['real, or real(real32)', 'double precision, or real(real64)',
+    'complex, or complex(real32)', 'complex*16, or complex(real64)'], "each names its Fortran types, LAPACK's and those of iso_fortran_env's kinds");
+  ok(['ds', 'zc'].every((p) => /single precision factorisation/.test(mean(`precision-${p}`)) && /refinement to double precision accuracy/.test(mean(`precision-${p}`))),
+    'mixed precision: a single precision factorisation, refined to double precision accuracy');
 
   // the cards: the ::after of what they explain, drawn while it is hovered, in the look of a hover card
   const CARD_ON = ['.fdf-badge[data-term]:not(:has(> .fdf-badge-note)):hover::after', '.fdf-intent[data-term]:hover::after', '.fdf-flag[data-term]:hover::after',
-    '.fdf-cond[data-term]:hover::after', '.fdf-col-shape[data-term]:hover::after', '.fdf-len[data-term]:hover::after', '.fdf-type-param[data-term]:hover::after'];
+    '.fdf-cond[data-term]:hover::after', '.fdf-col-shape[data-term]:hover::after', '.fdf-len[data-term]:hover::after', '.fdf-type-param[data-term]:hover::after',
+    '.fdf-variant[data-term]:hover::after'];
   const NOTE = '.fdf-badge:hover > .fdf-badge-note';
   const CARDS = [...CARD_ON, NOTE];
   const LOOK = ['position', 'top', 'inset-inline-start', 'z-index', 'box-sizing', 'max-width', 'padding', 'border', 'border-radius', 'background-color', 'color', 'box-shadow',
@@ -416,8 +431,8 @@ export default async function ({ ok, eq }) {
     "a badge's note is hidden from the eye, not from screen readers, until its card shows");
   eq([anchored('.fdf-flag[data-term]:hover', 'anchor-name'), anchored('.fdf-flag[data-term]', 'anchor-name')], [['--fdf-tip'], []],
     'with anchor positioning only what is hovered is an anchor, one name for every card on the page');
-  eq(['.fdf-len[data-term]:hover', '.fdf-type-param[data-term]:hover'].map((s) => anchored(s, 'anchor-name')), [['--fdf-tip'], ['--fdf-tip']],
-    "and so is a length's * or a type parameter's kind while it is hovered");
+  eq(['.fdf-len[data-term]:hover', '.fdf-type-param[data-term]:hover', '.fdf-variant[data-term]:hover'].map((s) => anchored(s, 'anchor-name')), [['--fdf-tip'], ['--fdf-tip'], ['--fdf-tip']],
+    "and so is a length's * or a type parameter's kind, or a variant, while it is hovered");
   eq(['position', 'position-anchor', 'position-area'].map((p) => CARDS.map((s) => anchored(s, p)[0])),
     [CARDS.map(() => 'fixed'), CARDS.map(() => '--fdf-tip'), CARDS.map(() => 'block-end span-inline-end')], 'and a card is placed as a hover card is');
   ok(CARDS.every((s) => anchored(s, 'position-try-fallbacks')[0] === anchored(CARD_SEL, 'position-try-fallbacks')[0]), 'and flips as a hover card does');
@@ -441,6 +456,9 @@ export default async function ({ ok, eq }) {
   eq([fallback('.fdf-badges', 'position'), fallback('.fdf-badges > .fdf-badge', 'position'), fallback(`.fdf-badges > ${CARD_ON[0]}`, 'max-width'),
     fallback(`.fdf-badges > ${NOTE}`, 'max-width')], [['relative'], ['static'], ['min(18rem, 100%)'], ['min(18rem, 100%)']],
   "and a badge's card, its note's too, starts at its row's edge and keeps to the row's width");
+  // as does a variant's, from a strip of six on a phone
+  eq([fallback('.fdf-variants', 'position'), fallback('.fdf-variants > .fdf-variant', 'position'), fallback(`.fdf-variants > ${CARD_ON[7]}`, 'max-width')],
+    [['relative'], ['static'], ['min(18rem, 100%)']], "and a variant's card starts at its strip's edge and keeps to the strip's width");
   // So does the card of a FortranRef in running text, as a "Calls:" line's dgemv (87px past the edge), at its
   // paragraph's. All three rules name :has(), so that a browser without it keeps the name positioned.
   eq([fallback(PARA, 'position'), fallback(`${PARA} > .fdf-ref`, 'position'), fallback(`${PARA} > .fdf-ref .fdf-ref-card`, 'max-width')],
@@ -455,8 +473,8 @@ export default async function ({ ok, eq }) {
     "a badge's note shows as its card while the badge is hovered: unclipped, as tall as its text");
   eq(CARDS.map((s) => rules.filter(([sels, , at]) => at !== '@starting-style' && sels.includes(s)).flatMap(([, decls]) => decls).filter((d) => /^(?:visibility|opacity)\s*:/.test(d))),
     CARDS.map(() => []), 'nothing makes a shown card invisible but its fade');
-  eq(['.fdf-badge', '.fdf-intent', '.fdf-flag', '.fdf-cond', '.fdf-col-shape', '.fdf-len', '.fdf-type-param'].map((s) => screen(s, 'position')), Array(7).fill('relative'),
-    "each pill, shape, length and type parameter's word is its card's containing block");
+  eq(['.fdf-badge', '.fdf-intent', '.fdf-flag', '.fdf-cond', '.fdf-col-shape', '.fdf-len', '.fdf-type-param', '.fdf-variant'].map((s) => screen(s, 'position')), Array(8).fill('relative'),
+    "each pill, shape, length, type parameter's word and variant is its card's containing block");
   eq(screen('.fdf-arg-terms', 'display'), 'grid', 'an opened row lists its attributes beside their meanings');
   eq(rules.filter(([sels, decls, at]) => at !== '@media print' && sels.some((s) => /\.fdf-arg-terms(?: > d[td](?:::after)?)?$|\.fdf-arg-field > dd\[data-term\]::after$/.test(s))
     && decls.some((d) => /^(?:display:\s*none|visibility:\s*hidden|opacity:\s*0|content-visibility:\s*hidden)\b/.test(d))).map(([sels]) => sels.join(', ')), [],
@@ -477,6 +495,29 @@ export default async function ({ ok, eq }) {
     "a type parameter's kind or len is code, apart from its card, and has the * of character(*)'s dotted line and cursor");
   ok(MARK.every((p) => screen('.fdf-len', p)) && screen('.fdf-len', 'text-decoration').includes('dotted'), 'which are a dotted underline and the help cursor');
 
+  // ---- the index of a split page: fumadocs' table, compact for a unit of thousands of entities
+  eq([decl('.fdf-index :is(th, td)', 'padding'), decl('.fdf-index table', 'line-height')], [['0.375rem 0.75rem'], ['1.5']],
+    "an index's rows are a third lower than those of fumadocs' tables");
+  eq(['padding', 'border', 'background'].map((p) => decl('.fdf-index td:first-child code', p)[0]), ['0', '0', 'none'],
+    'its names have no chip of inline code: a column of thousands of chips is noise');
+  eq([decl('.fdf-index td:nth-child(2)', 'color'), decl('.fdf-index td:nth-child(2)', 'white-space')], [['var(--fdf-quiet)'], ['nowrap']], 'its kinds are muted, a word each');
+  eq(decl('.fdf-index table:not(:has(th:nth-child(3)))', 'width'), ['auto'], 'without its Summary column (over 2,000 entities) it is as wide as its names and kinds');
+  // an old link (…/unit#mean) lands on its row, where a span has the anchor: the row is tinted, and stops below
+  // fumadocs' header, as a heading does (scroll-m-28)
+  ok(/var\(--color-fd-primary\b/.test(decl('.fdf-index tbody tr:has(:target)', 'background-color')[0] ?? ''), 'the row an old entity link lands on is tinted');
+  eq(decl('.fdf-index [id]', 'scroll-margin-top'), ['7rem'], 'and stops below the header, as a heading does');
+  eq(decl('.fdf-index tbody tr:hover', 'background-color'), ['var(--color-fd-accent, transparent)'], 'the row under the pointer is tinted, as an argument row is');
+  eq(rules.filter(([sels, decls]) => sels.some((s) => s.startsWith('.fdf-index')) && decls.some((d) => /^(?:display:\s*none|visibility:\s*hidden|content-visibility\s*:)/.test(d)))
+    .map(([sels]) => sels.join(', ')), [], 'nothing hides a row of the index, or its text from a search of the page');
+
+  // ---- variants: a strip of pills, each its precision's letters and its routine's name
+  eq([decl('.fdf-variants', 'display'), decl('.fdf-variants', 'flex-wrap')], [['flex'], ['wrap']], 'a strip of variants wraps on a narrow page');
+  eq(decl('.fdf-variant', 'border-radius'), decl('.fdf-badge', 'border-radius'), 'a variant is a pill, as a badge is');
+  eq(decl('.fdf-variant-precision', 'color'), decl('.fdf-toc-kind', 'color'), "its letters are drawn as the kind letters of the table of contents");
+  eq(decl('.fdf-variant-name', 'font-family'), ['var(--fdf-mono)'], 'its name is code');
+  eq(decl('.fdf-variant[href]:focus-visible', 'outline'), ['2px solid var(--color-fd-ring, currentColor)'], 'the keyboard sees which variant has the focus');
+  eq(decl('.fdf-variant[aria-current]', 'background-color').length, 1, 'the variant the page is about is filled');
+
   // ---------------------------------------------------------------- rendering
   let React, server;
   try {
@@ -489,7 +530,10 @@ export default async function ({ ok, eq }) {
   const render = server.renderToStaticMarkup ?? server.default.renderToStaticMarkup;
   const h = React.createElement ?? React.default.createElement;
   const mod = await import('../react/index.js');
-  const { FortranBadges, FortranBadge, FortranArgs, FortranArg, FortranRef, FortranSource, FortranGraph, fortranToc, fortranComponents } = mod;
+  const {
+    FortranBadges, FortranBadge, FortranArgs, FortranArg, FortranRef, FortranSource, FortranGraph, FortranIndex, FortranVariants, FortranVariant,
+    fortranToc, fortranComponents, createFortranComponents,
+  } = mod;
 
   // React's warnings (keys, invalid props) go to console.error: none may appear. A failing check's own line (FAIL,
   // from run.mjs) passes through.
@@ -498,7 +542,7 @@ export default async function ({ ok, eq }) {
   console.error = (...a) => (a[0] === 'FAIL' ? error(...a) : warnings.push(a.join(' ')));
   try {
     eq(Object.keys(mod).sort(), [...NAMES].sort(), 'the module exports exactly the declared names');
-    eq(Object.keys(fortranComponents), COMPONENTS, 'fortranComponents has the seven components');
+    eq(Object.keys(fortranComponents), COMPONENTS, 'fortranComponents has the ten components');
     ok(COMPONENTS.every((n) => fortranComponents[n] === mod[n]), 'fortranComponents holds the exported functions');
 
     // ---- badges
@@ -939,6 +983,59 @@ export default async function ({ ok, eq }) {
     ok([graph({ title: 'G' }, 'd'), graph({ title: 'G', collapsed: true }, 'd')].every((out) => out.includes('<div class="fdf-graph-body not-prose">d</div>')),
       'the diagram is not prose, open or collapsed');
 
+    // ---- the index of a split page: the generator's Markdown table, as it is, in a div for the stylesheet
+    const TABLE = h('table', null, h('thead', null, h('tr', null, h('th', null, 'Name'), h('th', null, 'Kind'), h('th', null, 'Summary'))),
+      h('tbody', null, h('tr', null, h('td', null, h('span', { id: 'mean' }), h('a', { href: '/docs/api/stats/mean#mean' }, h('code', null, 'mean'))),
+        h('td', null, 'interface'), h('td', null, 'Mean of all elements, or along a dimension'))));
+    const index = (...children) => render(h(FortranIndex, null, ...children));
+    eq(index(TABLE), `<div class="fdf-index">${render(TABLE)}</div>`, "FortranIndex: the table as it is, in a div.fdf-index, which is prose: fumadocs' look of tables holds");
+    ok(index(TABLE).includes('<td><span id="mean"></span><a href="/docs/api/stats/mean#mean"><code>mean</code></a></td>'),
+      "an entity's old anchor stays on its row, a span before the link to its part");
+    eq([index(), index(' \n'), index(null)], ['', '', ''], 'no table: nothing');
+
+    // ---- variants: a strip of links to a routine's precisions; what the letters mean is in style.css, by the term
+    const variant = (props) => render(h(FortranVariant, props));
+    eq(variant({ name: 'dgesv', href: '#dgesv', precision: 'd' }),
+      '<a class="fdf-variant" data-term="precision-d" href="#dgesv"><span class="fdf-variant-precision" aria-hidden="true">d</span> <span class="fdf-variant-name">dgesv</span></a>',
+      "FortranVariant: a link, its precision's letters for the eye, then its name; it names its precision's term, for its card");
+    eq(variant({ name: 'dgesv', precision: 'd' }),
+      '<span class="fdf-variant" data-term="precision-d"><span class="fdf-variant-precision" aria-hidden="true">d</span> <span class="fdf-variant-name">dgesv</span></span>',
+      'without href: a span, with the same term and text');
+    eq(textOf(variant({ name: 'dsgesv', href: '#dsgesv', precision: 'ds' })), 'ds dsgesv', 'the letters and the name read apart');
+    eq([...PRECISIONS, 'DS', ' zc ', 'q'].map((precision) => termsOf(variant({ name: 'x', href: '#x', precision }))),
+      [...VARIANT_TERMS, 'precision-ds', 'precision-zc', 'precision-q'].map((t) => [['a.fdf-variant', t, undefined]]),
+      'each precision is the term precision-<letters>, in lower case; other letters name one too, which has no meaning and shows no card');
+    eq(variant({ name: 'my_solve', href: '#my_solve' }), '<a class="fdf-variant" href="#my_solve"><span class="fdf-variant-name">my_solve</span></a>',
+      'no precision: the name alone, with no term and no card');
+    eq([true, 'true', false, 'false', undefined].map((current) => /aria-current="([^"]*)"/.exec(variant({ name: 'dgesv', href: '/x', precision: 'd', current }))?.[1]),
+      ['true', 'true', undefined, undefined, undefined], "current: aria-current, from a boolean or MDX's 'true'");
+    ok(variant({ name: 'dgesv', precision: 'd', current: true }).startsWith('<span class="fdf-variant" data-term="precision-d" aria-current="true">'), 'on a variant without a link too');
+    eq(variant({ name: 'x', href: 'javascript:alert(1)', precision: 's' }), variant({ name: 'x', precision: 's' }), 'a script URL is no link');
+    eq([variant({}), variant({ name: ' ', href: '#x', precision: 'd' })], ['', ''], 'no name: nothing');
+    const unsafe = variant({ name: '<b>&"', precision: '<i>', href: '#a"b' });
+    ok(unsafe.includes('href="#a&quot;b"') && unsafe.includes('aria-hidden="true">&lt;i&gt;</span> <span class="fdf-variant-name">&lt;b&gt;&amp;&quot;</span>')
+      && unsafe.includes('data-term="precision-i"'), 'the name, the letters and the link are text, and the term is made safe');
+    const strip = (props, ...children) => render(h(FortranVariants, props, ...children));
+    const gesv = PRECISIONS.map((p) => h(FortranVariant, { name: `${p}gesv`, href: `#${p}gesv`, precision: p }));
+    const six = strip(null, ...gesv);
+    ok(six.startsWith('<nav class="fdf-variants not-prose" aria-label="Variants"><a class="fdf-variant" data-term="precision-s" href="#sgesv">'),
+      'FortranVariants: a navigation landmark of the links, named Variants by default, not prose');
+    eq(textOf(six), 's sgesv d dgesv c cgesv z zgesv ds dsgesv zc zcgesv', 'the variants read apart, in the order given');
+    eq([...six.matchAll(/data-term="([^"]*)"/g)].map((m) => m[1]), VARIANT_TERMS, 'each names its precision');
+    eq([stops(six), stops(strip(null, h(FortranVariant, { name: 'sgesv', precision: 's' })))], [6, 0], 'a link is a tab stop; a variant without one is none');
+    eq([{ title: 'Precisions of gesv' }, { title: '' }, { title: ' ' }, {}].map((props) => /aria-label="([^"]*)"/.exec(strip(props, gesv[0]))?.[1]),
+      ['Precisions of gesv', 'Variants', 'Variants', 'Variants'], 'title names the landmark; without one, or with an empty one, it is Variants');
+    eq([strip(null), strip(null, ' \n'), strip({ title: 'x' })], ['', '', ''], 'no variant: nothing, rather than an empty landmark');
+    ok(!/ title=/.test(six), 'no variant has a native tooltip, which would cover its card');
+    // createFortranComponents: a variant's link to a page of the site goes through href, as the others' do
+    const sited = createFortranComponents({ href: (link) => `/base${link}` });
+    eq(Object.keys(sited), COMPONENTS, 'createFortranComponents gives the ten components');
+    eq(['/docs/api/lapack/gesv#dgesv', '#dgesv', 'https://www.netlib.org/lapack/explore-html/', '//cdn.example/x', undefined]
+      .map((href) => /href="([^"]*)"/.exec(render(h(sited.FortranVariant, { name: 'dgesv', href, precision: 'd' })))?.[1]),
+    ['/base/docs/api/lapack/gesv#dgesv', '#dgesv', 'https://www.netlib.org/lapack/explore-html/', '//cdn.example/x', undefined],
+    "a variant's link to a page of the site goes through href; an anchor on the page, a link elsewhere and no link stay as they are");
+    ok(sited.FortranIndex === FortranIndex && sited.FortranVariants === FortranVariants, 'the index and the strip write no link of their own');
+
     // ---- the table of contents
     const toc = Object.keys(KINDS).map((k, i) => ({ title: `e${i}`, url: `#a${i}`, depth: 3 }));
     const kinds = Object.fromEntries(Object.keys(KINDS).map((k, i) => [`a${i}`, k]));
@@ -976,6 +1073,8 @@ export default async function ({ ok, eq }) {
       h(FortranRef, { title: 't' }, 'n'),
       h(FortranSource, { file: 'a.f90', line: 1, href: 'https://example.org' }), h(FortranSource, { file: 'a.f90', line: 1, href: 'https://example.org' }, 'code'),
       h(FortranGraph, { title: 'g' }, 'd'), h(FortranGraph, { title: 'g', collapsed: true }, 'd'),
+      h(FortranIndex, null, TABLE),
+      h(FortranVariants, null, ...gesv, h(FortranVariant, { name: 'my_solve' }), h(FortranVariant, { name: 'dgesv', href: '#dgesv', precision: 'd', current: true })),
       ...fortranToc(toc, kinds).map((item) => item.title)));
     // the sidebar's letters, which fortranPlugin (../fumadocs/source.js) gives the generated pages, one of each kind
     const { fortranPlugin } = await import('../fumadocs/source.js');
