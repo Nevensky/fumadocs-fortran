@@ -38,6 +38,9 @@ export default async function ({ ok, eq, here, out }) {
   };
   // its message, after `fumadocs-fortran: `
   const said = (r) => r.stderr.replace(/^fumadocs-fortran: /, '').trimEnd();
+  // generate's standard output without the line that names the search level auto chose (SPEC §0.6 item 2), which
+  // these checks do not look at
+  const counts = (r) => r.stdout.replace(/^search: [a-z]+ \(\d+(?:\.\d+)? MB of index projected\)\n/m, '');
   const read = (dir, file) => {
     try {
       return fs.readFileSync(path.join(dir, file), 'utf8');
@@ -217,12 +220,12 @@ export default async function ({ ok, eq, here, out }) {
   ok(toFile.code === 0 && toFile.stdout === '' && JSON.parse(read(base, 'one.json') ?? '{}').files?.length === 1,
     'dump -o FILE writes the JSON there');
   const generated = await run(base, 'generate', 'one.f90', '-o', 'g1');
-  ok(generated.code === 0 && /^(\d+) files \(\1 changed, 0 removed\) from 1 source in \d+ ms\n$/.test(generated.stdout)
+  ok(generated.code === 0 && /^(\d+) files \(\1 changed, 0 removed\) from 1 source in \d+ ms\n$/.test(counts(generated))
     && generated.stderr === '', `generate: its counts, exit 0: ${generated.stdout}`);
   const again = await run(base, 'generate', 'one.f90', '-o', 'g1');
-  ok(/^\d+ files \(0 changed, 0 removed\) from 1 source in \d+ ms\n$/.test(again.stdout), 'a second run changes nothing');
+  ok(/^\d+ files \(0 changed, 0 removed\) from 1 source in \d+ ms\n$/.test(counts(again)), 'a second run changes nothing');
   const warned = await run(base, 'generate', 'macros.fypp', '-o', 'g2');
-  ok(warned.code === 0 && /; 1 diagnostic\n$/.test(warned.stdout) && warned.stderr === 'macros.fypp:1: warning: fypp '
+  ok(warned.code === 0 && /; 1 diagnostic\n$/.test(counts(warned)) && warned.stderr === 'macros.fypp:1: warning: fypp '
     + 'source skipped: run fypp first, and give fumadocs-fortran the Fortran it writes [fypp]\n',
   `generate: a diagnostic as FILE:LINE: SEVERITY: MESSAGE [CODE], exit 0: ${warned.stdout}${warned.stderr}`);
   eq(diagnosticLine({ file: 'src', line: 0, severity: 'warning', message: 'no such file or folder', code: 'no-sources' }),
@@ -241,7 +244,7 @@ export default async function ({ ok, eq, here, out }) {
   eq([missing.code, missing.stderr], [0, 'nowhere: warning: no such file or folder [no-sources]\n'],
     'dump: a missing path is a no-sources warning on standard error');
   const empty = await run(base, 'generate', 'empty', '-o', 'g3');
-  ok(empty.code === 0 && /from 0 sources in \d+ ms; 1 diagnostic\n$/.test(empty.stdout)
+  ok(empty.code === 0 && /from 0 sources in \d+ ms; 1 diagnostic\n$/.test(counts(empty))
     && empty.stderr === 'empty: warning: no Fortran file in this folder [no-sources]\n',
   `generate: a folder with no Fortran file is a no-sources warning: ${empty.stdout}${empty.stderr}`);
 
@@ -260,7 +263,7 @@ export default async function ({ ok, eq, here, out }) {
   eq((await run(base, 'generate', 'open.f90', '-o', 'g4')).code, 0, 'generate: a warning, exit 0');
   const strictGen = await run(base, 'generate', 'open.f90', '-o', 'g4', '--strict');
   ok(strictGen.code === 1 && /open\.f90:1: warning: .* \[unclosed\]/.test(strictGen.stderr)
-    && /; 1 diagnostic\n$/.test(strictGen.stdout), 'generate --strict: a warning, the pages written, exit 1');
+    && /; 1 diagnostic\n$/.test(counts(strictGen)), 'generate --strict: a warning, the pages written, exit 1');
   ok(!failed([{ severity: 'error' }]) && failed([{ severity: 'error' }], { strict: true })
     && failed([], { strict: true, warnings: ['ford.md: x'] }),
   "generate's rule: an error diagnostic fails the run only with strict, as a configuration's warning does");
@@ -273,7 +276,7 @@ export default async function ({ ok, eq, here, out }) {
   // generate --from-ir: 0 from a model that dump wrote; 2 for a model of another major version, nothing written
   eq((await run(base, 'dump', 'one.f90', '-o', 'model.json')).code, 0, 'dump -o model.json');
   const fromIr = await run(base, 'generate', '--from-ir', 'model.json', '-o', 'g7');
-  ok(fromIr.code === 0 && /^\d+ files \(\d+ changed, 0 removed\) from 1 source in \d+ ms\n$/.test(fromIr.stdout)
+  ok(fromIr.code === 0 && /^\d+ files \(\d+ changed, 0 removed\) from 1 source in \d+ ms\n$/.test(counts(fromIr))
     && read(base, 'g7/one.mdx') === read(base, 'g1/one.mdx'), `generate --from-ir: the pages of the model, exit 0: ${fromIr.stdout}`);
   fs.writeFileSync(path.join(base, 'model2.json'), JSON.stringify({ ...JSON.parse(read(base, 'model.json')), irVersion: '2.0' }));
   const major = await run(base, 'generate', '--from-ir', 'model2.json', '-o', 'g8');
@@ -285,7 +288,13 @@ export default async function ({ ok, eq, here, out }) {
     + `end subroutine ${x}\n`).join('')}end module many\n` });
   const split = await run(many, 'generate', 'many.f90', '-o', 'api', '--split', '1k');
   ok(split.code === 0 && /^\d+ files \(\d+ changed, 0 removed\) from 1 source in \d+ ms(; \d+ diagnostics?)?\nsplit 1 page into \d+ parts\n$/
-    .test(split.stdout), `generate: the split line after the counts: ${split.stdout}`);
+    .test(counts(split)), `generate: the split line after the counts: ${split.stdout}`);
+  // the search level: with auto (the default) the level it chose, last; with a level set, no line
+  const auto = await run(many, 'generate', 'many.f90', '-o', 'api', '--split', '1k');
+  const full = await run(many, 'generate', 'many.f90', '-o', 'api', '--split', '1k', '--search', 'full');
+  ok(!/^search: /m.test(auto.stdout) || /\nsplit 1 page into \d+ parts\nsearch: (full|arguments|entities) \(\d+(\.\d+)? MB of index projected\)\n$/
+    .test(auto.stdout), `generate: the search level auto chose, after the split line: ${auto.stdout}`);
+  ok(full.code === 0 && !/^search: /m.test(full.stdout), `generate --search full: no search line: ${full.stdout}`);
   const noFord = await run(base, 'generate', '--ford', 'missing.md', '-o', 'g5');
   eq([noFord.code, said(noFord), read(base, 'g5/index.mdx')], [2, 'FORD project file not found: missing.md', null],
     'generate: a FORD project file named that is missing, exit 2, nothing written');

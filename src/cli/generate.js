@@ -116,12 +116,16 @@ function printAll(io, diagnostics) {
   for (const d of diagnostics.slice(20)) if (d.code === 'page-over-budget') io.stderr.write(`${diagnosticLine(d)}\n`);
 }
 
+/** A log line as --watch compares it with the run before's: the search line by its level, not its projected bytes. */
+const logKey = (line) => (line.startsWith('search: ') ? line.replace(/ \(.*\)$/, '') : line);
+
 /**
  * One run: the files built, and written unless a setup error stops it (`ok` false: the setup errors printed, nothing
  * written). A first run prints its counts (`N files (C changed, R removed) from S sources in T ms`), the lines
- * buildOutputs logs (`split 2 pages into 7 parts`) and the diagnostics; a later run of --watch prints one line,
- * `updated 2 files in 180 ms`, then the log lines and diagnostics that the run before (`before`) did not have. With
- * `ir` (--from-ir), the pages are built from that model.
+ * buildOutputs logs (`split 2 pages into 7 parts`, `search: full (0.2 MB of index projected)`) and the diagnostics; a
+ * later run of --watch prints one line, `updated 2 files in 180 ms`, then the log lines and diagnostics that the run
+ * before (`before`) did not have, the search line only when its level changed. With `ir` (--from-ir), the pages are
+ * built from that model.
  * @returns {Promise<{ ok: boolean, built: Awaited<ReturnType<typeof buildOutputs>> }>}
  */
 async function once(config, io, { clean = false, t0 = performance.now(), before = null, reloaded = false, ir } = {}) {
@@ -146,7 +150,8 @@ async function once(config, io, { clean = false, t0 = performance.now(), before 
   } else {
     io.stdout.write(`${reloaded ? 'configuration reloaded; ' : ''}updated ${count(w.changed.length, 'file')}`
       + `${w.removed.length ? ` and removed ${w.removed.length}` : ''} in ${ms} ms${tail}\n`);
-    for (const line of log) if (!before.log.includes(line)) io.stdout.write(`${line}\n`);
+    const said = new Set(before.log.map(logKey));
+    for (const line of log) if (!said.has(logKey(line))) io.stdout.write(`${line}\n`);
     printAll(io, built.diagnostics.filter((d) => !before.diagnostics.has(diagnosticLine(d))));
   }
   return { ok: true, built };

@@ -59,7 +59,8 @@ export function checkIR({ page = irPage, schema = irSchema } = {}) {
   try {
     objects = schemaObjects(JSON.parse(fs.readFileSync(schema, 'utf8')));
   } catch (e) {
-    problems.push(`${rel(schema)}: ${e?.code === 'ENOENT' ? 'missing' : `not read: ${String(e?.message ?? e).split('\n')[0]}`}`);
+    const why = e?.code === 'ENOENT' ? 'missing' : `not read: ${String(e?.message ?? e).split('\n')[0]}`;
+    problems.push(`${rel(schema)}: ${why}`);
     return problems;
   }
   let text;

@@ -64,7 +64,9 @@ export default async function ({ ok, eq, here, out }) {
   put('macros.fypp', '#:set KINDS = ["sp", "dp"]\nmodule m\nend module m\n');
   const fypp = run('generate', 'macros.fypp', '-o', 'fypp');
   const singular = /^\d+ files \(\d+ changed, 0 removed\) from 1 source in \d+ ms; 1 diagnostic\n$/;
-  ok(fypp.status === 0 && singular.test(fypp.stdout),
+  // without the line that names the search level auto chose (SPEC §0.6 item 2)
+  const countsOf = (stdout) => stdout.replace(/^search: [a-z]+ \(\d+(?:\.\d+)? MB of index projected\)\n/m, '');
+  ok(fypp.status === 0 && singular.test(countsOf(fypp.stdout)),
     `generate counts 1 source and 1 diagnostic in the singular: ${JSON.stringify(fypp.stdout)}`);
   eq(fypp.stderr, 'macros.fypp:1: warning: fypp source skipped: run fypp first, and give fumadocs-fortran the Fortran '
     + 'it writes [fypp]\n', 'the fypp warning names no setting that does not exist');

@@ -287,7 +287,8 @@ export default async function ({ ok, eq, here, out }) {
   const bySources = await run(copy, 'generate', '-o', 'api-src');
   const byModel = await run(copy, 'generate', '--from-ir', 'ir.json', '-o', 'api-ir');
   ok(bySources.code === 0 && byModel.code === 0 && byModel.stderr === bySources.stderr
-    && /^(\d+) files \(\1 changed, 0 removed\) from 3 sources in \d+ ms(; \d+ diagnostics?)?\n$/.test(byModel.stdout),
+    && /^(\d+) files \(\1 changed, 0 removed\) from 3 sources in \d+ ms(; \d+ diagnostics?)?\n(search: .*\n)?$/
+      .test(byModel.stdout),
   `generate --from-ir: exit 0, the counts, the diagnostics the sources give: ${byModel.stdout}${byModel.stderr}`);
   const srcPages = filesUnder(path.join(copy, 'api-src'));
   const irPages = filesUnder(path.join(copy, 'api-ir'));
@@ -299,9 +300,10 @@ export default async function ({ ok, eq, here, out }) {
   const linked = await run(away, 'generate', '--from-ir', 'ir.json', '-o', 'api', '--repo', 'https://example.org/team/code');
   const awayPages = filesUnder(path.join(away, 'api'));
   const solver = awayPages['solver_kernels.mdx'] ?? '';
+  const linkOnly = new RegExp('<FortranSource file="src/modern_ford\\.F90" line=\\{\\d+\\} lineEnd=\\{\\d+\\} '
+    + 'href="https://example\\.org/team/code/blob/main/src/modern_ford\\.F90#L\\d+-L\\d+" />');
   ok(linked.code === 0 && linked.stderr === bySources.stderr && Object.keys(awayPages).length === Object.keys(srcPages).length
-    && !Object.values(awayPages).some((t) => /```f(90|77) lineNumbers=/.test(t))
-    && /<FortranSource file="src\/modern_ford\.F90" line=\{\d+\} lineEnd=\{\d+\} href="https:\/\/example\.org\/team\/code\/blob\/main\/src\/modern_ford\.F90#L\d+-L\d+" \/>/.test(solver),
+    && !Object.values(awayPages).some((t) => /```f(90|77) lineNumbers=/.test(t)) && linkOnly.test(solver),
   `--from-ir where the files are not: every page, each entity linking to its lines: ${linked.stderr}`);
   // a model from a later 1.x, with fields this reader does not know
   const later = { ...fresh, irVersion: '1.9', provenance: { tool: 'a later producer' } };
