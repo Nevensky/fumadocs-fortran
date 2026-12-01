@@ -437,5 +437,12 @@ export default async function ({ ok, eq, here, out }) {
       + 'Nested, relative to the file that includes it: [`norm2`](/docs/api/linalg#norm2).\n\n'
       + '### norm2 [#norm2]\n\n```f90\nfunction norm2(x) result(r)\n```\n\nThe 2-norm of a vector.\n',
     'the processed Markdown has the links, the aliases, the included text and the embedded section');
+    const drawn = await compile(own(), '<auto-fortran entity="big::draw" />\n', {
+      page: 'content/deep/page.mdx',
+      wrap: (p) => ({ ...p, remarkPlugins: [...p.remarkPlugins, [llms.remarkLLMs, { _data: true, output: 'string' }]] }),
+    });
+    ok(drawn.data.markdown.includes('as [its data](../api/media/solution.csv#L2) has it, beside [the guide](/docs/guides/plots).')
+      && drawn.data.markdown.includes('![A plot of the solution](../api/media/plot.png)'),
+    `and an embedded section's relative link and image as the page has them: ${drawn.data.markdown.slice(-160)}`);
   }
 }
