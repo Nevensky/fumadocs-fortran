@@ -1,4 +1,4 @@
 {
   "title": "Reference",
-  "pages": ["cli", "javascript", "doc-comments", "components", "highlighting", "generated-files"]
+  "pages": ["cli", "configuration", "javascript", "components", "highlighting", "generated-files"]
 }

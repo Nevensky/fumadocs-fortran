@@ -1,0 +1,5 @@
+{
+  "title": "Complete rules",
+  "defaultOpen": false,
+  "pages": ["index", "doc-comments", "reading", "api", "ford-doxygen", "limits"]
+}

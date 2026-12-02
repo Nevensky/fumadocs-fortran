@@ -1,4 +1,14 @@
 {
   "title": "Guides",
-  "pages": ["site-setup", "generate", "from-ford-doxygen", "github-pages", "large-references", "troubleshooting"]
+  "pages": [
+    "site-setup",
+    "preprocessing",
+    "generate",
+    "../reference/doc-comments",
+    "embed",
+    "from-ford-doxygen",
+    "github-pages",
+    "large-references",
+    "troubleshooting"
+  ]
 }

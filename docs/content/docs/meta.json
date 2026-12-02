@@ -4,7 +4,6 @@
   "pages": [
     "index",
     "get-started",
-    "new-site",
     "---Guides---",
     "...guides",
     "---Reference---",
@@ -15,6 +14,7 @@
     "...showcase",
     "---Project---",
     "changelog",
-    "contributing"
+    "contributing",
+    "agents"
   ]
 }
