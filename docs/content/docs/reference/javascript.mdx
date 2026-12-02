@@ -55,23 +55,7 @@ process.exitCode = r.diagnostics.some((d) => d.severity !== 'info') ? 1 : 0;
 
 It resolves whatever the diagnostics, as the command exits 0 without `--strict`. It rejects when a folder cannot be
 written, with an error whose `code` is `output-unwritable`. With [`ir`](#ir) it builds from a model.
-`loadConfig` resolves to a `ResolvedConfig`, whose paths are absolute:
-
-```ts
-interface ResolvedConfig {
-  generate: ExtractOptions & PageOptions & { out: string }; // the options of generate()
-  pages?: { dir?: string; out: string; baseUrl: string; media?: string }; // FORD's page_dir and media_dir
-  mode: 'commit' | 'prebuild';
-  strict: boolean;
-  external: Record<string, string>;
-  extraMods: Record<string, string>;
-  publicDir?: string;
-  siteUrl?: string;
-  files: { config?: string; ford?: string; fpm?: string }; // the files read
-  ignored: Array<{ file: string; key: string; reason: string }>; // FORD and fpm.toml keys that mean nothing here
-  warnings: string[]; // where the reference may differ from FORD's
-}
-```
+[`loadConfig`](/docs/reference/configuration#loadconfig) lists the fields of `ResolvedConfig` besides `generate`.
 
 ## buildOutputs [#buildoutputs]
 
@@ -96,7 +80,7 @@ disk. It takes the same options, `out` and `ir` included.
 | Result | What it holds |
 | --- | --- |
 | `files` | Each file by its path from the root (`../` for an output folder outside it): its text, or its bytes (`Uint8Array`) for a copied file. They are the pages, the `meta.json` files, the output folder's manifest and, as configured, FORD's media, FORD's converted pages with their manifest, and `modules.json`. |
-| `diagnostics` | In this order: `no-sources`, the model's, the external projects', the pages', FORD's pages' and media's, then `modules-json`. [Diagnostics](/docs/agents/reading#diagnostics) lists the codes. |
+| `diagnostics` | In this order: `no-sources`, the model's, the external projects', the pages', FORD's pages' and media's, then `modules-json`. [Diagnostics](/docs/reference/cli#diagnostics) lists the codes. |
 | `log` | The lines the command prints after its counts: `split 2 pages into 7 parts` after a split, and with `search: 'auto'` the level it chose, `search: arguments (9.8 MB of index projected)`. |
 | `included` | The files FORD's `{!file!}` lines read with the default reader, as sorted absolute paths: `--watch` watches them. |
 
@@ -160,7 +144,7 @@ lists · flag: none
 
 Reads a source file by its path in the model, for the source blocks, or returns `null`. The default reads the files
 the model lists, wherever they lie, and others only under the root. Without a reader, `buildPages` writes no source
-blocks.
+blocks, and an `include 'mpif.h'` it found gives no MPI badge.
 
 ### externalProjects [#externalprojects]
 
@@ -187,16 +171,14 @@ image at `|media|/FILE` whose file is listed is kept; any other relative image s
 
 Type `boolean` · default: `false` · flag: `--clean`
 
-`generate` first deletes what an earlier run wrote: the files the output folder's manifest lists, and every `.mdx` file
-under the folder whose banner says fumadocs-fortran generated it.
+`generate` first deletes what an earlier run wrote, as [`--clean`](/docs/reference/cli#clean) does.
 
 ### ir [#ir]
 
 Type `FortranIR | string` · default: none · flag: `--from-ir`
 
-A model as `dump` writes it, or its JSON text: the files are built from it, and no source is read.
-[`readIR`](/docs/agents/api#readir) checks its version. Its paths are relative to the root: source blocks come from the
-files there, and an entity whose file is missing links to its lines. The reading options do nothing.
+A model as `dump` writes it, or its JSON text, which the files are built from in place of the sources, as with
+[`--from-ir`](/docs/reference/cli#from-ir). [`readIR`](/docs/agents/api#readir) checks its version.
 
 ## fumadocs-fortran/mdx [#fumadocs-fortran-mdx]
 
@@ -536,8 +518,8 @@ function Mermaid(props: MermaidProps): ReactElement;
 ```
 
 A diagram drawn as SVG by Pele where the page renders, so that no script reaches the browser. Register it as `Mermaid`
-among the MDX components, for the elements that `withFortran`'s `graphs` makes. A diagram Pele cannot draw shows as
-its code ([props](/docs/reference/components#props-of-mermaid)).
+among the MDX components, for the elements that `withFortran`'s `graphs` makes
+([props](/docs/reference/components#props-of-mermaid)).
 
 ## fumadocs-fortran/math [#fumadocs-fortran-math]
 

@@ -28,19 +28,18 @@ One command is enough: a FORD comment with an `@author` line is read as Doxygen.
 
 A doc comment is a comment whose first character after the `!` is a mark:
 
-| Mark | Documents | Key of [`docs.marks`](/docs/reference/configuration#docs-marks) | FORD setting |
-| --- | --- | --- | --- |
-| `!!` | the item before | `docmark` | `docmark` |
-| `!>` | the item after | `predocmark` | `predocmark` |
-| `!*` | the item before; plain comment lines below it join its block | `docmarkAlt` | `docmark_alt` |
-| `!\|` | the item after; plain comment lines below it join its block | `predocmarkAlt` | `predocmark_alt` |
-| `!<` | the item before | `postmark` | none (Doxygen's) |
-| `C>`, `c>`, `*>` in column 1, fixed form | the item after | none: fixed | none |
-| `C<`, `c<`, `*<` in column 1, fixed form | the item before | none: fixed | none |
+| Mark | Documents | Key of [`docs.marks`](/docs/reference/configuration#docs-marks) |
+| --- | --- | --- |
+| `!!` | the item before | `docmark` |
+| `!>` | the item after | `predocmark` |
+| `!*` | the item before; plain comment lines below it join its block | `docmarkAlt` |
+| `!\|` | the item after; plain comment lines below it join its block | `predocmarkAlt` |
+| `!<` | the item before | `postmark` |
+| `C>`, `c>`, `*>` in column 1, fixed form | the item after | none: fixed |
+| `C<`, `c<`, `*<` in column 1, fixed form | the item before | none: fixed |
 
-- A key of `docs.marks` is the one character after `!`. An empty string switches that mark off: its comments are
-  plain (`mark-off`). Two marks of one character: `docmark` takes it, then `predocmark`, `docmarkAlt`,
-  `predocmarkAlt` and `postmark`.
+- [Marks](/docs/agents/ford-doxygen#marks) gives each key's FORD setting and default, a mark switched off
+  (`mark-off`), and two marks of one character.
 - In fixed form, a comment line has `C`, `c`, `*` or `!` in column 1. A comment that starts with `!`, in column 1 or
   after blanks in any column but 6, takes the free-form marks, and so does a `!` comment after a statement's code.
 - A mark followed by `$`, and a banner, are never docs ([`directive`, `commented-code` and `banner`](#unattached)).

@@ -7,23 +7,22 @@ Your doc comments need no change: FORD's, Doxygen's and LAPACK's are read as wri
 and synonyms included. FORD's project file is imported as it is, so FORD can keep publishing the old site until you
 replace it.
 
-## Before you begin [#before-you-begin]
-
-You need a Fumadocs site, such as the one [Get started](/docs/get-started#create-the-site) creates in `docs/`.
-
 ## 1. Import the settings [#import]
 
+Follow [Get started](/docs/get-started), and at [Write the configuration](/docs/get-started#init) give `init` the
+project file:
+
 ```bash
-# in the project's top folder
-npx fumadocs-fortran init --from-ford ford.md
+# in docs/, as Get started runs init
+npx fumadocs-fortran init --root .. --from-ford ../ford.md
 ```
 
 It writes `fumadocs-fortran.config.mjs` with `ford: 'ford.md'`. Every run then reads the project file as FORD 7.0.13
 does, with its marks, aliases, `page_dir`, `external` and `extra_mods`. FORD's built-in aliases `|url|`, `|page|` and
 `|media|` point to the new reference, pages and media ([Aliases](/docs/agents/ford-doxygen#aliases)).
 
-Make the site edits `init` lists, and run the commands it prints last, as in [Get started](/docs/get-started). If the
-project has a config file already, add `ford: 'ford.md'` to it, or replace it with `init --force`.
+Get started's next steps make the site edits `init` lists. If the project has a config file already, add
+`ford: 'ford.md'` to it, or replace it with `init --force`.
 
 The command also prints the settings it ignores, each with its reason, and how the preprocessing differs from FORD's:
 
@@ -142,8 +141,8 @@ aliases and `{!file!}` includes work through `withFortran({ api })` ([Use entrie
 ## Links between projects [#external]
 
 FORD's `external` and `extra_mods` come with the import, so names from another project link to its pages. Each run
-fetches the other project's `modules.json` and keeps a copy in `.fumadocs-fortran-cache/`, which `init` adds to
-`.gitignore`. Offline, the run uses that copy, with a warning.
+fetches the other project's `modules.json`, and offline uses the copy it kept
+([modules.json](/docs/reference/generated-files#modulesjson)).
 
 For FORD projects to link to yours, give the site's address and its public folder:
 

@@ -195,7 +195,7 @@ declare global {
 
 ## 8. Import the stylesheet [#stylesheet]
 
-Import the components' stylesheet after Fumadocs' own. It follows the site's light and dark themes.
+Import the components' stylesheet after Fumadocs' own:
 
 ```css title="docs/app/global.css"
 @import 'tailwindcss';
@@ -249,8 +249,8 @@ cd ..
 
 - `fumadocs-fortran.config.mjs` in the top folder: what to read, and where to write the pages. Commit it with the
   site.
-- The `reference` script. Run it again after a change to your Fortran: it rewrites the pages that changed. It deletes
-  the files its last run wrote and this run did not.
+- The `reference` script. Run it again after a change to your Fortran
+  ([Run it again](/docs/guides/generate#run-again)).
 - `docs/content/docs/api/`, which belongs to the generator. Commit it, or have the site generate it before each build
   with `init --mode prebuild`, as [Generate the reference](/docs/guides/generate) shows.
 

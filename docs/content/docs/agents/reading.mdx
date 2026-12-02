@@ -136,7 +136,7 @@ Only `extract()`, `buildOutputs()` and `generate()` run the commands, and so `du
 
 ## What the model leaves out [#left-out]
 
-The parser reads statements, not a compiler's semantics, and keeps what the pages need:
+What the model leaves out, or keeps and the pages do not show, and what follows from it:
 
 | Left out | What follows |
 | --- | --- |
@@ -154,6 +154,5 @@ The parser reads statements, not a compiler's semantics, and keeps what the page
 
 A diagnostic has a code, a severity, a file and a line, 0 for a whole file or a setting. The model's `diagnostics` holds
 those of reading but `no-sources`, and a skipped file's `skipped` is its diagnostic's code. The commands print them as
-`FILE:LINE: SEVERITY: MESSAGE [CODE]`, and [Command line](/docs/reference/cli#diagnostics) says what to do about each.
-
-<include>../../../snippets/generated/diagnostics.mdx</include>
+`FILE:LINE: SEVERITY: MESSAGE [CODE]`. [Diagnostics](/docs/reference/cli#diagnostics) lists every code with its
+severity and messages, and what to do about each.

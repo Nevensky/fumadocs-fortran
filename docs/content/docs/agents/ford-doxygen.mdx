@@ -89,7 +89,7 @@ counterpart.
 | `ALIASES` | none | A command of your own stays in the text as written. `docs.aliases` holds FORD's `\|name\|` aliases. |
 | `MARKDOWN_SUPPORT` | none | The Markdown Doxygen reads is kept: emphasis, code spans, lists. |
 | `OPTIMIZE_FOR_FORTRAN` | none | Not needed. |
-| `INPUT_ENCODING` | none | A file is read as UTF-8, or as Latin-1 when it is not valid UTF-8. |
+| `INPUT_ENCODING` | none | UTF-8, else Latin-1 ([Encoding](/docs/agents/reading#encoding)). |
 | `FULL_PATH_NAMES`, `STRIP_FROM_PATH` | `root` (`--root`), `repo.root` | Paths are from the root; `repo.root` puts the project's folder before them in source links. |
 | `CASE_SENSE_NAMES` | none | Names keep the case they are written in; links find them in any case. |
 | `SORT_MEMBER_DOCS` | none | A unit's entities come in source order, section by section; external procedures by name. |
@@ -99,22 +99,21 @@ counterpart.
 ## Marks [#marks]
 
 The marks are `docs.marks`, or FORD's four settings in a project file. Each is the one character after a comment's
-`!`. Where each block attaches is in [Attach rules](/docs/agents/doc-comments#attach).
+`!`. What each mark documents, the fixed-form marks among them, is in [Marks](/docs/agents/doc-comments#marks).
 
-| Key | FORD setting | Default | Comment | Documents |
-| --- | --- | --- | --- | --- |
-| `docmark` | `docmark` | `!` | `!!` | the item before it |
-| `predocmark` | `predocmark` | `>` | `!>` | the item after it |
-| `docmarkAlt` | `docmark_alt` | `*` | `!*` | the item before it, with the plain comment lines that follow |
-| `predocmarkAlt` | `predocmark_alt` | `\|` | `!\|` | the item after it, with the plain comment lines that follow |
-| `postmark` | none (Doxygen's) | `<` | `!<` | the item before it |
+| Key | FORD setting | Default | Comment |
+| --- | --- | --- | --- |
+| `docmark` | `docmark` | `!` | `!!` |
+| `predocmark` | `predocmark` | `>` | `!>` |
+| `docmarkAlt` | `docmark_alt` | `*` | `!*` |
+| `predocmarkAlt` | `predocmark_alt` | `\|` | `!\|` |
+| `postmark` | none (Doxygen's) | `<` | `!<` |
 
 | Rule | Detail |
 | --- | --- |
 | Off | An empty string switches a mark off. A comment written with a default mark's character that no mark has is a plain comment, with the reason `mark-off` in `doctor` and `dump --explain`. |
 | Two marks of one character | The later in this order wins: `postmark`, `predocmarkAlt`, `docmarkAlt`, `predocmark`, `docmark`. FORD stops with an error instead. |
 | Example | json-fortran's `predocmark: <` takes `!<`, which then documents the item after it, and its `predocmark_alt: >` makes `!>` take the plain lines that follow. |
-| Fixed form | `C>`, `c>` and `*>` in column 1 document the item after them, and `C<`, `c<` and `*<` the item before, whatever the marks. |
 
 ## Aliases [#aliases]
 

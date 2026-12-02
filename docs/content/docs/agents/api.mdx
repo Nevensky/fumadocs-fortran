@@ -1,6 +1,6 @@
 ---
 title: Low-level API and model
-description: The complete rules for the low-level exports, the model's types and entity ids, and the IR as JSON.
+description: The complete rules for the low-level exports, the model and its IR as JSON, and the grammars' scopes.
 ---
 
 Describes fumadocs-fortran 0.9.0 (unreleased).
@@ -314,7 +314,7 @@ id and returns the chart without a fence, or `null` for its subject alone. `call
 | `url?` | `(entity: Entity) => string \| null` | no links | The URL of the entity's heading, for its node to link to; `null` for an entity without a heading. |
 | `shown?` | `(entity: Entity) => boolean` | every entity | The access filter. What it hides is not drawn, except what a page names anyway: a shown generic's specifics, a shown binding's procedure, a type's ancestors. |
 | `classify?` | `(name: string, how: { subroutine: boolean }) => string \| null` | MPI, OpenMP, OpenACC, CUDA, the coarray collectives and BLAS, by their names | The library of a routine called by name that the project does not define: a family such as `lapack` or `mpi`, or a class such as `fdfLapack`; `null` when unknown. `buildPages` passes the HPC registry's, which knows LAPACK and ScaLAPACK too. |
-| `maxNodes?` | `number` | `40` | The most nodes a graph draws, its "… N more" node included; below 2 counts as 2. Past it, the routines from outside the project go first, the farthest first. For the overview, the most units: `80` by default. |
+| `maxNodes?` | `number` | `40` | The most nodes a graph draws, its "… N more" node included; below 2 counts as 2, and [Limits](/docs/agents/limits#thresholds) says which go past it. For the overview, the most units: `80` by default. |
 | `depth?` | `number` | `2` | How far uses and callees are followed. |
 
 ### renderDoc [#renderdoc]
@@ -485,7 +485,7 @@ interface FortranIR {
 | `options.keepAllBranches` | Every `#if` branch was kept instead of evaluated. |
 | `files` | The files read, in the order they were read. |
 | `entities` | Every entity under its [id](#entity-ids), in source order. |
-| `diagnostics` | What the reading found: unclosed units, includes not found, files skipped. [Diagnostics](/docs/agents/reading#diagnostics) lists the codes. |
+| `diagnostics` | What the reading found: unclosed units, includes not found, files skipped. [Diagnostics](/docs/reference/cli#diagnostics) lists the codes. |
 | `unattached` | Explain-only: the doc comments attached to nothing, in the order of the files and lines. |
 
 ### SourceFile [#ir-sourcefile]
@@ -530,7 +530,7 @@ interface Diagnostic {
 
 | Field | Meaning |
 | --- | --- |
-| `code` | What it is: [Diagnostics](/docs/agents/reading#diagnostics) lists the codes. |
+| `code` | What it is: [Diagnostics](/docs/reference/cli#diagnostics) lists the codes. |
 | `severity` | `error`, `warning` or `info`. An info never fails a run. |
 | `file` | The file, relative to the root. |
 | `line` | Its line; 0 for the whole file. |

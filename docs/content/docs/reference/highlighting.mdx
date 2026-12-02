@@ -80,9 +80,9 @@ import { fortranRehypeCode } from 'fumadocs-fortran/shiki';
 rehypeCodeOptions: fortranRehypeCode(rehypeCodeDefaultOptions),
 ```
 
-Pass `rehypeCodeDefaultOptions`, or the site's own options, as the base. `rehypeCode` replaces its default
-transformers with those it is given, so a base without them loses Fumadocs' notations in other languages. The line
-tints need `fumadocs-fortran/style.css`, which a site with the generated pages imports already.
+Pass `rehypeCodeDefaultOptions`, or the site's own options, as the base, or the other languages lose Fumadocs'
+notations ([`fortranRehypeCode`](/docs/reference/javascript#fortranrehypecode)). The line tints need
+`fumadocs-fortran/style.css`, which a site with the generated pages imports already.
 
 ## Use with Shiki
 

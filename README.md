@@ -34,7 +34,9 @@ The documentation is at [nevensky.github.io/fumadocs-fortran](https://nevensky.g
 - [Get started](https://nevensky.github.io/fumadocs-fortran/docs/get-started/), with your Fumadocs site or a new one;
 - [Showcase](https://nevensky.github.io/fumadocs-fortran/docs/showcase/), references generated for an example and for
   real libraries;
-- [Changelog](https://nevensky.github.io/fumadocs-fortran/docs/changelog/), what each release changed.
+- [Changelog](https://nevensky.github.io/fumadocs-fortran/docs/changelog/), what each release changed;
+- [For AI agents](https://nevensky.github.io/fumadocs-fortran/docs/agents/), the commands, invariants and exit codes,
+  with links to the complete rules.
 
 ## Licence
 

@@ -85,12 +85,9 @@ What the table leaves out:
 | --- | --- |
 | `output.graphs` | Also `true` for `'mermaid'`, `false` for `'none'`, or `{ depth, maxNodes, calls }`: how deep the graphs go, the most nodes one draws, and `calls: false` for `'units'`. |
 | `output.split` | `false`, or `{ maxBytes }` with the page budget in bytes. |
-| `output.hpcPage` | The hpc page, `hpc.mdx`, is written when the code uses OpenMP, OpenACC, CUDA Fortran, MPI, BLAS, LAPACK, ScaLAPACK or coarrays. `hpc` is a reserved name, as `index` is: a unit named hpc gets a page such as `module-hpc`. |
-| `hpc.wrappers` | `{ mp_bcast: 'mpi' }`, a library each: `mpi`, `openmp` or `omp`, `openacc` or `acc`, `cuda`, `coarray`, `blas`, `lapack` or `scalapack`; any other throws a TypeError. A call of a wrapper, or a reference to it as a function, gives the caller that library's badge, titled "via mp_bcast", and an item on the hpc page. |
-| `output.siteUrl`, `output.public` | `modules.json` goes into `<output.public><output.baseUrl>/` when `output.siteUrl` is an `http` or `https` address and the public folder exists: [Generated files](/docs/reference/generated-files). |
-| `external` | A name each, and the address of the project's site, where its `modules.json` is, or the folder that holds the file. A fetched copy is kept in `.fumadocs-fortran-cache/external/` under the root. |
-| `docs.marks` | One character each; an empty string switches that mark off. |
-| `pages.dir`, `pages.out`, `pages.baseUrl`, `pages.media` | FORD's pages: [Move from FORD or Doxygen](/docs/guides/from-ford-doxygen). |
+| `hpc.wrappers` | A library each: `mpi`, `openmp` or `omp`, `openacc` or `acc`, `cuda`, `coarray`, `blas`, `lapack` or `scalapack`; any other throws a TypeError. A reference to a wrapper as a function counts as a call, and each wrapper has an item on the hpc page. |
+| `output.siteUrl`, `output.public` | `modules.json` goes into `<output.public><output.baseUrl>/` when `output.siteUrl` is an `http` or `https` address and the public folder exists: [Generated files](/docs/reference/generated-files#modulesjson). |
+| `pages.dir`, `pages.out`, `pages.baseUrl`, `pages.media` | FORD's pages: [Move from FORD or Doxygen](/docs/guides/from-ford-doxygen#pages). |
 
 ## defineConfig [#defineconfig]
 

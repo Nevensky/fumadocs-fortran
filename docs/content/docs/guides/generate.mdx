@@ -100,10 +100,9 @@ file of its own, given with `--config`. Each folder has its own manifest, so nei
 
 ## Run it again [#run-again]
 
-Run the script again when the code changes. A run deletes the files its last run wrote and this one does not, such as
-the page of a renamed module, and leaves pages written by hand. With `--clean`, it first deletes every page an earlier
-run wrote, even when the folder's manifest is lost. Change the Fortran rather than the pages, as the next run replaces
-an edit to a page.
+Run the script again when the code changes, and change the Fortran rather than the pages: the next run replaces an
+edit to a page. [Later runs](/docs/reference/generated-files#later-runs) says what a run keeps and deletes, and
+[`--clean`](/docs/reference/cli#clean) clears what an earlier run wrote.
 
 `--watch` keeps the pages current while you write, beside `npm run dev`. After its first run, it writes the reference
 again whenever a source, an include folder, the config file or a FORD or `fpm.toml` file changes, until Ctrl+C:
@@ -112,9 +111,8 @@ again whenever a source, an include folder, the config file or a FORD or `fpm.to
 npm run --prefix docs reference -- --watch
 ```
 
-Each later run prints one line, such as updated 2 files in 24 ms. On a network drive, or in a folder mounted into a
-container, changes can go unseen: set `FUMADOCS_FORTRAN_WATCH=poll` to read the files' times every 500 ms instead. A
-file that the config file imports is not read again: restart the watch after changing it.
+A file that the config file imports is not read again: restart the watch after changing it. On a network drive,
+changes can go unseen ([Troubleshooting](/docs/guides/troubleshooting#watch)).
 
 ## Commit or build [#workflow]
 

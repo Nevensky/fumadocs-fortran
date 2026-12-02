@@ -225,8 +225,8 @@ Each run writes the folder again from the sources:
 | with the name of a page the run writes | replaces it, and lists it in the manifest |
 | `meta.json` | writes it again: an edit lasts until the next run |
 
-Without its manifest, a run deletes nothing. `--clean` first deletes what an earlier run wrote: the files the manifest
-lists, and every page whose banner says fumadocs-fortran generated it. Keep pages written by hand outside the folder.
+Without its manifest, a run deletes nothing, but [`--clean`](/docs/reference/cli#clean) still finds the pages an
+earlier run wrote by their banner. Keep pages written by hand outside the folder.
 
 ## Page layout
 
