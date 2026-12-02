@@ -7,7 +7,7 @@ import {
   MarkdownCopyButton,
   ViewOptionsPopover,
 } from 'fumadocs-ui/layouts/docs/page';
-import { notFound } from 'next/navigation';
+import { notFound, permanentRedirect } from 'next/navigation';
 import { getMDXComponents, SiteLink } from '@/components/mdx';
 import { PageFooter } from '@/components/page-footer';
 import type { Metadata } from 'next';
@@ -20,6 +20,8 @@ import {
   getPageMarkdownUrl,
   gitConfig,
   githubUrl,
+  movedPages,
+  movedTo,
   openGraphBase,
   reportUrl,
   siteHref,
@@ -27,6 +29,10 @@ import {
 
 export default async function Page(props: PageProps<'/docs/[[...slug]]'>) {
   const params = await props.params;
+  // a page that moved (movedPages in lib/shared.ts) redirects to its new address: in the static export, a page whose
+  // meta refresh sends the reader there at once (permanentRedirect's), which check-links.mjs checks
+  const moved = movedTo(params.slug);
+  if (moved) permanentRedirect(moved);
   const page = source.getPage(params.slug);
   if (!page) notFound();
 
@@ -94,11 +100,15 @@ export default async function Page(props: PageProps<'/docs/[[...slug]]'>) {
 }
 
 export async function generateStaticParams() {
-  return source.generateParams();
+  // the pages, and the old slugs of those that moved, each once: an old slug is a redirect even while its file is there
+  const pages = source.generateParams().filter((p) => !movedTo(p.slug));
+  return [...pages, ...Object.keys(movedPages).map((key) => ({ slug: key.split('/') }))];
 }
 
 export async function generateMetadata(props: PageProps<'/docs/[[...slug]]'>): Promise<Metadata> {
   const params = await props.params;
+  // a moved page's redirect, which search engines need not index
+  if (movedTo(params.slug)) return { robots: { index: false } };
   const page = source.getPage(params.slug);
   if (!page) notFound();
 

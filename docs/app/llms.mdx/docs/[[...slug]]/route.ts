@@ -1,5 +1,5 @@
 import { docsLlms, source } from '@/lib/source';
-import { getPageMarkdownUrl } from '@/lib/shared';
+import { getPageMarkdownUrl, movedTo } from '@/lib/shared';
 import { notFound } from 'next/navigation';
 
 export const revalidate = false;
@@ -7,7 +7,8 @@ export const revalidate = false;
 export async function GET(_req: Request, { params }: RouteContext<'/llms.mdx/docs/[[...slug]]'>) {
   const { slug } = await params;
   const page = source.getPage(slug?.slice(0, -1));
-  if (!page) notFound();
+  // a page that moved (lib/shared.ts's movedPages) has its Markdown copy at its new address only
+  if (!page || movedTo(page.slugs)) notFound();
 
   return new Response(await docsLlms.page(page), {
     headers: {
@@ -17,7 +18,7 @@ export async function GET(_req: Request, { params }: RouteContext<'/llms.mdx/doc
 }
 
 export function generateStaticParams() {
-  return source.getPages().map((page) => ({
+  return source.getPages().filter((page) => !movedTo(page.slugs)).map((page) => ({
     lang: page.locale,
     slug: getPageMarkdownUrl(page).segments,
   }));

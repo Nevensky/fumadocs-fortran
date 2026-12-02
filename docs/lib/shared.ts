@@ -33,10 +33,35 @@ export function siteHref(href: string): string;
 export function siteHref(href: string | undefined): string | undefined;
 export function siteHref(href: string | undefined): string | undefined {
   if (!href?.startsWith('/') || href.startsWith('//')) return href;
+  return basePath + withSlash(href);
+}
+
+/** A path on the site with the export's trailing slash before its ? or #, as siteHref gives it, without the base path. */
+function withSlash(href: string): string {
   const cut = href.search(/[?#]/);
   const path = cut < 0 ? href : href.slice(0, cut);
   const slash = trailingSlash && !path.endsWith('/') && !/\.[^/]+$/.test(path) ? '/' : '';
-  return basePath + path + slash + (cut < 0 ? '' : href.slice(cut));
+  return path + slash + (cut < 0 ? '' : href.slice(cut));
+}
+
+/**
+ * The pages that moved, by their old slugs (the path under the docs route, as the URLs of release 0.1.0 have it), each
+ * with its new address: a page of the site, and an anchor of it. The docs route renders an old slug as a redirect to
+ * the new address, whether or not a file is still there, and the sitemap, the Open Graph images and the llms files
+ * leave it out; docs/scripts/check-links.mjs checks each redirect in the export, and check-docs and check-readme read
+ * this map as text, so keep it a literal of quoted strings.
+ */
+export const movedPages: Readonly<Record<string, string>> = {
+  'new-site': '/docs/get-started#create-the-site',
+};
+
+/**
+ * Where a page's old slugs moved: the new address as the redirect gives it, with the export's trailing slash and
+ * without the base path, which Next's redirect() adds; undefined for a slug that did not move.
+ */
+export function movedTo(slugs: readonly string[] | undefined): string | undefined {
+  const key = (slugs ?? []).join('/');
+  return Object.hasOwn(movedPages, key) ? withSlash(movedPages[key]) : undefined;
 }
 
 // a path on the site after what starts a link in a page's Markdown: a Markdown link `](`, an href attribute (Card,
