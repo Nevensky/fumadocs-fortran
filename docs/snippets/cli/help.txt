@@ -1,45 +1,36 @@
 Usage: fumadocs-fortran <command> [options]
 
 Commands:
-  dump [paths…]        parse Fortran sources and print the intermediate model (JSON)
-  generate [paths…]    write the API reference as MDX pages into a fumadocs content folder
+  dump [paths…]      parse Fortran sources and print the intermediate model (JSON)
+  generate [paths…]  write the API reference as MDX pages into a fumadocs content folder
+  check [paths…]     check that the generated files are what the sources give, and with --render that each page renders
+  doctor [paths…]    report how much of the code is documented, and the doc comments, links and files not used
+  init               write a fumadocs-fortran.config.mjs for this project and its Fumadocs site, and print the edits the
+                     site needs
+  trim-export <out>  delete the payload files (index.txt and __next.*.txt) of the reference's pages from a static export
 
-Options for dump:
-  -D NAME[=VALUE]      define a preprocessor macro (repeatable)
-  -I DIR               add an include directory (repeatable)
-  --all-branches       keep every #if branch instead of evaluating them
-  --form free|fixed    read every file in one source form
-  --fixed-length N     fixed-form line length: 72 (default), 132, or 0 for no limit
-  --exclude GLOB       skip matching files (repeatable)
-  --summary            print counts per file instead of JSON
-  -o, --out FILE       write the JSON to FILE
+Reading options (dump, generate, check and doctor):
+  -D NAME[=VALUE]    define a preprocessor macro (repeatable)
+  -I DIR             add an include directory (repeatable)
+  --all-branches     keep every #if branch instead of evaluating them
+  --cpp COMMAND      run this preprocessor instead of the built-in cpp on the files with preprocessor directives, from
+                     the root, with the file appended; its output must carry line markers (cpp -traditional-cpp -E)
+  --fypp COMMAND     run fypp sources through this command (fypp -DMAXRANK=4 -I include), from the root, with the file
+                     appended and --line-numbering added, and read the Fortran it writes
+  --form free|fixed  read every file in one source form
+  --fixed-length N   fixed-form line length: 72 (default), 132, or 0 for no limit
+  --exclude GLOB     skip matching files (repeatable)
 
-Options for generate (and -D, -I, --all-branches, --form, --fixed-length, --exclude as for dump):
-  -o, --out DIR        the content folder to write (default content/docs/api)
-  --base-url URL       the URL of that folder (default /docs/api)
-  --title TEXT         the overview page's title
-  --display LIST       access levels to show, comma-separated (default public,protected)
-  --repo URL           link each entity to its lines in this GitHub repository (URL/blob/REV/FILE#L10-L20)
-  --rev REV            the branch, tag or commit for those links (default main)
-  --math MODE          katex (default): $…$ maths for remark-math and rehype-katex; code: maths shown as code,
-                       for a site without them
-  --source MODE        embed (default): each procedure, type, interface, variable and enum shows its source lines in
-                       a collapsible block (up to 400 lines), read from the files parsed (those given and the files
-                       they include) wherever they lie; link: only a link to them
-  --graphs MODE        mermaid (default): dependency, inheritance and call graphs as Mermaid blocks, for a site
-                       with remarkMdxMermaid; none: no graphs
-  --library-cards MODE registry (default): the library routines in Calls lines, and mpi_f08's types and omp_lib's
-                       kinds in the tables, have hover cards from the HPC registry; none: they are plain code (the
-                       graphs keep their colours)
-  --links LIST         where those cards link, as library=provider pairs, comma-separated (mpi=mpich,openmp=6.0):
-                         lapack (BLAS and LAPACK) and scalapack (with PBLAS, BLACS, its tools and REDIST): netlib
-                           or mkl (default: mkl when the code uses Intel oneMKL's modules, else netlib)
-                         mpi: openmpi (default), mpich or standard
-                         openmp: 5.2 (default), 6.0, 6.1 or libgomp
-                         openacc: spec (default) or libgomp
-                         intrinsics: fortran-lang (default) or gfortran
-                       a name the provider has no page for links as it would by default
-  -h, --help           show this help
-  -v, --version        print the version
+Config options (dump, generate, check and doctor):
+  --config FILE      read this config file, instead of the fumadocs-fortran.config.mjs (or .js) of the working folder or
+                     the nearest folder above it, up to the repository's root
+  --ford FILE        read the settings of this FORD project file, and its text as the overview's introduction (a FORD
+                     project file is read only when named)
+  --root DIR         the project's top folder, against the config file's folder (on the command line, the working
+                     folder's); the config file's other paths are against it
+  --strict           a warning fails the command (exit 1), as an error does
 
-FORD's {!file!} includes in doc comments are read relative to the current folder, and only from under it.
+  -h, --help         show this help
+  -v, --version      print the version
+
+A command's own options: fumadocs-fortran <command> --help.

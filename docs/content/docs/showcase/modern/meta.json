@@ -2,6 +2,7 @@
   "title": "examples/modern",
   "pages": [
     "index",
+    "hpc",
     "---Modules---",
     "eigen_wrappers",
     "solver_kernels",
