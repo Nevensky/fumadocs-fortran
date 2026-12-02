@@ -3,7 +3,8 @@
 Fortran API reference for [Fumadocs](https://www.fumadocs.dev/), the documentation framework by
 [Fuma Nama](https://github.com/fuma-nama) that it extends. It reads your Fortran with its own parser, and the doc
 comments the code already has in FORD, Doxygen or LAPACK style. It writes pages that your Fumadocs site builds with its
-own, showing the OpenMP, OpenACC, MPI and library calls of high-performance computing (HPC) code.
+own, showing what high-performance computing (HPC) code uses: OpenMP, OpenACC, MPI and calls into BLAS, LAPACK and
+ScaLAPACK.
 
 fumadocs-fortran 0.1.0 installs from GitHub, and its pages, options and components can change in any 0.x version.
 

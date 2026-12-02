@@ -117,7 +117,7 @@ async function fortran(code: string, line?: number) {
 const FEATURES: [string, string][] = [
   ['Its own parser', 'Written in plain JavaScript with no dependencies, so it needs no compiler and no build of your code. It reads free and fixed form and cpp conditions, and fypp sources through the fypp command you give it.'],
   ['The comments you have', "FORD, Doxygen and LAPACK doc comments are read as they are, with Markdown, maths and FORD's links. So is a FORD project file, with its pages."],
-  ['HPC aware', 'OpenMP, OpenACC, MPI, coarrays and CUDA Fortran show as badges, and code under #ifdef USE_MPI says so, down to each argument. Calls into BLAS, LAPACK, ScaLAPACK, MPI, OpenMP and OpenACC link to their documentation.'],
+  ['HPC aware', 'OpenMP, OpenACC, MPI, coarrays and CUDA Fortran show as badges, and code under #ifdef USE_MPI says so, down to each argument. Calls into BLAS, LAPACK, ScaLAPACK, MPI, OpenMP and OpenACC link to their documentation, and one page lists where the code uses each.'],
   ['Arguments in full', 'Arguments, results and components are rows that open to their documentation and declaration. Names show a card on hover, and every badge and attribute says what it means.'],
   ['Graphs and source', 'Dependency, inheritance and call graphs as Mermaid, and the code of each entry in a block that opens, numbered as in its file.'],
   ['Plain MDX pages', "Fumadocs builds them like hand-written pages, with search, static export and a table of contents that marks each entry's kind. Your own pages can embed an entry, and large references split into parts."],
