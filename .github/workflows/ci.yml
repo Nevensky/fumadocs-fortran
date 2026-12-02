@@ -141,14 +141,28 @@ jobs:
             if (!page.includes('/docs/api/solver_kernels#dense_matrix')) process.exit(1);
             console.log('the packed remark plugin links a page to the reference');
           "
+          # fumadocs-fortran/shiki: the grammars, their rehypeCode options, and the transformer that links the names in a
+          # site's own Fortran code blocks (withFortran's codeLinks)
           node --input-type=module -e "
-            const { fortranLanguages, fortranRehypeCode } = await import('fumadocs-fortran/shiki');
+            const { fortranLanguages, fortranRehypeCode, transformerFortranLinks } = await import('fumadocs-fortran/shiki');
             const { createRequire } = await import('node:module');
             const free = createRequire(process.cwd() + '/')('fumadocs-fortran/shiki/fortran.json');
             const names = fortranLanguages.map((lang) => lang.name).join(' ');
             if (names !== 'fortran fortran-fixed fortran-directives fortran-fypp') process.exit(1);
             if (typeof fortranRehypeCode !== 'function' || free.scopeName !== 'source.fortran.free.fd') process.exit(1);
-            console.log('the packed grammar pack loads');
+            if (typeof transformerFortranLinks !== 'function') process.exit(1);
+            console.log('the packed grammar pack and its code-block links load');
+          "
+          # fumadocs-fortran/schema/ir-1.json: the IR's JSON Schema, imported through the package's exports, with its $id;
+          # the model the package writes has the fields it requires, and a version it takes
+          node --input-type=module -e "
+            const { default: schema } = await import('fumadocs-fortran/schema/ir-1.json', { with: { type: 'json' } });
+            const { extract, IR_VERSION } = await import('fumadocs-fortran');
+            const ir = await extract({ sources: ['modern_ford.F90'] });
+            if (schema['\$id'] !== 'https://nevensky.github.io/fumadocs-fortran/schema/ir-1.json') process.exit(1);
+            if (!new RegExp(schema.properties.irVersion.pattern).test(ir.irVersion) || ir.irVersion !== IR_VERSION) process.exit(1);
+            if (schema.required.some((key) => !(key in ir))) process.exit(1);
+            console.log('the packed IR schema imports through the package, and the model fits its required fields');
           "
 
   docs:
