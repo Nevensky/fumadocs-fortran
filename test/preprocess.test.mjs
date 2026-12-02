@@ -198,6 +198,20 @@ export default async function ({ ok, eq, here, out }) {
       'extract() finds no .fypp file without fypp');
   }
 
+  // ---- sources.exclude: `./src/x/**`, `src/x/` and `src/x/**` written at the root exclude the same files
+  {
+    const root = project({ 'src/x/a.f90': 'end\n', 'src/x/sub/b.f90': 'end\n', 'src/xy.f90': 'end\n' });
+    const rel = (files) => files.map((f) => path.relative(root, f).split(path.sep).join('/'));
+    const kept = ['src/legacy.F90', 'src/plain.f90', 'src/xy.f90'];
+    const forms = ['./src/x/**', 'src/x/', 'src/x/**', './src/x/', 'src/x'];
+    eq(forms.map((g) => rel(discover(['.'], { root, exclude: [g] }))), forms.map(() => kept),
+      'exclude: a leading ./ is dropped, and a trailing / stands for the folder\'s files');
+    eq(rel(discover(['.'], { root, exclude: ['./plain.f90', 'plain.f90'] })).filter((f) => f.endsWith('plain.f90')),
+      [], 'exclude: a name without a slash matches at any depth');
+    eq(rel(discover(['.'], { root, exclude: ['./plain.f90'] })).filter((f) => f.endsWith('plain.f90')),
+      ['src/plain.f90'], 'exclude: ./NAME matches from the root only');
+  }
+
   // ---- extractFiles and parseSource run no command
   {
     const root = project();
