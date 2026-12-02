@@ -73,11 +73,13 @@ const docs = defineDocs({
 });
 
 // See https://fumadocs.dev/docs/headless/source-api for more info
-// fortranPlugin: the kind letters of the generated pages, in their tables of contents and in the sidebar
+// fortranPlugin: the kind letters of the generated pages, in their tables of contents and in the sidebar, and runs of
+// more than 40 pages grouped into folders, not the plugin's 60: the open folder's links are in every page's HTML, and
+// with 40 the weekly LAPACK build's largest sidebar is 78,043 bytes, within its budget of 80,000 (90,507 with 60)
 export const source = loader({
   baseUrl: docsRoute,
   source: docs.toFumadocsSource(),
-  plugins: [fortranPlugin(), lucideIconsPlugin()],
+  plugins: [fortranPlugin({ sidebar: { group: 40 } }), lucideIconsPlugin()],
 });
 
 /**
