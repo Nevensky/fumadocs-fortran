@@ -3,36 +3,330 @@ title: Doc-comment syntax
 description: The complete rules for doc comments in FORD, Doxygen and LAPACK style, with every keyword read.
 ---
 
+Complete rules for doc comments. The guide is [Write doc comments](/docs/reference/doc-comments).
+
 Describes fumadocs-fortran 0.9.0 (unreleased).
 
 ## Styles [#styles]
 
+Each item's doc comment is read on its own, so one file can mix the styles. `{!file!}` includes are read first, then
+the style is chosen:
+
+| Style | The comment holds |
+| --- | --- |
+| Doxygen | `\brief`, `\param` or another of [Doxygen's commands](#keywords) not below, at the start of a line or after a space, with `\` or `@` |
+| Doxygen | `\note`, `\warning`, `\todo`, `\bug`, `\attention`, `\remark`, `\remarks`, `\li` or `\arg`, with `\` only, as FORD reads `@note` and its kin |
+| Doxygen | an inline command, `\b`, `\c`, `\e`, `\p`, `\a` or `\em` (or with `@`), and a word after it |
+| Doxygen | Doxygen's maths, `\f$` or `\f[` |
+| LAPACK | both `\verbatim` and `\param[`, which make it Doxygen's too; it is read as Doxygen, and only `style` in [renderDoc](/docs/agents/api#renderdoc)'s result says `lapack` |
+| FORD | none of these |
+
+One command is enough: a FORD comment with an `@author` line is read as Doxygen. Its metadata lines, `[[links]]` and
+`|aliases|` then show as written, and `@endnote` is text.
+
 ## Marks [#marks]
+
+A doc comment is a comment whose first character after the `!` is a mark:
+
+| Mark | Documents | Key of [`docs.marks`](/docs/reference/configuration#docs-marks) | FORD setting |
+| --- | --- | --- | --- |
+| `!!` | the item before | `docmark` | `docmark` |
+| `!>` | the item after | `predocmark` | `predocmark` |
+| `!*` | the item before; plain comment lines below it join its block | `docmarkAlt` | `docmark_alt` |
+| `!\|` | the item after; plain comment lines below it join its block | `predocmarkAlt` | `predocmark_alt` |
+| `!<` | the item before | `postmark` | none (Doxygen's) |
+| `C>`, `c>`, `*>` in column 1, fixed form | the item after | none: fixed | none |
+| `C<`, `c<`, `*<` in column 1, fixed form | the item before | none: fixed | none |
+
+- A key of `docs.marks` is the one character after `!`. An empty string switches that mark off: its comments are
+  plain (`mark-off`). Two marks of one character: `docmark` takes it, then `predocmark`, `docmarkAlt`,
+  `predocmarkAlt` and `postmark`.
+- In fixed form, a comment line has `C`, `c`, `*` or `!` in column 1. A comment that starts with `!`, in column 1 or
+  after blanks in any column but 6, takes the free-form marks, and so does a `!` comment after a statement's code.
+- A mark followed by `$`, and a banner, are never docs ([`directive`, `commented-code` and `banner`](#unattached)).
+
+### Blocks [#blocks]
+
+- A block is a run of marked lines. A blank line ends it, and so do code, an unmarked comment line and a line from
+  another file (a Fortran `include`). A line that cpp removes, a directive or a switched-off branch, does not.
+- Under `!*` or `!|`, unmarked comment lines join the block until a blank line or code; an empty comment line among
+  them starts another paragraph.
+- A before-mark line after a block of the item before starts another block, for the item after. An after-mark line
+  right after before-mark lines carries on their block (Doxygen's `!>` brief, then `!!` lines).
+- Blocks of one item on consecutive lines read as one paragraph, and blocks apart as separate paragraphs, in the order
+  of the source.
 
 ## Attach rules [#attach]
 
+`dump --explain FILE:LINE` names the rule a comment followed; with `explain`, the model records it as
+[`DocBlock`](/docs/agents/api#ir-docblock)'s `rule`.
+
+| Rule | Comment | Documents |
+| --- | --- | --- |
+| `before` | a block of `!>` or `!\|`, or of `C>`, `c>` or `*>` | the entities that the following statement declares; blank lines, plain comments and banners may come between |
+| `after-unit` | a block of `!!`, `!<` or `!*`, or of `C<`, `c<` or `*<`, trailing or below a header | what the header opens: the unit, procedure, type, interface block or enum |
+| `after-decl` | the same, trailing or below a declaration | every name the declaration declares |
+| `after-line` | the same, trailing one line of a continued declaration | only the names on that line |
+| `enclosing` | any block before, trailing or below `use`, `implicit none`, `public`, `private` or another statement with no entity of its own | the module, procedure or type the statement is in |
+
+- An after-block documents the statement above it however it reads. A heading for the declarations below it, or an
+  example after a procedure's last argument, joins the declaration above; after `public`, it joins the module
+  ([example](/docs/reference/doc-comments#item-above)).
+- A comment on an abstract or explicit `interface` block is shown first in the entry of each procedure the block
+  declares. A separate module procedure without docs shows its interface body's.
+- A Doxygen block that holds `\file` documents the file, which no page shows.
+
+| Row | Its doc, the first found |
+| --- | --- |
+| an argument | its own doc comment; the procedure's `\param` of its name, in any case; for a separate module procedure, the interface body's doc of the argument, then the interface's `\param` |
+| a function's result | its own doc comment; `\return` |
+| a subroutine | `\return` is a Returns line under the arguments |
+| an intent | the declaration's; `\param[in]`, `[out]`, `[in,out]` or `[inout]` |
+
+A `\param` that names no argument is not shown.
+
 ## FORD [#ford]
+
+FORD's comments are Markdown as FORD's Python-Markdown reads it, made safe for MDX:
+
+| Written | On the page |
+| --- | --- |
+| paragraphs, emphasis, lists, code spans, block quotes, tables | Markdown, as written |
+| a heading, `#` or underlined | a bold paragraph, so that the page's headings keep their order |
+| a fenced code block | its language as Shiki names it (`fortran` becomes `f90`); a language Shiki lacks becomes `text` |
+| indented code, four columns past its list's level; a `<pre>` block | a `text` block |
+| an HTML tag | JSX when it pairs within its paragraph or stands as a block element, else text; attributes other than the common ones, such as `style` and `onclick`, are dropped |
+| an HTML comment | dropped |
+| `<https://…>` | a link |
+| `{`, `}` and `$` that are not maths; `import` and `export` at a line's start | escaped |
+| `[TOC]` on a line of its own | dropped |
+| footnotes and link references | kept with their comment, even when several comments on a page use one label |
 
 ### Metadata [#ford-metadata]
 
+Lines of `key: value` at the very start of a comment, up to three spaces in, are metadata when the key is one of
+FORD's, in any case. A line four or more spaces in carries on the value above it. The first other line ends the
+metadata, so a later `version: 2` is text.
+
+| Key | On the page |
+| --- | --- |
+| `author`, `date`, `version`, `copyright`, `license` | a small line at the end: Author, Date, Version, Copyright and Licence, in that order |
+| `deprecated` | a Deprecated callout at the top: `true`, `yes` or nothing says This is deprecated, other text is the reason, `false` or `no` shows nothing |
+| `category`, `display`, `graph`, `proc_internals`, `source`, `summary`, `title`, `media_dir` | nothing: read and dropped, so `display: private` shows nothing more |
+
 ### Environments [#ford-environments]
+
+`@note`, `@warning`, `@todo`, `@bug` and `@history`, in any case, start at a line that begins with the marker and take
+the rest of that line. Each runs to its `@end` marker (`@endnote`, `@endwarning`, …), or, with none, to the first
+blank line outside code; a marker in code is text. Each becomes the callout that
+[Notes and warnings](/docs/reference/doc-comments#notes-and-warnings) gives it.
 
 ### Links, aliases and includes [#ford-links]
 
+`[[name]]`, `[[name(kind)]]`, `[[name:child]]` and `[[name(kind):child(kind)]]` link, outside code. A kind is FORD's,
+in any case:
+
+| Kind | Finds |
+| --- | --- |
+| `module` | modules |
+| `submodule` | submodules |
+| `type` | derived types |
+| `interface` | generic interfaces, and the procedures of abstract and explicit interface blocks |
+| `absinterface` | the procedures of abstract interface blocks |
+| `procedure`, `proc` | subroutines, functions and interfaces |
+| `modproc` | subroutines and functions |
+| `subroutine` | subroutines; if none, any procedure |
+| `function` | functions; if none, any procedure |
+| `variable` | variables, components and enumerators |
+| `program` | programs |
+| `blockdata`, `block` | block data units |
+| `common` | common blocks |
+| `namelist` | namelist groups |
+| `enum` | enums and their enumerators |
+| `bound`, `binding` | type-bound procedures |
+| `final` | final procedures |
+| `constructor` | a generic interface of the name only; if none, nothing, as no other kind is tried |
+| `sourcefile`, `file` | a source file by its path or name, as `[[name.f90]]` does: its file in the repository with `repo`, else its path as code |
+| `page` | a page of `pages.dir` (FORD's `page_dir`) by its file's name, shown with its title |
+
+| Place | Where a link looks, in order |
+| --- | --- |
+| 1 | the item's own children and its parent's; for an argument, its procedure's |
+| 2 | the entities with an entry in the project; components and bindings have none, so a link finds them as children or from their type's doc |
+| 3 | [`extraMods`](/docs/reference/configuration#extramods), then the [`external`](/docs/reference/configuration#external) projects |
+
+Between entities of one name in one place, FORD's order decides: module, submodule, type, procedure or interface,
+source file, abstract interface, program, block data, namelist or common block, variable or component, enum,
+enumerator, binding. At equal rank, the one on the same page wins, then the first found.
+
+| Link | On the page |
+| --- | --- |
+| one that finds its entity | the name in code, linked to the entity's entry |
+| `[[name:child]]` | `name%child`, linked to the child: a module's procedure at its entry, a component, binding or argument at its parent's |
+| `[[name:child]]`, a child `name` lacks | `name%child`, linked to `name`, with a `link-unresolved` warning |
+| one that finds nothing, or names no kind of the table | the name in code, with a `link-unresolved` warning at the line of the doc that holds it |
+
+| Alias | Text |
+| --- | --- |
+| a name of [`docs.aliases`](/docs/reference/configuration#docs-aliases) | its value |
+| the name of an `external` project with an address | the address |
+| `\|url\|` | the reference's address, `output.baseUrl` |
+| `\|page\|`, with `pages.dir` | `pages.baseUrl`; FORD's `\|page\|/a/b.html` becomes `<pages.baseUrl>/a/b` |
+| `\|media\|`, with `pages.media` | the path from the page to the media copied into `<output.dir>/media` |
+| any other `\|name\|` | as written, with `alias-unknown` (info) when it reads as a name outside a table row |
+
+A later row of the alias table wins over an earlier one. Aliases are read outside code, in FORD comments, and
+`\|name\|` is never replaced.
+
+| Include, `{!file!}` | Rule |
+| --- | --- |
+| where it is read | in a comment of any style, outside code, before the style is chosen |
+| the file | from [`docs.includeRoot`](/docs/reference/configuration#docs-includeroot) (FORD's `md_base_dir`), only from under the root |
+| an include in it | read too, but never a file that is already being included |
+| a file that cannot be read | nothing, with no message |
+
+| Image | On the page |
+| --- | --- |
+| from `http:`, `https:`, `data:` or a path that starts with `/` | the image |
+| at `\|media\|/FILE`, in Markdown or an `<img>` tag, with FILE copied from `pages.media` | the image, from `<output.dir>/media` |
+| any other | its alt text, in italics |
+
 ## Doxygen [#doxygen]
+
+- Text is plain and escaped, so `B(LDB,*)` or `a * b` keeps its characters, and an underscore inside a name stays.
+  Doxygen's own Markdown survives: `**bold**`, `*emphasis*`, code spans, fenced code blocks and list items.
+- A command at the start of a line, such as `\brief`, `\param` or `\note`, starts a section that runs to the next one,
+  blank lines included. The commands of [the mid-line list](#keywords) start one in the middle of a line too. Once a
+  comment is Doxygen's, every command works with `@` as with `\`.
+- The entry shows, whatever their order: the summary, the text, the Type parameters and Exceptions lists, the
+  callouts, the See also line, then the small line of authors and dates.
 
 ### Commands read [#doxygen-commands]
 
+| Command | On the page |
+| --- | --- |
+| `\brief`, `\short` | the summary, at the top; several are joined; a display formula on a line of its own ends it |
+| `\details`, `\detail` | the text after the summary |
+| `\param name`, `\param[in] name` | the argument's doc, in its row; `\param a, b` documents both |
+| `\return`, `\returns`, `\result` | the doc of a function's result row, or a Returns line for a subroutine |
+| `\retval value` | `value: text`, added to the result's doc or the Returns line |
+| `\tparam name`, `\exception name`, `\throw name`, `\throws name` | a Type parameters or Exceptions list |
+| `\note`, `\warning`, `\attention`, `\remark`, `\remarks`, `\bug`, `\todo`, `\deprecated` | a callout, as [Notes and warnings](/docs/reference/doc-comments#notes-and-warnings) lists |
+| `\pre`, `\post`, `\invariant` | Precondition, Postcondition or Invariant, in bold before the text |
+| `\see`, `\sa` | a See also line: a name of the code links to its entry, a URL is a link, any other word is code |
+| `\author`, `\authors`, `\date`, `\version`, `\since`, `\copyright` | the small line at the end; several of one kind are joined |
+| `\ingroup name` | the page of an external procedure: one page per name, else per file ([Generated files](/docs/reference/generated-files)) |
+| `\par title`, `\section`, `\subsection`, `\subsubsection`, `\paragraph` | the title in bold, starting a paragraph; a section's label is dropped, and `\par` alone only starts a paragraph |
+| `\li`, `\arg` | a list item; a line after it carries it on |
+| `\verbatim` … `\endverbatim` | read as [LAPACK](#lapack) writes it |
+| `\code` … `\endcode` | a code block, in Fortran unless `\code{.py}` or the like names a language |
+| `<pre>` … `</pre>` | a `text` block |
+| `\image html file "caption"` | the caption in italics, or the file's name |
+| `\copydoc`, `\copybrief`, `\copydetails name` | a line See `name`, linked when it has an entry |
+| `\b word`; `\c word`, `\p word`; `\e word`, `\em word`, `\a word` | bold; code; emphasis |
+| `<b>`, `<strong>`; `<tt>`, `<code>`; `<i>`, `<em>` | bold; code; emphasis |
+| `<a href="…">` | a link, except a `javascript:` one |
+| `\ref name` | a link to the entry of `name`, else the name in code |
+| `\cite key` | `[key]` |
+| `\n` | a line break |
+| other HTML tags; character references such as `&lt;` | JSX when they pair; decoded |
+| a Markdown image | text |
+| any other command | the text as written |
+
 ### Commands left out [#doxygen-dropped]
+
+| Commands | Dropped |
+| --- | --- |
+| `\callgraph`, `\callergraph`, `\hidecallgraph`, `\hidecallergraph`, `\showinitializer`, `\hideinitializer`, `\showrefby`, `\hiderefby`, `\showrefs`, `\hiderefs`, `\nosubgrouping`, `\showinlinesource`, `\hideinlinesource`, `\privatesection`, `\protectedsection`, `\publicsection`, `\anchor name`; `\image` for `latex`, `rtf`, `docbook` or `xml` | with their line, as they steer Doxygen's own output |
+| `\htmlonly`, `\latexonly`, `\manonly`, `\rtfonly`, `\xmlonly`, `\docbookonly` | with what they hold, to their end command |
+| `\defgroup`, `\addtogroup`, `\fn`, `\class`, `\struct`, `\name`, `\internal`, `\endinternal`, `\cond`, `\endcond` | with the rest of their line; the lines between them stay, so an `\internal` or `\cond` section is shown |
 
 ## LAPACK [#lapack]
 
+LAPACK's and BLAS's comments are Doxygen's, in fixed form with `*>` marks: a `\brief`, a Purpose in a `\verbatim`
+block, and for each argument a `\param` with a `\verbatim` block.
+
+| Written | On the page |
+| --- | --- |
+| a `\brief` that only names the routine, as BLAS's `\brief \b DGEMM` | not the summary: the first sentence of the Purpose is |
+| `\par Purpose:` | the title Purpose, in bold |
+| in `\verbatim`, a paragraph whose lines all start at the margin | text, its lines run together |
+| in `\verbatim`, a paragraph with indented lines, or with two or more lines that start with `=`, `<`, `>`, `If` or a quoted option such as `'N':` | its layout, in a `text` block |
+| an argument's line `X is DOUBLE PRECISION array, dimension (N)` | in italics, at the top of the argument's doc |
+| `N is INTEGER` and the other bare types | dropped, as the row gives the type |
+| a type line that does not finish, ending in a comma or `dimension` | joined to the next line |
+| `\param[in]`, `[out]`, `[in,out]` | the intents F77 code does not declare; the declaration stays as written |
+| comment lines without a mark, such as `*  Arguments:` and its underline | not read |
+
 ## Maths [#maths]
+
+Maths never crosses a blank line, but in a `.. math::` block's indented lines. Code is left alone: code spans, fenced
+code, `\verbatim` and `\code`. The pages write maths for remark-math and KaTeX; with
+[`output.math`](/docs/reference/configuration#output-math) `'code'` (`--math code`), it is code, inline and in `latex`
+blocks. In a page's description and in hover cards, maths is its TeX, as plain text.
+
+| Written | Read as |
+| --- | --- |
+| `$…$`, `\(…\)`, Doxygen's `\f$…\f$` and `\f(…\f)`, `` :math:`…` `` | inline maths |
+| `$$…$$`, `\[…\]`, Doxygen's `\f[…\f]` and `\f{env}{…\f}`, `.. math::` | display maths |
+| `\begin{equation}`, `align`, `gather`, `multline`, `eqnarray`, `flalign`, `alignat`, `split`, `displaymath`, their starred forms, and environments only maths has, such as `array`, `pmatrix`, `cases` and `aligned` | display maths, with no delimiters needed |
+| `$` after `!`, a letter or a digit (`!$omp`), in a shell variable (`$OMP_NUM_THREADS`), in sums of money (`$5 or $10`), in version-control keywords (`$Id$`), or around text with spaces at its edges and no TeX | a dollar |
+
+| Written | For KaTeX |
+| --- | --- |
+| `\label` | dropped |
+| `_`, `&`, `%`, `#`, `$` and `^` in `\text{…}` | escaped |
+| `\mbox` | `\text` |
+| `eqnarray`; `multline`; `flalign`; `displaymath` | `aligned`; `gathered`; `align`; dropped |
+| `split` with several `&` in a row | `aligned` |
+| a display environment inline | its inline form, with `\tag` dropped |
+| display maths on a table row, a heading or a list item's own line | inline maths |
+| a command KaTeX lacks, such as the physics package's | the macros of `fumadocs-fortran/math`, which the site passes to rehype-katex |
 
 ## Summaries [#summaries]
 
+In FORD, a doc's summary is its first paragraph of text, passing over a callout, a code block, a heading and a line
+that is only bold. In Doxygen, it is the `\brief`, or else the first sentence of the text; a `\brief` that is only the
+item's name is passed over.
+
+| The summary, as plain text | Cut |
+| --- | --- |
+| the description of a module's, submodule's, program's or block data's page, under its title | 300 characters, at a word; the text below leaves out a summary of up to 300 characters without markup |
+| the unit's card on the overview page | none |
+| the description of a page of external procedures that holds one | 300 characters, at a word |
+| the hover card of a type, a named constant or a type parameter that a row's type names | 200 characters |
+| `summary` in the inventory of `.fumadocs-fortran.json` | 200 characters |
+| the Summary column of a split page's index | 160 characters; no column over 2,000 entities |
+
 ## Keyword lists [#keywords]
+
+Every keyword the code reads, from `src/docs/index.js`:
 
 <include>../../../snippets/generated/doc-keywords.mdx</include>
 
 ## Comments that document nothing [#unattached]
+
+[`doctor`](/docs/reference/cli#doctor) lists them by reason, and `dump --explain FILE:LINE` gives the reason of one.
+With `explain`, the model holds them in `unattached` ([`UnattachedBlock`](/docs/agents/api#ir-unattachedblock)).
+
+| Reason | The comment |
+| --- | --- |
+| `directive` | is a commented-out directive: a mark, then `$omp`, `$ompx`, `$acc` or `$cuf`, such as `!!$omp` |
+| `commented-code` | is other commented-out code: a mark, then `$` |
+| `banner` | is a banner: a mark, then three or more of `! * = - # ~ _ + . < > / \` and nothing else, such as `!!=====` |
+| `executable` | is in or next to executable code |
+| `mark-off` | has a mark that `docs.marks` switches off, so it is a plain comment |
+| `local` | is on a local variable of a procedure, a program, a block data unit or a `BLOCK` construct |
+| `no-item` | is an after-block at the start of a file or after an `end` statement, or a before-block before an `end` statement or the end of the file |
+| `trailing-before` | is a `!>` or `!\|` after a statement's code on its line |
+
+No command reports these:
+
+| Written | On the page |
+| --- | --- |
+| an unknown command, such as `\foo` | the text as written |
+| `\ref name`, `\see name` or `\copydoc name` for a name with no entry | the name in code |
+| a `{!file!}` that cannot be read, or lies outside the root | nothing |
+| a `\param` that names no argument | nothing |
+| a Doxygen block with `\file` | nothing |
+| `[[name]]` or `\|name\|` in a Doxygen comment | the text as written |
