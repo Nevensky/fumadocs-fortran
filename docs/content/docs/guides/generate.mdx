@@ -116,9 +116,9 @@ changes can go unseen ([Troubleshooting](/docs/guides/troubleshooting#watch)).
 
 ## Commit or build [#workflow]
 
-By default the reference is committed with the site, and CI checks that it is current. The `check` command reads the
-config file as `generate` does, and fails when a file differs from what `generate` would write, naming it. With
-`--render`, it also compiles each page as the site's build does:
+By default the reference is committed with the site, and CI checks that it is current.
+[`check`](/docs/reference/cli#check) fails when a file differs from what `generate` would write. With `--render`, it
+also fails on a page that the site's build could not compile:
 
 ```yaml
 - run: npm ci

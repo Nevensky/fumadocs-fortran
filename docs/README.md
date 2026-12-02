@@ -16,8 +16,8 @@ scripts/docs.sh dev
 ```
 
 `scripts/docs.sh build` writes the static export into `docs/out`, and `scripts/docs.sh stop` ends a server it started.
-With Node.js at a version [CONTRIBUTING.md](CONTRIBUTING.md#work-in-docker) gives, `npm install` and `npm run dev`
-work in this folder too. After a change to the `exports` of the package's `package.json`, restart the development
+With Node.js at a version [Get started](https://nevensky.github.io/fumadocs-fortran/docs/get-started/#before-you-begin)
+gives, `npm install` and `npm run dev` work in this folder too. After a change to the `exports` of the package's `package.json`, restart the development
 server: Node.js reads that file once a process.
 
 ## Generated files
@@ -27,7 +27,7 @@ Edit their sources, not these files:
 | Path | Written by | In Git |
 | --- | --- | --- |
 | `content/docs/showcase/modern/`, `content/docs/showcase/sources.mdx` | `scripts/gen-showcase.mjs`, from `examples/modern` | yes; CI fails when they differ from what it writes |
-| `content/docs/showcase/meta.json`, `snippets/showcase/list.mdx` | `scripts/gen-showcase.mjs`, from what it generated | yes, as a run without the corpora writes them |
+| `content/docs/showcase/meta.json`, `snippets/showcase/list.mdx` | `scripts/gen-showcase.mjs`, from what it generated | yes ([Change the Showcase](CONTRIBUTING.md#change-the-showcase)) |
 | `content/docs/showcase/lapack/`, `json-fortran/`, `stdlib/` and `stdlib-guide/` | `scripts/gen-showcase.mjs`, from the corpora of `scripts/fetch-corpus.sh` | no |
 | `snippets/doc-comments/*.mdx`, `snippets/generated/` | `scripts/gen-examples.mjs`, from the code | yes; `--check` fails when they differ |
 | `snippets/cli/help.txt` | `scripts/check-cli.mjs --write` | yes |
