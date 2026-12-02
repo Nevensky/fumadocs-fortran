@@ -174,13 +174,11 @@ export default {
     }
 
     // ---- creating the site over a docs/ with files in it, then with another name: Get started's command, in its
-    // section #create-the-site (or Start a new site's, until that page's file goes)
+    // section #create-the-site
     {
       const gs = ctx.page('get-started.mdx');
-      const ns = gs.headings.some((h) => h.id === 'create-the-site') || !fs.existsSync(path.join(ctx.repo,
-        'docs/content/docs/new-site.mdx')) ? gs : ctx.page('new-site.mdx');
-      const step1 = ns.blocks.find((b) => b.lang === 'bash' && b.body.includes('create-fumadocs-app'));
-      if (!ctx.expect(step1, `${ns.rel} has no create-fumadocs-app command`)) return;
+      const step1 = gs.blocks.find((b) => b.lang === 'bash' && b.body.includes('create-fumadocs-app'));
+      if (!ctx.expect(step1, `${gs.rel} has no create-fumadocs-app command`)) return;
       const cmd = ctx.commands(step1.body)[0];
       const dir = ctx.scratch('docs-exists');
       fs.mkdirSync(path.join(dir, 'docs'));

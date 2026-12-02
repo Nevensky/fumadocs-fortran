@@ -34,7 +34,7 @@ function fortranOptions({ math, graphs }) {
 
 /**
  * The docs collection: the page schema and the MDX options, their imports, and those of the maths plugins (`math`),
- * which Set up your site adds after the package's.
+ * which Add maths and graphs adds after the package's.
  */
 function collectionEdits(text, options) {
   const imports = [];

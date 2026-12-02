@@ -1,10 +1,10 @@
 // Generates the partials the documentation includes from the code, and checks them:
-// - the examples of Doc comments (content/docs/reference/doc-comments.mdx): each Fortran file in snippets/doc-comments
-//   goes through generate(), and a partial beside it, <name>.mdx, which the page includes, shows the file and the
-//   entries generate writes for it: in a Preview tab as a page shows them, and in an MDX tab as written. Both leave out
-//   each entry's heading and source block. In the Preview, a link to another entry of the same file leads to that entry
-//   on the page. Other files in the folder, such as a Markdown file that a FORD {!file!} include reads, are read from
-//   there, since the folder is the project root of every run;
+// - the examples of Write doc comments (content/docs/reference/doc-comments.mdx): each Fortran file in
+//   snippets/doc-comments goes through generate(), and a partial beside it, <name>.mdx, which the page includes, shows
+//   the file and the entries generate writes for it: in a Preview tab as a page shows them, and in an MDX tab as
+//   written. Both leave out each entry's heading and source block. In the Preview, a link to another entry of the same
+//   file leads to that entry on the page. Other files in the folder, such as a Markdown file that a FORD {!file!}
+//   include reads, are read from there, since the folder is the project root of every run;
 // - the tables of snippets/generated/, each from what the code lists (TABLES below): the configuration keys of KEYS
 //   for Configuration, each row with the id a link to it uses (check-cli.mjs's keyId); every FORD setting and what it
 //   becomes, for FORD and Doxygen settings; every option of the commands' helps with its commands, default and key,

@@ -33,11 +33,12 @@ export default async function ({ ok, eq, here, out }) {
     ok(r.status === 0, `docs/${[script, ...args].join(' ')} passes: ${said.slice(-15).join('\n')}`);
   }
 
-  // a section of a page: its heading's line (an explicit [#id] after it is left out of the match) and what follows,
-  // up to the next heading as deep or deeper
+  // a section of a page: its heading's line (an explicit [#id] after it, and a step's number before it, are left out
+  // of the match) and what follows, up to the next heading as deep or deeper
   const sectionOf = (text, heading) => {
     const lines = text.split('\n');
-    const at = lines.findIndex((l) => l.replace(/\s*\[#[^\]]+\]\s*$/, '') === heading);
+    const at = lines.findIndex((l) => l.replace(/\s*\[#[^\]]+\]\s*$/, '').replace(/^(#+\s+)\d+\.\s+/, '$1')
+      === heading);
     if (at < 0) return '';
     const depth = /^#+/.exec(heading)[0].length;
     const end = lines.findIndex((l, i) => i > at && new RegExp(`^#{1,${depth}}\\s`).test(l));
@@ -62,11 +63,11 @@ export default async function ({ ok, eq, here, out }) {
   ok(refSection && !refSection.includes('<Tabs') && examples.length === 3
     && examples.reduce((n, e) => n + refsIn(e), 0) === refsIn(live),
   'the live FortranRef examples stand outside Tabs, whose box clips a card, as expressions, which search leaves out');
-  // the Mermaid component that Set up your site registers is the package's, which shows a diagram Pele cannot parse
+  // the Mermaid component that Add maths and graphs registers is the package's, which shows a diagram Pele cannot parse
   // as its code (test/fumadocs.test.mjs)
   const setUp = sectionOf(read('docs/content/docs/guides/site-setup.mdx'), '## Draw the graphs');
   ok(/import \{ Mermaid \} from 'fumadocs-fortran\/mermaid';/.test(setUp),
-    "Set up your site's Draw the graphs registers the Mermaid component of fumadocs-fortran/mermaid");
+    "Add maths and graphs' Draw the graphs registers the Mermaid component of fumadocs-fortran/mermaid");
   // the site's diagrams take their colours from style.css, as any site's do: its own CSS sets no Pele variable
   ok(!/--pele-[\w-]+\s*:/.test(read('docs/app/global.css')), "the site's global.css leaves Pele's variables to style.css");
   ok(!/title: \{\s*type: 'string',\s*required: true/.test(section('### Props of FortranGraph')),

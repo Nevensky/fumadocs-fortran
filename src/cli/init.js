@@ -282,10 +282,10 @@ function printSite(io, out, site, { math, graphs }, shown) {
   const has = (n) => Object.hasOwn(site.packages, n);
   out(wrapped(math ? `maths: remark-math and rehype-katex${has('katex') ? ', and katex for its stylesheet'
     : "; katex is no dependency of the site's: add katex@0.16 for its stylesheet"}`
-    : `maths: no remark-math and rehype-katex, so the config shows maths as code; Set up your site adds them `
+    : `maths: no remark-math and rehype-katex, so the config shows maths as code; Add maths and graphs adds them `
       + `(${guide('guides/site-setup')})`, '  ', '    '));
-  out(wrapped(graphs ? 'graphs: pele' : 'graphs: no pele, so the config leaves the graphs out; Set up your site adds it',
-    '  ', '    '));
+  out(wrapped(graphs ? 'graphs: pele'
+    : 'graphs: no pele, so the config leaves the graphs out; Add maths and graphs adds it', '  ', '    '));
   const core = site.packages['fumadocs-core'];
   if (!core) say(io, `warning: ${dir} depends on no fumadocs-core`);
   else if (core.version && compareVersions(core.version, FUMADOCS_CORE_MIN) < 0) {

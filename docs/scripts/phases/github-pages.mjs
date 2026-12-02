@@ -1,4 +1,4 @@
-// Publish on GitHub Pages (guides/github-pages.mdx) on the site Set up your site made, with the template's search
+// Publish on GitHub Pages (guides/github-pages.mdx) on the site Add maths and graphs made, with the template's search
 // route, which Large references gives back: the guide's files, then its workflow's build job run here as GitHub would
 // run it for https://owner.github.io/my-docs/ (its run steps, with configure-pages' outputs and GitHub's variables
 // given), and the export checked with docs/scripts/check-links.mjs under /my-docs, as GitHub Pages serves it: every

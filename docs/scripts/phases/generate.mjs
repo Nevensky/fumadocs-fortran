@@ -1,21 +1,19 @@
 // Generate the reference (guides/generate.mdx) and Choose the build (guides/preprocessing.mdx) on the site Get started
-// made, and Set up your site after it: the guides' commands, run as the pages write them, and the outputs they quote.
-// Each section is read from the page that holds its id, the first of PAGES that has it:
+// made, and Add maths and graphs after it: the guides' commands, run as the pages write them, and the outputs they
+// quote. Each section is read from the page that holds its id, the first of PAGES that has it:
 // - the reference script, which Get started adds (#reference-script): `npm pkg set` sets it as the page gives it,
 //   `npm run reference` prints the quoted line, and the script holds the command the page gives;
 // - the build (#choose-the-build): the page's command, and what How a condition shows (#conditions) says the MPI
 //   build's pages hold;
-// - Check what it read (#check): dump --summary with -D USE_MPI, and its quoted total;
+// - Check the result (#check, Choose the build's): dump --summary, and its quoted total;
 // - --repo and --rev for one run, after -- (#repository-links), and the link the page quotes;
-// - a generate() script (#javascript), where a page still has one: written from its titled block and run, and its
-//   quoted line;
 // - Run it again: a page written by hand into the folder stays, out of meta.json, and the page of a source taken away
 //   is deleted, and comes back with it;
 // - the directives the reader reads, as Reading and preprocessing lists them (check-docs.mjs's checkSentinels).
-// On the site Get started leaves, with no maths or graphs (Set up's phase did not run), the runs add the guide's own
-// flags for such a site, `-- --math code --graphs none`, and the quoted lines that hold only after Set up are not
-// checked. The phase leaves the pages as it found them, and the reference script in docs/package.json, which the
-// GitHub Pages phase runs.
+// On the site Get started leaves, with no maths or graphs (Add maths and graphs' phase did not run), the runs add the
+// guide's own flags for such a site, `-- --math code --graphs none`, and the quoted lines that hold only after Add
+// maths and graphs are not checked. The phase leaves the pages as it found them, and the reference script in
+// docs/package.json, which the GitHub Pages phase runs.
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -40,11 +38,11 @@ export default {
       ?? ctx.fail(`no page of ${PAGES.join(', ')} has the section #${id}`) ?? { ...pages[0], blocks: [] };
     const page = home('reference-script');
     const source = ctx.exists('docs/lib/source.ts') ? ctx.read('docs/lib/source.ts') : '';
-    // Set up your site gives withFortran the maths plugins and the graphs
+    // Add maths and graphs gives withFortran the maths plugins and the graphs
     const setUp = /\bremarkMath\b/.test(source) && /\bgraphs: true\b/.test(source);
     // the flags of Flags for one run, for a site without maths and graphs
     const extra = setUp ? '' : ' -- --math code --graphs none';
-    ctx.note(`  the site ${setUp ? 'has maths and graphs (Set up your site)' : 'has no maths or graphs: runs add'
+    ctx.note(`  the site ${setUp ? 'has maths and graphs (Add maths and graphs)' : 'has no maths or graphs: runs add'
       + extra}`);
     const restore = (label) => ctx.run(`${RUN}${extra}`, { label });
     const pageOf = (slug) => ctx.read(`${API}/${slug}.mdx`);
@@ -87,28 +85,6 @@ export default {
       ctx.expect(pageOf('solver_kernels').includes(`href="${link}"`), `the pages have no source link ${link}`);
     }
     restore('the pages as they were, without links');
-
-    // ---- a generate() script, where a page still has one (the config file holds the options that had no flag)
-    const scripted = pages.find((p) => p.headings.some((h) => h.id === 'javascript'));
-    if (!scripted) ctx.note('  no page has a generate() script (#javascript): not run');
-    else {
-      const file = 'docs/scripts/reference.mjs';
-      const hadScripts = ctx.exists('docs/scripts');
-      try {
-        const js = pick(scripted, (b) => under('javascript')(b) && (setUp || b.lang !== 'text'));
-        if (!(await ctx.follow(js)).ok) return;
-        ctx.expect(ctx.exists(file), `${file} was not written from the page`);
-        const index = ctx.read(`${API}/index.mdx`);
-        const meta = JSON.parse(ctx.read(`${API}/meta.json`));
-        const description = /description: '([^']+)'/.exec(scripted.blocks.find((b) => b.title === file)?.body ?? '')?.[1];
-        ctx.expect(description && index.includes(description), "the script's description is not the overview's");
-        ctx.expect(meta.defaultOpen === true, 'the script did not open the folder (defaultOpen)');
-      } finally {
-        fs.rmSync(path.join(ctx.project, file), { force: true });
-        if (!hadScripts) fs.rmSync(path.join(ctx.project, 'docs/scripts'), { recursive: true, force: true });
-      }
-      restore('the pages of the command again');
-    }
 
     // ---- Run it again: a page written by hand stays, out of the sidebar
     const notes = `${API}/notes.mdx`;

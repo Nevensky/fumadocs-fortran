@@ -13,7 +13,7 @@ fumadocs-fortran 0.1.0 installs from GitHub, and its pages, options and componen
 In your Fumadocs site's folder, such as `docs/` beside the Fortran in `src/`:
 
 ```bash
-npm install github:Nevensky/fumadocs-fortran --allow-git=root
+npm install fumadocs-fortran
 ```
 
 ```bash

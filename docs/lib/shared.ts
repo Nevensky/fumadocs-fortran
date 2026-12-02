@@ -8,9 +8,8 @@ export const appDescription =
 // the home page's title, which the root layout's metadata gives it
 export const appTitle = `${appName}: Fortran API reference for Fumadocs`;
 /**
- * The package's status, in one sentence: on the home page, under its buttons, and in every page's footer. The
- * Introduction's callout, Get started's Status callout and the README carry it word for word; the release routine
- * (docs/CONTRIBUTING.md) changes them together.
+ * The package's status, in one sentence: on the home page, under its buttons, and in every page's footer. The README
+ * carries it word for word (check-readme); the release routine (docs/CONTRIBUTING.md) changes them together.
  */
 export const statusSentence =
   'fumadocs-fortran 0.1.0 installs from GitHub, and its pages, options and components can change in any 0.x version.';

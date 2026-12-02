@@ -1,16 +1,17 @@
 #!/usr/bin/env node
 // The tutorial is the test. This follows docs/content/docs/get-started.mdx as a reader would, in a new folder whose
 // src/ is a copy of examples/modern/src: first its sections that create and name the site (#create-the-site and
-// #name-the-site; Start a new site, docs/content/docs/new-site.mdx, while its file is there and Get started lacks
-// them), then the rest of the page, which adds the reference to it; and then the guides' phases
-// (docs/scripts/phases/*.mjs) on the site they made. Get started's GitHub install line installs a tarball packed from
-// this repository instead (npm pack), unless --github.
+// #name-the-site), then the rest of the page, which adds the reference to it; and then the guides' phases
+// (docs/scripts/phases/*.mjs) on the site they made. Get started's install line, `npm install fumadocs-fortran`, and
+// the guides' (`npm install --prefix docs fumadocs-fortran`) install a tarball packed from this repository instead
+// (npm pack), unless --github.
 //
 //   node docs/scripts/test-get-started.mjs [options]
 //
 //   --work DIR       the folder to work in, absent or empty (default: a new one in the system's temporary folder)
-//   --tarball FILE   the packed package to install in place of the GitHub line (default: npm pack of this repository)
-//   --github         run the page's GitHub install line as it is written (the repository must be public)
+//   --tarball FILE   the packed package to install in place of the install line (default: npm pack of this repository)
+//   --github         run the page's install line as it is written, which installs the package npm has released (the
+//                    option's name is 0.1.0's, whose line installed from GitHub)
 //   --scaffold VER   run create-fumadocs-app@VER in place of the page's version, such as latest (the weekly run)
 //   --page FILE      the Get started page to follow (default: docs/content/docs/get-started.mdx)
 //   --phases LIST    the phases to run after Get started: all (default), none, or names, comma-separated
@@ -82,7 +83,8 @@ const contentDir = path.join(repo, 'docs', 'content', 'docs');
 // Large references runs before Publish on GitHub Pages, and gives the site back the template's search route when it
 // ends, as the GitHub Pages guide starts from that route
 const PHASE_ORDER = ['site-setup', 'large-references', 'generate', 'github-pages', 'troubleshooting'];
-const INSTALL = 'github:Nevensky/fumadocs-fortran';
+// the package as the install lines name it, `npm install fumadocs-fortran` (an npm install command with it as a word)
+const INSTALL = 'fumadocs-fortran';
 const SCAFFOLD = /create-fumadocs-app@[\w.-]+/;
 const PORT = 3000;
 
@@ -495,23 +497,21 @@ const SITE_SECTIONS = ['create-the-site', 'name-the-site'];
 
 async function getStarted() {
   const page = parsePage(opt.page ?? path.join(contentDir, 'get-started.mdx'));
-  // the site first: Get started's sections that create and name it, or Start a new site while its file is there and
-  // Get started lacks them (the page moved into Get started)
-  const own = page.headings.some((h) => h.id === SITE_SECTIONS[0]);
-  const newSite = path.join(contentDir, 'new-site.mdx');
-  const sited = (b) => b.sections.some((s) => SITE_SECTIONS.includes(s));
-  const first = own ? { ...page, blocks: page.blocks.filter(sited) }
-    : fs.existsSync(newSite) ? parsePage(newSite) : null;
-  if (!first) {
+  // the site first: Get started's sections that create and name it (Start a new site moved into them)
+  if (!page.headings.some((h) => h.id === SITE_SECTIONS[0])) {
     fail(`${page.rel} has no section #${SITE_SECTIONS[0]}, whose steps create the site`);
     return false;
   }
+  const sited = (b) => b.sections.some((s) => SITE_SECTIONS.includes(s));
+  const first = { ...page, blocks: page.blocks.filter(sited) };
   const made = await follow(first, { expect: [['npx --yes create-fumadocs-app', 'Done']] });
   if (!made.ok) return false;
   if (path.resolve(made.cwd) !== path.resolve(project)) fail(`${first.rel} ends in ${made.cwd}, not the top folder`);
-  const rest = own ? { ...page, blocks: page.blocks.filter((b) => !sited(b)) } : page;
-  const install = page.blocks.filter((b) => b.lang === 'bash' && commands(b.body).some((c) => c.includes(INSTALL)));
-  if (install.length !== 1) fail(`${page.rel} has ${install.length} bash blocks with ${INSTALL}, not one`);
+  const rest = { ...page, blocks: page.blocks.filter((b) => !sited(b)) };
+  // the install line: an npm install of the package (npx fumadocs-fortran and the reference script name it too)
+  const installs = (c) => /^npm install\b/.test(c) && c.split(/\s+/).includes(INSTALL);
+  const install = page.blocks.filter((b) => b.lang === 'bash' && commands(b.body).some(installs));
+  if (install.length !== 1) fail(`${page.rel} has ${install.length} bash blocks with npm install ${INSTALL}, not one`);
   const version = opt.github
     ? JSON.parse(fs.readFileSync(path.join(repo, 'package.json'), 'utf8')).version
     : JSON.parse(spawnSync('tar', ['-xOzf', tarball, 'package/package.json'], { encoding: 'utf8' }).stdout).version;
@@ -650,7 +650,7 @@ if (!opt.github) {
     tarball = path.join(dest, JSON.parse(r.out.split('\n[stderr]\n')[0])[0].filename);
   }
   if (!fs.existsSync(tarball)) stop(`no tarball at ${tarball}`);
-  note(`the GitHub install line installs ${tarball}`);
+  note(`the install lines install ${tarball}`);
 }
 fs.cpSync(path.join(repo, 'examples', 'modern', 'src'), path.join(project, 'src'), { recursive: true });
 

@@ -946,3 +946,27 @@ here is kept as 0.1.0 wrote it.
 | A top-level `project` | Not in 1.0: the project's title, description and repository are configuration, read when the pages are built. |
 | Normalised kinds, dimensions and initial values | Not in 1.0: the model keeps the source text. |
 | Shards, one model a unit | A 1.x addition: each shard a complete 1.x model of its unit, an optional field naming them, and `--from-ir` taking several files. |
+
+## Highlighting grammars [#grammars]
+
+The TextMate scopes of the grammars of `fumadocs-fortran/shiki`, which a theme colours. The guide is
+[Highlighting](/docs/reference/highlighting).
+
+| Part | OpenMP | OpenACC | CUDA Fortran | Compiler directives |
+| --- | --- | --- | --- | --- |
+| the line | `meta.directive.openmp.fortran` | `meta.directive.openacc.fortran` | `meta.directive.cuf.fortran` | `meta.directive.compiler.fortran` |
+| the sentinel | `keyword.control.directive.openmp.fortran` | `keyword.control.directive.openacc.fortran` | `keyword.control.directive.cuf.fortran` | `keyword.control.directive.compiler.fortran` |
+| the directive's name | `keyword.other.directive.openmp.fortran` | `keyword.other.directive.openacc.fortran` | `keyword.other.directive.cuf.fortran` | `keyword.other.directive.compiler.fortran` |
+| a clause | `entity.other.attribute-name.clause.openmp.fortran` | `entity.other.attribute-name.clause.openacc.fortran` | | `entity.other.attribute-name.compiler.fortran` |
+| a modifier | `keyword.other.modifier.openmp.fortran` | `keyword.other.modifier.openacc.fortran` | | |
+
+| Other part | Scope |
+| --- | --- |
+| the sentinel of a `!$` line, and of a `!@cuf` line | `keyword.control.directive.conditional.fortran`, `keyword.control.directive.conditional.cuf.fortran` |
+| a doc comment: `!!`, `!<` and `!>`, and `*>`, `C>` and `c>` in column 1 of fixed form | `comment.line.documentation.fortran` |
+| a debug line: `D` or `d` in column 1 of fixed form | `comment.line.debug.fortran` |
+| a fypp line (`#:`, `$:`, `@:`), and its mark | `meta.preprocessor.fypp`, `keyword.control.directive.fypp` |
+| fypp's `${…}$`, `#{…}#` and `@{…}@` | `meta.embedded.inline.fypp` |
+
+Shiki looks a fence's id up among the aliases before the names, and skips a grammar whose name already leads to a
+loaded one, so every Fortran fence uses these grammars, whichever loads first.
