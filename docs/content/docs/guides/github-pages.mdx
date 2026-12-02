@@ -3,19 +3,14 @@ title: Publish on GitHub Pages
 description: The site at https://OWNER.github.io/REPOSITORY/, built and published by a workflow on every push.
 ---
 
-Publish the site of [Start a new site](/docs/new-site) and [Get started](/docs/get-started) as a GitHub Pages
-project site, at `https://OWNER.github.io/REPOSITORY/`, with the reference generated again on every push to `main`.
-GitHub Pages serves a public repository on every plan; a private one needs a paid plan. Paths start at your project's
-top folder, with the site in `docs/`, and the commands run there: from the site's folder, `cd ..` goes back to it.
+Publish the site of [Get started](/docs/get-started) at `https://OWNER.github.io/REPOSITORY/`, built with its
+reference by a workflow on every push to `main`.
 
-The workflow below runs the `reference` script that [Get started](/docs/get-started#generate) adds to
-`docs/package.json`, so that it generates the pages with the same flags as you do.
+## 1. Serve the site under the repository's name [#base-path]
 
-## Serve the site under the repository's name [#base-path]
-
-A project site lives under `/REPOSITORY/`, and GitHub Pages serves a page's folder, such as `docs/api/index.html`.
-Give each page a folder of its own, and take the base path from `NEXT_PUBLIC_BASE_PATH`, which the workflow sets and
-which stays unset on your machine:
+A project site lives under `/REPOSITORY/`, and GitHub Pages serves each page from a folder, such as
+`docs/api/index.html`. Take the base path from `NEXT_PUBLIC_BASE_PATH`: the workflow sets it, and your machine leaves
+it unset.
 
 ```js title="docs/next.config.mjs"
 import { createMDX } from 'fumadocs-mdx/next';
@@ -33,17 +28,13 @@ const config = {
 export default withMDX(config);
 ```
 
-## Keep the reference's links on the site [#links]
+## 2. Keep the reference's links on the site [#links]
 
-Next.js writes the base path and the trailing slash into the links of Markdown, but the components' own links are
-plain links it never sees: the cards of argument rows and of Calls lines, and the headers of source blocks. Without
-the base path, such a link leads off the site, to `https://OWNER.github.io/docs/…`; without the trailing slash, a
-link to an entry of the page being read loads the page again, through a redirect, instead of scrolling to it. An
-argument whose type the project defines, such as `type(dense_matrix)`, has a card that links to the type's entry, so
-a site needs this whenever a procedure it shows takes one. In the example the Showcase is generated from, only
-private procedures take one: generated with `--display public,protected,private`, its `solver_kernels` page has ten
-such cards. Add a `siteHref` that writes a link as Next.js would, and a `siteLinks` for the Markdown of the llms files
-and Copy Markdown:
+Next.js writes the base path and the trailing slash into Markdown links. The components' links are plain links it
+never sees: the cards of argument rows and Calls lines, and the headers of source blocks. Without the base path, such a
+link leads off the site, to `https://OWNER.github.io/docs/…`. Without the slash, a link to an entry of the same page
+loads the page again through a redirect. Add `siteHref`, which writes a link as Next.js would, and `siteLinks` for the
+llms files and Copy Markdown:
 
 ```diff title="docs/lib/shared.ts"
  export const docsImageRoute = '/og/docs';
@@ -74,8 +65,8 @@ and Copy Markdown:
 +  return { segments, url: basePath + getImageUrl(segments, page.locale) };
 ```
 
-Give the components `siteHref` for their links, with `createFortranComponents` in place of `fortranComponents`,
-and the `Mermaid` component of [Set up your site](/docs/guides/site-setup#graphs) as its `href`:
+Pass `siteHref` to the components, through `createFortranComponents`, and to the `Mermaid` of
+[Add maths and graphs](/docs/guides/site-setup#graphs). A site without graphs has no `Mermaid` line to change.
 
 ```diff title="docs/components/mdx.tsx"
 -import { fortranComponents } from 'fumadocs-fortran/react';
@@ -89,14 +80,11 @@ and the `Mermaid` component of [Set up your site](/docs/guides/site-setup#graphs
 +    Mermaid: (props: { chart: string }) => <Mermaid {...props} href={siteHref} />,
 ```
 
-`createFortranComponents` passes each link of the components that goes to a page of the site through `href`, and
-leaves the others, such as the source headers' links to GitHub, as they are. `Mermaid` does the same with the links of
-the graphs' nodes; a site without graphs has no `Mermaid` line to change.
+Links to other sites, such as a source header's link to GitHub, stay as they are.
 
-## Search, Copy Markdown and the llms files [#search]
+## 3. Give search and the llms files the base path [#search]
 
-The search dialog reads its index in the browser, from `/api/search` with the static template's search route,
-`docs/app/api/search/route.ts`. Give it the path under the base path:
+The search dialog fetches its index from `/api/search`:
 
 ```diff title="docs/components/search.tsx"
  import { useI18n } from 'fumadocs-ui/contexts/i18n';
@@ -107,13 +95,10 @@ The search dialog reads its index in the browser, from `/api/search` with the st
    });
 ```
 
-GitHub Pages compresses the index, though its name has no extension. A site whose route
-[Large references](/docs/guides/large-references#search) names `search.json` puts the base path in that `from` line
-instead: `` from: `${basePath}/api/search.json`, ``.
-
-Leave the Markdown URL of the page template's Copy Markdown and View as Markdown as it is, without the base path:
-`fumadocs-ui` adds the base path to it, and a URL that has one already gets it twice. The llms files, `llms.txt` and
-`llms-full.txt`, and the Markdown copies take their links from `lib/source.ts`:
+A site with the route of [Large references](/docs/guides/large-references#search) writes
+`` from: `${basePath}/api/search.json`, `` instead. Leave the page template's Markdown URL, which Copy Markdown and
+View as Markdown use, without the base path: `fumadocs-ui` adds it. The llms files and the Markdown copies take their
+links from `lib/source.ts`:
 
 ```diff title="docs/lib/source.ts"
 -import { docsRoute } from './shared';
@@ -131,10 +116,9 @@ Leave the Markdown URL of the page template's Copy Markdown and View as Markdown
  });
 ```
 
-## The site's address and its GitHub links [#address]
+## 4. Give the site its address [#address]
 
-Open Graph images need the site's absolute address, which the workflow gives as `NEXT_PUBLIC_SITE_URL`; with it,
-the build does not warn that `metadataBase` is not set:
+Open Graph images need the site's absolute address, which the workflow gives as `NEXT_PUBLIC_SITE_URL`:
 
 ```diff title="docs/app/layout.tsx"
  import { Inter } from 'next/font/google';
@@ -150,9 +134,8 @@ the build does not warn that `metadataBase` is not set:
 +};
 ```
 
-Each page's Open in GitHub link points at `content/docs/…` of the repository, which lacks the `docs/` of the site's
-folder, and the generated pages are none to edit. Set `appName` and `gitConfig` as
-[Start a new site](/docs/new-site#name-the-site) shows, and change the link:
+The template's Open in GitHub link misses the site's `docs/` folder, and a generated page has no file to edit. With
+`gitConfig` set as in [Name the site](/docs/get-started#name-the-site), change the link:
 
 ```diff title="docs/app/docs/[[...slug]]/page.tsx"
          <ViewOptionsPopover
@@ -166,22 +149,20 @@ folder, and the generated pages are none to edit. Set `appName` and `gitConfig` 
          />
 ```
 
-## Look at it under the base path [#preview]
+## 5. Look at it under the base path [#preview]
 
-Before the first deploy, the development server can serve the site under the base path, as GitHub Pages will. Start
-it from the top folder with the variable the workflow sets, and your repository's name for REPOSITORY:
+Serve the site as GitHub Pages will, with your repository's name for REPOSITORY:
 
 ```bash
 NEXT_PUBLIC_BASE_PATH=/REPOSITORY npm run --prefix docs dev
 ```
 
-Open http://localhost:3000/REPOSITORY/docs/api/, and follow a node of a graph and a card that links to an entry: each
-link stays under `/REPOSITORY/`, and one that leaves it answers 404. Stop the server with Ctrl+C. Search and Copy
-Markdown are checked on the published site, as [Turn on GitHub Pages](#turn-on) says.
+Open http://localhost:3000/REPOSITORY/docs/api/ and follow a node of a graph and a card's link. Each link stays under
+`/REPOSITORY/`, and one that leaves it answers 404.
 
-## Add the workflow [#workflow]
+## 6. Add the workflow [#workflow]
 
-The workflow generates the reference, so the generated folder stays out of Git. Add it to the site's `.gitignore`:
+The workflow generates the reference, so Git leaves the generated folder out:
 
 ```diff title="docs/.gitignore"
  .env*.local
@@ -190,7 +171,7 @@ The workflow generates the reference, so the generated folder stays out of Git. 
 +/content/docs/api/
 ```
 
-Commit the site without it, and add the workflow:
+Commit the site, and add the workflow:
 
 ```yaml title=".github/workflows/docs.yml"
 name: Docs
@@ -219,10 +200,12 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: docs/package-lock.json
+      # the base path, /REPOSITORY, and the origin, https://OWNER.github.io or a custom domain
       - id: pages
         uses: actions/configure-pages@v6
-      - run: npm ci --allow-git=root
+      - run: npm ci
         working-directory: docs
+      # --repo and --rev: each entity links to its lines at the commit the site is built from
       - run: npm run reference -- --repo "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" --rev "$GITHUB_SHA"
         working-directory: docs
       - run: npm run build
@@ -245,43 +228,51 @@ jobs:
         uses: actions/deploy-pages@v5
 ```
 
-`configure-pages` gives the base path, `/REPOSITORY`, and the origin, `https://OWNER.github.io`, or those of a custom
-domain. `--repo` and `--rev` link each entity to its lines at the commit the site is built from.
+In [prebuild mode](/docs/reference/configuration#output-mode), `npm run build` generates the reference itself: leave
+out the reference step, and set `repo.url` and `repo.rev` in the config file, such as
+`rev: process.env.GITHUB_SHA ?? 'main'`. To commit the reference instead, drop the reference step, and keep the
+folder current as [Generate the reference](/docs/guides/generate#workflow) shows.
 
-To keep the reference in Git instead, commit the folder, leave the generate step out of this workflow, and check
-that the folder is current, as [Generate the reference](/docs/guides/generate#workflow) shows.
+## 7. Turn on GitHub Pages [#turn-on]
 
-## Turn on GitHub Pages [#turn-on]
+In the repository's Settings, under Pages, set Build and deployment's Source to GitHub Actions, once. Then push, or
+run the workflow from the Actions tab. Its first deployment replaces a site deployed from a branch, such as FORD's
+output on `gh-pages`: [Replace a published site](/docs/guides/from-ford-doxygen#replace) keeps the old addresses.
 
-Once, in the repository's Settings, under Pages, set Build and deployment's Source to GitHub Actions. Then push, or
-run the workflow from the Actions tab. When it has run, check the site at `https://OWNER.github.io/REPOSITORY/`: the
-reference's overview; a node of a graph, and the card of an argument whose type your code defines, whose links stay
-under `/REPOSITORY/`; search; and Copy Markdown on a page.
+## Check the result [#check]
 
-### A site GitHub Pages already serves [#replace]
+At `https://OWNER.github.io/REPOSITORY/`, open the reference's overview, a node of a graph, a card that links to an
+entry, search, and Copy Markdown on a page.
 
-GitHub Pages serves one site for a repository. The first deployment of the workflow replaces a site deployed from a
-branch, such as FORD's or Doxygen's output on `gh-pages`, and the old addresses then answer 404, as GitHub Pages has
-no redirects. Old pages copied into `docs/public/` keep their addresses, as the build copies that folder into the
-site: [Replace a published site](/docs/guides/from-ford-doxygen#replace) shows how.
+| What you see | Cause and fix |
+| --- | --- |
+| GitHub's 404 page for the whole site | [Pages is not on, or nothing deployed](/docs/guides/troubleshooting#pages-404) |
+| Liquid syntax error, in a run named pages build and deployment | [Pages builds from a branch](/docs/guides/troubleshooting#liquid) |
+| Links lead off the site, to `OWNER.github.io/docs/…` | [the components lack `siteHref`](/docs/guides/troubleshooting#off-site) |
+| A link to an entry of the same page reloads the page | [the link lacks its trailing slash](/docs/guides/troubleshooting#reload) |
+| Copy Markdown answers 404, with the repository's name twice | [the Markdown URL has the base path](/docs/guides/troubleshooting#markdown-twice) |
 
-## The registry's text on your pages [#registry]
+## Credit the registry's text [#registry]
 
-The cards of library routines carry summaries quoted from other projects' documentation, which a published site
-publishes too. [How it works](/docs/how-it-works#registry-text) names their sources and licences,
-and suggests a credit for the site's footer.
+The cards of library routines quote summaries from other projects: BLAS and LAPACK from Reference-LAPACK; ScaLAPACK,
+PBLAS, its tools and REDIST from Reference-ScaLAPACK; MPI's procedures from Open MPI's manual pages; the intrinsics
+from M_intrinsics. A site that publishes generated pages publishes these summaries too. The rest, such as the lines on
+OpenMP and OpenACC and the cards' notes, is the package's own.
 
-## A site made otherwise [#other-sites]
+`registry/SOURCES.md` in the package names each source with its version and licence, and `registry/NOTICE` holds
+their copyright notices and licence texts. These pages give no legal advice. A line in the site's footer that links
+the notices is one way to credit them:
 
-A site from another template than the static one needs the static export first: `output: 'export'` in
-`next.config.mjs`, a search route that the build writes as a file (`export const revalidate = false;` and
-`export const { staticGET: GET } = createFromSource(source);` in `app/api/search/route.ts`, or in
-`app/api/search.json/route.ts` as [Large references](/docs/guides/large-references#search) names it), the static
-search client above, and no `proxy.ts`, middleware or rewrites, which an export cannot run. Without the route's change
-the build stops with Failed to collect configuration for /api/search, or /api/search.json for a route named so.
-Fumadocs' [guide to static builds](https://www.fumadocs.dev/docs/next/deploying/static) has the details.
+```tsx
+<p>
+  Library summaries from Reference-LAPACK, Reference-ScaLAPACK, Open MPI and M_intrinsics:{' '}
+  <a href="https://github.com/Nevensky/fumadocs-fortran/blob/main/registry/NOTICE">notices</a>
+</p>
+```
 
-## Somewhere else [#elsewhere]
+## Another template or host [#other-sites]
 
-A site at the root of its own domain needs no base path, and any web server can serve `docs/out/`. GitLab Pages is
-not covered here, and `--repo` writes GitHub's form of a link to a file's lines.
+A site from another template needs a static export first, as Fumadocs'
+[guide to static builds](https://www.fumadocs.dev/docs/next/deploying/static) shows. A site at the root of its own
+domain needs no base path, and any web server can serve `docs/out/`. `--repo` writes GitHub's form of a link to a
+file's lines.
