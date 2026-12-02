@@ -5,6 +5,9 @@ description: Tested versions, the npm install matrix and every threshold, each w
 
 Describes fumadocs-fortran 0.9.0 (unreleased).
 
+Complete rules for the versions fumadocs-fortran is tested with and the sizes it keeps to. The guide is
+[Large references](/docs/guides/large-references).
+
 ## Tested versions [#versions]
 
 | Package | Version | Tested by |
@@ -16,7 +19,59 @@ Describes fumadocs-fortran 0.9.0 (unreleased).
 | Shiki | 4.6.0 | CI's grammar tests |
 | `fumadocs-core` | 16.19.5 | CI's grammar tests |
 | `create-fumadocs-app` | 16.3.9 | Get started |
+| Next.js; `fumadocs-core` and `fumadocs-ui`; `fumadocs-mdx` | 16.4.6; 16.19.6; 15.6.4 | Get started, in the template of `create-fumadocs-app` 16.3.9 (2026-11-22) |
+| `fumadocs-core` and `fumadocs-ui` | 16.18.4, the oldest checked: `init` warns below it | the canary's floor leg, weekly |
+| `fumadocs-mdx` | 15.5.3, with the floor's `fumadocs-core` | the canary's floor leg, weekly |
+| `fumadocs-core`, `fumadocs-ui` and `fumadocs-mdx` | latest | the canary's latest leg, weekly |
+| KaTeX | 0.16: rehype-katex 7 renders with it, and 0.19's stylesheet does not fit | this site |
+| Pele | 1.13.0 | this site |
+| Node.js, for the package | 18, 20, 22, 24 and 26 | CI's unit tests |
+| Node.js, for a site | 22, 24 and 26 | Get started: 24 before each deploy of this documentation, 22 and 26 weekly |
+| npm | 11 and 12, installing from GitHub | Get started, weekly, while the repository is public |
 
 ## Installing with npm [#npm]
 
+| npm | `npm install fumadocs-fortran` | `npm install github:Nevensky/fumadocs-fortran` |
+| --- | --- | --- |
+| 10 | installs | installs, and ignores `--allow-git=root` |
+| 11 | installs | installs without a flag; 11.12.1 refuses, even with `--allow-git=root` |
+| 12 | installs | only with `--allow-git=root`, or `allow-git=root` in the site's `.npmrc` |
+
+From GitHub, `package-lock.json` records the commit npm fetched, and `npm ci` installs it again. A commit's hash after
+`#` pins another: `github:Nevensky/fumadocs-fortran#HASH`. The GitHub column holds since 2026-11-22, when npm 10,
+11.12.1, 11.19.1 and 12 were tried.
+
+| Message | Cause | Fix |
+| --- | --- | --- |
+| npm error code EALLOWGIT, Fetching packages of type "git" have been disabled | npm 12, from GitHub, without the flag | `--allow-git=root`, or `allow-git=root` in the site's `.npmrc` |
+| npm error code EALLOWGIT, Fetching non-root packages of type "git" have been disabled | npm 11.12.1, from GitHub, with or without the flag | another npm 11, such as the 11.19.1 of Node.js 24.22; or npm 10 or 12 |
+| npm error code ENOENT, spawn git | no Git, as in Docker's Node.js images whose name ends in `-slim` | install Git, or use an image such as `node:24-bookworm` |
+| npm error code 128, Could not read from remote repository | a mistyped name, or Git cannot reach GitHub; Git's SSH error follows, such as Permission denied (publickey) | `git ls-remote https://github.com/Nevensky/fumadocs-fortran.git` lists the tags, or prints Git's own error |
+| install scripts not yet covered by allowScripts | npm 11 warns of esbuild's install script, which `fumadocs-mdx` uses; npm 12 blocks it | none: the site builds either way |
+
 ## Thresholds [#thresholds]
+
+| Threshold | Value | Set by | Past it |
+| --- | --- | --- | --- |
+| Page budget | 262,144 bytes of MDX, about 6 MB of HTML (Next.js 16.4.6, `fumadocs-ui` 16.19.4; 2026-11-30) | [`output.split`](/docs/reference/configuration#output-split), `--split SIZE\|none` | a unit's page, or a page of external procedures, becomes an index page and parts |
+| A part | 260,096 bytes of entities: the budget less 2,048 | `output.split` | the next entity starts the next part; after 3 renders, what is still over is reported (page-over-budget) |
+| A page of one entity, an index page | the page budget | `output.split` | stays whole, and is reported (page-over-budget, info) |
+| An index page's Summary column | 2,000 entities on the page | fixed | the tables are `\| Name \| Kind \|` |
+| An index row's summary | 160 characters | fixed | cut, ending in … |
+| Search index, projected | 8,000,000 bytes of fumadocs' static index | [`output.search`](/docs/reference/configuration#output-search): `auto` | the next level down: `full`, `arguments`, then `entities`, which `auto` takes when none fits |
+| A graph | 40 nodes, `… N more` among them | [`output.graphs`](/docs/reference/configuration#output-graphs): `{ maxNodes }`; FORD's `graph_maxnodes` | routines from outside the project go first, the farthest first, then the farthest of the rest |
+| The overview's graph | 80 modules, submodules and programs, or `maxNodes` when set | `output.graphs` | no graph |
+| A source block | 400 lines of the entity | [`output.sourceMaxLines`](/docs/reference/configuration#output-sourcemaxlines), `--source-max-lines N` | no source block |
+| A run of generated pages in the sidebar | 60 pages | `fortranPlugin({ sidebar: { group } })`; `group: 0` keeps runs whole | range folders of at most that many, such as `gb–ge` |
+| Sources for `init` | 200,000 lines | fixed | `init` prints the settings of Large references, and writes `source: 'link'` into the config, commented out; with graphs, `graphs: 'units'` too |
+| A GitHub Pages site | 1 GB | [GitHub Pages limits](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits) | over GitHub's limit: trim the export ([Large references](/docs/guides/large-references#export-size)) |
+| A GitHub Pages deployment | 10 minutes | GitHub Pages limits | the deployment times out |
+| The weekly scale build: stdlib, and all of LAPACK | the export at most 1,000,000,000 bytes; no page's HTML over 8,000,000 bytes or 80,000 elements; LAPACK's sidebar at most 80,000 bytes a page | `.github/workflows/nightly.yml` | the job fails |
+
+## Edge cases [#edges]
+
+| Case | What happens |
+| --- | --- |
+| The hpc page over the page budget | it never splits, and is not reported: thousands of callers of one routine make one long line |
+| A library function referenced but not called | the hpc page counts it as a call; the entity's Calls line does not list it |
+| A group page's strip of variants (`FortranVariants`) | it lists the page's own routines only, not those of other group pages, such as `gesv_mixed`'s beside `gesv`'s |

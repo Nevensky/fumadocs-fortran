@@ -1,36 +1,76 @@
 ---
 title: Large references
-description: A compressed search index, no prefetching of large pages, and no layout shift on long pages.
+description: Split pages, search levels, smaller pages and a lighter static export for a code of LAPACK's size.
 ---
 
-The reference of a large code, such as stdlib's or LAPACK's, makes long pages and a large search index, which readers
-download. Three changes to the site keep what they download, and what moves while it arrives, down: a search index
-that servers compress, a sidebar that fetches a page when it is clicked, and the table of contents' column from the
-first paint. None is needed for a small reference. The files are those of the site
-[Get started](/docs/get-started) leaves, and paths start at your project's top folder, with the site in `docs/`. The
-generator's own options for a large code are under [Large codes](/docs/guides/generate#large-codes).
+A large code, such as LAPACK or stdlib, gives hundreds of long pages, a search index of megabytes and an export that
+can pass GitHub Pages' 1 GB. For sources over 200,000 lines, `init` points here.
 
-## Name the search route search.json [#search]
+## What the generator does by itself [#defaults]
 
-The search dialog downloads the site's whole search index on its first search, and searches it in the browser. The
-static template's route, `docs/app/api/search/route.ts`, exports the index as `api/search`, a file without an
-extension. A web server sends a file with the type of its extension, and many compress only text types, such as
-`application/json`: nginx, with its `gzip_types`, sends `api/search` as `application/octet-stream`, uncompressed, and
-`serve`, which `npm start` runs, sends it with no type, uncompressed. GitHub Pages compresses it either way. This
-documentation site's index is 2.2 MB, and 0.49 MB gzipped. Served by nginx to Chromium with its Slow 4G network and a
-processor four times slower, the first result came 13.1 s after the first key with the index uncompressed, and 3.7 s
-with it gzipped.
+| What | When | Change it with |
+| --- | --- | --- |
+| [Split pages](#split) | a page over 256 KiB of MDX | [`output.split`](/docs/reference/configuration#output-split), `--split SIZE\|none` |
+| [Search levels](#search-levels) | always: the richest level whose index stays within 8 MB | [`output.search`](/docs/reference/configuration#output-search), `--search LEVEL` |
+| [Range folders](#sidebar-groups) | a run of more than 60 generated pages in the sidebar | `fortranPlugin({ sidebar: { group } })` |
 
-Stop the development server if it runs, and rename the route's folder, so that the build exports the index as
-`api/search.json`; its `route.ts` stays as it is:
+After its count line, `generate` prints `split N pages into M parts` when a page splits, and the level it chose:
+`search: LEVEL (N MB of index projected)`.
+
+### Split pages [#split]
+
+A unit's page, or a page of external procedures, over the budget becomes a folder. Its index page keeps the page's
+URL and lists the entities in a table; each part holds a run of them, named after the first. An old link to an entity
+lands on its row of the index page. A page of one entity stays whole, and `generate` reports it (page-over-budget).
+The parts' names and anchors are on [Generated files](/docs/reference/generated-files).
+
+### Search levels [#search-levels]
+
+| Level | What the search records hold |
+| --- | --- |
+| `full` | headings, doc text, and the text of the argument tables |
+| `arguments` | headings and doc text, and a record per documented argument: its name and its doc's first sentence |
+| `entities` | headings and doc text |
+
+At every level, index tables, source blocks and graphs give no records. Each page's front matter holds its level
+(`fortran.search`), which wins over `withFortran({ search })`: that option sets the level of pages without one, and
+defaults to `full`. The levels need `fumadocs-core` 16.18.4 with `fumadocs-mdx` 15.5.3, or later.
+
+### Range folders [#sidebar-groups]
+
+`fortranPlugin` in `docs/lib/source.ts` cuts a long run of generated pages into folders named by their range, such as
+`gb–ge`. `group` sets their size, and `group: 0` keeps runs whole:
+
+```ts
+plugins: [fortranPlugin({ sidebar: { group: 100 } })],
+```
+
+A split unit is a folder too, its parts named `first to last`.
+
+## 1. Make the pages smaller [#smaller-pages]
+
+Links to the source lines, in place of source blocks, cut the HTML of stdlib's pages by about a third. For a reference
+of stdlib's size, leave out the call graphs of procedures and generics too. `init` writes both lines into the config
+file, commented out; the flags are `--source link` and `--graphs units`.
+
+```diff title="fumadocs-fortran.config.mjs"
+   output: {
++    source: 'link',
++    graphs: 'units',
+```
+
+## 2. Name the search route search.json [#search]
+
+The search dialog downloads the whole index on its first search. Many servers compress a file by the type of its
+extension, so they send the template's `api/search` uncompressed; GitHub Pages compresses it either way. Stop the
+development server if it runs, and rename the route's folder:
 
 ```bash
 mv docs/app/api/search docs/app/api/search.json
 ```
 
-The development server keeps types that name the template's folder in `docs/.next/dev`, and the build checks them.
-Delete them, or the build stops with Cannot find module '../../../app/api/search/route.js'; the development server
-writes them again when it starts:
+Delete the development server's types, which name the old folder. Otherwise the build stops with
+Cannot find module '../../../app/api/search/route.js'.
 
 ```bash
 rm -rf docs/.next/dev
@@ -38,73 +78,29 @@ rm -rf docs/.next/dev
 
 Point the search dialog at the index:
 
-```tsx title="docs/components/search.tsx"
-'use client';
-import {
-  SearchDialog,
-  SearchDialogClose,
-  SearchDialogContent,
-  SearchDialogHeader,
-  SearchDialogIcon,
-  SearchDialogInput,
-  SearchDialogList,
-  SearchDialogOverlay,
-  type SharedProps,
-} from 'fumadocs-ui/components/dialog/search';
-import { useStaticSearch } from 'fumadocs-core/search/client';
-import { useI18n } from 'fumadocs-ui/contexts/i18n';
-
-export default function DefaultSearchDialog(props: SharedProps) {
-  const { locale } = useI18n(); // (optional) for i18n
-  const search = useStaticSearch({
-    locale,
-    from: '/api/search.json', // [!code ++]
-  });
-
-  return (
-    <SearchDialog {...search} {...props}>
-      <SearchDialogOverlay />
-      <SearchDialogContent>
-        <SearchDialogHeader>
-          <SearchDialogIcon />
-          <SearchDialogInput />
-          <SearchDialogClose />
-        </SearchDialogHeader>
-        <SearchDialogList />
-      </SearchDialogContent>
-    </SearchDialog>
-  );
-}
+```diff title="docs/components/search.tsx"
+   const search = useStaticSearch({
+     locale,
++    from: '/api/search.json',
+   });
 ```
 
-Without `from`, the dialog fetches `/api/search`, which answers 404 once the route is renamed. A site served under a
-base path gives `from` the base path as well, as [Publish on GitHub Pages](/docs/guides/github-pages#search) shows.
-Built again, the site exports the index as `docs/out/api/search.json`, which `npm start` sends as `application/json`,
-gzipped.
+A site under a base path writes it in that line, as [Publish on GitHub Pages](/docs/guides/github-pages#search) shows.
 
-The index holds the text of the reference's components rather than their tags, as `withFortran` filters them, which
-makes the index of stdlib's pages 73% smaller (64% gzipped) than Fumadocs' defaults would.
+## 3. Turn off the sidebar's prefetching [#prefetch]
 
-## Turn off the sidebar's prefetching [#prefetch]
-
-Next.js fetches the page behind each link in view ahead of a click, and Fumadocs' sidebar keeps that default. On a
-site with large reference pages, turn it off in the sidebar: a first visit to stdlib's `stdlib_ansi` page fetched
-10.3 MB gzipped with the pages' source blocks and graphs, and 1.4 MB without either.
+Next.js fetches the page behind each link in view ahead of a click, which on a large reference means megabytes. Turn
+it off in the sidebar; links in the text and the previous and next links still prefetch.
 
 ```diff title="docs/app/docs/layout.tsx"
 -    <DocsLayout tree={source.getPageTree()} {...baseOptions()}>
 +    <DocsLayout tree={source.getPageTree()} sidebar={{ prefetch: false }} {...baseOptions()}>
 ```
 
-The sidebar's links then load a page when they are clicked. The links in a page's text, its breadcrumbs, and the
-previous and next links under it still fetch ahead. Next.js does this only in a production build, so measure one.
+## 4. Give the table of contents its column from the first paint [#toc-column]
 
-## Give the table of contents its column from the first paint [#toc-column]
-
-On a desktop screen, Fumadocs gives the table of contents its column only once the table of contents is in the page,
-and it comes after the article in the HTML: 350 to 520 KB in, on this documentation site's longest pages. A paint
-before it arrives lays the article out wider and moves it when the column comes, a layout shift of up to 0.44. An
-element with the table of contents' own class, ahead of the page, gives the column from the first paint:
+Fumadocs gives the table of contents its column once the table arrives, after the article, so a long page shifts as
+it loads. A hidden element with the table's class, ahead of the page, gives the column from the start:
 
 ```diff title="docs/app/docs/[[...slug]]/page.tsx"
    return (
@@ -118,17 +114,90 @@ element with the table of contents' own class, ahead of the page, gives the colu
    );
 ```
 
-The class is the one fumadocs-ui 16.19 gives its table of contents (the `#nd-toc` element), and it does nothing
-below the `xl` breakpoint. A full page shows no table of contents, so it gets no column; a page without headings gets
-the same column from Fumadocs' placeholder.
+The class is the one fumadocs-ui 16.19 gives its table of contents, `#nd-toc`; below the `xl` breakpoint it does
+nothing.
 
-## Build and check [#check]
-
-Build the site again:
+## 5. Build and check [#check]
 
 ```bash
 npm run --prefix docs build
 ```
 
-`docs/out/api/` then holds `search.json` alone, and each page of the reference has the hidden element ahead of its
-article.
+`docs/out/api/` holds `search.json` alone, and each page of the reference has the hidden element ahead of its article.
+
+## Build with less memory [#memory]
+
+Next.js builds the pages in one worker per processor but one, and each worker holds pages in memory. On Linux, a build
+that runs out prints Killed and exits with 137. Fewer workers need less memory:
+
+```diff title="docs/next.config.mjs"
+   reactStrictMode: true,
++  experimental: { cpus: 2 },
+ };
+```
+
+## Keep the export under 1 GB [#export-size]
+
+GitHub Pages publishes a site of up to 1 GB, and a deployment stops after 10 minutes, as
+[its limits](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits) say. Check the
+export's size after a build:
+
+```bash
+du -sh docs/out
+```
+
+Each exported page holds its data four times: in its HTML, and in three files Next.js fetches to move between pages.
+Past 1 GB, lighten the reference's pages, the first change saving the most:
+
+| Change | Where |
+| --- | --- |
+| [Trim their payload files](#trim-export) | the site's `postbuild` script, and its MDX links and cards |
+| Draw each graph once | the page template: no `narrow` layout for `Mermaid` where `page.data.fortran` is set |
+| Leave them out of `llms-full.txt` | its route: `source.getPages().filter((page) => !page.data.fortran?.kind)` |
+| Share one Open Graph image | the og route's `generateStaticParams`: leave out the pages whose `fortran.kind` is set. The page template's `generateMetadata` gives them the overview's image |
+
+### Trim the payload files [#trim-export]
+
+`fumadocs-fortran trim-export out` deletes `index.txt` and the `__next.*.txt` files from each page folder under the
+reference's route: `output.baseUrl`, or each `--route` given. A click into a trimmed page then loads it whole. It needs
+the folders that `trailingSlash: true` gives, which [Publish on GitHub Pages](/docs/guides/github-pages#base-path)
+sets; without them it warns and trims nothing. Run it after each build:
+
+```bash
+npm pkg set --prefix docs scripts.postbuild="fumadocs-fortran trim-export out"
+```
+
+A prefetch into a trimmed page asks for files that are gone. Turn it off for the MDX links and cards into the route:
+
+```diff title="docs/components/mdx.tsx"
++import type { ComponentProps } from 'react';
++import Link from 'fumadocs-core/link';
++import { Card } from 'fumadocs-ui/components/card';
+@@
++// the route trim-export trims: its pages lack the files a prefetch fetches
++const trimmed = (href?: string) => /^\/docs\/api(?:[/?#]|$)/.test(href ?? '');
++
++export function SiteLink(props: ComponentProps<'a'>) {
++  return <Link {...props} prefetch={trimmed(props.href) ? false : undefined} />;
++}
++
++function SiteCard(props: ComponentProps<typeof Card>) {
++  return <Card {...props} {...(trimmed(props.href) ? { prefetch: false } : {})} />;
++}
++
+ export function getMDXComponents(components?: MDXComponents) {
+@@
++    Card: SiteCard,
+     ...components,
+```
+
+```diff title="docs/app/docs/[[...slug]]/page.tsx"
+-import { getMDXComponents } from '@/components/mdx';
++import { getMDXComponents, SiteLink } from '@/components/mdx';
+@@
+-            a: createRelativeLink(source, page),
++            a: createRelativeLink(source, page, SiteLink),
+```
+
+The previous and next links under a page still prefetch, so a page next to a trimmed one logs one 404, which does no
+harm. The budgets these settings keep to are on [Limits](/docs/agents/limits#thresholds).
