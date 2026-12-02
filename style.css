@@ -970,7 +970,7 @@
   --fdf-mean: "Deferred length (len=:): set by allocate, assignment or pointer assignment, or from the actual argument";
 }
 /* the precisions of a routine's variants (FortranVariant), as LAPACK's names give them: s, d, c and z, then the mixed
-   precision ds and zc */
+   precision ds (dsgesv and dsposv, and BLAS's dsdot) and zc */
 :where([data-term='precision-s']) {
   --fdf-mean: "Single precision real (real, or real(real32)): 32-bit floating point, about 7 significant digits";
 }
@@ -987,8 +987,8 @@
     " significant digits";
 }
 :where([data-term='precision-ds']) {
-  --fdf-mean: "Mixed precision real: a single precision factorisation, then iterative refinement to double precision"
-    " accuracy";
+  --fdf-mean: "Mixed precision real: single precision data or factorisation, with double precision accuracy, as in"
+    " dsgesv and dsdot";
 }
 :where([data-term='precision-zc']) {
   --fdf-mean: "Mixed precision complex: a single precision factorisation, then iterative refinement to double"

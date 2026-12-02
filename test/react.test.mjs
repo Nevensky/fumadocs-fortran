@@ -403,8 +403,12 @@ export default async function ({ ok, eq }) {
   eq(PRECISIONS.slice(0, 4).map((p) => /(\d+)-bit/.exec(mean(`precision-${p}`))?.[1]), ['32', '64', '32', '64'], 'single precision is 32-bit floating point, double 64-bit');
   eq(PRECISIONS.slice(0, 4).map((p) => /\((.*)\):/.exec(mean(`precision-${p}`))?.[1]), ['real, or real(real32)', 'double precision, or real(real64)',
     'complex, or complex(real32)', 'complex*16, or complex(real64)'], "each names its Fortran types, LAPACK's and those of iso_fortran_env's kinds");
-  ok(['ds', 'zc'].every((p) => /single precision factorisation/.test(mean(`precision-${p}`)) && /refinement to double precision accuracy/.test(mean(`precision-${p}`))),
-    'mixed precision: a single precision factorisation, refined to double precision accuracy');
+  ok(/single precision factorisation/.test(mean('precision-zc')) && /refinement to double precision accuracy/.test(mean('precision-zc')),
+    'mixed precision complex: a single precision factorisation, refined to double precision accuracy');
+  // ds is dsgesv's and dsposv's, and BLAS's dsdot, a dot product of single precision data summed in double precision
+  ok(/single precision data or factorisation/.test(mean('precision-ds')) && /double precision accuracy/.test(mean('precision-ds'))
+    && /dsgesv/.test(mean('precision-ds')) && /dsdot/.test(mean('precision-ds')),
+    'mixed precision real: single precision data or factorisation, with double precision accuracy, as in dsgesv and dsdot');
   // BLAS's routines of two precisions (scasum, dznrm2, csscal, zdscal, dcabs1, sdsdot, …), whose strip names its
   // letters: a real result of complex data, complex data with a real scalar, or single precision data and result with
   // the sum accumulated in double precision, in the precisions of the letters, and the routines named
