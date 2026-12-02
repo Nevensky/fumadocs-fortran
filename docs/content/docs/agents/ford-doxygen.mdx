@@ -18,11 +18,11 @@ why it is ignored:
 
 | Rule | Detail |
 | --- | --- |
-| Layers | The command line and the config file override the project file; it overrides `fpm.toml` ([Layers](/docs/reference/configuration#layers)). |
+| Layers | The command line, the config file and `fpm.toml`'s `[extra.fumadocs-fortran]` override the project file, which overrides the rest of `fpm.toml` ([Layers](/docs/reference/configuration#layers)). |
 | `[extra.ford]` | Read from the root's `fpm.toml` without being named, as FORD 7.0.13 reads it first; a project file named beside it gives only its text, with a warning. Its ignored settings are named `extra.ford.KEY`. |
 | Metadata | As FORD 7.0.13 reads it: an optional first line starting with `---`, then `key: value` lines, keys in any case and up to 3 spaces in. A line 4 or more spaces in carries on the value above, and a blank line, or one starting with `---` or `...`, ends them. |
 | Values | A list takes one value a line, `true` and `false` are read in any case, `alias` and `external` take `name = value` lines and `extra_mods` `name: url` lines. A value of the wrong type is a setup error (`config-ford`, exit 2). |
-| Paths | Against the project file's folder; `$NAME` and `${NAME}` are taken from the environment. |
+| Paths | Against the project file's folder, or the root for `[extra.ford]`; `$NAME` and `${NAME}` are taken from the environment. |
 | The text | The text after the metadata is the overview's introduction (`output.intro`), read as a FORD doc with its headings kept. `[TOC]` lines are dropped, and `*[…]: …` abbreviation lines left out. |
 | Links in the text | `page/x.html` and `./page/x.html` lead to the converted pages, as `\|page\|/x.html` does. A `media/x` image shows from the copied media. |
 | Ignored settings | `init` prints them with their reasons, and `loadConfig` returns them in `ignored`. A key FORD does not know is ignored as `not a FORD 7.0.13 setting`. |
