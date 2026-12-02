@@ -33,6 +33,59 @@ export default async function ({ ok, eq, here, out }) {
     ok(r.status === 0, `docs/${[script, ...args].join(' ')} passes: ${said.slice(-15).join('\n')}`);
   }
 
+  // ---- check-docs' rules for the sidebar, the deep dives and the brief, and report-repeats, on a scratch copy of the
+  // pages (the rest of the repository linked): a folder of images alone (a FORD project's media) needs no meta entry,
+  // where a folder with a page does; a bare <Accordion> fails, as fumadocs-ui's throws at render; a Troubleshooting
+  // entry the brief's Failures and fixes lacks fails, and so does a brief's link to an id Troubleshooting lacks;
+  // report-repeats lists a passage two pages share, and exits 0
+  const copy = path.join(out, 'site-docs-copy');
+  fs.rmSync(copy, { recursive: true, force: true });
+  fs.mkdirSync(path.join(copy, 'docs'), { recursive: true });
+  for (const [from, to, skip] of [[repo, copy, 'docs'], [docs, path.join(copy, 'docs'), 'content']]) {
+    for (const name of fs.readdirSync(from)) {
+      if (name !== skip && name !== '.git') fs.symlinkSync(path.join(from, name), path.join(to, name));
+    }
+  }
+  fs.cpSync(path.join(docs, 'content'), path.join(copy, 'docs', 'content'), { recursive: true });
+  const page = (p) => path.join(copy, 'docs/content/docs', p);
+  const append = (p, s) => fs.appendFileSync(page(p), s);
+  fs.mkdirSync(page('guides/media'));
+  fs.writeFileSync(page('guides/media/plot.png'), '');
+  fs.mkdirSync(page('guides/extra'));
+  fs.writeFileSync(page('guides/extra/page.mdx'), '---\ntitle: Extra\n---\n\nA page.\n');
+  append('guides/embed.mdx', '\n<Accordion title="x">\n\nHidden.\n\n</Accordion>\n');
+  append('guides/troubleshooting.mdx', '\n### A planted entry [#planted]\n\nIts cause. Its fix.\n');
+  const brief = fs.readFileSync(page('agents/index.mdx'), 'utf8');
+  fs.writeFileSync(page('agents/index.mdx'), brief.replace('\n## Failures and fixes [#failures]\n',
+    '\n## Failures and fixes [#failures]\n\nSee [nothing](/docs/guides/troubleshooting#nothing).\n'));
+  const planted = 'the planted passage of eleven words runs on two pages here';
+  append('guides/site-setup.mdx', `\nAt the end, ${planted}.\n`);
+  append('guides/generate.mdx', `\nOnce more, ${planted}.\n`);
+  const run = (script, ...args) => spawnSync(process.execPath, [path.join(docs, 'scripts', script), ...args, copy],
+    { encoding: 'utf8' });
+  const checked = run('check-docs.mjs');
+  const problems = checked.stdout.split('\n').filter((l) => l.startsWith('docs/'));
+  const wanted = [
+    /^docs\/content\/docs\/guides\/meta\.json: extra is in docs\/content\/docs\/guides and no meta file lists it/,
+    /^docs\/content\/docs\/guides\/embed\.mdx:\d+: <Accordion> outside <Accordions>/,
+    /^docs\/content\/docs\/guides\/troubleshooting\.mdx:\d+: the entry #planted has no row in the brief's Failures/,
+    /^docs\/content\/docs\/agents\/index\.mdx:\d+: #nothing is no heading of docs\/content\/docs\/guides\/troubleshoot/,
+  ];
+  ok(checked.status === 1 && problems.length === wanted.length && wanted.every((w) => problems.some((p) => w.test(p))),
+    "check-docs on a copy finds the unlisted folder with a page, the bare Accordion, the brief's missing row and its "
+    + `link to no entry, and passes the folder of images: ${problems.join('\n')}`);
+  const repeats = run('report-repeats.mjs', '--json');
+  let passages = [];
+  try {
+    passages = JSON.parse(repeats.stdout).passages;
+  } catch {
+    // reported below
+  }
+  ok(repeats.status === 0 && passages.some((p) => p.text.toLowerCase().includes(planted)
+    && [p.a.file, p.b.file].sort().join() === ['docs/content/docs/guides/generate.mdx',
+      'docs/content/docs/guides/site-setup.mdx'].join()),
+  `report-repeats exits 0 and lists the passage planted on Set up your site and Generate: ${repeats.stderr}`);
+
   // a section of a page: its heading's line (an explicit [#id] after it, and a step's number before it, are left out
   // of the match) and what follows, up to the next heading as deep or deeper
   const sectionOf = (text, heading) => {

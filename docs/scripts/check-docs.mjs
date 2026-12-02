@@ -32,7 +32,8 @@
 //   contributor guide, no fumadocs-fortran command that the help lacks;
 // - the meta files: each entry names a page or a folder (a path such as ../reference/doc-comments lists a page of
 //   another folder), each separator has a page under it, and each page and folder is listed by some meta file (or
-//   taken by "..."), so that none goes missing from the sidebar, but a page that moved, whose file goes;
+//   taken by "..."), so that none goes missing from the sidebar, but a page that moved, whose file goes; a folder
+//   counts when it holds a page or a meta file, so a folder of images (a FORD project's media) needs no entry;
 // - the pages that moved (movedPages): each moves to a heading of a page that exists, and its own file is gone;
 // - the table of contents' column: the docs pages' component (app/docs/[[...slug]]/page.tsx) renders, before
 //   DocsPage, a hidden element with the class that gives fumadocs-ui's layout its TOC column, on the pages where
@@ -940,7 +941,8 @@ export function checkDocs(root = ROOT) {
   for (const { dir } of parsed) {
     if (rest.has(dir)) continue;
     const names = fs.readdirSync(dir, { withFileTypes: true })
-      .filter((d) => (d.isDirectory() ? !d.name.startsWith('.') : /\.mdx?$/.test(d.name)))
+      .filter((d) => (d.isDirectory() ? !d.name.startsWith('.') && hasPages(path.join(dir, d.name))
+        : /\.mdx?$/.test(d.name)))
       .map((d) => (d.isDirectory() ? d.name : d.name.replace(/\.mdx?$/, '')));
     for (const name of names) {
       const under = path.relative(content, path.join(dir, name)).split(path.sep).join('/');
@@ -1301,6 +1303,16 @@ export function checkDocs(root = ROOT) {
   counts.warnings = warnings.length;
   if (STYLE_FAILS) problems.push(...warnings);
   return Object.assign(problems, { counts, warnings: STYLE_FAILS ? [] : warnings });
+}
+
+/**
+ * Whether a folder makes a sidebar entry: it holds a page (a .md or .mdx file, at any depth) or a meta file. A folder of
+ * images alone, such as the media a FORD project's pages use, makes none.
+ */
+function hasPages(dir) {
+  return fs.readdirSync(dir, { withFileTypes: true }).some((d) => (d.isDirectory()
+    ? !d.name.startsWith('.') && hasPages(path.join(dir, d.name))
+    : /\.mdx?$/.test(d.name) || d.name === 'meta.json'));
 }
 
 /** The meta.json files under the content folder, as paths from it. */
