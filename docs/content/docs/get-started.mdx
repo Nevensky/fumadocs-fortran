@@ -15,7 +15,7 @@ The site needs Node.js 22.22 or a later 22 release, or 24.11 or later. If `node`
 node --version
 ```
 
-The paths follow the layout of fpm and FORD: the Fortran in `src/` and the site in `docs/`, both in your project's top
+The paths take the Fortran in `src/`, as fpm and FORD lay it out, and the site in `docs/`, both in your project's top
 folder. The guides' commands run in the top folder; from the site's folder, `cd ..` goes back to it.
 
 - A project without a Fumadocs site, or with one that FORD or Doxygen writes, starts at
@@ -104,7 +104,8 @@ The macros make the pages show the OpenMP and MPI build: [Choose the build](/doc
 them. Maths shows as code and the graphs are left out until [Add maths and graphs](/docs/guides/site-setup). Then
 `init` prints the edits the site needs, and makes none of them: the next steps do.
 
-For a FORD project, add `--from-ford ford.md` ([Move from FORD or Doxygen](/docs/guides/from-ford-doxygen)).
+For a FORD project, add its project file from the site's folder, such as `--from-ford ../ford.md`
+([Move from FORD or Doxygen](/docs/guides/from-ford-doxygen)).
 [Configuration](/docs/reference/configuration#keys) has every key of the file.
 
 ## 5. Generate the reference [#generate]
