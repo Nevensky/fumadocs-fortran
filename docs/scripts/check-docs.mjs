@@ -1,48 +1,60 @@
 // Checks the documentation's pages against the code they describe and against the house rules, before a build (the
 // site's prebuild) and in npm test (test/site.test.mjs). Some have checks of their own, which the prebuild runs beside
-// this one: Command line (check-cli.mjs), JavaScript API (check-api.mjs), the examples of Doc comments
-// (gen-examples.mjs --check), and the README and the contributor guide (check-readme.mjs). This one checks:
+// this one: Command line (check-cli.mjs), JavaScript API (check-api.mjs), the examples of Doc comments and the generated
+// tables (gen-examples.mjs --check), and the README and the contributor guide (check-readme.mjs). A page is read with
+// the Markdown partials it includes. This one checks:
 // - Components (reference/components.mdx) against types/react.d.ts, types/mermaid.d.ts and style.css: each
 //   component's "Props of" table holds the props its interface declares and no other, with required: true on those
 //   that are not optional, and the default a prop's doc comment gives as a value; each kind of FortranBadgeKind is
 //   drawn live and named in the kind prop; Styling names every --fdf-* custom property the stylesheet sets, and none it
 //   lacks;
-// - Doc comments (reference/doc-comments.mdx) against src/docs/index.js: each keyword of its lists (FORD_META, DOXY
+// - Doc-comment syntax (agents/doc-comments.mdx) against src/docs/index.js: each keyword of its lists (FORD_META, DOXY
 //   and ENV, then MIDLINE, DROPPED, FORD's environments and the commands renderDoxygen and INLINE_RE read) is a word
-//   of the page's code, and so are \f$ and \f[;
-// - Generate the reference (guides/generate.mdx) against src/source/reader.js: What is read names the sentinels of
-//   SENTINEL, FIXED_SENTINEL, VENDOR and FIXED_VENDOR, and no other directive;
-// - the versions: the sentences that give this site's own Fumadocs and Next.js versions say docs/package.json's, the
-//   one that gives the grammars' tested versions says those of ci.yml's Shiki job, and every create-fumadocs-app
-//   version is the one Start a new site runs;
-// - the status: statusSentence of docs/lib/shared.ts, word for word, in the Status callouts of the Introduction and
-//   Get started (check-readme.mjs holds the README to it); the root meta.json's description is appDescription;
+//   of the page's code, and so are \f$ and \f[ (docKeywords, which gen-examples' keyword table shares);
+// - Reading and preprocessing (agents/reading.mdx) against src/source/reader.js: its Directives section (#directives)
+//   names the sentinels of SENTINEL, FIXED_SENTINEL, VENDOR and FIXED_VENDOR, and no other directive (checkSentinels,
+//   which the generate phase shares);
+// - the model's schema against the IR section of Low-level API and model (check-ir.mjs's checkIR);
+// - the versions: the table of tested versions on Limits (agents/limits.mdx, #versions) gives docs/package.json's for
+//   this site, those of ci.yml's Shiki job for the grammars' tests and Get started's for create-fumadocs-app, and so
+//   does the contributor guide's sentence; every create-fumadocs-app version is the one Get started runs;
+// - the pages of Complete rules (agents/) say the version they describe: package.json's, or a later one marked
+//   (unreleased);
+// - the root meta.json's description is appDescription (docs/lib/shared.ts);
 // - Get started's steps end, by their cd commands, in the top folder they start in, where the guides' commands run;
 // - every hand-written page: a title without code font; a description of at most 107 characters, quoted when it holds
 //   ': '; no heading of depth 1, as the title is the page's h1 (lib/source.ts drops those of the files a page
 //   includes); no code font in a heading; a step heading (## 1. Create the site) with its explicit [#id], which
-//   remarkSteps needs; shell blocks of one command each, with no $ prompt; and, on the pages, the README and the
-//   contributor guide, no fumadocs-fortran command that the help lacks, such as init, check or doctor;
-// - the meta files: each entry names a page or a folder, each separator has a page under it, and each page and folder
-//   is listed (or taken by "..."), so that none goes missing from the sidebar;
+//   remarkSteps needs; shell blocks of one command each, with no $ prompt; no link to a page that moved (movedPages in
+//   docs/lib/shared.ts), but to its new address; and, on the pages, the README and the contributor guide, no
+//   fumadocs-fortran command that the help lacks;
+// - the meta files: each entry names a page or a folder (a path such as ../reference/doc-comments lists a page of
+//   another folder), each separator has a page under it, and each page and folder is listed by some meta file (or
+//   taken by "..."), so that none goes missing from the sidebar, but a page that moved, whose file goes;
 // - the table of contents' column: the docs pages' component (app/docs/[[...slug]]/page.tsx) renders, before
 //   DocsPage, a hidden element with the class that gives fumadocs-ui's layout its TOC column, on the pages where
 //   DocsPage shows a TOC (those that are not full), so that a long page has the column from its first paint rather
 //   than from its TOC, which comes after the article; the class is fumadocs-ui's own, when the site's packages are
-//   installed.
+//   installed;
+// - the house style (DOCS-PLAN §4.6), as warnings until STYLE_FAILS is true: each page's prose words within its budget
+//   (failing at 10% over) and its deep dives' within a quarter of it; none of the words the style drops; no paragraph
+//   over 80 words and at most 5% of sentences over 30, outside tables, code and Complete rules; at most one Callout,
+//   none titled Status. STYLE_EXCEPTIONS holds the exceptions, each with its reason.
 // The 120-character rule for prose lines is test/site.test.mjs's.
 //
 //   node docs/scripts/check-docs.mjs [repository root]
 //
 // It needs no packages: fumadocs-ui's table of contents is read as a file, and only when the site has it installed. It
-// exits 1 when it finds a problem, printing one line per problem with its file and line.
+// exits 1 when it finds a problem, printing one line per problem with its file and line, and the style's warnings
+// after them.
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { docDefault, parseDts } from './check-api.mjs';
-import { CODE_SPAN, codeSpans, parseHelp } from './check-cli.mjs';
+import { CODE_SPAN, codeSpans, parseHelp, readBlocks, withIncludes } from './check-cli.mjs';
+import { checkIR } from './check-ir.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const CONTENT = 'docs/content/docs';
@@ -52,6 +64,13 @@ const SHELL = new Set(['bash', 'sh', 'shell', 'console', 'zsh']);
 const MARKDOWN = ['README.md', 'docs/CONTRIBUTING.md'];
 /** The docs pages' component, whose DocsPage shows the table of contents. */
 const DOCS_PAGE = 'docs/app/docs/[[...slug]]/page.tsx';
+/** The pages of Complete rules, and the three whose sections the code binds. */
+const AGENTS = 'agents/';
+const KEYWORDS_PAGE = 'agents/doc-comments.mdx';
+const READING_PAGE = 'agents/reading.mdx';
+const LIMITS_PAGE = 'agents/limits.mdx';
+/** The page that creates the site and installs the package, whose create-fumadocs-app version the others repeat. */
+const GET_STARTED = 'get-started.mdx';
 /**
  * A class that sets the docs layout's TOC column, xl:layout:[--fd-toc-width:268px]: fumadocs-ui's layout variant
  * (#nd-docs-layout:has(> &), from its css/lib/base.css) with its breakpoint and the column's width.
@@ -128,28 +147,10 @@ function scan(text) {
   return out;
 }
 
-/** Markdown as its words: links, inline code and emphasis reduced to their text, white space collapsed. */
-function words(s) {
-  return String(s)
-    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
-    .replace(/`([^`]*)`/g, '$1')
-    .replace(/\*\*|__/g, '')
-    .replace(/(^|\s)[*_](?=\S)([^*_]*?\S)[*_](?=\s|[.,;:!?)]|$)/g, '$1$2')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
 /** A string constant of a module, `export const name = '…'`, with its escapes read, or null. */
 function constant(text, name) {
   const m = new RegExp(`export const ${name}\\s*=\\s*(['"\`])((?:\\\\.|(?!\\1)[^\\\\])*)\\1`).exec(text ?? '');
   return m ? m[2].replace(/\\(.)/g, '$1') : null;
-}
-
-/** The text of the Callout titled `title` (or null), as plain words. */
-function callout(text, title) {
-  const all = [...String(text).matchAll(/<Callout\b([^>]*)>([\s\S]*?)<\/Callout>/g)];
-  const m = all.find((c) => new RegExp(`\\btitle=(["'])${title}\\1`).test(c[1]));
-  return m ? words(m[2]) : null;
 }
 
 /** The line of an offset in a text. */
@@ -170,13 +171,6 @@ function pagesUnder(dir, rel = '') {
     else if (/\.mdx?$/.test(d.name)) out.push(p);
   }
   return out;
-}
-
-/** The alternatives of the first group of a regex constant in a source file: `const NAME = /^!\$(a|b)…/`. */
-function alternatives(source, name) {
-  const m = new RegExp(`const ${name} = /([^\\n]*)/[a-z]*;`).exec(source);
-  const group = m && /\(([a-z|]+)\)/.exec(m[1]);
-  return group ? group[1].split('|') : null;
 }
 
 /** The section of a page under a heading of the given text (without its [#id]), up to the next heading as deep. */
@@ -256,20 +250,427 @@ function versionsIn(sentence) {
 const pinOf = (spec) => /(\d+\.\d+\.\d+)\s*$/.exec(String(spec ?? ''))?.[1] ?? null;
 
 // The sentences that give versions, each found by the words it starts with (white space collapsed), read up to its
-// end, and compared with docs/package.json (site) or ci.yml's Shiki job (ci).
+// end, and compared with docs/package.json (site) or ci.yml's Shiki job (ci). The pages give theirs in the table of
+// Limits (VERSIONS); the contributor guide keeps its sentence.
 const PINNED = [
-  { file: `${CONTENT}/guides/site-setup.mdx`, starts: 'This documentation site runs on', against: 'site' },
-  { file: `${CONTENT}/reference/highlighting.mdx`, starts: 'It is tested with Shiki', until: 'the versions CI', against: 'ci' },
-  { file: `${CONTENT}/reference/highlighting.mdx`, starts: 'this site builds with it on', against: 'site' },
   { file: 'docs/CONTRIBUTING.md', starts: 'as `docs/package.json` pins it', against: 'site' },
 ];
+
+/**
+ * The table of tested versions: the first table of Limits' section #versions, a row a package and the version it is
+ * tested at, whose third column says by what: "this site" (docs/package.json), "CI's grammar tests" (ci.yml's Shiki
+ * job) or "Get started" (its create-fumadocs-app command).
+ */
+const VERSIONS = { page: LIMITS_PAGE, section: 'versions' };
+const versionsAgainst = (by) => (/\bsite\b/i.test(by) ? 'site' : /grammar|shiki/i.test(by) ? 'ci'
+  : /get started/i.test(by) ? 'scaffold' : null);
+
+/** A section of a page by its explicit id: the heading's line, and its text up to the next heading as deep. */
+function sectionById(text, id) {
+  const lines = text.split('\n');
+  const at = lines.findIndex((l) => new RegExp(`^#{1,6}\\s.*\\[#${id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\]\\s*$`)
+    .test(l));
+  if (at < 0) return null;
+  const depth = /^#+/.exec(lines[at])[0].length;
+  let end = at + 1;
+  while (end < lines.length && !(new RegExp(`^#{1,${depth}}\\s`).test(lines[end]))) end++;
+  return { text: lines.slice(at, end).join('\n'), line: at + 1 };
+}
+
+/**
+ * The keyword lists of src/docs/index.js, each with its words: FORD's metadata keys (FORD_META), the commands that
+ * make a comment Doxygen's (DOXY), the environments (ENV, and FORD's @note … @endnote), the commands that start a
+ * section mid-line (MIDLINE), those left out (DROPPED), those renderDoxygen reads and the inline ones (INLINE_RE).
+ * A regex alternation's word with an optional last letter gives both (returns? gives return and returns). `problems`
+ * names a list that was not found. gen-examples writes the lists into the keyword table of Doc-comment syntax.
+ * @param {string} engine src/docs/index.js
+ */
+export function docKeywords(engine) {
+  const problems = [];
+  const lists = [];
+  const list = (id, label, words) => lists.push({ id, label, words: [...new Set(words)] });
+  const grab = (re, what) => {
+    const m = re.exec(engine);
+    if (!m) problems.push(`src/docs/index.js: ${what} not found, so its keywords are not checked: change check-docs.mjs`);
+    return m?.[1] ?? '';
+  };
+  const expand = (alt) => alt.split('|').flatMap((w) => {
+    const t = w.replace(/\\s\+\\S\+|\\s\+\(\?:.*$|\\b.*$|\\s.*$/g, '').replace(/[()^$\\]/g, '');
+    if (!/^[a-z_]+s?\??$/i.test(t)) return [];
+    return t.endsWith('?') ? [t.slice(0, -2), t.slice(0, -1)] : [t];
+  });
+  const alternations = (re) => [...re.matchAll(/\(([a-z|?]+)\)/g)].flatMap((g) => expand(g[1]));
+  const allWords = (re) => [...alternations(re), ...[...re.matchAll(/(?<!\\)\b[a-z]{2,}\b/g)].map((m) => m[0])];
+  list('FORD_META', "FORD's metadata keys, the key: value lines that open a FORD doc comment",
+    [...grab(/const FORD_META = new Set\(\[([\s\S]*?)\]\)/, 'FORD_META').matchAll(/'([^']+)'/g)].map((m) => m[1]));
+  list('DOXY', "Doxygen's commands: one of them makes a comment Doxygen's", alternations(grab(/const DOXY = \/(.*)\/m;/,
+    'DOXY')));
+  list('ENV', 'Environments, shown as callouts', [...grab(/const ENV = \{(.*)\};/, 'ENV').matchAll(/(\w+): \[/g)]
+    .map((m) => m[1]));
+  list('FORD_ENV', "FORD's environments, @note to @endnote", allWords(grab(/\/\^@\((note[^)]*)\)/, "FORD's environments")));
+  list('MIDLINE', 'Commands that start a section in the middle of a line', allWords(grab(/const MIDLINE = \/(.*)\/;/,
+    'MIDLINE')));
+  list('DROPPED', "Commands left out, which steer Doxygen's own output", allWords(grab(/const DROPPED = \/(.*)\/;/,
+    'DROPPED')));
+  const at = engine.indexOf('function renderDoxygen');
+  if (at < 0) problems.push('src/docs/index.js: renderDoxygen not found, so its commands are not checked: change check-docs.mjs');
+  const doxygen = at < 0 ? '' : engine.slice(at, engine.indexOf('/** Author, date and version'));
+  list('renderDoxygen', "Doxygen's commands read", [
+    ...[...doxygen.matchAll(/\[@\\\\\]\(([a-z|?]+)\)/g)].flatMap((m) => expand(m[1])),
+    ...[...doxygen.matchAll(/\[@\\\\\]([a-z]+)(\??)/g)].flatMap((m) => (m[2] ? [m[1].slice(0, -1), m[1]] : [m[1]])),
+  ]);
+  const from = engine.indexOf('const INLINE_RE');
+  if (from < 0) problems.push('src/docs/index.js: INLINE_RE not found, so its commands are not checked: change check-docs.mjs');
+  const inline = from < 0 ? '' : engine.slice(from, engine.indexOf("].join('|'), 'g');", from));
+  list('INLINE_RE', 'Inline commands', [
+    ...[...inline.matchAll(/\(\?<\w+>([a-z|]+)\)/g)].flatMap((m) => expand(m[1])),
+    ...[...inline.matchAll(/\[@\\\\\]([a-z]+)\\\\s/g)].map((m) => m[1]),
+  ]);
+  return { lists, problems };
+}
+
+/** Doxygen's maths, which the keyword table and the page's code name. */
+export const DOXYGEN_MATHS = ['\\f$', '\\f['];
+
+/**
+ * The directives src/source/reader.js reads, as Reading and preprocessing lists them: free form !$omp and its kin
+ * (SENTINEL), fixed form c$omp, *$omp and !$omp and their kin (FIXED_SENTINEL), and the vendors' !dir$ and kin in free
+ * form (VENDOR) and dir$ and kin after c, C, * or ! in fixed form (FIXED_VENDOR); `known`, besides them, the other code
+ * the section may name: OpenMP's conditional lines, the continuation marks, the sentinels' words alone and the flags
+ * that make !$ lines code. Null when a list is not found.
+ * @param {string} reader src/source/reader.js
+ */
+export function readerSentinels(reader) {
+  const alternatives = (name) => {
+    const m = new RegExp(`const ${name} = /([^\\n]*)/[a-z]*;`).exec(reader);
+    const group = m && /\(([a-z|]+)\)/.exec(m[1]);
+    return group ? group[1].split('|') : null;
+  };
+  const lists = {
+    free: alternatives('SENTINEL'), fixed: alternatives('FIXED_SENTINEL'),
+    vendor: alternatives('VENDOR'), fixedVendor: alternatives('FIXED_VENDOR'),
+  };
+  if (!Object.values(lists).every(Boolean)) return null;
+  const want = {
+    free: lists.free.map((w) => `!$${w}`),
+    fixed: lists.fixed.flatMap((w) => [`c$${w}`, `*$${w}`, `!$${w}`]),
+    vendor: lists.vendor.map((w) => `!${w}$`),
+    fixedVendor: lists.fixedVendor.map((w) => `${w}$`),
+  };
+  const all = [...new Set(Object.values(want).flat())];
+  const known = new Set([...all, ...Object.values(lists).flat(), '!$', 'c$', '*$', '&', '0', 'c', 'C', '*', '!',
+    '-D _OPENMP', '--all-branches', '!$cuf kernel do']);
+  return { lists, want, all, known };
+}
+
+/**
+ * Reading and preprocessing's Directives section (#directives, with the partials it includes) against
+ * src/source/reader.js: every sentinel it reads named as code, and no other directive. Returns the problems, each with
+ * its file and line, and `count`, the sentinels checked. The generate phase of test-get-started runs it too.
+ * @param {string} [root] the repository
+ */
+export function checkSentinels(root = ROOT) {
+  const problems = Object.assign([], { count: 0 });
+  const rel = `${CONTENT}/${READING_PAGE}`;
+  const file = path.join(root, rel);
+  if (!fs.existsSync(file)) {
+    problems.push(`${rel}: missing, so the directives src/source/reader.js reads are not checked`);
+    return problems;
+  }
+  const page = withIncludes(file, { base: root });
+  const section = sectionById(page.text, 'directives');
+  const sentinels = readerSentinels(fs.readFileSync(path.join(root, 'src/source/reader.js'), 'utf8'));
+  if (!section) problems.push(`${rel}: no section with the id directives (## … [#directives]), which lists the directives read`);
+  else if (!sentinels) {
+    problems.push('src/source/reader.js: SENTINEL, FIXED_SENTINEL, VENDOR or FIXED_VENDOR not found: change check-docs.mjs');
+  } else {
+    const named = new Set(codeSpans(section.text));
+    const where = page.where(section.line);
+    for (const w of sentinels.all) {
+      problems.count++;
+      if (!named.has(w)) problems.push(`${where}: the directives lack ${w}, which src/source/reader.js reads`);
+    }
+    for (const s of named) {
+      if (!sentinels.known.has(s)) problems.push(`${where}: the directives name ${s}, which src/source/reader.js does not read`);
+    }
+  }
+  return problems;
+}
+
+/**
+ * The pages that moved, as docs/lib/shared.ts's movedPages gives them, read as text (it is TypeScript): old slug →
+ * new address. Empty when the file or the map is not there.
+ * @param {string} [root] the repository
+ */
+export function movedPages(root = ROOT) {
+  const out = new Map();
+  let text = '';
+  try {
+    text = fs.readFileSync(path.join(root, SHARED), 'utf8');
+  } catch {
+    return out;
+  }
+  const body = /export const movedPages\b[^=]*=\s*\{([\s\S]*?)\};/.exec(text)?.[1] ?? '';
+  for (const m of body.matchAll(/(['"])([^'"]+)\1\s*:\s*(['"])([^'"]+)\3/g)) out.set(m[2], m[4]);
+  return out;
+}
+
+/** The version a page of Complete rules says it describes: `Describes fumadocs-fortran X`, maybe (unreleased). */
+const VERSION_LINE = /^Describes fumadocs-fortran (\d+\.\d+\.\d+)( \(unreleased\))?\.?$/m;
+/** Whether version a comes after version b. */
+const later = (a, b) => {
+  const x = a.split('.').map(Number);
+  const y = b.split('.').map(Number);
+  for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i];
+  return false;
+};
+
+// ---------------------------------------------------------------- the house style (DOCS-PLAN §4.6)
+
+/** Whether the style's warnings fail the check: false while the docs are rewritten (DOCS-PLAN §8, Batch C sets it). */
+export const STYLE_FAILS = false;
+
+/**
+ * The prose words each page may have (DOCS-PLAN §3.1), by its path under content/docs, or from the repository's top
+ * folder for the files outside it; a page that is not here has no budget. A budget fails at 10% over, and its deep
+ * dives (Accordion) may take a quarter of it.
+ */
+export const BUDGETS = {
+  'index.mdx': 350, 'get-started.mdx': 900, 'guides/site-setup.mdx': 450, 'guides/preprocessing.mdx': 600,
+  'guides/generate.mdx': 800, 'reference/doc-comments.mdx': 1000, 'guides/embed.mdx': 400,
+  'guides/from-ford-doxygen.mdx': 900, 'guides/github-pages.mdx': 700, 'guides/large-references.mdx': 900,
+  'guides/troubleshooting.mdx': 1800, 'reference/cli.mdx': 2000, 'reference/configuration.mdx': 1000,
+  'reference/javascript.mdx': 2000, 'reference/components.mdx': 2000, 'reference/highlighting.mdx': 700,
+  'reference/generated-files.mdx': 900, 'how-it-works.mdx': 900, 'showcase/index.mdx': 200, 'agents/index.mdx': 1000,
+  'README.md': 250, 'docs/README.md': 300, 'docs/CONTRIBUTING.md': 2000,
+};
+/** Budgets that pages share: the five pages of complete rules, mostly tables. */
+export const SHARED_BUDGETS = [{
+  name: 'the five pages of complete rules', budget: 5000,
+  pages: ['agents/doc-comments.mdx', 'agents/reading.mdx', 'agents/api.mdx', 'agents/ford-doxygen.mdx', 'agents/limits.mdx'],
+}];
+/** The words and phrases the style drops (W2), matched on word boundaries, in any case; and "step N" in prose. */
+const DROPPED_WORDS = ['you can', 'simply', 'just', 'easily', 'please', 'note that', 'in other words', 'it is worth',
+  'this page', 'the following', 'see below', 'the table above', 'now', 'currently'];
+/**
+ * The exceptions to the style's rules, each with its reason: { file (under content/docs, or from the top folder),
+ * rule ('budget', 'deep-dives', 'words', 'paragraph', 'sentences', 'callouts'), words (for 'words': those allowed),
+ * reason }.
+ */
+export const STYLE_EXCEPTIONS = [
+  { file: 'changelog.mdx', rule: '*', reason: 'it includes CHANGELOG.md, whose entries record each release as written' },
+  { file: 'contributing.mdx', rule: '*', reason: 'it includes docs/CONTRIBUTING.md, which is checked as itself' },
+  { file: 'new-site.mdx', rule: '*', reason: 'it moves into Get started (movedPages), and its file goes' },
+];
+/** The JSX elements whose text is prose: callouts, deep dives, steps, tabs and cards. */
+const PROSE_ELEMENTS = new Set(['Callout', 'Accordion', 'Accordions', 'Steps', 'Step', 'Tabs', 'Tab', 'Cards', 'Card']);
+
+/**
+ * A page's prose, line for line: its text with what is no prose blanked (front matter, code blocks, tables, MDX
+ * comments, includes, JSX tags and expressions, and the text of elements other than PROSE_ELEMENTS), inline code
+ * kept; and, line for line too, the text inside an Accordion (a deep dive).
+ */
+export function proseOf(text) {
+  const out = text.split('');
+  const deep = new Array(text.length).fill(false);
+  const blank = (from, to) => {
+    for (let k = from; k < to && k < out.length; k++) if (out[k] !== '\n') out[k] = ' ';
+  };
+  // the front matter
+  let i = 0;
+  if (text.startsWith('---\n')) {
+    const end = text.indexOf('\n---', 4);
+    i = end < 0 ? text.length : end + 4;
+    blank(0, i);
+  }
+  const stack = [];
+  const lineStart = (k) => k === 0 || text[k - 1] === '\n';
+  while (i < text.length) {
+    if (lineStart(i)) {
+      const rest = text.slice(i, text.indexOf('\n', i) < 0 ? text.length : text.indexOf('\n', i));
+      const fence = /^\s*(`{3,}|~{3,})(.*)$/.exec(rest);
+      if (fence && !(fence[1][0] === '`' && fence[2].includes('`'))) {
+        // to the closing fence's line end
+        const close = new RegExp(`\\n\\s*\\${fence[1][0]}{${fence[1].length},}\\s*(?=\\n|$)`, 'g');
+        close.lastIndex = i + rest.length;
+        const m = close.exec(text);
+        const end = m ? m.index + m[0].length : text.length;
+        blank(i, end);
+        i = end;
+        continue;
+      }
+      if (/^\s*\|/.test(rest)) {
+        blank(i, i + rest.length);
+        i += rest.length;
+        continue;
+      }
+    }
+    const c = text[i];
+    if (c === '`') {
+      // inline code: its text is prose, and no JSX
+      const run = /^`+/.exec(text.slice(i))[0];
+      const close = text.indexOf(run, i + run.length);
+      const para = text.indexOf('\n\n', i);
+      if (close > 0 && (para < 0 || close < para)) {
+        const inside = stack.every((e) => PROSE_ELEMENTS.has(e));
+        if (!inside) blank(i, close + run.length);
+        for (let k = i; k < close + run.length; k++) deep[k] = stack.includes('Accordion');
+        i = close + run.length;
+        continue;
+      }
+    }
+    if (c === '{') {
+      // an MDX comment or expression, to its closing brace
+      let depth = 0;
+      let k = i;
+      for (; k < text.length; k++) {
+        const d = text[k];
+        if (d === '"' || d === "'" || d === '`') k = Math.max(k, text.indexOf(d, k + 1));
+        else if (d === '{') depth++;
+        else if (d === '}' && --depth === 0) break;
+      }
+      blank(i, k + 1);
+      i = k + 1;
+      continue;
+    }
+    if (c === '<' && /^<\/?[A-Za-z]/.test(text.slice(i, i + 3))) {
+      // a JSX tag: to its >, past quoted values and {…} expressions
+      let k = i + 1;
+      let depth = 0;
+      for (; k < text.length; k++) {
+        const d = text[k];
+        if (depth === 0 && (d === '"' || d === "'")) k = Math.max(k, text.indexOf(d, k + 1));
+        else if (d === '{') depth++;
+        else if (d === '}') depth--;
+        else if (d === '>' && depth === 0) break;
+      }
+      const tag = text.slice(i, k + 1);
+      const name = /^<\/?([A-Za-z][\w.]*)/.exec(tag)[1];
+      if (name === 'include' && !tag.startsWith('</')) {
+        const end = text.indexOf('</include>', k);
+        k = end < 0 ? k : end + '</include>'.length - 1;
+      } else if (tag.startsWith('</')) {
+        const at = stack.lastIndexOf(name);
+        if (at >= 0) stack.splice(at);
+      } else if (!tag.endsWith('/>')) stack.push(name);
+      blank(i, k + 1);
+      i = k + 1;
+      continue;
+    }
+    if (c !== '\n') {
+      if (!stack.every((e) => PROSE_ELEMENTS.has(e))) out[i] = ' ';
+      else deep[i] = stack.includes('Accordion');
+    }
+    i++;
+  }
+  const prose = out.join('');
+  const lines = prose.split('\n');
+  let at = 0;
+  const deepLines = lines.map((l) => {
+    let s = '';
+    for (let k = 0; k < l.length; k++) s += deep[at + k] ? l[k] : ' ';
+    at += l.length + 1;
+    return s;
+  });
+  return { lines, deep: deepLines };
+}
+
+/** Markdown prose as its words: link targets, image, heading and list markup, ids and emphasis left out. */
+function proseWords(line) {
+  return line
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/\s*\[#[^\]]+\]\s*$/, '')
+    .replace(/^\s*(?:#{1,6}|[-*+]|\d+\.)\s+/, ' ')
+    .replace(/[*_]{1,3}(?=\S)|(?<=\S)[*_]{1,3}/g, '')
+    .split(/\s+/)
+    .filter((w) => /[\p{L}\p{N}]/u.test(w));
+}
+
+/**
+ * The style's warnings for one page or file: its words against its budget, its deep dives', the words the style
+ * drops, long paragraphs and sentences (not on Complete rules), and its callouts. `key` is its path under
+ * content/docs, or from the top folder; `rel`, how a message names it. Returns { warnings, words }.
+ */
+export function styleOf(text, key, rel) {
+  const warnings = [];
+  const excepted = (rule, word) => STYLE_EXCEPTIONS.some((e) => e.file === key
+    && (e.rule === '*' || (e.rule === rule && (!word || (e.words ?? []).includes(word)))));
+  if (excepted('*')) return { warnings, words: 0 };
+  const { lines, deep } = proseOf(text);
+  const count = (ls) => ls.reduce((n, l) => n + proseWords(l).length, 0);
+  const words = count(lines);
+  const deepWords = count(deep);
+  const budget = BUDGETS[key];
+  if (budget && words > budget * 1.1 && !excepted('budget')) {
+    warnings.push(`${rel}: ${words} prose words, past ${budget}, its budget, by more than 10%`);
+  }
+  if (budget && deepWords > budget / 4 && !excepted('deep-dives')) {
+    warnings.push(`${rel}: ${deepWords} words in deep dives (Accordion), past a quarter of its budget, ${budget / 4}`);
+  }
+  // the words the style drops, and "step N", outside inline code
+  lines.forEach((l, k) => {
+    const t = l.replace(/(`+)[^`]*?\1/g, ' ');
+    for (const w of DROPPED_WORDS) {
+      if (new RegExp(`\\b${w.replace(/ /g, '\\s+')}\\b`, 'i').test(t) && !excepted('words', w)) {
+        warnings.push(`${rel}:${k + 1}: "${w}", a word the style drops`);
+      }
+    }
+    const step = /\bstep \d+\b/i.exec(t);
+    if (step && !excepted('words', 'step N')) warnings.push(`${rel}:${k + 1}: "${step[0]}": name the step, or link it`);
+  });
+  if (!key.startsWith(AGENTS)) {
+    // paragraphs: runs of prose lines, a list item starting one of its own; headings are none
+    let para = null;
+    const paras = [];
+    lines.forEach((l, k) => {
+      const t = l.trim();
+      if (!t || /^#{1,6}\s/.test(t)) {
+        para = null;
+        return;
+      }
+      if (!para || /^([-*+]|\d+\.)\s/.test(t)) {
+        para = { line: k + 1, text: '' };
+        paras.push(para);
+      }
+      para.text += ` ${l}`;
+    });
+    let sentences = 0;
+    let long = 0;
+    for (const p of paras) {
+      const n = proseWords(p.text).length;
+      if (n > 80 && !excepted('paragraph')) warnings.push(`${rel}:${p.line}: a paragraph of ${n} words, past 80`);
+      // sentences, without inline code, URLs, versions and file names, split at . ? and ! before a capital
+      const plain = p.text.replace(/(`+)[^`]*?\1/g, ' ').replace(/\bhttps?:\/\/\S+/g, ' ')
+        .replace(/\b\d+(?:\.\d+)+\b/g, ' ').replace(/\b[\w-]+(?:\/[\w.-]+)*\.[a-z]{1,5}\b/g, ' ');
+      for (const s of plain.split(/(?<=[.?!])\s+(?=[A-Z])/)) {
+        const w = proseWords(s).length;
+        if (!w) continue;
+        sentences++;
+        if (w > 30) long++;
+      }
+    }
+    if (sentences && long / sentences > 0.05 && !excepted('sentences')) {
+      warnings.push(`${rel}: ${long} of its ${sentences} sentences are over 30 words, past 5%`);
+    }
+  }
+  const code = text.replace(/^\s*(`{3,}|~{3,})[^\n]*\n[\s\S]*?\n\s*\1[ \t]*$/gm, '');
+  const callouts = [...code.matchAll(/<Callout\b([^>]*)>/g)];
+  if (callouts.length > 1 && !excepted('callouts')) warnings.push(`${rel}: ${callouts.length} callouts, past one`);
+  if (callouts.some((c) => /\btitle=["']Status["']/.test(c[1])) && !excepted('callouts')) {
+    warnings.push(`${rel}: a callout titled Status: the footer carries the status sentence`);
+  }
+  return { warnings, words };
+}
 
 /** Every check, for the repository at `root`; returns the problems found, each with its file and line. */
 export function checkDocs(root = ROOT) {
   const problems = [];
+  // the house style's findings, which fail the check only once STYLE_FAILS is true
+  const warnings = [];
   // what was checked, for the summary line
   const counts = { pages: 0, meta: 0, props: 0, kinds: 0, properties: 0, keywords: 0, sentinels: 0, versions: 0,
-    tocColumn: null };
+    irObjects: 0, tocColumn: null, warnings: 0 };
   const say = (where, message) => problems.push(`${where}: ${message}`);
   const read = (rel) => {
     try {
@@ -287,6 +688,12 @@ export function checkDocs(root = ROOT) {
   const pages = pagesUnder(content);
   const own = pages.filter((p) => !generated(p));
   const texts = new Map(pages.map((p) => [p, read(`${CONTENT}/${p}`) ?? '']));
+  const moved = movedPages(root);
+  // a moved page's old path under content/docs (new-site.mdx), whose file goes once its text has moved
+  const movedFile = (p) => moved.has(p.replace(/\.mdx?$/, '').replace(/\/index$/, ''));
+  const pkg = JSON.parse(read('package.json') ?? '{}');
+  // each hand-written page's prose words, for the budgets pages share
+  const styleWords = new Map();
 
   // ---------------------------------------------------------------- every hand-written page
   let help = null;
@@ -303,7 +710,7 @@ export function checkDocs(root = ROOT) {
     const check = (code, n) => {
       for (const m of code.matchAll(RUNS)) {
         if (!commandNames.has(m[1])) {
-          say(`${rel}:${n}`, `fumadocs-fortran ${m[1]}: the help has no such command (it has ${[...commandNames].join(' and ')})`);
+          say(`${rel}:${n}`, `fumadocs-fortran ${m[1]}: the help has no such command (it has ${[...commandNames].join(', ')})`);
         }
       }
     };
@@ -315,6 +722,19 @@ export function checkDocs(root = ROOT) {
     const prose = lines.map(({ line, fence }) => (fence ? '' : line)).join('\n');
     for (const m of prose.matchAll(CODE_SPAN)) check(m[2].replace(/\n/g, ' ').trim(), lineAt(prose, m.index));
   };
+  // a link to a page that moved, in the prose: [text](/docs/new-site#…), href="/docs/new-site"
+  const movedLinks = (rel, text) => {
+    if (!moved.size) return;
+    const lines = scan(text);
+    const prose = lines.map(({ line, fence }) => (fence ? '' : line)).join('\n')
+      .replace(CODE_SPAN, (m) => m.replace(/[^\n]/g, ' '));
+    for (const m of prose.matchAll(/(?:\]\(|\bhref=["'])\/docs\/([^)\s"'#?]*?)\/?(?=[)\s"'#?])/g)) {
+      if (moved.has(m[1])) {
+        say(`${rel}:${lineAt(prose, m.index)}`, `/docs/${m[1]} moved to ${moved.get(m[1])}: link to its new address`);
+      }
+    }
+  };
+  const version = pkg.version ?? null;
 
   for (const p of own) {
     const rel = `${CONTENT}/${p}`;
@@ -379,14 +799,46 @@ export function checkDocs(root = ROOT) {
       }
     }
     commands(rel, text);
+    if (!movedFile(p)) movedLinks(rel, text);
+    // the version a page of Complete rules describes: package.json's, or a later one not released yet
+    if (p.startsWith(AGENTS) && version) {
+      const said = VERSION_LINE.exec(scan(text).map(({ line, fence }) => (fence ? '' : line)).join('\n'));
+      if (!said) say(rel, `no line "Describes fumadocs-fortran ${version}", the version it describes (package.json's)`);
+      else if (said[2] && !later(said[1], version)) {
+        say(`${rel}:${lineAt(text, said.index)}`, `${said[1]} is released (package.json has ${version}): drop "(unreleased)"`);
+      } else if (!said[2] && said[1] !== version) {
+        say(`${rel}:${lineAt(text, said.index)}`, `it describes ${said[1]}, where package.json has ${version}; a later `
+          + 'version not released yet takes "(unreleased)"');
+      }
+    }
+    // the house style, on the page as written (the partials it includes are generated)
+    const style = styleOf(text, p, rel);
+    warnings.push(...style.warnings);
+    styleWords.set(p, style.words);
   }
   for (const rel of MARKDOWN) {
     const text = read(rel);
     if (text !== null) commands(rel, text);
   }
+  for (const rel of [...MARKDOWN, 'docs/README.md']) {
+    const text = read(rel);
+    if (text !== null) warnings.push(...styleOf(text, rel, rel).warnings);
+  }
+  for (const group of SHARED_BUDGETS) {
+    const words = group.pages.reduce((n, p) => n + (styleWords.get(p) ?? 0), 0);
+    if (words > group.budget * 1.1) {
+      warnings.push(`${CONTENT}/${AGENTS}: ${words} prose words on ${group.name}, past ${group.budget}, their budget, by `
+        + 'more than 10%');
+    }
+  }
 
   // ---------------------------------------------------------------- the meta files
-  for (const metaRel of fs.existsSync(content) ? metaFiles(content) : []) {
+  // every entry of every meta file, as a path under content/docs: a page listed from another folder counts there
+  const metas = fs.existsSync(content) ? metaFiles(content) : [];
+  const listed = new Set();
+  const rest = new Set();
+  const parsed = [];
+  for (const metaRel of metas) {
     const rel = `${CONTENT}/${metaRel}`;
     const dir = path.dirname(path.join(content, metaRel));
     counts.meta++;
@@ -398,12 +850,11 @@ export function checkDocs(root = ROOT) {
       continue;
     }
     const entries = Array.isArray(meta.pages) ? meta.pages : null;
-    const names = fs.readdirSync(dir, { withFileTypes: true })
-      .filter((d) => (d.isDirectory() ? !d.name.startsWith('.') : /\.mdx?$/.test(d.name)))
-      .map((d) => (d.isDirectory() ? d.name : d.name.replace(/\.mdx?$/, '')));
-    if (!entries) continue;
-    const listed = new Set();
-    let rest = false;
+    parsed.push({ rel, dir, entries });
+    if (!entries) {
+      rest.add(dir);
+      continue;
+    }
     // the separator open, and whether a page came under it
     let separator = null;
     const close = () => {
@@ -421,43 +872,40 @@ export function checkDocs(root = ROOT) {
         continue;
       }
       if (e === '...' || e === 'z...a') {
-        rest = true;
+        rest.add(dir);
         if (separator) separator.pages++;
         continue;
       }
       const exclude = e.startsWith('!');
       const extract = e.startsWith('...');
       const name = e.replace(/^!|^\.\.\./, '');
-      const isDir = fs.existsSync(path.join(dir, name)) && fs.statSync(path.join(dir, name)).isDirectory();
-      const isPage = fs.existsSync(path.join(dir, `${name}.mdx`)) || fs.existsSync(path.join(dir, `${name}.md`));
-      if (extract ? !isDir : !(isDir || isPage)) {
+      const target = path.join(dir, name);
+      const isDir = fs.existsSync(target) && fs.statSync(target).isDirectory();
+      const isPage = fs.existsSync(`${target}.mdx`) || fs.existsSync(`${target}.md`);
+      if (extract ? !isDir : !(isDir || isPage) || !target.startsWith(content)) {
         say(rel, `${JSON.stringify(e)} names no ${extract ? 'folder' : 'page or folder'} of ${path.relative(root, dir)}`);
         continue;
       }
-      listed.add(name);
+      listed.add(target);
       if (!exclude && separator) separator.pages++;
     }
     close();
-    if (!rest) {
-      for (const name of names) {
-        if (name !== 'index' && !listed.has(name)) {
-          say(rel, `${name} is in ${path.relative(root, dir)} and not in its pages, so it is missing from the sidebar`);
-        }
-      }
+  }
+  for (const { dir } of parsed) {
+    if (rest.has(dir)) continue;
+    const names = fs.readdirSync(dir, { withFileTypes: true })
+      .filter((d) => (d.isDirectory() ? !d.name.startsWith('.') : /\.mdx?$/.test(d.name)))
+      .map((d) => (d.isDirectory() ? d.name : d.name.replace(/\.mdx?$/, '')));
+    for (const name of names) {
+      const under = path.relative(content, path.join(dir, name)).split(path.sep).join('/');
+      if (name === 'index' || listed.has(path.join(dir, name)) || moved.has(under)) continue;
+      say(`${path.relative(root, dir).split(path.sep).join('/')}/meta.json`, `${name} is in `
+        + `${path.relative(root, dir)} and no meta file lists it, so it is missing from the sidebar`);
     }
   }
 
-  // ---------------------------------------------------------------- the status and the site's description
+  // ---------------------------------------------------------------- the site's description
   const shared = need(SHARED);
-  const status = constant(shared, 'statusSentence');
-  if (shared !== null && !status) say(SHARED, 'no statusSentence constant');
-  for (const p of ['index.mdx', 'get-started.mdx']) {
-    const said = callout(texts.get(p), 'Status');
-    if (said === null) say(`${CONTENT}/${p}`, 'no Callout titled Status, which carries the status sentence');
-    else if (status && !said.includes(words(status))) {
-      say(`${CONTENT}/${p}`, `its Status callout lacks the status sentence of ${SHARED}: ${status}`);
-    }
-  }
   const description = constant(shared, 'appDescription');
   try {
     const rootMeta = JSON.parse(read(`${CONTENT}/meta.json`));
@@ -470,9 +918,9 @@ export function checkDocs(root = ROOT) {
 
   // ---------------------------------------------------------------- where Get started leaves the reader
   // the guides' commands run in the top folder, where Get started starts, so its steps end there too
-  const left = cdDepth(texts.get('get-started.mdx') ?? '');
+  const left = cdDepth(texts.get(GET_STARTED) ?? '');
   if (left !== 0) {
-    say(`${CONTENT}/get-started.mdx`, `its steps end ${Math.abs(left)} folder${Math.abs(left) === 1 ? '' : 's'} `
+    say(`${CONTENT}/${GET_STARTED}`, `its steps end ${Math.abs(left)} folder${Math.abs(left) === 1 ? '' : 's'} `
       + `${left > 0 ? 'below' : 'above'} the top folder, where the guides' commands run: end them with a cd back to it`);
   }
 
@@ -490,6 +938,50 @@ export function checkDocs(root = ROOT) {
     Shiki: /\bshiki@(\d+\.\d+\.\d+)/.exec(shikiJob)?.[1] ?? null,
     'fumadocs-core': /\bfumadocs-core@(\d+\.\d+\.\d+)/.exec(shikiJob)?.[1] ?? null,
   };
+  // the version Get started runs, which makes the site it adds the reference to; or, until its file goes, the one
+  // of the page that moved into Get started
+  const scaffoldIn = (p) => /create-fumadocs-app@(\d+\.\d+\.\d+)/.exec(texts.get(p) ?? '')?.[1];
+  const fallback = own.find((p) => movedFile(p) && scaffoldIn(p));
+  const scaffold = scaffoldIn(GET_STARTED) ?? (fallback ? scaffoldIn(fallback) : undefined);
+  if (!scaffold) say(`${CONTENT}/${GET_STARTED}`, 'no create-fumadocs-app@VERSION command, which creates the site');
+  for (const p of own) {
+    const text = texts.get(p);
+    for (const m of text.matchAll(/create-fumadocs-app`?(?:@|\s+)(\d+\.\d+\.\d+)/g)) {
+      if (scaffold && m[1] !== scaffold) {
+        say(`${CONTENT}/${p}:${lineAt(text, m.index)}`, `create-fumadocs-app ${m[1]}, where Get started runs ${scaffold}`);
+      }
+    }
+  }
+  const pins = { site, ci, scaffold: { 'create-fumadocs-app': scaffold ?? null } };
+  const named = { site: 'docs/package.json pins', ci: "ci.yml's Shiki job installs", scaffold: 'Get started runs' };
+  const versionsRel = `${CONTENT}/${VERSIONS.page}`;
+  const limits = texts.has(VERSIONS.page) ? withIncludes(path.join(root, versionsRel), { base: root }) : null;
+  const versionsSection = limits && sectionById(limits.text, VERSIONS.section);
+  const versionsTable = versionsSection && readBlocks(versionsSection.text).find((b) => b.type === 'table');
+  if (!versionsTable) {
+    say(versionsRel, `no table under ## … [#${VERSIONS.section}], the tested versions (| Package | Version | Tested by |)`);
+  } else {
+    const seen = new Set();
+    for (const row of versionsTable.rows) {
+      const pkgName = row.cells[0].replace(/`/g, '').trim();
+      const against = versionsAgainst(row.cells[2] ?? '');
+      const want = against ? pins[against] : null;
+      const where = limits.where(versionsSection.line + row.line - 1);
+      if (!want || !(pkgName in want)) continue;
+      counts.versions++;
+      seen.add(`${against}:${pkgName}`);
+      const v = /\b(\d+\.\d+\.\d+)\b/.exec(row.cells[1] ?? '')?.[1];
+      if (v !== want[pkgName]) say(where, `${pkgName} (${row.cells[2]}) at ${v ?? 'no version'}, where ${named[against]} ${want[pkgName] ?? 'none'}`);
+    }
+    for (const [against, want] of Object.entries(pins)) {
+      for (const [p, v] of Object.entries(want)) {
+        if (v && !seen.has(`${against}:${p}`)) {
+          say(versionsRel, `the versions table has no row for ${p} at ${v}, as ${named[against]} it (Tested by: `
+            + `${against === 'site' ? 'this site' : against === 'ci' ? "CI's grammar tests" : 'Get started'})`);
+        }
+      }
+    }
+  }
   for (const { file, starts, until, against } of PINNED) {
     const text = read(file) ?? '';
     // the sentence's start, at any line break
@@ -505,24 +997,12 @@ export function checkDocs(root = ROOT) {
     const end = until ? tail.indexOf(until) : tail.search(/\.(?=\s|$)/);
     const versions = versionsIn(end < 0 ? tail : tail.slice(0, end));
     const want = against === 'site' ? site : ci;
-    if (![...versions.keys()].some((pkg) => pkg in want)) say(where, `"${starts} …" gives no version`);
-    for (const [pkg, v] of versions) {
-      if (pkg in want) counts.versions++;
-      if (pkg in want && want[pkg] !== v) {
-        say(where, `"${starts} …" gives ${pkg} ${v}, where `
-          + `${against === 'site' ? 'docs/package.json pins' : "ci.yml's Shiki job installs"} ${want[pkg] ?? 'none'}`);
-      }
-    }
-  }
-  // the version Start a new site runs, which makes the site Get started adds the reference to
-  const scaffold = /create-fumadocs-app@(\d+\.\d+\.\d+)/.exec(texts.get('new-site.mdx') ?? '')?.[1];
-  if (!scaffold) say(`${CONTENT}/new-site.mdx`, 'no create-fumadocs-app@VERSION command');
-  for (const p of own) {
-    const text = texts.get(p);
-    for (const m of text.matchAll(/create-fumadocs-app`?(?:@|\s+)(\d+\.\d+\.\d+)/g)) {
-      if (scaffold && m[1] !== scaffold) {
-        say(`${CONTENT}/${p}:${lineAt(text, m.index)}`,
-          `create-fumadocs-app ${m[1]}, where Start a new site runs ${scaffold}`);
+    if (![...versions.keys()].some((p) => p in want)) say(where, `"${starts} …" gives no version`);
+    for (const [p, v] of versions) {
+      if (p in want) counts.versions++;
+      if (p in want && want[p] !== v) {
+        say(where, `"${starts} …" gives ${p} ${v}, where `
+          + `${against === 'site' ? 'docs/package.json pins' : "ci.yml's Shiki job installs"} ${want[p] ?? 'none'}`);
       }
     }
   }
@@ -691,92 +1171,47 @@ export function checkDocs(root = ROOT) {
     }
   }
 
-  // ---------------------------------------------------------------- Doc comments
-  const dcRel = `${CONTENT}/reference/doc-comments.mdx`;
-  const dc = texts.get('reference/doc-comments.mdx') ?? need(dcRel) ?? '';
+  // ---------------------------------------------------------------- Doc-comment syntax
+  const dcRel = `${CONTENT}/${KEYWORDS_PAGE}`;
   const engine = need('src/docs/index.js') ?? '';
-  // the page's code: its inline code and the lines of its code blocks
-  const dcLines = scan(dc);
-  const spans = [...codeSpans(dcLines.map(({ line, fence }) => (fence ? '' : line)).join('\n')),
-    ...dcLines.filter((l) => l.fence === 'in').map((l) => l.line)];
-  const spanWords = new Set();
-  for (const s of spans) for (const w of s.matchAll(/[A-Za-z_][A-Za-z_0-9]*/g)) spanWords.add(w[0].toLowerCase());
-  // a regex alternation's words: returns? gives return and returns
-  const expand = (alt) => alt.split('|').flatMap((w) => {
-    const t = w.replace(/\\s\+\\S\+|\\s\+\(\?:.*$|\\b.*$|\\s.*$/g, '').replace(/[()^$\\]/g, '');
-    if (!/^[a-z_]+s?\??$/i.test(t)) return [];
-    return t.endsWith('?') ? [t.slice(0, -2), t.slice(0, -1)] : [t];
-  });
-  const keywords = new Map();
-  const add = (list, from) => {
-    for (const w of list) if (!keywords.has(w)) keywords.set(w, from);
-  };
-  const grab = (re, what) => {
-    const m = re.exec(engine);
-    if (!m) say('src/docs/index.js', `${what} not found, so Doc comments is not checked against it: change check-docs.mjs`);
-    return m?.[1] ?? '';
-  };
-  add([...grab(/const FORD_META = new Set\(\[([\s\S]*?)\]\)/, 'FORD_META').matchAll(/'([^']+)'/g)].map((m) => m[1]),
-    'FORD_META');
-  for (const g of grab(/const DOXY = \/(.*)\/m;/, 'DOXY').matchAll(/\(([a-z|?]+)\)/g)) add(expand(g[1]), 'DOXY');
-  add([...grab(/const ENV = \{(.*)\};/, 'ENV').matchAll(/(\w+): \[/g)].map((m) => m[1]), 'ENV');
-  for (const [why, re] of [
-    ['MIDLINE', grab(/const MIDLINE = \/(.*)\/;/, 'MIDLINE')],
-    ['DROPPED', grab(/const DROPPED = \/(.*)\/;/, 'DROPPED')],
-    ["FORD's environments", grab(/\/\^@\((note[^)]*)\)/, "FORD's environments")],
-  ]) {
-    for (const g of re.matchAll(/\(([a-z|?]+)\)/g)) add(expand(g[1]), why);
-    add([...re.matchAll(/(?<!\\)\b[a-z]{2,}\b/g)].map((m) => m[0]), why);
-  }
-  const doxygen = engine.slice(engine.indexOf('function renderDoxygen'), engine.indexOf('/** Author, date and version'));
-  if (!engine.includes('function renderDoxygen')) say('src/docs/index.js', 'renderDoxygen not found: change check-docs.mjs');
-  for (const m of doxygen.matchAll(/\[@\\\\\]\(([a-z|?]+)\)/g)) add(expand(m[1]), 'renderDoxygen');
-  for (const m of doxygen.matchAll(/\[@\\\\\]([a-z]+)(\??)/g)) add(m[2] ? [m[1].slice(0, -1), m[1]] : [m[1]], 'renderDoxygen');
-  const inline = engine.slice(engine.indexOf('const INLINE_RE'), engine.indexOf("].join('|'), 'g');"));
-  if (!engine.includes('const INLINE_RE')) say('src/docs/index.js', 'INLINE_RE not found: change check-docs.mjs');
-  for (const m of inline.matchAll(/\(\?<\w+>([a-z|]+)\)/g)) add(expand(m[1]), 'INLINE_RE');
-  for (const m of inline.matchAll(/\[@\\\\\]([a-z]+)\\\\s/g)) add([m[1]], 'INLINE_RE');
-  for (const [w, why] of keywords) {
-    counts.keywords++;
-    if (!spanWords.has(w.toLowerCase())) say(dcRel, `${w} (${why} in src/docs/index.js) is not in the page's code`);
-  }
-  for (const s of ['\\f$', '\\f[']) {
-    if (!spans.some((t) => t.includes(s))) say(dcRel, `${s}, Doxygen's maths, is not in the page's code`);
+  const keywords = docKeywords(engine);
+  for (const p of keywords.problems) problems.push(p);
+  if (!texts.has(KEYWORDS_PAGE)) say(dcRel, "missing, so src/docs/index.js's keywords are not checked");
+  else {
+    // the page's code, with the partials it includes: its inline code and the lines of its code blocks
+    const dcLines = scan(withIncludes(path.join(root, dcRel), { base: root }).text);
+    const spans = [...codeSpans(dcLines.map(({ line, fence }) => (fence ? '' : line)).join('\n')),
+      ...dcLines.filter((l) => l.fence === 'in').map((l) => l.line)];
+    const spanWords = new Set();
+    for (const s of spans) for (const w of s.matchAll(/[A-Za-z_][A-Za-z_0-9]*/g)) spanWords.add(w[0].toLowerCase());
+    const told = new Set();
+    for (const { id, words: ws } of keywords.lists) {
+      for (const w of ws) {
+        counts.keywords++;
+        if (!spanWords.has(w.toLowerCase()) && !told.has(w)) {
+          told.add(w);
+          say(dcRel, `${w} (${id} in src/docs/index.js) is not in the page's code`);
+        }
+      }
+    }
+    for (const s of DOXYGEN_MATHS) {
+      if (!spans.some((t) => t.includes(s))) say(dcRel, `${s}, Doxygen's maths, is not in the page's code`);
+    }
   }
 
-  // ---------------------------------------------------------------- Generate's What is read
-  const genRel = `${CONTENT}/guides/generate.mdx`;
-  const gen = texts.get('guides/generate.mdx') ?? need(genRel) ?? '';
-  const reader = need('src/source/reader.js') ?? '';
-  const whatIsRead = sectionOf(gen, 'What is read');
-  const lists = {
-    free: alternatives(reader, 'SENTINEL'), fixed: alternatives(reader, 'FIXED_SENTINEL'),
-    vendor: alternatives(reader, 'VENDOR'), fixedVendor: alternatives(reader, 'FIXED_VENDOR'),
-  };
-  if (!whatIsRead) say(genRel, 'no ## What is read section, which lists the directives read');
-  else if (!Object.values(lists).every(Boolean)) {
-    say('src/source/reader.js', 'SENTINEL, FIXED_SENTINEL, VENDOR or FIXED_VENDOR not found: change check-docs.mjs');
-  } else {
-    const named = new Set(codeSpans(whatIsRead.text));
-    // fixed form: c$omp, *$omp and !$omp written out, then "the same with acc and cuf", which names their words
-    const want = [
-      ...lists.free.map((w) => `!$${w}`),
-      ...lists.fixed.flatMap((w) => (w === 'omp' ? ['c$omp', '*$omp', '!$omp'] : [w])),
-      ...lists.vendor.map((w) => `!${w}$`),
-      ...lists.fixedVendor.map((w) => `${w}$`),
-    ];
-    for (const w of want) {
-      counts.sentinels++;
-      if (!named.has(w)) say(`${genRel}:${whatIsRead.line}`, `What is read lacks ${w}, which src/source/reader.js reads`);
-    }
-    // besides the sentinels: OpenMP's conditional lines, the continuation marks and the flags that make !$ lines code
-    const known = new Set([...want, '!$', 'c$', '*$', '&', '0', 'c', 'C', '*', '!', '-D _OPENMP', '--all-branches',
-      '!$cuf kernel do']);
-    for (const s of named) {
-      if (!known.has(s)) say(`${genRel}:${whatIsRead.line}`, `What is read names ${s}, which src/source/reader.js does not read`);
-    }
-  }
-  return Object.assign(problems, { counts });
+  // ---------------------------------------------------------------- Reading and preprocessing's directives
+  const sentinels = checkSentinels(root);
+  problems.push(...sentinels);
+  counts.sentinels = sentinels.count;
+
+  // ---------------------------------------------------------------- the IR section of Low-level API and model
+  const ir = checkIR({ page: path.join(root, CONTENT, 'agents/api.mdx'), schema: path.join(root, 'schema/ir-1.json') });
+  problems.push(...ir);
+  counts.irObjects = ir.counts?.objects ?? 0;
+
+  counts.warnings = warnings.length;
+  if (STYLE_FAILS) problems.push(...warnings);
+  return Object.assign(problems, { counts, warnings: STYLE_FAILS ? [] : warnings });
 }
 
 /** The meta.json files under the content folder, as paths from it. */
@@ -794,10 +1229,12 @@ if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process
   const root = path.resolve(process.argv[2] ?? ROOT);
   const problems = checkDocs(root);
   for (const p of problems) console.log(p);
+  for (const w of problems.warnings) console.log(`warning: ${w}`);
   const c = problems.counts;
   console.log(`check-docs: ${c.pages} hand-written pages and ${c.meta} meta files; Components: ${c.props} props, `
-    + `${c.kinds} badge kinds, ${c.properties} custom properties; Doc comments: ${c.keywords} keywords; What is read: `
-    + `${c.sentinels} sentinels; ${c.versions} versions; TOC column: ${c.tocColumn ?? 'none'}; ${problems.length} `
-    + 'problems');
+    + `${c.kinds} badge kinds, ${c.properties} custom properties; Doc-comment syntax: ${c.keywords} keywords; `
+    + `directives: ${c.sentinels} sentinels; IR: ${c.irObjects} objects; ${c.versions} versions; TOC column: `
+    + `${c.tocColumn ?? 'none'}; ${problems.length} problems, ${STYLE_FAILS ? 'style included' : `${c.warnings} style `
+    + 'warnings'}`);
   process.exit(problems.length ? 1 : 0);
 }

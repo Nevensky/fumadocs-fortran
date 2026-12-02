@@ -1,13 +1,20 @@
-// Generates the examples of the Doc comments page (content/docs/reference/doc-comments.mdx). Each Fortran file in
-// snippets/doc-comments goes through generate(), and a partial beside it, <name>.mdx, which the page includes, shows
-// the file and the entries generate writes for it: in a Preview tab as a page shows them, and in an MDX tab as
-// written. Both leave out each entry's heading and source block. In the Preview, a link to another entry of the same
-// file leads to that entry on the page. Other files in the folder, such as a Markdown file that a FORD {!file!}
-// include reads, are read from there, since the folder is the project root of every run.
+// Generates the partials the documentation includes from the code, and checks them:
+// - the examples of Doc comments (content/docs/reference/doc-comments.mdx): each Fortran file in snippets/doc-comments
+//   goes through generate(), and a partial beside it, <name>.mdx, which the page includes, shows the file and the
+//   entries generate writes for it: in a Preview tab as a page shows them, and in an MDX tab as written. Both leave out
+//   each entry's heading and source block. In the Preview, a link to another entry of the same file leads to that entry
+//   on the page. Other files in the folder, such as a Markdown file that a FORD {!file!} include reads, are read from
+//   there, since the folder is the project root of every run;
+// - the tables of snippets/generated/, each from what the code lists (TABLES below): the configuration keys of KEYS
+//   for Configuration, each row with the id a link to it uses (check-cli.mjs's keyId); every FORD setting and what it
+//   becomes, for FORD and Doxygen settings; every option of the commands' helps with its commands, default and key,
+//   for Command line's option lines; src/docs/index.js's keyword lists for Doc-comment syntax; the directives
+//   src/source/reader.js reads, the diagnostic codes src/ writes and the exit codes of check-cli's runs (RUNS), for
+//   the pages of Complete rules.
 //
-//   node docs/scripts/gen-examples.mjs           writes the partials, and deletes those whose Fortran file is gone
+//   node docs/scripts/gen-examples.mjs           writes the partials, and deletes those whose source is gone
 //   node docs/scripts/gen-examples.mjs --check   writes nothing, and exits 1 when a partial is missing, differs from
-//                                                what generate writes now, or has no Fortran file (the prebuild)
+//                                                what the code gives now, or has no source (the prebuild)
 //
 // Runs without the site's node_modules, as gen-showcase.mjs does (in scripts/dev.sh on a machine without Node).
 import fs from 'node:fs';
@@ -15,10 +22,16 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { EXTENSIONS, generate } from '../../src/index.js';
+import { KEYS } from '../../src/config/defaults.js';
+import { FORD_FIELDS, FORD_IGNORED } from '../../src/config/ford.js';
+import { CONFIG_ROUTE, RUNS, diagnosticCodes, keyId, messagesIn, readHelp, scratchFolder } from './check-cli.mjs';
+import { DOXYGEN_MATHS, docKeywords, readerSentinels } from './check-docs.mjs';
 
 const repo = fileURLToPath(new URL('../../', import.meta.url));
 const folder = 'docs/snippets/doc-comments';
 const dir = path.join(repo, folder);
+const tablesFolder = 'docs/snippets/generated';
+const tablesDir = path.join(repo, tablesFolder);
 const check = process.argv.includes('--check');
 const unknown = process.argv.slice(2).filter((a) => a !== '--check');
 if (unknown.length) fail(`unknown argument ${unknown[0]}; the only option is --check`);
@@ -180,32 +193,159 @@ for (const file of sources) {
 const stale = names.filter((n) => n.endsWith('.mdx') && !want.has(n)
   && fs.readFileSync(path.join(dir, n), 'utf8').startsWith(GENERATED));
 
-const drift = [];
-for (const [partial, text] of want) {
-  let old = null;
-  try {
-    old = fs.readFileSync(path.join(dir, partial), 'utf8');
-  } catch {
-    // not written yet
-  }
-  if (old === text) continue;
-  drift.push(`${partial} ${old === null ? 'is missing' : 'differs from what generate writes'}`);
-  if (!check) fs.writeFileSync(path.join(dir, partial), text);
-}
-for (const n of stale) {
-  drift.push(`${n} has no Fortran file`);
-  if (!check) fs.unlinkSync(path.join(dir, n));
-}
+// ---------------------------------------------------------------- the generated tables
 
+/** Text for a cell of a table in MDX: the characters MDX, Markdown or remark-math would read escaped, pipes too. */
+const mdxText = (s) => String(s).replace(/[\\`*_{}[\]<>$|]/g, '\\$&');
+/** Code for a cell of a table: in backticks, its pipes escaped, as a table needs them inside code too. */
+const code = (s) => {
+  const t = String(s).replace(/\|/g, '\\|');
+  return t.includes('`') ? `\`\` ${t} \`\`` : `\`${t}\``;
+};
+/** A summary as a sentence: its first letter in capitals, and a full stop. */
+const sentence = (s) => `${s[0].toUpperCase()}${s.slice(1)}${/[.!?]$/.test(s) ? '' : '.'}`;
+/** A value as JavaScript writes it: 'a', 72, false, ['a', 'b'], { a: 1 }. */
+function js(v) {
+  if (typeof v === 'string') return `'${v.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
+  if (Array.isArray(v)) return `[${v.map(js).join(', ')}]`;
+  if (v && typeof v === 'object') {
+    const e = Object.entries(v);
+    return e.length ? `{ ${e.map(([k, x]) => `${/^[A-Za-z_$][\w$]*$/.test(k) ? k : js(k)}: ${js(x)}`).join(', ')} }` : '{}';
+  }
+  return String(v);
+}
+/** A Markdown table. */
+const table = (head, rows) => [`| ${head.join(' | ')} |`, `| ${head.map(() => '---').join(' | ')} |`,
+  ...rows.map((r) => `| ${r.join(' | ')} |`)].join('\n');
+/** A table's partial: the banner that names its source, then the table. */
+const partial = (from, head, rows) => `${GENERATED}${from}. Do not edit. */}\n\n${table(head, rows)}\n`;
+/** A configuration key, linked to its row on Configuration. */
+const keyLink = (key) => `[${code(key)}](${CONFIG_ROUTE}#${keyId(key)})`;
+/** An option as the help writes it: `-o, --out DIR`. */
+const optionText = (k) => `${k.alias ? `${k.alias}, ` : ''}${k.flag}${k.value ? ` ${k.value}` : ''}`;
+
+/**
+ * The tables, each by its file under snippets/generated, with the function that builds it from the code. A row's id
+ * on Configuration is keyId(key), which Command line's links name and check-cli checks.
+ */
+const TABLES = {
+  // Configuration: every key of KEYS but the command line's own (cliOnly)
+  'config-keys.mdx': () => partial('src/config/defaults.js (KEYS)', ['Key', 'Type', 'Default', 'Flag', 'FORD', 'What it sets'],
+    KEYS.filter((k) => !k.cliOnly).map((k) => [
+      `<span id="${keyId(k.key)}" className="scroll-m-28" />${code(k.key)}`, code(k.type),
+      k.default === undefined ? '' : code(js(k.default)), k.flag ? code(optionText(k)) : '',
+      (k.ford ?? []).map(code).join(', '), mdxText(sentence(k.summary)),
+    ])),
+  // FORD and Doxygen settings: each FORD 7.0.13 setting, and the keys it gives or why it is ignored
+  'ford-settings.mdx': () => {
+    const mapped = new Map();
+    for (const k of KEYS) for (const f of k.ford ?? []) mapped.set(f, [...(mapped.get(f) ?? []), k.key]);
+    return partial('src/config/defaults.js (KEYS) and src/config/ford.js (FORD_IGNORED)',
+      ['FORD setting', 'Config key', 'Why it is ignored'], Object.keys(FORD_FIELDS).sort().map((f) => {
+        if (mapped.has(f)) return [code(f), mapped.get(f).map(keyLink).join(', '), ''];
+        if (Object.hasOwn(FORD_IGNORED, f)) return [code(f), 'none', mdxText(sentence(FORD_IGNORED[f]))];
+        throw new Error(`FORD's setting ${f} gives no key of KEYS and has no reason in FORD_IGNORED`);
+      }));
+  },
+  // Command line: every option of the commands' helps, with the line each option's section starts with
+  'flags.mdx': async () => {
+    const help = await readHelp();
+    return partial("the commands' helps (fumadocs-fortran <command> --help) and src/cli",
+      ['Option', 'Commands', 'Default', 'Config key'], help.options.map((o) => [
+        code(o.spec),
+        o.commands[0] === 'any' ? 'any command' : `${o.commands.map(code).join(', ')}${o.repeatable ? ', repeatable' : ''}`,
+        o.default === null ? '' : code(o.default), o.key ? keyLink(o.key) : 'none',
+      ]));
+  },
+  // Doc-comment syntax: the keywords src/docs/index.js reads, list by list
+  'doc-keywords.mdx': () => {
+    const { lists, problems } = docKeywords(fs.readFileSync(path.join(repo, 'src/docs/index.js'), 'utf8'));
+    if (problems.length) throw new Error(problems[0]);
+    return partial('src/docs/index.js', ['List', 'Keywords'], [
+      ...lists.map((l) => [mdxText(l.label), l.words.map(code).join(', ')]),
+      ["Doxygen's maths", DOXYGEN_MATHS.map(code).join(', ')],
+    ]);
+  },
+  // Reading and preprocessing: the directives the reader reads
+  'sentinels.mdx': () => {
+    const s = readerSentinels(fs.readFileSync(path.join(repo, 'src/source/reader.js'), 'utf8'));
+    if (!s) throw new Error('src/source/reader.js: SENTINEL, FIXED_SENTINEL, VENDOR or FIXED_VENDOR not found');
+    return partial('src/source/reader.js (SENTINEL, FIXED_SENTINEL, VENDOR, FIXED_VENDOR)', ['Form', 'Directives'], [
+      ['free', s.want.free.map(code).join(', ')],
+      ['fixed, in columns 1 and 2', s.want.fixed.map(code).join(', ')],
+      ["vendors', free", s.want.vendor.map(code).join(', ')],
+      [`vendors', fixed, after ${['c', 'C', '*', '!'].map(code).join(', ')} in column 1`,
+        s.want.fixedVendor.map(code).join(', ')],
+    ]);
+  },
+  // Reading and preprocessing: every diagnostic code src/ writes, its severity and its messages
+  'diagnostics.mdx': () => partial('src/ (diag calls and diagnostics objects)', ['Code', 'Severity', 'Messages'],
+    [...diagnosticCodes(repo).values()].sort((a, b) => a.code.localeCompare(b.code)).map((d) => [
+      code(d.code), [...d.severities].sort().join(', '), d.messages.map((m) => code(m.replace(/\$\{\}/g, '…'))).join(', '),
+    ])),
+  // For AI agents: what the command lines of check-cli's runs exit with, and the message each prints first
+  'exit-codes.mdx': () => {
+    const { run } = scratchFolder();
+    return partial("docs/scripts/check-cli.mjs's RUNS, run in a folder with tiny/one.f90 and open.f90",
+      ['Command', 'Exit code', 'First message'], RUNS.map(([args]) => {
+        const r = run(args);
+        const said = messagesIn(r.stderr)[0] ?? r.stderr.split('\n')[0].trim();
+        return [code(['fumadocs-fortran', ...args].join(' ')), code(r.status), said ? code(said) : ''];
+      }));
+  },
+};
+
+const wantTables = new Map();
+for (const [name, build] of Object.entries(TABLES)) {
+  try {
+    wantTables.set(name, await build());
+  } catch (e) {
+    fail(`${tablesFolder}/${name}: ${e.message}`);
+  }
+}
+let tableNames = [];
+try {
+  tableNames = fs.readdirSync(tablesDir).sort();
+} catch {
+  // not written yet
+}
+const staleTables = tableNames.filter((n) => n.endsWith('.mdx') && !wantTables.has(n)
+  && fs.readFileSync(path.join(tablesDir, n), 'utf8').startsWith(GENERATED));
+
+const drift = [];
+const compare = (where, files, absent, what) => {
+  for (const [name, text] of files) {
+    let old = null;
+    try {
+      old = fs.readFileSync(path.join(where, name), 'utf8');
+    } catch {
+      // not written yet
+    }
+    if (old === text) continue;
+    drift.push(`${path.relative(repo, path.join(where, name))} ${old === null ? 'is missing' : `differs from what ${what}`}`);
+    if (!check) {
+      fs.mkdirSync(where, { recursive: true });
+      fs.writeFileSync(path.join(where, name), text);
+    }
+  }
+  for (const n of absent) {
+    drift.push(`${path.relative(repo, path.join(where, n))} has no source`);
+    if (!check) fs.unlinkSync(path.join(where, n));
+  }
+};
+compare(dir, want, stale, 'generate writes');
+compare(tablesDir, wantTables, staleTables, 'the code gives');
+
+const done = `${count(want.size, 'example')} and ${count(wantTables.size, 'table')}`;
 if (check) {
   if (drift.length) {
-    process.stderr.write(`gen-examples: the Doc comments examples in ${folder} are out of date:\n`);
+    process.stderr.write(`gen-examples: the partials in ${folder} and ${tablesFolder} are out of date:\n`);
     for (const d of drift) process.stderr.write(`  ${d}\n`);
     process.stderr.write('write them again from the repository root, with node docs/scripts/gen-examples.mjs (or '
       + 'scripts/dev.sh node docs/scripts/gen-examples.mjs), and commit them\n');
     process.exit(1);
   }
-  console.log(`gen-examples: ${count(want.size, 'example')}, up to date`);
+  console.log(`gen-examples: ${done}, up to date`);
 } else {
-  console.log(`gen-examples: ${count(want.size, 'example')} (${drift.length} changed or removed)`);
+  console.log(`gen-examples: ${done} (${drift.length} changed or removed)`);
 }
