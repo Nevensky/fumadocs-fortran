@@ -23,7 +23,8 @@ const ENTRIES = {
   'katex-version': {},
   // the changelog's Upgrading from 0.1, which the release writes; check-links checks the link
   upgrade: {},
-  'zero-files': { message: true, words: ['from 0 sources', 'no such file or folder', 'no Fortran file in this folder'] },
+  'zero-files': { message: true,
+    words: ['from 0 sources', 'no such file or folder', 'no Fortran file in this folder'] },
   fypp: { message: true, words: ['run fypp first, and give fumadocs-fortran the Fortran it writes'] },
   // a program no PATH has, given as --fypp; exit 2
   'preprocessor-missing': { message: true, pattern: /cannot start \S+ \(fypp\.command\): not found/ },
@@ -162,7 +163,8 @@ export default {
         ctx.expect(good.code === 0 && /\d+ pages rendered in /.test(good.out),
           `check --render on the reference as written: exit ${good.code}, or no "N pages rendered"`);
         fs.appendFileSync(path.join(dir, 'demo.mdx'), '\nA broken expression: {1 +}\n');
-        const bad = ctx.run(`${fdf} check ${flags} --render`, { allowFail: true, label: 'check --render, a page broken' });
+        const bad = ctx.run(`${fdf} check ${flags} --render`,
+          { allowFail: true, label: 'check --render, a page broken' });
         ctx.expect(bad.code === 1 && bad.out.includes('1 page fails to render:')
           && /demo\.mdx:\d+:\d+: Could not parse expression with acorn/.test(bad.out),
         `check --render on a broken page: exit ${bad.code}, or the page not named with its line and the error`);
@@ -218,8 +220,9 @@ export default {
       const block = page.blocks.find((b) => b.lang === 'bash' && b.sections.includes('github-install'));
       const line = block && ctx.commands(block.body)[0];
       const github = 'github:Nevensky/fumadocs-fortran';
-      if (ctx.expect(line?.startsWith('npm install --prefix docs ') && line.includes(github)
-        && line.includes('--allow-git=root'), `#github-install has no npm install of ${github} with --allow-git=root`)) {
+      const shaped = line?.startsWith('npm install --prefix docs ') && line.includes(github)
+        && line.includes('--allow-git=root');
+      if (ctx.expect(shaped, `#github-install has no npm install of ${github} with --allow-git=root`)) {
         const d = fresh('github-install');
         ctx.run(`${line.replace(github, spec).replace('--prefix docs', `--prefix "${d}"`)} --no-audit --no-fund`,
           { label: 'the page\'s GitHub install, from the repository' });
@@ -350,7 +353,8 @@ export default {
       // a link to a private procedure: unresolved, shown as code; with the private entities shown, a link
       const lnk = ctx.scratch('links');
       fs.writeFileSync(path.join(lnk, 'links.f90'), LINKS);
-      const l1 = ctx.run(`${fdf} generate "${lnk}/links.f90" -o "${out}/links"`, { label: 'a link to a private entity' });
+      const l1 = ctx.run(`${fdf} generate "${lnk}/links.f90" -o "${out}/links"`,
+        { label: 'a link to a private entity' });
       const linked = () => fs.readFileSync(path.join(out, 'links', 'links_m.mdx'), 'utf8');
       ctx.expect(l1.code === 0 && /\[\[hidden\]\] links to nothing: no hidden in the project/.test(l1.out)
         && linked().includes('See `hidden` and [`shown`]('), 'a link to a private entity: no warning, or not code');
@@ -370,7 +374,8 @@ export default {
         label: 'generate ../src from docs/, with no config file' });
       const dd = fs.readFileSync(path.join(out, 'dd', 'solver_kernels.mdx'), 'utf8');
       ctx.expect(dd.includes('file="../src/') && dd.includes('/blob/main/../src/'), 'from docs/, no ../src/ there');
-      ctx.run(`${fdf} generate src -o "${out}/top" ${repoFlag}`, { cwd: bare, label: 'generate src from the top folder' });
+      ctx.run(`${fdf} generate src -o "${out}/top" ${repoFlag}`,
+        { cwd: bare, label: 'generate src from the top folder' });
       const top = fs.readFileSync(path.join(out, 'top', 'solver_kernels.mdx'), 'utf8');
       ctx.expect(top.includes('file="src/') && top.includes('/blob/main/src/'), 'from the top folder, no src/ there');
       if (ctx.exists('fumadocs-fortran.config.mjs') || ctx.exists('fumadocs-fortran.config.js')) {
@@ -403,8 +408,9 @@ export default {
       const drift = `src -o "${out}/drift"`;
       ctx.run(`${fdf} generate ${drift}`, { label: 'a reference for check' });
       const d0 = ctx.run(`${fdf} check ${drift}`, { allowFail: true, label: 'check the reference as written' });
-      if (d0.out.includes('prebuild mode')) ctx.note('  check\'s drift is not checked: the config file sets prebuild mode');
-      else {
+      if (d0.out.includes('prebuild mode')) {
+        ctx.note('  check\'s drift is not checked: the config file sets prebuild mode');
+      } else {
         ctx.expect(d0.code === 0, `check on the reference as written: exit ${d0.code}`);
         fs.appendFileSync(path.join(out, 'drift', 'demo.mdx'), '\nEdited by hand.\n');
         fs.rmSync(path.join(out, 'drift', 'gtsv.mdx'));
@@ -419,8 +425,9 @@ export default {
       // --watch with FUMADOCS_FORTRAN_WATCH=poll, stopped after 15 s: the command itself (exec, so that the time
       // limit's SIGTERM reaches it), which exits 0 on it
       const bin = path.join(ctx.site, 'node_modules', '.bin', 'fumadocs-fortran');
-      const w = ctx.run(`exec "${bin}" generate src -o "${out}/watch" --watch`, { env: { FUMADOCS_FORTRAN_WATCH: 'poll' },
-        timeout: 15_000, allowFail: true, label: 'generate --watch, polling' });
+      const w = ctx.run(`exec "${bin}" generate src -o "${out}/watch" --watch`, {
+        env: { FUMADOCS_FORTRAN_WATCH: 'poll' }, timeout: 15_000, allowFail: true, label: 'generate --watch, polling',
+      });
       ctx.expect(w.out.includes('watching for changes, polling every 500 ms'),
         'with FUMADOCS_FORTRAN_WATCH=poll, --watch does not say it polls');
     }

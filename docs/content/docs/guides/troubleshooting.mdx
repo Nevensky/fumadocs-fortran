@@ -1,6 +1,6 @@
 ---
 title: Troubleshooting
-description: Messages and symptoms from installing, generating, building and publishing, with causes and fixes.
+description: Diagnose with doctor, then fix the messages and symptoms of each stage, from installing to publishing.
 ---
 
 Start with [Diagnose](#diagnose), then find the message or the symptom under its stage.
@@ -89,7 +89,7 @@ Release 0.9.0 changed the command line, some exit codes, the cards and the addre
 ### 0 files, 0 lines, 0 entities [#zero-files]
 
 `dump --summary` prints this, and `generate` a line with `from 0 sources`, when no Fortran was read. The warning
-before it gives the cause:
+printed with it gives the cause:
 
 | Warning | Cause and fix |
 | --- | --- |
@@ -211,14 +211,15 @@ internet access, such as on a cluster's login node, stops. Build where the machi
 
 ### Killed, exit code 137 [#killed]
 
-The build ran out of memory, and the system stopped it: on Linux, as in Docker and CI, Next.js prints no error. Make
-the pages smaller and the build's workers fewer, as [Large references](/docs/guides/large-references) shows.
+The build ran out of memory, and the system stopped it: on Linux, as in Docker and in continuous integration, Next.js
+prints no error. Make the pages smaller and the build's workers fewer, as
+[Large references](/docs/guides/large-references) shows.
 
 ### An error in a generated page [#generated-page]
 
 The build names the page and a line, such as `./content/docs/api/solver_kernels.mdx` and `30:64`. The nearest heading
-above that line is the entity whose doc comment holds the text. Until it is fixed, leave the file out with
-`--exclude`, and [ask for help](#help).
+above that line is the entity whose doc comment holds the text; `check --render` lists every such page. Until it is
+fixed, leave the file out with `--exclude`, and [ask for help](#help).
 
 ## On the page [#on-the-page]
 
@@ -249,8 +250,8 @@ Badges show as plain words and argument tables as text when the site's global CS
 
 ### Search is slow on a phone [#slow-search]
 
-The search dialog downloads the site's whole index on its first search. If the index's response has no
-`Content-Encoding`, in the browser's Network tab, name the route `search.json`, as
+The search dialog downloads the site's whole index on its first search. In the browser's Network tab, if the index's
+response has no `Content-Encoding`, name the route `search.json`, as
 [Large references](/docs/guides/large-references#search) shows. Otherwise choose a smaller
 [search level](/docs/reference/configuration#output-search).
 
@@ -288,14 +289,14 @@ Leave the template's `markdownUrl` as it is: see
 
 ## Without Node.js on your machine [#without-nodejs]
 
-Run the steps in a container with Node.js. In your project's top folder, start a shell in the `node:24-bookworm` image,
-with the folder mounted, your own user and port 3000 published on your machine alone:
+Docker runs Get started's commands in a container with Node.js. In your project's top folder, start a shell in the
+`node:24-bookworm` image, with the folder mounted, your own user and port 3000 published on your machine alone:
 
 ```bash
 docker run --rm -it -p 127.0.0.1:3000:3000 -v "$PWD":/work -w /work -u "$(id -u):$(id -g)" -e HOME=/tmp node:24-bookworm bash
 ```
 
-Then follow [Get started](/docs/get-started) in that shell; http://localhost:3000 opens in your own browser.
+Follow [Get started](/docs/get-started) in that shell; http://localhost:3000 opens in your own browser.
 `node_modules/` then holds Linux builds, so run the site's commands in a container from then on.
 
 ## Ask for help [#help]
