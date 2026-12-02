@@ -1,6 +1,6 @@
 ---
 title: Get started
-description: Add the API reference of your Fortran code to a Fumadocs site, and open it on your own machine.
+description: Add the API reference of your Fortran code to a new or existing Fumadocs site, and open it on your machine.
 ---
 
 Add the reference of the Fortran in `src/` to a Fumadocs site. The package's `init` command writes its configuration
@@ -16,12 +16,13 @@ The site needs Node.js 22.22 or a later 22 release, or 24.11 or later. If `node`
 node --version
 ```
 
-The steps take the layout fpm and FORD use: the Fortran in `src/` and the site in `docs/`, both in your project's top
+The paths follow the layout of fpm and FORD: the Fortran in `src/` and the site in `docs/`, both in your project's top
 folder. The guides' commands run in the top folder; from the site's folder, `cd ..` goes back to it.
 
-A project with a Fumadocs site starts at [Install the package](#install). The site must build its pages with Fumadocs
-MDX on Next.js, as the sites of `create-fumadocs-app` do. A project without one, or with a site that FORD or Doxygen
-writes, starts at [Create the site](#create-the-site).
+- A project without a Fumadocs site, or with one that FORD or Doxygen writes, starts at
+  [Create the site](#create-the-site).
+- A project whose Fumadocs site builds its pages with Fumadocs MDX on Next.js, as the sites of `create-fumadocs-app`
+  do, starts at [Install the package](#install).
 
 <Accordions>
 <Accordion title="Deep dive: a remote machine, no Node.js, another package manager">
@@ -91,7 +92,7 @@ It prints the version, `0.9.0`.
 npx fumadocs-fortran init --root ..
 ```
 
-`init` writes `fumadocs-fortran.config.mjs` into the top folder, `--root ..`, for `generate` to read. It prints what
+`init` writes `fumadocs-fortran.config.mjs` into the top folder (`--root ..`), and `generate` reads it. It prints what
 it found:
 
 ```text
@@ -101,9 +102,11 @@ output: docs/content/docs/api at /docs/api, maths as code, no graphs
 ```
 
 The macros make the pages show the OpenMP and MPI build; [Choose the build](/docs/guides/preprocessing) picks
-another. Maths shows as code and the graphs are left out until [Add maths and graphs](/docs/guides/site-setup).
-Then `init` prints the commands that generate the reference and the edits the site needs, which the next steps run
-and make. It changes none of the site's files, and adds its cache folder to the top folder's `.gitignore`.
+another. Until [Add maths and graphs](/docs/guides/site-setup), maths shows as code and the graphs are left out.
+
+Then `init` prints the edits the site needs and the commands that generate the reference, which the next steps make
+and run. It changes none of the site's files. It adds its cache folder, `.fumadocs-fortran-cache/`, to the top
+folder's `.gitignore`.
 
 For a FORD project, add `--from-ford ford.md`, as [Move from FORD or Doxygen](/docs/guides/from-ford-doxygen) shows.
 [Configuration](/docs/reference/configuration#keys) has every key of the file.
@@ -131,43 +134,23 @@ to the generator: [Generated files](/docs/reference/generated-files) lists what 
 
 Give the docs collection the package's page schema and MDX options, and the loader its plugin:
 
-```ts title="docs/lib/source.ts"
-import { llms, loader } from 'fumadocs-core/source';
-import { docsRoute } from './shared';
-import { defineDocs } from 'fumadocs-mdx/macro';
-import { applyMdxPreset } from 'fumadocs-mdx/config'; // [!code ++]
-import { metaSchema, pageSchema } from 'fumadocs-core/source/schema';
-import { fortranPageSchema, withFortran } from 'fumadocs-fortran/mdx'; // [!code ++]
-import { fortranPlugin } from 'fumadocs-fortran/source'; // [!code ++]
-
-const docs = defineDocs({
-  dir: 'content/docs',
-  docs: {
-    schema: fortranPageSchema(pageSchema), // [!code highlight]
-    mdxOptions: applyMdxPreset(withFortran()), // [!code ++]
-    postprocess: {
-      includeProcessedMarkdown: true,
-    },
-  },
-  meta: {
-    schema: metaSchema,
-  },
-});
-
-// See https://fumadocs.dev/docs/headless/source-api for more info
-export const source = loader({
-  baseUrl: docsRoute,
-  source: docs.toFumadocsSource(),
-  plugins: [fortranPlugin()], // [!code highlight]
-});
-
-export const docsLlms = llms(source, {
-  renderPage: async (page) => `# ${page.data.title} (${page.url})
-
-${await page.data.getText('processed')}`,
-  // link to the files under `/llms.mdx`
-  renderUrl: (item) => (/^\/.*\.(md|txt)$/.test(item.url) ? `/llms.mdx${item.url}` : item.url),
-});
+```diff title="docs/lib/source.ts"
+ import { defineDocs } from 'fumadocs-mdx/macro';
++import { applyMdxPreset } from 'fumadocs-mdx/config';
+ import { metaSchema, pageSchema } from 'fumadocs-core/source/schema';
++import { fortranPageSchema, withFortran } from 'fumadocs-fortran/mdx';
++import { fortranPlugin } from 'fumadocs-fortran/source';
+@@
+   docs: {
+-    schema: pageSchema,
++    schema: fortranPageSchema(pageSchema),
++    mdxOptions: applyMdxPreset(withFortran()),
+     postprocess: {
+@@
+   source: docs.toFumadocsSource(),
+-  plugins: [],
++  plugins: [fortranPlugin()],
+ });
 ```
 
 If the site has MDX options of its own, pass them to `withFortran`:
@@ -266,8 +249,8 @@ cd ..
   site.
 - The `reference` script. Run it again after a change to your Fortran: it rewrites the pages that changed. It deletes
   the files its last run wrote and this run did not.
-- `docs/content/docs/api/`, which belongs to the generator. Commit it, or have the site generate it before each build,
-  as [Generate the reference](/docs/guides/generate) shows.
+- `docs/content/docs/api/`, which belongs to the generator. Commit it, or have the site generate it before each build
+  with `init --mode prebuild`, as [Generate the reference](/docs/guides/generate) shows.
 
 ## Next steps [#next-steps]
 
