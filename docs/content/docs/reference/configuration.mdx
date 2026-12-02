@@ -3,16 +3,153 @@ title: Configuration
 description: Every option as a key of the config file, with its type, default, flag and FORD setting.
 ---
 
+A config file keeps a project's options in one place, so that every command and script reads the same ones. A flag on
+the [command line](/docs/reference/cli) overrides its key.
+
 ## The config file [#config-file]
+
+```js title="fumadocs-fortran.config.mjs"
+/** @type {import('fumadocs-fortran').Config} */
+export default {
+  sources: { dirs: ['src'] },
+  cpp: { macros: { _OPENMP: 1, USE_MPI: 1 } },
+  output: { dir: 'docs/content/docs/api', baseUrl: '/docs/api' },
+  repo: { url: 'https://github.com/OWNER/REPOSITORY' },
+};
+```
+
+The commands read `fumadocs-fortran.config.mjs`, or `.js`, from the working folder or the nearest folder above it, up
+to the repository's root. Its default export is an object of the [keys](#keys); an unknown key or a wrong value stops
+every command with exit 2. The key `root` is relative to the file's folder, and every other path to the root.
+
+The `@type` comment gives an editor the keys' types where it can resolve the package, and needs no import.
+[`init`](/docs/reference/cli#init) writes a first config file.
+
+### Another config file [#config]
+
+[`--config FILE`](/docs/reference/cli#config) reads another file in place of the one found. The key `config` is the
+command line's only, so a config file cannot name another.
 
 ## Layers [#layers]
 
+A command merges these layers, each over those below it:
+
+| Layer | What it gives |
+| --- | --- |
+| The command line | Its options and paths, relative to the working folder. |
+| The config file | Its keys. |
+| `[extra.fumadocs-fortran]` in `fpm.toml` | The config file's keys, as a TOML table; `root` and unknown keys are left out, and `init` names them. |
+| FORD's settings | `[extra.ford]` in `fpm.toml`, else the FORD project file that `ford` names, as FORD 7.0.13 chooses: [FORD and Doxygen settings](/docs/agents/ford-doxygen#ford) gives each setting's key. |
+| `fpm.toml` | The package's facts: [fpm.toml](#fpm-toml). |
+| The defaults | The Default column of [Keys](#keys). |
+
+Objects merge key by key, and a list or any other value replaces the one below it. The command line's `-I` and
+`--exclude` add to the lists below them, and `-D` and `--links` to the objects.
+
+The root is `--root`, else the config file's `root`, else the config file's folder, else the working folder.
+
 ## fpm.toml [#fpm-toml]
+
+The `fpm.toml` in the root gives these keys:
+
+| fpm.toml | Key |
+| --- | --- |
+| `name` | `output.title` |
+| `description` | `output.description` |
+| `version` (or the first line of the file it names), `license`, `author`, `maintainer`, `copyright` | `output.project` |
+| `[dependencies]`: `openmp`, `mpi`, `blas`, `stdlib`, `minpack`, `hdf5` and `netcdf` given as `"*"` | `output.project.badges`, `openmp` as `omp` |
+| `[library] source-dir`, else `src` where it exists | `sources.dirs` |
+| `[library] include-dir`, else `include` where it exists | `cpp.includeDirs` |
+| `[fortran] source-form` | `sources.form` |
+| `[preprocess.cpp] macros`, with `{version}` replaced by the version | `cpp.macros` |
+
+Its other `[preprocess]` settings are left out: `fypp.command` and `cpp.command` run another preprocessor.
+`[extra.fumadocs-fortran]` holds the keys of a config file:
+
+```toml title="fpm.toml"
+[extra.fumadocs-fortran.output]
+dir = "docs/content/docs/api"
+baseUrl = "/docs/api"
+```
 
 ## Keys [#keys]
 
+Every key, as a config file writes it. Flag is its option on the [command line](/docs/reference/cli), and FORD the
+FORD settings that give it.
+
 <include>../../../snippets/generated/config-keys.mdx</include>
+
+What the table leaves out:
+
+| Key | More |
+| --- | --- |
+| `output.graphs` | Also `true`, `false`, or `{ depth, maxNodes, calls }`: the graphs' depth, the most nodes a graph draws, and `calls: false` for `'units'`. |
+| `output.split` | `false`, or `{ maxBytes }` with the page budget in bytes. |
+| `output.hpcPage` | The hpc page, `hpc.mdx`, is written when the code uses OpenMP, OpenACC, CUDA Fortran, MPI, BLAS, LAPACK, ScaLAPACK or coarrays. `hpc` is a reserved name, as `index` is: a unit named hpc gets a page such as `module-hpc`. |
+| `hpc.wrappers` | `{ mp_bcast: 'mpi' }`, a library each: `mpi`, `openmp` or `omp`, `openacc` or `acc`, `cuda`, `coarray`, `blas`, `lapack` or `scalapack`; any other throws a TypeError. A call of a wrapper, or a reference to it as a function, gives the caller that library's badge, titled "via mp_bcast", and an item on the hpc page. |
+| `output.siteUrl`, `output.public` | `modules.json` goes into `<output.public><output.baseUrl>/` when `output.siteUrl` is an `http` or `https` address and the public folder exists: [Generated files](/docs/reference/generated-files). |
+| `external` | A name each, and the address of the project's site, where its `modules.json` is, or the folder that holds the file. A fetched copy is kept in `.fumadocs-fortran-cache/external/` under the root. |
+| `docs.marks` | One character each; an empty string switches that mark off. |
+| `pages.dir`, `pages.out`, `pages.baseUrl`, `pages.media` | FORD's pages: [Move from FORD or Doxygen](/docs/guides/from-ford-doxygen). |
 
 ## defineConfig [#defineconfig]
 
+```ts
+import { defineConfig } from 'fumadocs-fortran';
+
+function defineConfig(config: Config): Config;
+```
+
+Returns its argument, typed. It suits a config file whose folder can import the package, as when the top folder's
+`package.json` depends on it; elsewhere, the import fails, and the `@type` comment does the same work:
+
+```js title="fumadocs-fortran.config.mjs"
+import { defineConfig } from 'fumadocs-fortran';
+
+export default defineConfig({
+  sources: { dirs: ['src'] },
+});
+```
+
 ## loadConfig [#loadconfig]
+
+```ts
+import { loadConfig } from 'fumadocs-fortran';
+
+function loadConfig(options?: {
+  cwd?: string;
+  config?: string;
+  ford?: string;
+  cli?: Config;
+}): Promise<ResolvedConfig>;
+```
+
+Reads the configuration as the commands do, from the config file found from `cwd` (the working folder by default), or
+the one `config` names. The option `ford` names a FORD project file, and `cli` is the command line's layer, its paths
+relative to `cwd`. It throws on an unknown key, a wrong value or a file that cannot be read, with the messages of
+[Command line](/docs/reference/cli#exit-codes-and-messages).
+
+```js
+import { generate, loadConfig } from 'fumadocs-fortran';
+
+const config = await loadConfig();
+await generate(config.generate);
+```
+
+It resolves to the merged configuration, every path absolute:
+
+```ts
+interface ResolvedConfig {
+  generate: ExtractOptions & PageOptions & { out: string }; // generate()'s options
+  pages?: { dir?: string; out: string; baseUrl: string; media?: string }; // FORD's page_dir and media_dir
+  mode: 'commit' | 'prebuild';
+  strict: boolean;
+  external: Record<string, string>;
+  extraMods: Record<string, string>;
+  publicDir?: string; // output.public
+  siteUrl?: string; // output.siteUrl
+  files: { config?: string; ford?: string; fpm?: string }; // the files read
+  ignored: Array<{ file: string; key: string; reason: string }>; // settings of fpm.toml or FORD left out
+  warnings: string[]; // where the reference may differ from FORD's, and values left out
+}
+```

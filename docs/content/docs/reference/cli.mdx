@@ -190,8 +190,8 @@ Splits a page of more than SIZE of MDX (`256k`, `1m` or bytes) into an index pag
 `generate`, `check` · default: `auto` · config: [`output.search`](/docs/reference/configuration#output-search)
 
 What the site's search records of a page: `full` its doc text with the arguments' docs, `arguments` the first
-sentence of each documented argument instead, `entities` neither. `auto` takes the richest level within 8 MB of index:
-[Large references](/docs/guides/large-references#search).
+sentence of each documented argument instead, `entities` neither. The default, `auto`, takes the richest level within
+8 MB of index: [Large references](/docs/guides/large-references#search).
 
 ### --library-cards MODE [#library-cards]
 

@@ -3,30 +3,157 @@ title: Reading and preprocessing
 description: The complete rules for what the generator reads, from paths and source forms to cpp and directives.
 ---
 
+Complete rules for how `dump`, `generate`, `check` and `doctor` read the sources. The guide is
+[Choose the build](/docs/guides/preprocessing), and the options are on
+[Command line](/docs/reference/cli#reading-the-sources).
+
 Describes fumadocs-fortran 0.9.0 (unreleased).
 
 ## Paths and extensions [#paths]
 
+| Rule | Detail |
+| --- | --- |
+| The paths | The command's paths, else `sources.dirs`, else the root. On the command line they are relative to the working folder, in a config file to the root. |
+| A file given | Read whatever its extension, even when an exclude pattern matches it. |
+| A folder given | Searched with its subfolders, a folder's entries in the order of their names, for files whose extension, without its dot, is in `sources.extensions` (by default those of [Paths](/docs/reference/cli#paths)), or in `fypp.extensions` when `fypp.command` is set. |
+| Left out of a search | Names that start with `.`; `node_modules`; symbolic links, whose own path, given, is read; what an exclude pattern matches, a folder with its files. |
+| Exclude patterns | `sources.exclude` (`--exclude`): `*` within a name, `**` across folders, `?` one character. A pattern without `/` matches a name at any depth; one with `/` matches from the root, or on the command line from the working folder. |
+| A path that is not there | The `no-sources` warning, `no such file or folder`; a folder without a source, `no Fortran file in this folder`. Both are printed, and neither is in the model. |
+| Paths in the model | Relative to the root, with `/`. |
+
 ## Source form [#form]
+
+| Rule | Detail |
+| --- | --- |
+| `sources.form` (`--form`) | Every file in that form. |
+| `sources.fixedExtensions`, `sources.freeExtensions` | Extensions, without dots, read as fixed or as free form, before the defaults. |
+| By extension | Fixed: `.f`, `.for`, `.f77`, `.ftn` and their capitals. Free: `.f90`, `.f95`, `.f03`, `.f08`, `.f18`, `.f23` and their capitals. |
+| From the text | `.F`, `.fpp`, `.FPP` and any other extension: the first 4,000 lines that are not blank vote, as below, and a tie is fixed form, as gfortran reads `.F`. |
+
+| A line | Votes for |
+| --- | --- |
+| `c`, `C`, `d`, `D` or `*` in column 1, unless a statement such as `call`, `character`, `common`, `contains`, `data`, `dimension` or `do` starts there | fixed, 2 |
+| A letter in columns 2 to 5: a statement in the label field | free, 2 |
+| A letter in column 1 | free, 1 |
+| A mark in column 6 after five blanks (`&`, `$`, `+`, `*`, `.`, `:`, `>`, `\|` or a digit 1 to 9), the line before not ending in `&` | fixed, 2 |
+| Code that ends in `&`, not continued in column 6 | free, 1 |
+| A `#` line or a `!` comment | neither |
+
+The vote stops once one form leads by more than 40.
+
+| Form | Rule |
+| --- | --- |
+| Fixed | Columns 1 to 5 hold a label, column 6 the continuation mark (any character but a blank or `0`), and the statement runs to `sources.fixedLength` (`--fixed-length`: `72`, `132`, or `0` for no limit); the rest of the line is ignored. |
+| Fixed | Comment lines start with `c`, `C`, `*`, `!`, `d` or `D` in column 1, and `!` outside a string starts a comment anywhere but column 6. |
+| Fixed | DEC's tab format: a tab in the first six columns ends the label field, and a digit after it marks a continuation. |
+| Free | A line continues after an `&` at its end, and a leading `&` on the next line is dropped; `!` outside a string starts a comment. |
 
 ## Encoding [#encoding]
 
+A file is read as UTF-8, or whole as Latin-1 when it is not valid UTF-8, and so is a preprocessor command's output.
+Windows line ends, `\r\n`, read as `\n`.
+
 ## The C preprocessor [#cpp]
+
+A file is preprocessed when a line starts, after blanks, with `#` and `if`, `ifdef`, `ifndef`, `elif`, `else`, `endif`,
+`define`, `undef`, `include`, `line`, `error`, `pragma` or a number. Any other file is read as written, and no macro
+expands in it. A directive that ends in a backslash goes on to the next line.
 
 ### Conditions [#cpp-conditions]
 
+| Rule | Detail |
+| --- | --- |
+| Directives | `#if`, `#ifdef`, `#ifndef`, `#elif`, `#elifdef`, `#elifndef`, `#else`, `#endif`. |
+| Operands | Integers (decimal, `0x` hexadecimal, `0` octal) and character constants such as `'a'`, their `u` and `l` suffixes ignored; `defined NAME` and `defined(NAME)`. |
+| Operators | Unary `!`, `-`, `+`, `~`; binary `*`, `/`, `%`, `+`, `-`, `<<`, `>>`, `<`, `<=`, `>`, `>=`, `==`, `!=`, `&`, `^`, `\|`, `&&`, `\|\|`, with C's precedence; `?:` and parentheses. |
+| Names | Macros expand first; a name left over counts as `0`. A division by zero gives `0`. |
+| Anything else | The `cpp-expr` warning, `cannot evaluate #if EXPRESSION: REASON`, and the condition is false. |
+| `cpp.keepAllBranches` (`--all-branches`) | Every branch is on, and no condition is evaluated. |
+| A branch that is off | Its lines are left out of the model and counted as the file's `inactiveLines`; its `#define`, `#undef`, `#include` and `#error` do nothing. |
+| In the model | Each entity keeps the conditions it stands under: `#ifdef X` as `defined(X)`, `#ifndef X` as `!defined(X)`, `#elif` and `#else` as the earlier conditions negated, with their own. The pages show them as "when X". |
+| Unpaired | `#else`, `#elif`, `#elifdef`, `#elifndef` or `#endif` without `#if`, and `N #if without #endif` at the file's end: `cpp-unbalanced`. |
+| `#error` | In a branch that is on: `cpp-error`. `#pragma`, `#warning`, `#ident` and the other directives are ignored. |
+
 ### Macros [#cpp-macros]
+
+| Rule | Detail |
+| --- | --- |
+| `cpp.macros` (`-D`) | `-D NAME` (`true`) defines `1`, `-D NAME=VALUE` the value, `-D NAME=` nothing; `false` in a config file leaves the name undefined. A function-like macro has its parameters in its name: `-D 'SQR(x)=((x)*(x))'`. |
+| In the file | `#define` and `#undef` in a branch that is on, of object-like and function-like macros, with `...` and `__VA_ARGS__`, `#` (a parameter as a string), `##` (pasting) and traditional cpp's `/**/` pasting. |
+| Where they expand | In code, not in Fortran strings, after a `!` comment or in fixed-form comment lines; in a directive such as `!$omp parallel do`, after the sentinel. |
+| Tokens | A number such as `1.0e-3_dp` is one token, so its kind is no macro. A macro does not expand inside its own expansion. |
+| `cpp.command` | Its output is not expanded again. |
 
 ### Includes [#includes]
 
+| Rule | Detail |
+| --- | --- |
+| `#include "file"` | The including file's folder, then `cpp.includeDirs` (`-I`), in order. `#include_next` reads as `#include`. |
+| `#include <file>` | `cpp.includeDirs` first, then the including file's folder. |
+| `#include NAME` | The macro expands, then reads as above; anything but `"file"` or `<file>` gives `cpp-include`, `cannot read #include TEXT`. |
+| Fortran `include 'file'` | After cpp, searched as `#include "file"`, and read in the including file's form, not preprocessed; in fixed form, from column 7. |
+| Depth | 40 levels of `#include` (`cpp-include`, `includes nested too deeply`), and 20 of Fortran's `include` (`include-depth`). |
+| Not found | `include-missing`, `include file not found: FILE`, and the line is left out. |
+| Line markers | `# 12 "file"` and `#line 12 "file"`, as a preprocessor writes them: the lines after one belong to that file and line, its name relative to the root. |
+| In the model | A file's `includes` lists the files it took in. |
+
 ## Directives [#directives]
+
+The directives that the reader keeps, by their sentinel, in any case:
 
 <include>../../../snippets/generated/sentinels.mdx</include>
 
+| Rule | Detail |
+| --- | --- |
+| Free form | The sentinel starts the line, after blanks. A `&` at the end continues the directive on the next line with the same sentinel, where a `&` after the sentinel is dropped. |
+| Fixed form | The sentinel stands in columns 1 to 5. A character other than a blank or `0` in column 6 continues the directive above with the same sentinel. |
+| OpenMP's conditional lines | `!$` and a blank, a `&` or the line's end in free form; `c$`, `*$` or `!$` in columns 1 and 2 of fixed form, then a label field. The line is code with `-D _OPENMP` or `--all-branches`, and left out otherwise. |
+| Constructs | OpenMP's up to 6.1, older spellings included; OpenACC 3.4's; CUDA Fortran's `!$cuf kernel do`. |
+| Vendors' | Kept in the model, and shown on no page. |
+| Others | Another `!$` line is a comment. |
+
 ## Preprocessor commands [#preprocessor-commands]
+
+`fypp.command` (`--fypp`) and `cpp.command` (`--cpp`) run another program on some files before they are read:
+
+| Rule | `fypp.command` | `cpp.command` |
+| --- | --- | --- |
+| Runs on | The fypp sources: `.fypp` files, those with an extension of `fypp.extensions` (default `fypp`), and those in fypp's syntax, a line that starts with `#:` or a `${…}$` or `@{…}@` | The other files with a cpp directive; never a fypp source |
+| Run as | The command, `--line-numbering` unless it has it or `-n`, then the file | The command, then the file |
+| The command | A string split at blanks, or a list as it is; an empty one runs nothing | The same |
+| Where | From the root, the file relative to it (`./` before a name that starts with `-`) | The same |
+| Its output | Standard output, read through the built-in cpp, which follows its line markers back to the file's own lines; `cpp.macros` apply to the directives fypp leaves | The same, without `cpp.macros` |
+| At a time | As many as Node may use CPUs; nothing is cached, and there is no timeout | The same |
+| Exits with a status other than 0, or a signal stops it | The file is skipped with `fypp-failed`: `PROGRAM exited with status N: FIRST LINE`, `PROGRAM exited with status N` or `PROGRAM was stopped by SIGNAL`. PROGRAM is the command's file name and FIRST LINE that of its standard error; the line is the one that it names in the file, else 0 | The same, with `cpp-failed` |
+| Cannot start | `preprocessor-missing`, an error, on the first file only: `cannot start PROGRAM (fypp.command): REASON`, REASON `not found`, `permission denied`, `not permitted`, `not an executable file` or the system's. Every file of the command is skipped, and the command exits with 2 before it writes | The same, `(cpp.command)` |
+| Without it | A fypp source is skipped with the `fypp` warning | The built-in cpp reads the file |
+| In the model | `preprocessor: 'fypp'`; the form `free+fypp`, or `free+fypp+cpp` when fypp's output kept cpp directives | `preprocessor: 'command'`; the form `free+command` |
+| Includes | The files the line markers name, but system headers (cpp's flag 3), are the file's `includes` | The same |
+
+Only `extract()` and `generate()` run the commands, and so `dump`, `generate`, `check` and `doctor`;
+`extractFiles()` and `parseSource()` start no process. Not built for 0.9.0: fypp's output chained into
+`cpp.command`, and a timeout.
 
 ## What the model leaves out [#left-out]
 
+The parser reads statements, not a compiler's semantics, and keeps what the pages need:
+
+| Left out | What follows |
+| --- | --- |
+| The variables a procedure or a program declares for itself | The model keeps arguments, results, components and module variables. A call through a local variable's type-bound procedure is not drawn, and one through a local procedure pointer gets no card and no edge. |
+| Function references in Calls lines | Calls lines list `CALL` statements; function references show in the call graphs and on the hpc page. |
+| Intrinsic procedures in graphs | The graphs draw none but the coarray collectives; an intrinsic subroutine in a Calls line has its card. |
+| `protected` as an access | The model has `public` and `private`; `protected` is a variable's attribute, shown as its pill. |
+| COMMON blocks and NAMELIST groups | Kept in the model, with their members and lines, and shown on no page. |
+| ENTRY, DATA and EQUIVALENCE statements | Skipped: an ENTRY point has no entry, and DATA's values are not shown, though a declaration's initial value is. |
+| Vendor directives | Kept in the model, and shown on no page. |
+| Branches switched off | Not read; counted as `inactiveLines`. |
+| fypp sources without `fypp.command` | Skipped. |
+
 ## Diagnostics [#diagnostics]
+
+A diagnostic has a code, a severity, a file and a line, 0 for a whole file or a setting. The model's `diagnostics` holds
+those of reading but `no-sources`, and a skipped file's `skipped` is its diagnostic's code. The commands print them as
+`FILE:LINE: SEVERITY: MESSAGE [CODE]`, and [Command line](/docs/reference/cli#diagnostics) says what to do about each.
 
 <include>../../../snippets/generated/diagnostics.mdx</include>
