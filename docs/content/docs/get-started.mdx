@@ -3,9 +3,8 @@ title: Get started
 description: Add the API reference of your Fortran code to a new or existing Fumadocs site, and open it on your machine.
 ---
 
-Add the reference of the Fortran in `src/` to a Fumadocs site. The package's `init` command writes its configuration
-and prints the edits the site needs, which the steps make. Maths and graphs come after, in
-[Add maths and graphs](/docs/guides/site-setup).
+Add the reference of the Fortran in `src/` to a Fumadocs site: the package's `init` command writes its configuration
+and prints the edits the site needs. Maths and graphs come after, in [Add maths and graphs](/docs/guides/site-setup).
 
 ## Before you begin [#before-you-begin]
 
@@ -92,7 +91,7 @@ It prints the version, `0.9.0`.
 npx fumadocs-fortran init --root ..
 ```
 
-`init` writes `fumadocs-fortran.config.mjs` into the top folder (`--root ..`), and `generate` reads it. It prints what
+`init` writes `fumadocs-fortran.config.mjs`, which `generate` reads, into the top folder (`--root ..`). It prints what
 it found:
 
 ```text
@@ -101,14 +100,11 @@ cpp.macros: _OPENMP and USE_MPI, the HPC guards the sources test
 output: docs/content/docs/api at /docs/api, maths as code, no graphs
 ```
 
-The macros make the pages show the OpenMP and MPI build; [Choose the build](/docs/guides/preprocessing) picks
-another. Until [Add maths and graphs](/docs/guides/site-setup), maths shows as code and the graphs are left out.
+The macros make the pages show the OpenMP and MPI build: [Choose the build](/docs/guides/preprocessing) changes
+them. Maths shows as code and the graphs are left out until [Add maths and graphs](/docs/guides/site-setup). Then
+`init` prints the edits the site needs, and makes none of them: the next steps do.
 
-Then `init` prints the edits the site needs and the commands that generate the reference, which the next steps make
-and run. It changes none of the site's files. It adds its cache folder, `.fumadocs-fortran-cache/`, to the top
-folder's `.gitignore`.
-
-For a FORD project, add `--from-ford ford.md`, as [Move from FORD or Doxygen](/docs/guides/from-ford-doxygen) shows.
+For a FORD project, add `--from-ford ford.md` ([Move from FORD or Doxygen](/docs/guides/from-ford-doxygen)).
 [Configuration](/docs/reference/configuration#keys) has every key of the file.
 
 ## 5. Generate the reference [#generate]
@@ -126,9 +122,9 @@ npm run reference
 8 files (8 changed, 0 removed) from 3 sources in 70 ms
 ```
 
-The run writes the pages, an overview and the sidebar's `meta.json` into `docs/content/docs/api/`. That folder belongs
-to the generator: [Generated files](/docs/reference/generated-files) lists what it holds. If the line says
-`from 0 sources`, see [Troubleshooting](/docs/guides/troubleshooting#zero-files).
+The pages go into `docs/content/docs/api/`, which belongs to the generator
+([Generated files](/docs/reference/generated-files)). If the line says `from 0 sources`, see
+[Troubleshooting](/docs/guides/troubleshooting#zero-files).
 
 ## 6. Set up the content source [#source]
 
@@ -222,8 +218,13 @@ html > body[data-scroll-locked] {
 npm run dev
 ```
 
-Open http://localhost:3000/docs/api. The sidebar has an "API reference" folder, with a page for each module,
-submodule and program, as in the [Showcase](/docs/showcase).
+Open http://localhost:3000/docs/api, and check the pages against the [Showcase](/docs/showcase):
+
+- the sidebar's "API reference" folder has a page for each module, submodule and program, with its kind's letters;
+- a module's page has badges, argument tables and "Source code in" blocks, laid out as in the Showcase;
+- the table of contents gives each entry the letter of its kind.
+
+If one is missing, [Check the result](/docs/guides/site-setup#check) names the piece that gives it.
 
 ## 10. Build the site [#build]
 
