@@ -3,8 +3,8 @@ title: JavaScript API
 description: What a script or a Fumadocs site imports from fumadocs-fortran, entry point by entry point.
 ---
 
-Each entry point is an ES module whose types are in `types/`, found through the package's `exports`. The low-level
-functions and the model are on [Low-level API and model](/docs/agents/api).
+Each entry point is an ES module with its types in `types/`. The low-level functions and the model are on
+[Low-level API and model](/docs/agents/api).
 
 | Entry point | What it holds | Where it runs |
 | --- | --- | --- |
@@ -17,9 +17,9 @@ functions and the model are on [Low-level API and model](/docs/agents/api).
 | `fumadocs-fortran/math` | The maths helpers a site's KaTeX uses. | Anywhere |
 | `fumadocs-fortran/shiki` | Shiki grammars and transformers for Fortran code blocks. | Anywhere Shiki runs |
 
-The package also exports the components' stylesheet, `fumadocs-fortran/style.css`, the grammars as JSON,
-`fumadocs-fortran/shiki/*.json`, and the model's JSON Schema, `fumadocs-fortran/schema/ir-1.json`. `fumadocs-core`,
-React and Pele are optional peer dependencies: only the entry points that import them need them.
+The package also exports `fumadocs-fortran/style.css`, the grammars as `fumadocs-fortran/shiki/*.json`, and the
+model's schema, `fumadocs-fortran/schema/ir-1.json`. `fumadocs-core`, React and Pele are optional peer dependencies,
+needed only by the entry points that import them.
 
 ## generate [#generate]
 
@@ -39,10 +39,9 @@ function generate(
 }>;
 ```
 
-Does what `fumadocs-fortran generate` does: reads the sources, builds the pages and writes them into `out`. Each file
-is written only when its text changed. It resolves to the model, the pages, the files written, changed and removed
-(relative to `out`), the diagnostics, and the lines the command prints after its counts (`log`). The options are the
-config file's keys, so a script reads them with `loadConfig`:
+Does what `fumadocs-fortran generate` does: reads the sources, builds the pages and writes into `out` the files whose
+text changed. It resolves to the model, the pages, the files written, changed and removed (relative to `out`), the
+diagnostics, and the command's `log` lines. A script reads the options from the config file with `loadConfig`:
 
 ```js title="scripts/reference.mjs"
 import { generate, loadConfig } from 'fumadocs-fortran';
@@ -54,9 +53,9 @@ const r = await generate({ ...options, sourceRoot: 'code' }); // sourceRoot has 
 process.exitCode = r.diagnostics.some((d) => d.severity !== 'info') ? 1 : 0;
 ```
 
-`generate` resolves whatever the diagnostics, as the command exits with 0 without `--strict`. It rejects when a folder
-cannot be written, with an error whose `code` is `output-unwritable`. With `ir`, a model, it reads no source
-([`ir`](#ir)). `loadConfig` resolves to a `ResolvedConfig`, whose paths are absolute:
+It resolves whatever the diagnostics, as the command exits 0 without `--strict`. It rejects when a folder cannot be
+written, with an error whose `code` is `output-unwritable`. With [`ir`](#ir) it builds from a model.
+`loadConfig` resolves to a `ResolvedConfig`, whose paths are absolute:
 
 ```ts
 interface ResolvedConfig {
@@ -96,7 +95,7 @@ disk. It takes the same options, `out` and `ir` included.
 
 | Result | What it holds |
 | --- | --- |
-| `files` | Each file by its path from the root (`../` for an output folder outside it): its text, or its bytes (`Uint8Array`) for a copied file. They are the pages, the `meta.json` files and the output folder's manifest, then, as configured, `modules.json`, FORD's media and FORD's converted pages with their own manifest. |
+| `files` | Each file by its path from the root (`../` for an output folder outside it): its text, or its bytes (`Uint8Array`) for a copied file. They are the pages, the `meta.json` files, the output folder's manifest and, as configured, FORD's media, FORD's converted pages with their manifest, and `modules.json`. |
 | `diagnostics` | In this order: `no-sources`, the model's, the external projects', the pages', FORD's pages' and media's, then `modules-json`. [Diagnostics](/docs/agents/reading#diagnostics) lists the codes. |
 | `log` | The lines the command prints after its counts: `split 2 pages into 7 parts` after a split, and with `search: 'auto'` the level it chose, `search: arguments (9.8 MB of index projected)`. |
 | `included` | The files FORD's `{!file!}` lines read with the default reader, as sorted absolute paths: `--watch` watches them. |
@@ -107,9 +106,9 @@ under the root.
 ## Reading options [#reading-options]
 
 The options of `ExtractOptions`, which `generate`, `buildOutputs` and the [readers](/docs/agents/api#reading) take.
-Each is a key of the config file under its last name: `sources.form` is `form`, `docs.marks` is `marks`, and
-`sources.dirs` is `sources`. `cpp` and `fypp` stay objects. [Configuration](/docs/reference/configuration#keys) lists
-the keys; this option has none.
+Each but `explain` is a key of the config file, under its last name: `sources.form` is `form`, `docs.marks` is
+`marks`. `sources.dirs` is `sources`, and `cpp` and `fypp` stay objects.
+[Configuration](/docs/reference/configuration#keys) lists the keys.
 
 ### explain [#explain]
 
@@ -121,9 +120,9 @@ Records why each doc comment went where it did. Each doc block gets its `rule` a
 ## Page options [#page-options]
 
 The options of `PageOptions`, which `generate`, `buildOutputs` and [`buildPages`](/docs/agents/api#buildpages) take.
-Each is a key of the config file under its last name: `output.baseUrl` is `baseUrl`, and `output.dir` is `out`.
-`repo`, `hpc` and `pages` stay objects, and `output.graphs`' `mermaid`, `none` and `units` are `true`, `false` and
-`{ calls: false }`. In JavaScript, `graphs` also takes a `classify` function, as
+Most are keys of the config file, under their last names: `output.baseUrl` is `baseUrl`, and `output.dir` is
+`generate`'s `out`. `repo`, `hpc` and `pages` stay objects, and `output.graphs`' `mermaid`, `none` and `units` are
+`true`, `false` and `{ calls: false }`. In JavaScript, `graphs` also takes a `classify` function, as
 [`buildGraphs`](/docs/agents/api#buildgraphs) does. `hpc.links` is a `LinkProviders`:
 
 ```ts
@@ -148,19 +147,20 @@ A folder written before each file's path in the source blocks' headers: with `so
 
 ### include [#include]
 
-Type `(file: string) => string | null` · default: in `generate` and `buildOutputs`, a reader of the files under the root · flag: none
+Type `(file: string) => string | null` · default: in `generate` and `buildOutputs`, a reader of the files under the
+root · flag: none
 
-Reads FORD's `{!file!}` includes: it gets the path a doc comment gives and returns the file's text, or `null`. The
-default reads the path from `docs.includeRoot`, and only a file under the root. Without a reader, `buildPages` drops
-the includes.
+Reads FORD's `{!file!}` includes: it gets a doc comment's path and returns the file's text, or `null`. The default
+reads from `docs.includeRoot`, and only under the root. Without a reader, `buildPages` drops the includes.
 
 ### readSource [#readsource]
 
-Type `(file: string) => string | null` · default: in `generate` and `buildOutputs`, a reader of the files the model lists · flag: none
+Type `(file: string) => string | null` · default: in `generate` and `buildOutputs`, a reader of the files the model
+lists · flag: none
 
-Reads a source file, by its path in the model, for the source blocks, or returns `null`. The default reads the files
-the model lists, wherever they lie, and any other file only from under the root. Without a reader, `buildPages` writes
-no source blocks.
+Reads a source file by its path in the model, for the source blocks, or returns `null`. The default reads the files
+the model lists, wherever they lie, and others only under the root. Without a reader, `buildPages` writes no source
+blocks.
 
 ### externalProjects [#externalprojects]
 
@@ -187,17 +187,16 @@ image at `|media|/FILE` whose file is listed is kept; any other relative image s
 
 Type `boolean` · default: `false` · flag: `--clean`
 
-First deletes what an earlier run wrote: the files the output folder's manifest lists, and every `.mdx` file under the
-folder whose banner says fumadocs-fortran generated it.
+`generate` first deletes what an earlier run wrote: the files the output folder's manifest lists, and every `.mdx` file
+under the folder whose banner says fumadocs-fortran generated it.
 
 ### ir [#ir]
 
 Type `FortranIR | string` · default: none · flag: `--from-ir`
 
-A model as `dump` writes it, or its JSON text: `generate` and `buildOutputs` build the files from it and read no source.
-[`readIR`](/docs/agents/api#readir) checks it first and throws on another major version. Its paths are relative to the
-root: the source blocks come from the files there, and an entity whose file is missing links to its lines. The reading
-options do nothing.
+A model as `dump` writes it, or its JSON text: the files are built from it, and no source is read.
+[`readIR`](/docs/agents/api#readir) checks its version. Its paths are relative to the root: source blocks come from the
+files there, and an entity whose file is missing links to its lines. The reading options do nothing.
 
 ## fumadocs-fortran/mdx [#fumadocs-fortran-mdx]
 
@@ -240,7 +239,7 @@ Of the site's options, it sets these:
 | --- | --- |
 | `rehypeCodeOptions` | Fumadocs' `rehypeCodeDefaultOptions` with the site's own over them, through [`fortranRehypeCode`](#fortranrehypecode): the Fortran grammars and transformers, and with `codeLinks` [`transformerFortranLinks`](#transformerfortranlinks). |
 | `remarkStructureOptions` | A `filterElement` that gives the search records the text of the `Fortran…` components, not their tags, and keeps other elements as the site's own filter does, or else Fumadocs' default. |
-| `remarkPlugins` | `remarkFortran` first, with `api`. remark-math and `remarkMdxMermaid` after the site's own plugins, with `math` and `graphs`. The search levels' plugin right before remark-structure. |
+| `remarkPlugins` | `remarkFortran` first, with `api`. remark-math and `remarkMdxMermaid` after the site's own plugins, with `math` and `graphs`, and with `codeLinks` a plugin that rebuilds a page when its references change. The search levels' plugin right before remark-structure. |
 | `rehypePlugins` | rehype-katex before `rehypeCode`, with `math`, so that KaTeX sets a maths block. A rehype-katex in the site's own list moves there, its options over those of `math`. |
 
 `rehypeCodeOptions: false` and `remarkStructureOptions: false` stay `false`. A `TypeError` names an option of the
@@ -267,12 +266,12 @@ function fortranPageSchema<S extends StandardSchema<any, any>>(base: S): PageSch
 ```
 
 A page schema that validates as `base` does and keeps the generated pages' `fortran` field, which Fumadocs'
-`pageSchema` drops: `schema: fortranPageSchema(pageSchema)`. `base` is any [Standard Schema](https://standardschema.dev),
-such as a Zod, Valibot or ArkType schema. The result is no Zod schema, so extend `base` first.
+`pageSchema` drops. `base` is any [Standard Schema](https://standardschema.dev), such as Zod's. The result is no Zod
+schema, so extend `base` before wrapping it.
 
-It checks the field as `buildPages` writes it: `kind` and `part` strings, `toc` an object of strings, `search` a level
-and `split` a boolean. A wrong value is an issue at its path, such as `fortran.search`. `PageSchema<S>` gives
-`page.data.fortran` its type, a [`FortranFrontmatter`](/docs/agents/api#buildpages).
+It checks the field as `buildPages` writes it, and a wrong value is an issue at its path, such as `fortran.search`.
+`PageSchema<S>` types `page.data.fortran` as a [`FortranFrontmatter`](/docs/agents/api#buildpages). A `TypeError` names
+a `base` that is no Standard Schema.
 
 ## fumadocs-fortran/source [#fumadocs-fortran-source]
 
@@ -296,12 +295,10 @@ export const source = loader({
 
 It reads the `fortran` field of a generated page's front matter, which `fortranPageSchema` keeps:
 
-- each entry of a generated page's table of contents gets its kind's letter, `t` for a type, `s` a subroutine and so on;
-- each generated page gets its kind's letter in the sidebar, where it has no icon: `mod`, `smod`, `prog`, `bd` or
-  `proc`;
-- the parts of a split unit are named by their range in the sidebar: `mean to median`;
-- a run of more than 60 generated pages between separators becomes folders of at most 60, named by the range of their
-  names, such as `a–c` or `gb–ge`.
+- each entry of a generated page's table of contents gets its kind's letter: `t` a type, `s` a subroutine;
+- each generated page gets its kind's letter in the sidebar unless it has an icon: `mod`, `smod`, `prog`, `bd`, `proc`;
+- a split unit's parts are named by their range: `mean to median`;
+- a run of more than 60 generated pages between separators becomes folders of up to 60, named by range: `a–c`, `gb–ge`.
 
 | `FortranPluginOptions` | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -339,8 +336,8 @@ on the page's file. A `TypeError` names an unknown option, or one of the wrong t
 
 ## fumadocs-fortran/react [#fumadocs-fortran-react]
 
-The components of the generated pages, for a site's MDX and TSX. They hold no state and carry no `'use client'`, so
-they render on the server and in the browser alike. They need `fumadocs-fortran/style.css`.
+The components of the generated pages, for a site's MDX and TSX. They hold no state, effects or context and carry no
+`'use client'`, so they render on the server and in the browser alike. They need `fumadocs-fortran/style.css`.
 [Components](/docs/reference/components) shows each live, with its props.
 
 ### fortranComponents [#fortrancomponents]
@@ -374,11 +371,10 @@ function createFortranComponents(options?: {
 }): typeof fortranComponents;
 ```
 
-The ten components with the links they write to the site's own pages passed through `href`. Those are a
-`FortranRef`'s link, the names in an argument row's type, a source block's header and a variant's link. `href` gets
-each link that starts with one `/` and returns the link to write, such as the path under the site's base path. Without
-`href`, it returns a copy of `fortranComponents`. [Publish on GitHub Pages](/docs/guides/github-pages#links) passes it
-the site's own function.
+The ten components with each link they write to the site's own pages passed through `href`: a `FortranRef`'s, a
+type's names in an argument row, a source block's header and a variant's. `href` gets each link that starts with one
+`/` and returns the link to write, such as the path under the base path. Without `href`, a copy of
+`fortranComponents`. [Publish on GitHub Pages](/docs/guides/github-pages#links) uses it.
 
 ### FortranBadges [#fortranbadges]
 
@@ -455,7 +451,8 @@ import { FortranSource } from 'fumadocs-fortran/react';
 function FortranSource(props: FortranSourceProps): ReactElement | null;
 ```
 
-A file's lines and their link, in a block that opens to the code ([props](/docs/reference/components#props-of-fortransource)).
+A file's lines and their link, in a block that opens to the code
+([props](/docs/reference/components#props-of-fortransource)).
 
 ### FortranGraph [#fortrangraph]
 
@@ -538,9 +535,9 @@ import { Mermaid } from 'fumadocs-fortran/mermaid';
 function Mermaid(props: MermaidProps): ReactElement;
 ```
 
-A diagram, drawn as SVG by Pele where the page renders: on the server, for a Fumadocs site's MDX, so that no script
-reaches the browser. Register it as `Mermaid` among the MDX components, for the elements that `withFortran`'s `graphs`
-makes. A diagram Pele cannot draw shows as its code ([props](/docs/reference/components#props-of-mermaid)).
+A diagram drawn as SVG by Pele where the page renders, so that no script reaches the browser. Register it as `Mermaid`
+among the MDX components, for the elements that `withFortran`'s `graphs` makes. A diagram Pele cannot draw shows as
+its code ([props](/docs/reference/components#props-of-mermaid)).
 
 ## fumadocs-fortran/math [#fumadocs-fortran-math]
 
@@ -554,9 +551,9 @@ import { katexMacros } from 'fumadocs-fortran/math';
 const katexMacros: Record<string, string>;
 ```
 
-Macros for the commands that Fortran docs write and KaTeX lacks: those of the physics package (`\abs`, `\norm`, `\dv`,
-`\pdv` and their kin), `\vv`, `\mathbbm`, `\mathds`, `\eps`, `\C`, `\Q` and `\ud`. KaTeX adds a page's `\gdef` to the
-object it gets, so pass rehype-katex a copy, as `withFortran`'s `math` does:
+Macros for commands that Fortran docs write and KaTeX lacks: the physics package's (`\abs`, `\norm`, `\dv`, `\pdv` and
+kin), `\vv`, `\mathbbm`, `\mathds`, `\eps`, `\C`, `\Q` and `\ud`. KaTeX adds a page's `\gdef` to the object it gets,
+so pass a copy, as `withFortran`'s `math` does:
 
 ```ts
 const katex = [rehypeKatex, { macros: { ...katexMacros } }];
@@ -638,8 +635,7 @@ function fortranRehypeCode<T extends object = {}>(
 
 Options for Fumadocs' `rehypeCode`: `base` with the grammars added to its `langs`, and the notation and directive
 transformers to its `transformers`. `rehypeCode` replaces its default transformers with those it gets, so pass
-`rehypeCodeDefaultOptions` of `fumadocs-core/mdx-plugins`, or options of your own, as `base`. `withFortran` calls it,
-so a site calls it only for grammars with other options.
+`rehypeCodeDefaultOptions` as `base`. `withFortran` calls it; a site calls it only for grammars with other options.
 
 ### transformerFortranNotation [#transformerfortrannotation]
 
