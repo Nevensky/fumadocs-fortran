@@ -1,30 +1,40 @@
-// Checks the JavaScript API page (content/docs/reference/javascript.mdx) against the package's entry points and the
-// types they declare (types/*.d.ts):
-// - each entry's exports are the names its .d.ts declares, and each export has a section of its own: an ### heading
-//   of its name, whose ts block imports it from that entry and declares it as the .d.ts does. The exports are the
-//   module's own, imported; a module that imports a peer dependency that is not installed where this runs (React,
-//   Pele or fumadocs-core, which a site installs, and which the repository's top folder lacks in CI's Docs job) is
-//   read from its source instead: its export function, class, const, let and var, export { … } and export default.
-//   Wherever a module can be imported, the names read from its source must be its own, so that the reading is held
-//   to the module; any other error of an import is a problem;
-// - each option of generate() (ExtractOptions, PageOptions and out) has a section under "Reading options" or "Page
-//   options", whose line gives its type as the .d.ts does, its default (the value the .d.ts gives, where it gives one)
-//   and its flags; the flags are those whose sections on the Command line page name it, or one of its members, as
-//   their JavaScript option, and the options the Command line page lists as JavaScript only are those with no flag;
-// - each other interface and type the .d.ts files export is on the page: as a table headed by its name, a row a
-//   member with its type (options), or declared in a ts block (results, the model and the components' props, whose
-//   defaults and meanings are Components' own), member for member;
+// Checks the pages of the JavaScript API against the package's entry points and the types they declare (types/*.d.ts).
+// The pages are read as one, each with the Markdown partials it includes: JavaScript API (reference/javascript.mdx),
+// Low-level API and model (agents/api.mdx) and Configuration (reference/configuration.mdx), whose key table
+// gen-examples.mjs generates from KEYS. It checks:
+// - each entry's exports are the names its .d.ts declares, and each export has a section of its own on one of the
+//   pages: an ### (or ##) heading of its name, whose ts block imports it from that entry and declares it as the .d.ts
+//   does. The exports are the module's own, imported; a module that imports a peer dependency that is not installed
+//   where this runs (React, Pele or fumadocs-core, which a site installs, and which the repository's top folder lacks
+//   in CI's Docs job) is read from its source instead: its export function, class, const, let and var, export { … }
+//   and export default. Wherever a module can be imported, the names read from its source must be its own, so that
+//   the reading is held to the module; any other error of an import is a problem;
+// - each option of generate() (ExtractOptions, PageOptions and out) is a row of Configuration's key table, as a key
+//   of the configuration gives it (src/config/index.js's flatten), or has a section under "Reading options" or "Page
+//   options" (the ## headings with the ids reading-options and page-options), whose line gives its type as the .d.ts
+//   does, its default (the value the .d.ts gives, where it gives one) and its flags, those of the keys that give it
+//   where it has some; a section is checked wherever there is one;
+// - the Config interface is the key table: a row for each of its keys, with its type;
+// - each other interface and type the .d.ts files export is on the pages: as a table headed by its name, a row a
+//   member with its type (options), or declared in a ts block (results, the model), member for member; a component's
+//   props (FortranBadgeProps for FortranBadge) are Components' "Props of" tables, which check-docs holds to them; an
+//   option object whose members are all rows of the key table is there;
 // - a member of an option object written out in a function's parameters is named in that function's section.
 //
 //   node scripts/check-api.mjs
 //
-// It exits 1 when it finds a problem, printing one line per problem with the page's line.
+// It exits 1 when it finds a problem, printing one line per problem with its page's line.
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { cliPage, codeSpans, linkText, pageOptions, readBlocks, repo, sections, site, inlineCode } from './check-cli.mjs';
+import { codeSpans, linkText, readBlocks, readHelp, repo, sections, site, inlineCode, withIncludes } from './check-cli.mjs';
 
 export const apiPage = path.join(site, 'content', 'docs', 'reference', 'javascript.mdx');
+/** The pages read as one with JavaScript API: Low-level API and model, and Configuration with its key table. */
+export const apiPages = [apiPage, path.join(site, 'content', 'docs', 'agents', 'api.mdx'),
+  path.join(site, 'content', 'docs', 'reference', 'configuration.mdx')];
+/** Components, whose "Props of" tables hold the components' props (check-docs checks them). */
+const componentsPage = path.join(site, 'content', 'docs', 'reference', 'components.mdx');
 
 // ---------------------------------------------------------------- the declarations
 
@@ -255,10 +265,21 @@ async function moduleExports(file, peers) {
 async function main() {
   const problems = [];
   const rel = (file) => path.relative(process.cwd(), file);
-  const at = (line, msg) => problems.push(`${rel(apiPage)}:${line}: ${msg}`);
-  const text = fs.readFileSync(apiPage, 'utf8');
-  const blocks = readBlocks(text);
-  const secs = sections(blocks);
+  // the pages, read as one: each block knows the page and line it comes from (a partial's, where it is included)
+  const blocks = [];
+  const secs = [];
+  for (const file of apiPages) {
+    if (!fs.existsSync(file)) {
+      problems.push(`${rel(file)}: missing`);
+      continue;
+    }
+    const page = withIncludes(file);
+    const own = readBlocks(page.text).map((b) => ({ ...b, page: file, where: (n) => page.where(n ?? b.line) }));
+    blocks.push(...own);
+    secs.push(...sections(own));
+  }
+  const whereOf = (b, line) => (b ? b.where(line ?? b.line) : `${rel(apiPage)}:1`);
+  const at = (b, msg, line) => problems.push(`${whereOf(b, line)}: ${msg}`);
 
   // ---- the entry points, their declarations and their exports
   const pkg = JSON.parse(fs.readFileSync(path.join(repo, 'package.json'), 'utf8'));
@@ -305,7 +326,10 @@ async function main() {
   for (const s of secs) {
     const ts = s.blocks.find((b) => b.type === 'code' && /^tsx?$/.test(b.lang));
     const imp = ts && /^import\s*\{\s*(\w+)\s*\}\s*from\s*'([^']+)';?\s*$/.exec(ts.body.find((l) => l.trim()) ?? '');
-    if (imp) signature.set(s.heading.text, { section: s, block: ts, name: imp[1], from: imp[2] });
+    if (!imp) continue;
+    const first = signature.get(s.heading.text);
+    if (first) at(s.heading, `${s.heading.text}: a second section of it, besides ${whereOf(first.section.heading)}`);
+    else signature.set(s.heading.text, { section: s, block: ts, name: imp[1], from: imp[2] });
   }
   let exportCount = 0;
   for (const e of entries) {
@@ -313,33 +337,34 @@ async function main() {
       exportCount++;
       const sig = signature.get(name);
       if (!sig) {
-        at(1, `${name} (${e.name}) has no section: ### ${name}, with a ts block that imports it`);
+        at(null, `${name} (${e.name}) has no section: ### ${name}, with a ts block that imports it`);
         continue;
       }
       const from = entries.find((x) => x.name === sig.from);
       if (!from || !from.values.includes(name)) {
-        at(sig.block.line + 1, `${sig.from} does not export ${name}`);
+        at(sig.block, `${sig.from} does not export ${name}`, sig.block.line + 1);
         continue;
       }
-      if (sig.name !== name) at(sig.block.line + 1, `the section of ${name} imports ${sig.name}`);
+      if (sig.name !== name) at(sig.block, `the section of ${name} imports ${sig.name}`, sig.block.line + 1);
       const want = declOf(from, name);
       const said = sig.block.body.slice(sig.block.body.findIndex((l) => l.trim().startsWith('import')) + 1).join('\n');
       const decls = splitTop(uncomment(said).code, ';').filter((d) => new RegExp(`^(?:function|const)\\s+${name}\\b`).test(d));
       const got = decls.map((d) => tight(d)).join(';');
-      if (!want) at(sig.block.line, `${name}: no declaration in ${e.dts.file}`);
+      if (!want) at(sig.block, `${name}: no declaration in ${e.dts.file}`);
       else if (got !== tight(want.text)) {
-        at(sig.block.line + 1, `${name} is declared ${want.text.replace(/\s+/g, ' ')}, not ${decls.join('; ').replace(/\s+/g, ' ') || '(nothing)'}`);
+        at(sig.block, `${name} is declared ${want.text.replace(/\s+/g, ' ')}, not ${decls.join('; ').replace(/\s+/g, ' ') || '(nothing)'}`,
+          sig.block.line + 1);
       }
       // the members of an object written out in its parameters are named in the section
       const params = /^function\s+\w+\s*(?:<[^(]*>)?\s*\(([\s\S]*)\)\s*:/.exec(want?.text ?? '');
       if (params) {
         // a span that names it: `name`, or `name: value` as an example writes it
-        const said = new Set(inlineCode(sig.section.blocks).map((c) => c.split(/[:=.\s]/)[0]));
+        const named = new Set(inlineCode(sig.section.blocks).map((c) => c.split(/[:=.\s]/)[0]));
         for (const p of splitTop(params[1], ',')) {
           const type = p.replace(/^\w+\??\s*:\s*/, '');
           for (const part of splitTop(type, '&')) {
             for (const mem of inlineMembers(part) ?? []) {
-              if (!said.has(mem.name)) at(sig.section.heading.line, `${name}: the section does not name the option \`${mem.name}\``);
+              if (!named.has(mem.name)) at(sig.section.heading, `${name}: the section does not name the option \`${mem.name}\``);
             }
           }
         }
@@ -347,11 +372,67 @@ async function main() {
     }
   }
   for (const [title, sig] of signature) {
-    if (!entries.some((e) => e.values.includes(title))) at(sig.section.heading.line, `### ${title}: no entry exports ${title}`);
+    if (!entries.some((e) => e.values.includes(title))) at(sig.section.heading, `### ${title}: no entry exports ${title}`);
   }
 
-  // ---- the options of generate(): ExtractOptions and PageOptions, a section each, and out
+  // ---- Configuration's key table, and the options of generate() each key gives (src/config/index.js's flatten)
+  const configPage = apiPages[2];
+  const keyTable = blocks.find((b) => b.page === configPage && b.type === 'table' && /^key$/i.test(b.header[0]));
+  const tableKeys = new Map();
+  if (!keyTable) {
+    problems.push(`${rel(configPage)}: no key table (| Key | Type | … |), which gen-examples writes into `
+      + 'docs/snippets/generated/config-keys.mdx for the page to include');
+  } else {
+    const typeCol = keyTable.header.findIndex((h) => /^type$/i.test(h));
+    for (const r of keyTable.rows) {
+      const k = codeSpans(r.cells[0])[0];
+      if (k) tableKeys.set(k, { type: codeSpans(r.cells[typeCol] ?? '')[0] ?? '', line: r.line });
+    }
+  }
+  const { KEYS, setPath } = await import(pathToFileURL(path.join(repo, 'src/config/defaults.js')).href);
+  const { flatten } = await import(pathToFileURL(path.join(repo, 'src/config/index.js')).href);
+  // a value of a key's type, to see which option of generate() the key becomes
+  const sample = (row) => (row.default !== undefined ? structuredClone(row.default) : /\[\]$|^Array</.test(row.type) ? []
+    : /^boolean/.test(row.type) ? true : /^number/.test(row.type) ? 1 : /^(Record|Partial|LinkProviders|\{)/.test(row.type)
+      ? {} : 'x');
+  const optionKeys = new Map();
+  for (const row of KEYS) {
+    if (row.cliOnly) continue;
+    const config = {};
+    setPath(config, row.key, sample(row));
+    let names = Object.keys(flatten(config));
+    const group = row.key.includes('.') ? row.key.split('.')[0] : null;
+    // an object of generate() that flatten keeps only with another of its keys (fypp's command, repo's url)
+    for (const other of names.length || !group ? [] : KEYS.filter((k) => k.key.startsWith(`${group}.`) && k !== row)) {
+      const both = structuredClone(config);
+      setPath(both, other.key, sample(other));
+      const got = Object.keys(flatten(both));
+      if (got.includes(group)) {
+        names = [group];
+        break;
+      }
+    }
+    for (const n of names) optionKeys.set(n, [...(optionKeys.get(n) ?? []), row.key]);
+  }
   const index = entries.find((e) => e.key === '.');
+  // the Config interface is the key table: its keys, a group's to one level (output.project is one key), and types
+  const configDecl = index.dts.decls.get('Config');
+  if (configDecl && keyTable) {
+    const paths = new Map();
+    for (const m of configDecl.members) {
+      const inner = inlineMembers(m.type);
+      if (inner) for (const sub of inner) paths.set(`${m.name}.${sub.name}`, sub.type);
+      else paths.set(m.name, m.type);
+    }
+    for (const [k, type] of paths) {
+      const row = tableKeys.get(k);
+      if (!row) at(keyTable, `Config's ${k} (types/config.d.ts) has no row in the key table`);
+      else if (tight(row.type) !== tight(type)) at(keyTable, `${k}: type ${type.replace(/\s+/g, ' ')} in Config, not ${row.type}`, row.line);
+    }
+    for (const [k, row] of tableKeys) if (!paths.has(k)) at(keyTable, `${k}: Config (types/config.d.ts) has no such key`, row.line);
+  }
+
+  // ---- the options of generate(): ExtractOptions and PageOptions, a row of the key table or a section each, and out
   const groups = { 'reading-options': 'ExtractOptions', 'page-options': 'PageOptions' };
   const generateDecl = index.dts.decls.get('generate')?.text ?? '';
   const outMember = inlineMembers(/\{\s*out[^}]*\}/.exec(generateDecl)?.[0] ?? '') ?? [];
@@ -362,8 +443,9 @@ async function main() {
     const first = s.blocks[0]?.type === 'para' ? s.blocks[0] : null;
     const line = first ? linkText(first.text.replace(/\n/g, ' ')) : '';
     const parts = line.split(' · ');
+    if (optionSections.has(s.heading.text)) at(s.heading, `### ${s.heading.text}: a second section of the option`);
     optionSections.set(s.heading.text, {
-      section: s, group, line: first?.line ?? s.heading.line, text: line,
+      section: s, group, first: first ?? s.heading, text: line,
       type: /^Type `/.test(parts[0] ?? '') ? codeSpans(parts[0])[0] : undefined,
       default: /^default:\s*(.*)$/.exec(parts[1] ?? '')?.[1],
       flags: /^flags?:\s*(.*)$/.exec(parts[2] ?? '')?.[1],
@@ -379,57 +461,53 @@ async function main() {
     const members = iface === 'PageOptions' ? [...outMember.map((m) => ({ ...m, doc: 'generate' })), ...d.members] : d.members;
     for (const m of members) optionMembers.push({ ...m, iface, group: id });
   }
+  const inTable = (name) => (optionKeys.get(name) ?? []).some((k) => tableKeys.has(k));
+  let tabled = 0;
   for (const m of optionMembers) {
     const s = optionSections.get(m.name);
     if (!s) {
-      at(1, `${m.iface}.${m.name} has no section under the ${m.group} heading: ### ${m.name} [#${m.name.toLowerCase()}]`);
+      if (inTable(m.name)) tabled++;
+      else {
+        at(null, `${m.iface}.${m.name} is no row of Configuration's key table and has no section under the ${m.group} `
+          + `heading: ### ${m.name} [#${m.name.toLowerCase()}]`);
+      }
       continue;
     }
-    if (s.group !== m.iface) at(s.section.heading.line, `${m.name} is an option of ${m.iface}, not of ${s.group}`);
-    if (!s.section.heading.id) at(s.section.heading.line, `### ${m.name}: no explicit [#id]`);
+    if (s.group !== m.iface) at(s.section.heading, `${m.name} is an option of ${m.iface}, not of ${s.group}`);
+    if (!s.section.heading.id) at(s.section.heading, `### ${m.name}: no explicit [#id]`);
     if (s.type === undefined || s.default === undefined || s.flags === undefined) {
-      at(s.line, `${m.name}: the line under the heading reads "Type \`TYPE\` · default: VALUE · flag: FLAGS", not ${JSON.stringify(s.text.slice(0, 100))}`);
+      at(s.first, `${m.name}: the line under the heading reads "Type \`TYPE\` · default: VALUE · flag: FLAGS", not ${JSON.stringify(s.text.slice(0, 100))}`);
       continue;
     }
     const inline = inlineMembers(m.type);
     if (inline ? s.type !== 'object' : tight(s.type) !== tight(m.type)) {
-      at(s.line, `${m.name}: type ${inline ? 'object' : m.type.replace(/\s+/g, ' ')}, not ${s.type}`);
+      at(s.first, `${m.name}: type ${inline ? 'object' : m.type.replace(/\s+/g, ' ')}, not ${s.type}`);
     }
     const lit = docDefault(m.doc);
     if (lit !== null && !codeSpans(s.default).map(bare).includes(bare(lit))) {
-      at(s.line, `${m.name}: default ${lit}, as its type's doc says, not ${s.default}`);
+      at(s.first, `${m.name}: default ${lit}, as its type's doc says, not ${s.default}`);
     }
     s.member = m;
   }
   for (const [name, s] of optionSections) {
-    if (!s.member) at(s.section.heading.line, `### ${name}: no option of ${s.group} (types/index.d.ts)`);
+    if (!s.member) at(s.section.heading, `### ${name}: no option of ${s.group} (types/index.d.ts)`);
   }
 
-  // ---- the flags: those whose Command line sections name the option or one of its members
-  const cliText = fs.readFileSync(cliPage, 'utf8');
-  const cli = pageOptions(cliText);
-  const cliOptions = cli.filter((o) => o.heading !== 'Paths').map((o) => ({
-    flags: o.heading.split(' ').filter((w) => w.startsWith('-')).map((w) => w.replace(/,$/, '')), js: o.javascript ?? [],
-  }));
-  // a flag by its long name: -o is --out
-  const canon = (f) => cliOptions.find((o) => o.flags.includes(f))?.flags.at(-1) ?? f;
+  // ---- the flags: those of the keys that give the option; an option no key gives names flags the helps have
+  const help = await readHelp();
+  const helpFlags = new Set(help.options.flatMap((o) => o.flags));
+  const aliasOf = new Map(help.options.flatMap((o) => (o.flags.length > 1 ? [[o.flags[0], o.flags.at(-1)]] : [])));
+  const canon = (f) => aliasOf.get(f) ?? f;
+  const flagOf = new Map(KEYS.filter((k) => k.flag).map((k) => [k.key, k.flag]));
   for (const [name, s] of optionSections) {
     if (!s.member || s.flags === undefined) continue;
     const said = [...new Set(codeSpans(s.flags).filter((f) => f.startsWith('-')).map((f) => canon(f.split(' ')[0])))].sort();
-    const want = [...new Set(cliOptions.filter((o) => o.js.some((js) => js === name || js.startsWith(`${name}.`)))
-      .map((o) => o.flags.at(-1)))].sort();
-    if (said.join(' ') !== want.join(' ')) {
-      at(s.line, `${name}: the flags ${said.join(', ') || 'none'}, where Command line gives ${want.join(', ') || 'none'}`);
+    if (optionKeys.has(name)) {
+      const want = [...new Set(optionKeys.get(name).map((k) => flagOf.get(k)).filter(Boolean))].sort();
+      if (said.join(' ') !== want.join(' ')) at(s.first, `${name}: the flags ${said.join(', ') || 'none'}, where its keys have ${want.join(', ') || 'none'}`);
+    } else {
+      for (const f of said) if (!helpFlags.has(f)) at(s.first, `${name}: ${f} is no option of the helps`);
     }
-  }
-  const onlyJs = sections(readBlocks(cliText)).find((x) => /^options only in javascript$/i.test(x.heading.text));
-  const listed = new Set(onlyJs ? inlineCode(onlyJs.blocks) : []);
-  if (!onlyJs) problems.push(`${rel(cliPage)}: no "Options only in JavaScript" section`);
-  for (const [name, s] of optionSections) {
-    if (!s.member || s.flags === undefined) continue;
-    const flagged = codeSpans(s.flags).length > 0;
-    if (!flagged && !listed.has(name)) problems.push(`${rel(cliPage)}: "Options only in JavaScript" does not name ${name}, which has no flag`);
-    if (flagged && listed.has(name)) problems.push(`${rel(cliPage)}: "Options only in JavaScript" names ${name}, which has a flag (${s.flags})`);
   }
 
   // ---- the other interfaces and types: a table of each option type, a ts block of each other one
@@ -447,9 +525,9 @@ async function main() {
       const start = m.index + m[1].length;
       if (m[2] === 'interface') {
         const open = code.indexOf('{', start);
-        blockDecls.set(m[3], { kind: 'interface', members: splitTop(code.slice(open + 1, closing(code, open)), ';').map(member), line: b.line });
+        blockDecls.set(m[3], { kind: 'interface', members: splitTop(code.slice(open + 1, closing(code, open)), ';').map(member), block: b });
       } else {
-        blockDecls.set(m[3], { kind: 'type', text: code.slice(start, statementEnd(code, start)).trim(), line: b.line });
+        blockDecls.set(m[3], { kind: 'type', text: code.slice(start, statementEnd(code, start)).trim(), block: b });
       }
     }
   }
@@ -463,22 +541,50 @@ async function main() {
     for (const [n, d] of e.dts.decls) if (d.exported && (d.kind === 'interface' || d.kind === 'type') && !groups[n]) typeNames.push([n, d]);
   }
   for (const [n] of inlineTypes) typeNames.push([n, { kind: 'interface', members: inlineTypes.get(n), inline: true }]);
-  const compareMembers = (name, want, got, line, what) => {
+  // a component's props: its "Props of" table on Components, which check-docs holds to them
+  const components = fs.existsSync(componentsPage) ? fs.readFileSync(componentsPage, 'utf8') : '';
+  const propsOf = new Map();
+  for (const e of entries) {
+    for (const d of e.dts.decls.values()) {
+      const m = d.kind === 'function' ? /^function\s+(\w+)\s*\(\s*props\s*:\s*(\w+)\s*\)/.exec(d.text) : null;
+      if (m) propsOf.set(m[2], m[1]);
+    }
+  }
+  const onComponents = (name) => propsOf.has(name)
+    && new RegExp(`^#{2,4}\\s+Props of ${propsOf.get(name)}(?:\\s+\\[#[^\\]]+\\])?\\s*$`, 'm').test(components);
+  // an option object of generate() whose members are each a key of the table (cpp, repo, HpcPageOptions)
+  const optionOf = new Map();
+  for (const m of optionMembers) {
+    if (inlineMembers(m.type)) optionOf.set(m.name, m.name);
+    else if (/^\w+$/.test(m.type.trim())) optionOf.set(m.type.trim(), m.name);
+  }
+  // (or the object one key gives whole, such as output.project, whose type the table shows)
+  const keyed = (name, d) => {
+    const opt = optionOf.get(name);
+    const keys = optionKeys.get(opt) ?? [];
+    if (keys.length === 1) return tableKeys.has(keys[0]);
+    const mems = (d.members ?? []).filter((m) => !m.name.startsWith('['));
+    return !!opt && mems.length > 0 && mems.every((m) => keys.some((k) => k.split('.').at(-1) === m.name && tableKeys.has(k)));
+  };
+  const compareMembers = (name, want, got, b, what) => {
     for (const w of want) {
       const g = got.find((x) => x.name === w.name);
-      if (!g) at(line, `${name}.${w.name} is not in its ${what}`);
+      if (!g) at(b, `${name}.${w.name} is not in its ${what}`);
       else if (tight(g.type) !== tight(w.type) || !!g.optional !== !!w.optional) {
-        at(g.line ?? line, `${name}.${w.name}${w.optional ? '?' : ''}: ${w.type.replace(/\s+/g, ' ')}, not ${g.name}${g.optional ? '?' : ''}: ${g.type}`);
+        at(b, `${name}.${w.name}${w.optional ? '?' : ''}: ${w.type.replace(/\s+/g, ' ')}, not ${g.name}${g.optional ? '?' : ''}: ${g.type}`, g.line);
       }
     }
-    for (const g of got) if (!want.some((w) => w.name === g.name)) at(g.line ?? line, `${name} has no member ${g.name}`);
+    for (const g of got) if (!want.some((w) => w.name === g.name)) at(b, `${name} has no member ${g.name}`, g.line);
   };
+  let elsewhere = 0;
   for (const [name, d] of typeNames) {
     if (name === 'ExtractOptions' || name === 'PageOptions') continue;
     const table = tables.get(name);
     const block = blockDecls.get(name);
     if (!table && !block) {
-      at(1, `${name} (${d.inline ? 'an option object' : d.kind}) is not on the page: a table headed \`${name}\`, or a ts block`);
+      if (name === 'Config' && keyTable) elsewhere++;
+      else if (onComponents(name) || keyed(name, d)) elsewhere++;
+      else at(null, `${name} (${d.inline ? 'an option object' : d.kind}) is not on the pages: a table headed \`${name}\`, or a ts block`);
       continue;
     }
     if (table) {
@@ -486,7 +592,7 @@ async function main() {
       const typeCol = col(/^type$/i);
       const defCol = col(/^default$/i);
       if (typeCol < 0) {
-        at(table.line, `the table of ${name} has no Type column`);
+        at(table, `the table of ${name} has no Type column`);
         continue;
       }
       const got = table.rows.map((r) => {
@@ -495,21 +601,21 @@ async function main() {
       });
       const want = d.kind === 'interface' ? d.members : [];
       // an index signature has no row
-      compareMembers(name, want.filter((m) => !m.name.startsWith('[')), got, table.line, 'table');
+      compareMembers(name, want.filter((m) => !m.name.startsWith('[')), got, table, 'table');
       for (const w of want) {
         const lit = docDefault(w.doc ?? '');
         const g = got.find((x) => x.name === w.name);
-        if (lit !== null && g && defCol >= 0 && !codeSpans(g.def).map(bare).includes(bare(lit))) at(g.line, `${name}.${w.name}: default ${lit}, as its doc says`);
+        if (lit !== null && g && defCol >= 0 && !codeSpans(g.def).map(bare).includes(bare(lit))) at(table, `${name}.${w.name}: default ${lit}, as its doc says`, g.line);
       }
     }
     if (block) {
       if (d.kind === 'type') {
-        if (tight(block.text) !== tight(d.text)) at(block.line, `type ${name} is ${d.text.replace(/\s+/g, ' ')}, not ${block.text.replace(/\s+/g, ' ')}`);
-      } else compareMembers(name, d.members, block.members, block.line, 'ts block');
+        if (tight(block.text) !== tight(d.text)) at(block.block, `type ${name} is ${d.text.replace(/\s+/g, ' ')}, not ${block.text.replace(/\s+/g, ' ')}`);
+      } else compareMembers(name, d.members, block.members, block.block, 'ts block');
     }
   }
   for (const [name, b] of blockDecls) {
-    if (!typeNames.some(([n]) => n === name) && !['ExtractOptions', 'PageOptions'].includes(name)) at(b.line, `${name}: the .d.ts files declare no such type`);
+    if (!typeNames.some(([n]) => n === name) && !['ExtractOptions', 'PageOptions'].includes(name)) at(b.block, `${name}: the .d.ts files declare no such type`);
   }
 
   for (const p of problems) console.log(p);
@@ -520,8 +626,9 @@ async function main() {
   const note = fromSource.length ? ` (${and(fromSource.map((e) => e.name))} read from their source, as `
     + `${and(absent)} ${absent.length === 1 ? 'is' : 'are'} not installed here)` : '';
   console.log(`check-api: ${exportCount} exports of ${entries.length} entry points${note}, `
-    + `${optionMembers.length} options of generate() and ${typeNames.length} other types and option objects checked `
-    + `in ${rel(apiPage)}; ${problems.length} problems`);
+    + `${optionMembers.length} options of generate() (${tabled} of them in Configuration's key table alone) and `
+    + `${typeNames.length} other types and option objects (${elsewhere} on Components or in the key table) checked in `
+    + `${apiPages.map(rel).join(', ')}; ${problems.length} problems`);
   process.exitCode = problems.length ? 1 : 0;
 }
 
