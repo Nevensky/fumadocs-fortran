@@ -101,9 +101,9 @@ A kind decides between entities of one name, as in `[[grid(type)]]`. A name that
 
 <include>../../../snippets/doc-comments/ford-links.mdx</include>
 
-A link looks in the item's own children and its parent's first, then in the whole project, then in the
-[external projects](/docs/reference/configuration#external). `[[file.f90]]` names a source file, and `[[name(page)]]` a
-page converted from FORD's `page_dir`; [every kind](/docs/agents/doc-comments#ford-links) is in the complete rules.
+A link also finds the entities of the [external projects](/docs/reference/configuration#external). `[[file.f90]]`
+names a source file, and `[[name(page)]]` a page converted from FORD's `page_dir`. The complete rules have
+[every kind, and where a link looks first](/docs/agents/doc-comments#ford-links).
 
 ### Includes and aliases [#includes-and-aliases]
 

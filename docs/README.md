@@ -16,9 +16,10 @@ scripts/docs.sh dev
 ```
 
 `scripts/docs.sh build` writes the static export into `docs/out`, and `scripts/docs.sh stop` ends a server it started.
-With Node.js at a version [Get started](https://nevensky.github.io/fumadocs-fortran/docs/get-started/#before-you-begin)
-gives, `npm install` and `npm run dev` work in this folder too. After a change to the `exports` of the package's `package.json`, restart the development
-server: Node.js reads that file once a process.
+With Node.js at a version that
+[Get started](https://nevensky.github.io/fumadocs-fortran/docs/get-started/#before-you-begin) gives, `npm install`
+and `npm run dev` work in this folder too. After a change to the `exports` of the package's `package.json`, restart
+the development server: Node.js reads that file once a process.
 
 ## Generated files
 
