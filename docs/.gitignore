@@ -8,6 +8,8 @@
 /content/docs/showcase/json-fortran/
 /content/docs/showcase/stdlib/
 /content/docs/showcase/stdlib-guide/
+# the package's JSON Schemas, which the build copies to the paths their $id has (scripts/copy-schema.mjs)
+/public/schema/
 
 # test & build
 /coverage

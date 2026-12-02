@@ -218,6 +218,38 @@ export default async function ({ ok, eq, here, out }) {
   ok(read('docs/components/search.tsx').includes('staticClient({ from: `${basePath}/api/search.json` })'),
     'the search dialog fetches the index from ${basePath}/api/search.json');
 
+  // ---- the IR's schema at its $id: the build, once the checks pass (prebuild), copies schema/ir-1.json into the site's
+  // public folder at the path its $id has under the site's address, the package's homepage, which the static export
+  // serves; git ignores the copy. A schema whose $id lies elsewhere stops the build.
+  ok(JSON.parse(read('docs/package.json')).scripts?.prebuild === 'npm run check && node scripts/copy-schema.mjs',
+    "the site's prebuild runs the checks, then copy-schema");
+  ok(read('docs/.gitignore').split('\n').includes('/public/schema/'), 'git ignores the copies, docs/public/schema/');
+  const { copySchemas } = await import(pathToFileURL(path.join(docs, 'scripts/copy-schema.mjs')).href);
+  const homepage = JSON.parse(read('package.json')).homepage;
+  const pub = path.join(out, 'site-public');
+  let copies;
+  try {
+    copies = copySchemas({ dir: pub });
+  } catch (e) {
+    copies = e.message;
+  }
+  eq(copies, [{ file: 'ir-1.json', path: 'schema/ir-1.json', id: JSON.parse(read('schema/ir-1.json')).$id }],
+    'copy-schema copies schema/ir-1.json to public/schema/ir-1.json');
+  ok(new URL('schema/ir-1.json', homepage).href === 'https://nevensky.github.io/fumadocs-fortran/schema/ir-1.json'
+    && fs.readFileSync(path.join(pub, 'schema', 'ir-1.json'), 'utf8') === read('schema/ir-1.json'),
+  "the copy is the schema, byte for byte, where the site's address puts its $id");
+  const elsewhere = path.join(out, 'site-schemas');
+  fs.mkdirSync(elsewhere, { recursive: true });
+  fs.writeFileSync(path.join(elsewhere, 'x.json'), JSON.stringify({ $id: 'https://example.org/schema/x.json' }));
+  let refused = '';
+  try {
+    copySchemas({ from: elsewhere, dir: path.join(out, 'site-public-x') });
+  } catch (e) {
+    refused = e.message;
+  }
+  eq(refused, `x.json: its $id, https://example.org/schema/x.json, is not a file under the site's address, ${homepage}`,
+    "copy-schema refuses a schema whose $id is not under the site's address");
+
   const need = createRequire(path.join(docs, 'package.json'));
   let esbuild;
   try {

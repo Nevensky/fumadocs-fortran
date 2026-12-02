@@ -9,7 +9,7 @@
     "postinstall": "node scripts/link-package.mjs",
     "dev": "next dev",
     "check": "node scripts/check-docs.mjs && node scripts/gen-examples.mjs --check && node scripts/check-cli.mjs && node scripts/check-api.mjs && node scripts/check-readme.mjs",
-    "prebuild": "npm run check",
+    "prebuild": "npm run check && node scripts/copy-schema.mjs",
     "build": "next build",
     "postbuild": "node scripts/check-links.mjs && node -e \"const routes = (process.env.DOCS_TRIM_ROUTES ?? '').split(',').map((r) => r.trim()).filter(Boolean); if (routes.length) process.exitCode = require('node:child_process').spawnSync('fumadocs-fortran', ['trim-export', 'out', ...routes.flatMap((r) => ['--route', r])], { stdio: 'inherit', shell: process.platform === 'win32' }).status ?? 1;\"",
     "start": "next start",
