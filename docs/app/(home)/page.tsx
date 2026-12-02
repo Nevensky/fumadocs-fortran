@@ -115,12 +115,12 @@ async function fortran(code: string, line?: number) {
 }
 
 const FEATURES: [string, string][] = [
-  ['Its own parser', 'Written in plain JavaScript with no dependencies, so it needs no Python, no compiler and no build of your code. Sources written for fypp need fypp first.'],
-  ['The comments you have', 'FORD, Doxygen and LAPACK doc comments are read as they are, with Markdown and maths.'],
-  ['HPC aware', 'OpenMP and OpenACC directives, MPI, coarrays and CUDA Fortran show as badges, what exists only under #ifdef USE_MPI says so, on the entity and on each argument, and calls into BLAS, LAPACK, ScaLAPACK, MPI, OpenMP and OpenACC link to their documentation.'],
-  ['Arguments in full', 'Arguments, results and components are rows that open to their docs in full Markdown and their declarations; names show a card on hover, and every badge and attribute says what it means.'],
+  ['Its own parser', 'Written in plain JavaScript with no dependencies, so it needs no compiler and no build of your code. It reads free and fixed form and cpp conditions, and fypp sources through the fypp command you give it.'],
+  ['The comments you have', "FORD, Doxygen and LAPACK doc comments are read as they are, with Markdown, maths and FORD's links. So is a FORD project file, with its pages."],
+  ['HPC aware', 'OpenMP, OpenACC, MPI, coarrays and CUDA Fortran show as badges, and code under #ifdef USE_MPI says so, down to each argument. Calls into BLAS, LAPACK, ScaLAPACK, MPI, OpenMP and OpenACC link to their documentation, and one page lists where the code uses each.'],
+  ['Arguments in full', 'Arguments, results and components are rows that open to their documentation and declaration. Names show a card on hover, and every badge and attribute says what it means.'],
   ['Graphs and source', 'Dependency, inheritance and call graphs as Mermaid, and the code of each entry in a block that opens, numbered as in its file.'],
-  ['Plain MDX pages', "Fumadocs builds the reference like hand-written pages: search, a table of contents with each entry's kind, and static export included."],
+  ['Plain MDX pages', "Fumadocs builds them like hand-written pages, with search, static export and a table of contents that marks each entry's kind. Your own pages can embed an entry, and large references split into parts."],
 ];
 
 const primary = 'rounded-full bg-fd-primary px-5 py-2.5 text-sm font-medium text-fd-primary-foreground transition-opacity hover:opacity-90';
@@ -249,14 +249,14 @@ export default async function HomePage() {
       <section className="mx-auto w-full max-w-5xl px-4 pb-16">
         <h2 className="mb-6 text-center text-2xl font-semibold tracking-tight">Where to start</h2>
         <Cards className="sm:grid-cols-3">
-          <Card title="Start a site" href="/docs/get-started">
-            Your Fortran sources in a Fumadocs site made for them, from the first command to the reference in your browser.
+          <Card title="Start a site" href="/docs/get-started#create-the-site">
+            No Fumadocs site yet: make one from Fumadocs&apos; template, then add the reference to it.
           </Card>
-          <Card title="Add it to your Fumadocs site" href="/docs/guides/site-setup">
-            The packages, components and settings the generated pages need, with maths and graphs.
+          <Card title="Add it to your Fumadocs site" href="/docs/get-started">
+            Install the package, generate the reference, and give your site what the pages need.
           </Card>
           <Card title="Coming from FORD or Doxygen" href="/docs/guides/from-ford-doxygen">
-            What carries over from a FORD project file or a Doxyfile, and what works differently.
+            Your FORD project file, read as it is, and what carries over from a Doxyfile.
           </Card>
         </Cards>
       </section>
