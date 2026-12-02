@@ -132,7 +132,9 @@ on, and `withFortran` takes them as `grammars`.
 />
 
 ```ts
+// a site without withFortran
 fortranRehypeCode(rehypeCodeDefaultOptions, { fixedLineLength: 132, fypp: false });
+// a site with it
 applyMdxPreset(withFortran({ graphs: true, grammars: { fixedLineLength: 132 } }));
 ```
 
@@ -248,7 +250,7 @@ withFortran({ api: 'content/docs/api', codeLinks: true });
 
 | A name in the code | Links to |
 | --- | --- |
-| a module, type, interface, procedure, variable, parameter, enum or enumerator of a reference in `api` | its entry; the first reference that has the name wins |
+| a module, submodule, type, interface, procedure, variable, parameter, enum or enumerator of a reference in `api` | its entry; the first reference that has the name wins |
 | any other routine of BLAS, LAPACK, ScaLAPACK, MPI, OpenMP or OpenACC | the page its card links to by default |
 | a keyword, an intrinsic, a name after `%` or before `=>`, a keyword argument, a program, a component or a binding | nothing |
 | anything in a comment, a string, or a directive, cpp or fypp line | nothing |

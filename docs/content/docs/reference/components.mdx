@@ -660,7 +660,8 @@ A `FortranSource` with neither a file nor a link draws nothing.
 A graph, with an optional title: an open card, or, with `collapsed`, a block that opens to it. The generator draws a
 unit's dependencies and the overview's units open, and a type's inheritance and the calls of a procedure, a program or
 a generic collapsed. The graph is a ` ```mermaid ` block, which `withFortran({ graphs: true })` hands to the
-[`Mermaid`](#mermaid) component.
+[`Mermaid`](#mermaid) component. [How it works](/docs/how-it-works#graphs) says what each graph draws, and
+[Styling](#styling) names its colours.
 
 <Tabs items={['Preview', 'MDX']}>
 <Tab value="Preview">
@@ -713,11 +714,6 @@ flowchart LR
 
 </Tab>
 </Tabs>
-
-### What the graphs show
-
-[How it works](/docs/how-it-works#graphs) says what each graph draws and how far it reaches; the colours' variables
-are under [Styling](#styling).
 
 ### Props of FortranGraph
 
@@ -797,9 +793,9 @@ Leave a blank line around the table, so that it is read as Markdown.
 
 ## FortranVariants and FortranVariant
 
-`FortranVariants` is the strip at the head of a group page whose routines are one routine in several precisions, as
-LAPACK's are. It holds a `FortranVariant` for each, its precision letters before its name, and a card says what the
-letters mean ([Meanings](#meanings)). Hover over these, which link to Netlib:
+`FortranVariants` is the strip at the head of a page of external procedures, such as a LAPACK routine's precisions.
+It holds a `FortranVariant` for each, its precision letters before its name, and a card says what the letters mean
+([Meanings](#meanings)). Hover over these, which link to Netlib:
 
 <Tabs items={['Preview', 'MDX']}>
 <Tab value="Preview">
@@ -827,9 +823,9 @@ letters mean ([Meanings](#meanings)). Hover over these, which link to Netlib:
 </Tab>
 </Tabs>
 
-The generator writes a strip for a group page of two or more procedures, in the order s, d, c, z, ds, zc. Each
-variant links to its entry, or to its part once the page is split. `current` marks the variant a page is about: it is
-drawn filled.
+The generator writes a strip for a page of two or more procedures, in the order s, d, c, z, ds, zc, then the others.
+Each variant links to its entry, or to its part once the page is split; a strip lists only its own page's procedures.
+`current` marks the variant a page is about: it is drawn filled.
 
 ### Props of FortranVariants
 

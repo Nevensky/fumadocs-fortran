@@ -55,7 +55,8 @@ lower case, with each run of characters other than letters, digits and `_` writt
 
 Modules, submodules, programs and block data units are named first, each kind by name, then the groups. A name taken
 already gets its kind, then `_2`, `_3`. No name ends in `-` and a number, as Fumadocs' search gives a page's records
-the ids of its address followed by `-0`, `-1`. A page's title is the name as the source writes it, or `main program`.
+the ids of its address followed by `-0`, `-1`. A page's title is the unit's name as the source writes it; an unnamed
+program's is `main program`.
 
 ## Split pages
 
@@ -68,7 +69,7 @@ folder of its name. The sidebar shows the unit as a folder, its parts under it:
 | `<name>/<part>.mdx` | `<baseUrl>/<name>/<part>` | a run of the entities, after the line "Part of `unit`: first to last."; its title is `unit: first to last` |
 | `<name>/meta.json` | | the unit's name, and the parts in order |
 
-Split at 16 KiB, the Showcase's `solver_kernels` gives:
+Split at 16 KiB (`--split 16k`), the Showcase's `solver_kernels` gives:
 
 <Files>
   <Folder name="solver_kernels" defaultOpen>
@@ -231,8 +232,8 @@ lists, and every page whose banner says fumadocs-fortran generated it. Keep page
 | --- | --- |
 | a unit's | its badges; its doc comment; a submodule's module; the Uses line, a module's Used by line and a program's Calls line; the source header; the dependency graph, and a program's call graph; then `##` sections (Types, Interfaces, Procedures, Internal procedures, Variables and Enumerations) of `###` entries |
 | a block data unit's | its badge, its doc comment and its source header |
-| a group of external procedures' | the files its procedures come from; for two or more procedures, a strip of their variants ([FortranVariants](/docs/reference/components#fortranvariants-and-fortranvariant)); an entry for each procedure, by name |
-| the overview | the project's badges and a line of its version, licence, authors, maintainers and copyright ([`output.project`](/docs/reference/configuration#output-project)); [`output.intro`](/docs/reference/configuration#output-intro); a section of cards for each kind of unit; the units' dependency graph |
+| a group of external procedures' | for two or more procedures, a strip of their variants ([FortranVariants](/docs/reference/components#fortranvariants-and-fortranvariant)); the files they come from; an entry for each procedure, by name |
+| the overview | the project's badges and a line of its version, licence, authors, maintainers and copyright ([`output.project`](/docs/reference/configuration#output-project)); [`output.intro`](/docs/reference/configuration#output-intro); a section of cards for each kind of unit; the units' dependency graph, for up to 80 units |
 | the hpc page | a section for each of OpenMP, OpenACC, CUDA Fortran, MPI, BLAS, LAPACK, ScaLAPACK and coarrays; an item a line, with the entities that use it: a directive, a library routine with its card, a wrapper of [`hpc.wrappers`](/docs/reference/configuration#hpc-wrappers), a module used or `include 'mpif.h'`, a coarray user |
 
 ### Entries
