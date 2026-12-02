@@ -1,54 +1,21 @@
 ---
-title: Set up your site
-description: Maths and graphs on the generated pages, updates of the package, and other package managers.
+title: Add maths and graphs
+description: Maths set by KaTeX, and dependency and call graphs drawn by Pele, on the generated pages and your own.
 ---
 
-Turn on what the generated pages show beyond [Get started](/docs/get-started): maths, set by KaTeX, and dependency and
-call graphs, drawn by Pele when the site is built. The files are those of the site Get started leaves, with the lines
-to add marked; in another Fumadocs site, add the marked lines to its own files. Paths start at your project's top
-folder, with the site in `docs/`, and the commands run there: from the site's folder, `cd ..` goes back to it.
-[Check the result](#check) lists what each piece gives, and the error or symptom without it.
+Set the reference's maths with [KaTeX](https://katex.org), and draw its graphs with
+[Pele](https://github.com/obsidianmd/pele) as SVG when the site builds, with no script in the browser. The steps go on
+from [Get started](/docs/get-started); another Fumadocs site makes the same edits to its own files.
 
-## Install and update [#install]
-
-The generator runs on Node.js 18 or later. A site needs Node.js 22.22 or a later 22 release, or 24.11 or later:
-`create-fumadocs-app` 16.3.9 asks for `^22.18.0 || >=24.11.0`, and `fumadocs-mdx` 15.6 watches files with chokidar 6,
-which needs 22.22. `fumadocs-fortran/react` works with React 18 or later, while Fumadocs 16.19 needs React 19.2.
-
-The pages were tested on Linux, in the site `create-fumadocs-app` 16.3.9 makes: Next.js 16.4.6, `fumadocs-core` and
-`fumadocs-ui` 16.19.6, and `fumadocs-mdx` 15.6.4. This documentation site runs on `fumadocs-core` and `fumadocs-ui`
-16.19.4, and `fumadocs-mdx` 15.6.3.
-
-The package installs from GitHub with the command of [Get started](/docs/get-started#install), run in the site's
-folder. npm needs Git for it, which Docker's Node.js images whose name ends in `-slim` lack. npm 12 fetches a package
-from GitHub only with `--allow-git=root`, which npm 10 ignores and npm 11 does not need; npm 11.12.1 refuses it even
-with the flag ([Troubleshooting](/docs/guides/troubleshooting#eallowgit-non-root)). So that a later `npm install` or
-`npm ci`, such as on a fresh clone, needs no flag, write the setting into the site's `.npmrc`:
+## Install the packages [#packages]
 
 ```bash
-echo 'allow-git=root' >> docs/.npmrc
-```
-
-`package-lock.json` records the commit npm fetched, and `npm ci` installs that commit again. To pin another one, add
-it to the package's name: `github:Nevensky/fumadocs-fortran#` and a commit's hash. To update, run the install
-command again, then generate the pages and read what changed in them.
-
-## Install the site's packages [#packages]
-
-Maths needs remark-math, rehype-katex and KaTeX, and the graphs need Pele:
-
-```bash
+# in the top folder
 npm install --prefix docs remark-math rehype-katex katex@0.16 pele
 ```
 
-rehype-katex 7 renders with KaTeX 0.16, so the site's own `katex`, whose stylesheet the layout imports, stays on
-0.16: a plain `npm install katex` gives 0.19, whose stylesheet does not fit. [Pele](https://github.com/obsidianmd/pele)
-(MIT, Node.js 20 or later) draws each graph as SVG when the site is built, so no script reaches the browser.
-
-npm then reports 4 low severity vulnerabilities. They are one advisory, GHSA-238p-pmpm-9mq7 on KaTeX 0.11 to 0.18.1,
-counted for KaTeX and for the packages that depend on it: rehype-katex, remark-math and its micromark-extension-math.
-The fix npm offers, `npm audit fix --force`, installs KaTeX 0.19, which does not fit
-([Troubleshooting](/docs/guides/troubleshooting#katex-version)).
+rehype-katex 7 sets maths with KaTeX 0.16. Keep the site's own `katex`, whose stylesheet the layout imports, on 0.16
+too ([Troubleshooting](/docs/guides/troubleshooting#katex-version)).
 
 ## Set the MDX options [#mdx-options]
 
@@ -64,16 +31,13 @@ Give `withFortran` the two maths plugins, and turn on the graphs:
 +    mdxOptions: applyMdxPreset(withFortran({ math: { remarkMath, rehypeKatex }, graphs: true })),
 ```
 
-- `math` reads `$…$` and `$$…$$` maths with remark-math, and sets it with rehype-katex, which `withFortran` puts before
-  Fumadocs' own plugins, so that a maths block is not highlighted as code. It gives KaTeX `katexMacros`, the commands
-  that Fortran docs write and KaTeX lacks, such as those of the physics package; macros of the site's own, given as
-  `rehypeKatex: [rehypeKatex, { macros }]`, come on top of them.
-- `graphs` turns each ` ```mermaid ` block into `<Mermaid chart="…" />`, with Fumadocs' `remarkMdxMermaid`, for the
-  component of the next section. It turns the blocks of the site's own pages too.
+The `math` option reads `$…$` and `$$…$$`, and gives KaTeX the commands that Fortran docs use and KaTeX lacks. The
+`graphs` option makes each `mermaid` code block a diagram, in your own pages too.
+[withFortran](/docs/reference/javascript#withfortran) has both options.
 
 ## Draw the graphs [#graphs]
 
-`fumadocs-fortran/mermaid` has the `Mermaid` component. Add it to the site's MDX components:
+Add the `Mermaid` component of `fumadocs-fortran/mermaid` to the site's MDX components:
 
 ```tsx title="docs/components/mdx.tsx"
 import defaultMdxComponents from 'fumadocs-ui/mdx';
@@ -97,19 +61,12 @@ declare global {
 }
 ```
 
-The component draws each diagram with Pele where the page is rendered, which for a static site is when it is built,
-in Fumadocs' fonts and colours, so that a diagram follows the light and dark themes. A diagram wider than the column
-scrolls. One Pele cannot read, such as a diagram written in a doc comment, shows as its code under the title Mermaid,
-rather than failing the build.
-
-Its `narrow` prop draws each diagram a second time, at most that many pixels across, which shows where the column is
-under 600px wide, as on a phone. This documentation site registers it as
-`Mermaid: (props) => <Mermaid {...props} narrow={320} />`, with the `href` that
-[Publish on GitHub Pages](/docs/guides/github-pages#links) adds for a site under a base path.
+It draws each diagram in Fumadocs' fonts and colours, for the light and dark themes. A diagram Pele cannot read
+shows as its code rather than failing the build.
 
 ## Import KaTeX's stylesheet [#stylesheets]
 
-Import KaTeX's stylesheet in the root layout, before the site's own:
+Import it in the root layout, before the site's own:
 
 ```tsx title="docs/app/layout.tsx"
 import { Inter } from 'next/font/google';
@@ -132,32 +89,37 @@ export default function Layout({ children }: LayoutProps<'/'>) {
 }
 ```
 
-It loads KaTeX's fonts from the files beside it, which Next.js copies into the site.
-
 ## Generate with maths and graphs [#generate]
 
-Take `--math code` and `--graphs none` out of the reference script, with the whole command:
+Delete the lines with which `init` showed maths as code and left the graphs out:
 
-```bash
-npm pkg set --prefix docs scripts.reference="cd .. && fumadocs-fortran generate src -o docs/content/docs/api"
+```diff title="fumadocs-fortran.config.mjs"
+   output: {
+     dir: 'docs/content/docs/api',
+     baseUrl: '/docs/api',
+-    // the site has no remark-math and rehype-katex: maths shown as code
+-    math: 'code',
+-    // the site has no pele, which draws the graphs: none
+-    graphs: 'none',
+   },
 ```
-
-Generate the pages again, and build the site:
 
 ```bash
 npm run --prefix docs reference
+```
+
+```text
+8 files (6 changed, 0 removed) from 3 sources in 70 ms
 ```
 
 ```bash
 npm run --prefix docs build
 ```
 
-The generate line reads `7 files (6 changed, 0 removed) from 3 sources`: every page but `meta.json` changed.
-
 ## Check the result [#check]
 
-Open the reference with `npm run dev` in `docs/`, as in [Get started](/docs/get-started#open). A missing piece
-stops the build with an error, or leaves a symptom on the page:
+Open the reference with `npm run dev` in `docs/`. A missing piece stops the build with an error, or leaves a symptom
+on the page:
 
 | Piece | With it | Without it |
 | --- | --- | --- |
@@ -170,10 +132,10 @@ stops the build with an error, or leaves a symptom on the page:
 | `fortranPlugin` | letters in the tables of contents and the sidebar | [no letters](/docs/guides/troubleshooting#no-letters) |
 | `fortranPageSchema` | letters in the tables of contents and the sidebar | [no letters](/docs/guides/troubleshooting#no-letters) |
 
-Directive lines in the source blocks, tinted in the colour of their model, come from `withFortran` itself.
+## Update the package [#install]
 
-## Other package managers [#package-managers]
+```bash
+npm install --prefix docs fumadocs-fortran
+```
 
-These pages use npm. pnpm, Yarn and Bun install from GitHub with their own syntax, which the pages do not test. To
-change the components' colours or the meanings their cards show, see [Styling](/docs/reference/components#styling)
-and [Meanings](/docs/reference/components#meanings).
+Then run the reference script again, and read what changed in the pages and in the [Changelog](/docs/changelog).
