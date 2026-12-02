@@ -3,16 +3,101 @@ title: Use entries in your pages
 description: Embed a reference's entries in your own pages, and link to them by name.
 ---
 
+Show an entry of the reference in your own pages, and link to entities by name, as doc comments do.
+
 ## 1. Give withFortran the reference [#api]
+
+Give `withFortran` the reference's folder, relative to the site's folder, where the site builds:
+
+```diff title="docs/lib/source.ts"
+-    mdxOptions: applyMdxPreset(withFortran({ math: { remarkMath, rehypeKatex }, graphs: true })),
++    mdxOptions: applyMdxPreset(
++      withFortran({ math: { remarkMath, rehypeKatex }, graphs: true, api: 'content/docs/api' }),
++    ),
+```
+
+Entries with maths and graphs need those of [Add maths and graphs](/docs/guides/site-setup). Several references go in
+a list, searched in its order.
 
 ## 2. Embed an entry [#auto-fortran]
 
+Write `<auto-fortran>` on a line of its own, with the entity:
+
+```mdx
+<auto-fortran entity="solver_kernels::norm2_parallel" />
+```
+
+The build puts the entry there, from its generated page, with its heading in the table of contents:
+
+<auto-fortran entity="solver_kernels::norm2_parallel" />
+
+The entity takes one of these forms:
+
+| `entity` | What it embeds |
+| --- | --- |
+| `solver_kernels::norm2_parallel` | the entity of that reference, as its page's link names it |
+| `norm2_parallel` | the entity of that name, in any case |
+| `dense_matrix%matvec` | a type's binding or component: the type's entry |
+| `dense_matrix(type)` | of the entities of one name, the one of that FORD kind |
+| `solver_kernels` | a module, submodule or program: the head of its page |
+
+Embed each entry once: two embeds of one entry, such as a type and its binding, give two headings one id.
+
 ## 3. Link to an entry [#links]
+
+Write `[[name]]` in text, as in a doc comment: `[[dense_matrix]]` gives [[dense_matrix]]. FORD's `[[name(kind)]]` and
+`[[name:child]]` work too, with its kinds and their synonyms. Two forms work only in doc comments: `[[x(page)]]` and
+`[[x(sourcefile)]]`. A procedure of an interface block is a subroutine or function here, which `[[x(interface)]]`
+does not find.
 
 ## Aliases [#aliases]
 
+FORD's aliases work in text and in link and image addresses. The alias `|url|` is the reference's address, and
+`|media|` the path to its media folder, when it has one. The config file's `docs.aliases` adds more.
+
+```mdx
+[The overview](|url|) shows ![the logo](|media|/logo.png).
+```
+
+For aliases of your pages' own, put `remarkFortran` in `remarkPlugins` with its options; `withFortran` gives it the
+`api`:
+
+```ts
+import { remarkFortran } from 'fumadocs-fortran/remark';
+
+withFortran({ api: 'content/docs/api', remarkPlugins: [[remarkFortran, { aliases: { repo: 'https://github.com/OWNER/REPOSITORY' } }]] });
+```
+
 ## Include a file [#include-file]
+
+`{!file!}` on a line of its own puts the file there, parsed as the page is. The path is relative to the page, and
+only files under the site's folder are read:
+
+```mdx
+{!../../snippets/install.mdx!}
+```
 
 ## Entries of a split page [#split-pages]
 
+A page over the budget is split into an index page and parts ([Large references](/docs/guides/large-references)), and
+`<auto-fortran>` and `[[links]]` find an entity in its part. Fumadocs' own `<include>` takes a file and a heading, so
+for a split page it needs the part's file, which the entity's link on the index page shows:
+
+```mdx
+<include>./api/linalg/solve.mdx#solve_banded</include>
+```
+
 ## Check the result [#check]
+
+The build stops on an embed it cannot fill, with a message that starts with the page. Links and includes that fail
+only warn, and fumadocs-mdx prints no warning, so they show on the page:
+
+| On the page or in the build | Fix |
+| --- | --- |
+| `no entity x in the references of content/docs/api` | Generate the reference, and check the entity and the `api` folder. |
+| `x names 2 entities; write a::x or b::x` | Write one of the names the message gives. |
+| `FILE has no heading #x for REF: generate the reference again` | Run the reference script. |
+| The embed shows nothing. | Give `withFortran` the `api`. |
+| A link shows as code. | Write a name the reference has. |
+| `{!file!}` stays as written. | Include a file that is there, under the site's folder. |
+| `\|name\|` stays as written. | Write an alias the reference or the site defines. |
