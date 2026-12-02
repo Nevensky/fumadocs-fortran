@@ -19,7 +19,8 @@
 //   this site, those of ci.yml's Shiki job for the grammars' tests and Get started's for create-fumadocs-app, and so
 //   does the contributor guide's sentence; every create-fumadocs-app version is the one Get started runs;
 // - the pages of Complete rules (agents/) say the version they describe: package.json's, or a later one marked
-//   (unreleased);
+//   (unreleased); they are plain Markdown, with no component but the partials they include, and an explicit id on
+//   every heading;
 // - the root meta.json's description is appDescription (docs/lib/shared.ts);
 // - Get started's steps end, by their cd commands, in the top folder they start in, where the guides' commands run;
 // - every hand-written page: a title without code font; a description of at most 107 characters, quoted when it holds
@@ -801,6 +802,17 @@ export function checkDocs(root = ROOT) {
     }
     commands(rel, text);
     if (!movedFile(p)) movedLinks(rel, text);
+    // a page of Complete rules is plain Markdown, which its .md copy keeps whole: no component but the partials it
+    // includes, and an explicit id on every heading, which guides and agents link to
+    if (p.startsWith(AGENTS)) {
+      for (const { line, n, fence } of lines) {
+        if (fence) continue;
+        const tag = /^\s*<([A-Z][\w.]*)/.exec(line);
+        if (tag) say(`${rel}:${n}`, `<${tag[1]}> on a page of Complete rules, whose Markdown copy loses it: write Markdown`);
+        const h = /^ {0,3}#{1,6}\s+(.*?)\s*$/.exec(line);
+        if (h && !/\[#[^\]\s]+\]$/.test(h[1])) say(`${rel}:${n}`, 'a heading without its explicit [#id] on a page of Complete rules');
+      }
+    }
     // the version a page of Complete rules describes: package.json's, or a later one not released yet
     if (p.startsWith(AGENTS) && version) {
       const said = VERSION_LINE.exec(scan(text).map(({ line, fence }) => (fence ? '' : line)).join('\n'));
