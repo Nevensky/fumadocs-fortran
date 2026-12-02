@@ -97,8 +97,8 @@ search: full (0.13 MB of index projected)
 ```
 
 The first line counts the files written, changed and removed, the sources read and any diagnostics, the first 20 of
-which follow on standard error. Then come `split N pages into M parts` when pages [split](#split), and the level that
-[`--search auto`](#search) chose. [Generated files](/docs/reference/generated-files) lists the files.
+which follow on standard error. Then come `split N pages into M parts` when pages were [split](#split), and the level
+that [`--search auto`](#search) chose. [Generated files](/docs/reference/generated-files) lists the files.
 
 ### -o, --out DIR [#out]
 
@@ -132,7 +132,8 @@ The reference's folder starts open in the sidebar.
 
 ### --display LIST [#display]
 
-`generate`, `check` · default: `public,protected` · config: [`output.display`](/docs/reference/configuration#output-display)
+`generate`, `check` · default: `public,protected` · config:
+[`output.display`](/docs/reference/configuration#output-display)
 
 The access levels whose entities the pages show, comma-separated: `public`, `protected`, `private`. `protected`
 matches nothing, as the model records `public` and `private` only.
@@ -141,8 +142,9 @@ matches nothing, as the model records `public` and `private` only.
 
 `generate`, `check` · default: none · config: [`repo.url`](/docs/reference/configuration#repo-url)
 
-Links each entity to its lines at `URL/blob/REV/FILE#L10-L20`, GitHub's form, for every host. FILE is the path from
-the root: set [`repo.root`](/docs/reference/configuration#repo-root) when the root is not the repository's top folder.
+Links each entity to its lines, as `URL/blob/REV/FILE#L10-L20`: GitHub's form, whatever the host. FILE is the path
+from the root: set [`repo.root`](/docs/reference/configuration#repo-root) when the root is not the repository's top
+folder.
 
 ### --rev REV [#rev]
 
@@ -167,7 +169,8 @@ the file and lines, linked with [`--repo`](#repo).
 
 ### --source-max-lines N [#source-max-lines]
 
-`generate`, `check` · default: `400` · config: [`output.sourceMaxLines`](/docs/reference/configuration#output-sourcemaxlines)
+`generate`, `check` · default: `400` · config:
+[`output.sourceMaxLines`](/docs/reference/configuration#output-sourcemaxlines)
 
 A longer entity names its file and lines in place of the block.
 
@@ -182,8 +185,8 @@ leaves out the call graphs of procedures and generics, and `none` every graph.
 
 `generate`, `check` · default: `256k` · config: [`output.split`](/docs/reference/configuration#output-split)
 
-Splits a page of more than SIZE of MDX (`256k`, `1m` or bytes) into an index page and parts; `none` never does:
-[Large references](/docs/guides/large-references).
+Splits a page whose MDX, the Markdown with components that the site compiles, is over SIZE (`256k`, `1m` or bytes)
+into an index page and parts; `none` never does: [Large references](/docs/guides/large-references).
 
 ### --search LEVEL [#search]
 
@@ -202,7 +205,8 @@ types and `omp_lib`'s kinds in tables; `none` leaves them as code.
 
 ### --links LIST [#links]
 
-`generate`, `check`, repeatable · default: each library's, below · config: [`hpc.links`](/docs/reference/configuration#hpc-links)
+`generate`, `check`, repeatable · default: each library's, below · config:
+[`hpc.links`](/docs/reference/configuration#hpc-links)
 
 Where those cards link, as `library=provider` pairs, comma-separated: `--links lapack=mkl,mpi=mpich`.
 
@@ -376,7 +380,8 @@ The site's `postbuild` runs `fumadocs-fortran trim-export out` after an export w
 
 ### --route PATH [#route]
 
-`trim-export`, repeatable · default: [`output.baseUrl`](/docs/reference/configuration#output-baseurl), else `/docs/api` · config: none
+`trim-export`, repeatable · default: [`output.baseUrl`](/docs/reference/configuration#output-baseurl), else
+`/docs/api` · config: none
 
 Trims the pages under this route, written without the base path; repeatable, or comma-separated. A route the export
 lacks exits with 2, deleting nothing.
@@ -394,7 +399,8 @@ complete rules.
 
 ### Paths [#paths]
 
-`dump`, `generate`, `check`, `doctor`, as `[paths…]` · default: the current folder · config: [`sources.dirs`](/docs/reference/configuration#sources-dirs)
+`dump`, `generate`, `check`, `doctor`, as `[paths…]` · default: the current folder · config:
+[`sources.dirs`](/docs/reference/configuration#sources-dirs)
 
 The files and folders to read. A folder is searched with its subfolders for these extensions; a file given by name is
 read whatever its extension. A path that does not exist gives the `no-sources` warning.
@@ -407,7 +413,8 @@ read whatever its extension. A path that does not exist gives the `no-sources` w
 
 ### --exclude GLOB [#exclude]
 
-`dump`, `generate`, `check`, `doctor`, repeatable · default: none · config: [`sources.exclude`](/docs/reference/configuration#sources-exclude)
+`dump`, `generate`, `check`, `doctor`, repeatable · default: none · config:
+[`sources.exclude`](/docs/reference/configuration#sources-exclude)
 
 Passes over what a pattern matches: `*` within a name, `**` across folders, `?` one character. A pattern without `/`
 matches a name at any depth:
@@ -418,14 +425,16 @@ npm exec --prefix docs -- fumadocs-fortran dump --summary src --exclude 'src/leg
 
 ### --form free|fixed [#form]
 
-`dump`, `generate`, `check`, `doctor` · default: from each file · config: [`sources.form`](/docs/reference/configuration#sources-form)
+`dump`, `generate`, `check`, `doctor` · default: from each file · config:
+[`sources.form`](/docs/reference/configuration#sources-form)
 
 Reads every file as `free` or `fixed`; without it, the extension decides, or the text:
 [Source form](/docs/agents/reading#form).
 
 ### --fixed-length N [#fixed-length]
 
-`dump`, `generate`, `check`, `doctor` · default: `72` · config: [`sources.fixedLength`](/docs/reference/configuration#sources-fixedlength)
+`dump`, `generate`, `check`, `doctor` · default: `72` · config:
+[`sources.fixedLength`](/docs/reference/configuration#sources-fixedlength)
 
 Where fixed-form lines end: `72` as compilers, `132` as gfortran's `-ffixed-line-length-132`, and `0` never.
 
@@ -437,34 +446,39 @@ keeps the conditions it stands under, shown as badges such as "when USE_MPI":
 
 ### -D NAME[=VALUE] [#define]
 
-`dump`, `generate`, `check`, `doctor`, repeatable · default: none · config: [`cpp.macros`](/docs/reference/configuration#cpp-macros)
+`dump`, `generate`, `check`, `doctor`, repeatable · default: none · config:
+[`cpp.macros`](/docs/reference/configuration#cpp-macros)
 
 Defines a macro: `-D USE_MPI` as `1`, `-D USE_MPI=0` as `0`, a function-like one as `-D 'SQR(x)=((x)*(x))'`.
 `-D _OPENMP` also makes OpenMP's `!$` lines code.
 
 ### -I DIR [#include]
 
-`dump`, `generate`, `check`, `doctor`, repeatable · default: none · config: [`cpp.includeDirs`](/docs/reference/configuration#cpp-includedirs)
+`dump`, `generate`, `check`, `doctor`, repeatable · default: none · config:
+[`cpp.includeDirs`](/docs/reference/configuration#cpp-includedirs)
 
 A folder to search for `#include` and `include` files, after the including file's own folder.
 
 ### --all-branches [#all-branches]
 
-`dump`, `generate`, `check`, `doctor` · default: off · config: [`cpp.keepAllBranches`](/docs/reference/configuration#cpp-keepallbranches)
+`dump`, `generate`, `check`, `doctor` · default: off · config:
+[`cpp.keepAllBranches`](/docs/reference/configuration#cpp-keepallbranches)
 
 Keeps every `#if` branch, each entity with its branch's condition, as FORD does without preprocessing, and makes `!$`
 lines code.
 
 ### --cpp COMMAND [#cpp]
 
-`dump`, `generate`, `check`, `doctor` · default: none · config: [`cpp.command`](/docs/reference/configuration#cpp-command)
+`dump`, `generate`, `check`, `doctor` · default: none · config:
+[`cpp.command`](/docs/reference/configuration#cpp-command)
 
 Runs COMMAND in place of the built-in cpp on each file with directives, from the root, the file's path appended:
 `--cpp 'cpp -traditional-cpp -E -DUSE_MPI'`. Its output must keep the line markers.
 
 ### --fypp COMMAND [#fypp]
 
-`dump`, `generate`, `check`, `doctor` · default: none · config: [`fypp.command`](/docs/reference/configuration#fypp-command)
+`dump`, `generate`, `check`, `doctor` · default: none · config:
+[`fypp.command`](/docs/reference/configuration#fypp-command)
 
 Runs COMMAND on each fypp source, from the root, with `--line-numbering` and the file's path appended:
 `--fypp 'fypp -DMAXRANK=4 -I include'`. Without it, fypp sources are skipped:
@@ -491,7 +505,8 @@ Reads this FORD project file's settings, and its text as the overview's introduc
 
 ### --root DIR [#root]
 
-`dump`, `generate`, `check`, `doctor`, `init` · default: the config file's folder, else the working folder · config: [`root`](/docs/reference/configuration#root)
+`dump`, `generate`, `check`, `doctor`, `init` · default: the config file's folder, else the working folder · config:
+[`root`](/docs/reference/configuration#root)
 
 The project's top folder, which the model's paths and the config file's are relative to; for `init`, where the config
 file goes.
@@ -599,7 +614,7 @@ writes.
 
 | Code | What to do |
 | --- | --- |
-| `no-sources` | Check the path, which is read from the working folder. |
+| `no-sources` | Check the path: on the command line it is relative to the working folder, in a config file to the root. |
 | `fypp` | Give [`--fypp`](#fypp), or run fypp first and read the Fortran it writes. |
 | `fypp-failed`, `cpp-failed` | The command exited with another status than 0 (`PROGRAM exited with status N: FIRST LINE OF ITS STANDARD ERROR`), or a signal stopped it (`PROGRAM was stopped by SIGNAL`): fix the command or its flags. The file is skipped. |
 | `preprocessor-missing` | Install the program, or give its path in the command. |
@@ -612,7 +627,7 @@ writes.
 | `link-unresolved` | Fix the link's name, or add the project that declares it to [`external`](/docs/reference/configuration#external). |
 | `alias-unknown` | Define the alias in [`docs.aliases`](/docs/reference/configuration#docs-aliases), or leave the text as it is. |
 | `external-unreachable`, `external-cached` | Check the project's address in [`external`](/docs/reference/configuration#external). |
-| `modules-json` | Set both [`output.siteUrl`](/docs/reference/configuration#output-siteurl) and `output.public`. |
+| `modules-json` | Set both [`output.siteUrl`](/docs/reference/configuration#output-siteurl), an `https` address, and `output.public`, a folder that exists; or neither. |
 | `pages-folder`, `subpage-missing`, `copy-skipped` | Fix the folder or the page that FORD's `page_dir` names: [Move from FORD or Doxygen](/docs/guides/from-ford-doxygen). |
 | `page-over-budget` | Nothing: [Large references](/docs/guides/large-references) says when such a page matters. |
 
