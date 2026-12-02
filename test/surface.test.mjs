@@ -39,6 +39,23 @@ export default async function ({ ok, eq, here, out }) {
   "each command's help lists the options it takes, generate's the reading options, --fixed-length among them");
   ok(genHelp.includes('\n  --from-ir FILE ') && /\n--from-ir takes a model of any IR version 1\.x/.test(genHelp),
     "generate's help: --from-ir FILE, and its note");
+  // the options that set a configuration key are those src/cli/args.js builds from KEYS (src/config/defaults.js): in
+  // every command, the spec of the key's row (check's -o in its own words), whose summary its help says word for word
+  const { KEY_OPTIONS } = await import('../src/cli/args.js');
+  const { COMMANDS } = await import('../src/cli/index.js');
+  const keyed = new Map(KEY_OPTIONS.map((s) => [s.key, s]));
+  const SPEC = ['key', 'flag', 'alias', 'value', 'repeat', 'parse', 'choices', 'group'];
+  const unlike = COMMANDS.flatMap((c) => c.options.filter((o) => o.key).filter((o) => {
+    const s = keyed.get(o.key);
+    return !s || SPEC.some((p) => o[p] !== s[p]) || (o.summary !== s.summary && `${c.name} ${o.key}` !== 'check output.dir');
+  }).map((o) => `${c.name} ${o.flag}`));
+  eq(unlike, [], "each command's options that set a configuration key are the ones its KEYS row gives");
+  const flat = (s) => String(s).replace(/\s+/g, ' ');
+  const unsaid = COMMANDS.flatMap((c) => {
+    const text = flat(run(c.name, '--help').stdout);
+    return c.options.filter((o) => o.key && !text.includes(flat(o.summary))).map((o) => `${c.name} ${o.flag}`);
+  });
+  eq(unsaid, [], "each command's help says its configuration options in their rows' words");
   const repoLine = 'link each entity to its lines in this GitHub repository (URL/blob/REV/FILE#L10-L20)';
   ok(new RegExp(`\\n {2}--repo URL +${repoLine.replace(/[()/]/g, '\\$&')}\\n`).test(genHelp) && !genHelp.includes('GitLab'),
     '--repo: the help names the link form generate writes, GitHub\'s');
