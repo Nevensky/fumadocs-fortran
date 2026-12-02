@@ -76,12 +76,17 @@ export interface FortranArgProps {
    * and an opened row says the length: assumed, deferred, or as written. The * of a `result` takes its length from
    * where the function is called. A type parameter's type is its declaration's, with its kind or len: 'integer, kind',
    * 'integer(int8), len'. That word has a card (its term is kind or len, as for an attribute) and an opened row's Type
-   * parameter line says the same.
+   * parameter line says the same. A merged row, which the generator writes once for the interface bodies of a variant
+   * group, lists their distinct types as alternatives joined with ` | `: 'real(sp) | real(dp)'. Each alternative has
+   * its own card for the * or : of its length and for its kind or len, and an opened row's Length and Type parameter
+   * lines give their distinct meanings, joined with 'or'.
    */
   type?: string;
   /**
    * Dimensions, shown in the shape column: '(:,:)'. Brackets are added when missing. The shape's card, and the opened
-   * row, say it in words: 'rank 2, assumed shape'.
+   * row, say it in words: 'rank 2, assumed shape'. A merged row lists the distinct shapes of its variant group, shown
+   * as written: '(:), (:,:)', a scalar as 'scalar' ('scalar, (:)'), a coarray's codimensions after its dimensions
+   * ('(:)[*], (:,:)[*]'). Its words are each shape's, joined with 'or': 'scalar or rank 1, assumed shape'.
    */
   dims?: string;
   /** Codimensions: '[*]'. Brackets are added when missing. */
@@ -176,8 +181,10 @@ export interface FortranVariantProps {
   href?: string;
   /**
    * Its precision letters, drawn before the name: s and d (single and double precision real), c and z (single and
-   * double precision complex), ds and zc (mixed precision, real and complex). They have a card that says what they
-   * mean (the term precision-<letters>, whose meaning style.css has); any other letters have none.
+   * double precision complex), ds and zc (mixed precision, real and complex), and those of BLAS's routines of two
+   * precisions: sc, dz and dc (a real result of complex data: scasum, dzasum, dcabs1), cs and zd (complex data with a
+   * real scalar: csscal, zdscal) and sds (sdsdot, whose sum is accumulated in double precision). They have a card that
+   * says what they mean (the term precision-<letters>, whose meaning style.css has); any other letters have none.
    */
   precision?: 's' | 'd' | 'c' | 'z' | 'ds' | 'zc' | (string & {});
   /** The variant the page is about: drawn filled, and aria-current for screen readers. */

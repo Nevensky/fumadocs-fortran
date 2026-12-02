@@ -127,8 +127,9 @@ const PILL_TERMS = ['intent-in', 'intent-out', 'intent-inout', 'result', 'alloca
 // the precisions of a routine's variants, as LAPACK's names give them: s, d, c, z, then the mixed precision ds and zc
 const PRECISIONS = ['s', 'd', 'c', 'z', 'ds', 'zc'];
 const VARIANT_TERMS = PRECISIONS.map((p) => `precision-${p}`);
-// and BLAS's routines of two precisions: scasum and scnrm2, dzasum and dznrm2, csscal and csrot, zdscal and zdrot
-const BLAS_PRECISIONS = ['sc', 'dz', 'cs', 'zd'];
+// and BLAS's routines of two precisions: scasum and scnrm2, dzasum and dznrm2, csscal and csrot, zdscal and zdrot,
+// dcabs1 (beside scabs1's sc) and sdsdot, the last letters of registry/lapack.json to get a meaning
+const BLAS_PRECISIONS = ['sc', 'dz', 'cs', 'zd', 'dc', 'sds'];
 const BLAS_TERMS = BLAS_PRECISIONS.map((p) => `precision-${p}`);
 
 export default async function ({ ok, eq }) {
@@ -404,13 +405,23 @@ export default async function ({ ok, eq }) {
     'complex, or complex(real32)', 'complex*16, or complex(real64)'], "each names its Fortran types, LAPACK's and those of iso_fortran_env's kinds");
   ok(['ds', 'zc'].every((p) => /single precision factorisation/.test(mean(`precision-${p}`)) && /refinement to double precision accuracy/.test(mean(`precision-${p}`))),
     'mixed precision: a single precision factorisation, refined to double precision accuracy');
-  // BLAS's routines of two precisions (scasum, dznrm2, csscal, zdscal, …), whose strip names its letters: a real result
-  // of complex data, or complex data with a real scalar, in the precisions of the letters, and the routines named
+  // BLAS's routines of two precisions (scasum, dznrm2, csscal, zdscal, dcabs1, sdsdot, …), whose strip names its
+  // letters: a real result of complex data, complex data with a real scalar, or single precision data and result with
+  // the sum accumulated in double precision, in the precisions of the letters, and the routines named
   eq(BLAS_TERMS.map((t) => mean(t).split(' (')[0]), ['Single precision real result of single precision complex data',
     'Double precision real result of double precision complex data', 'Single precision complex data with a single precision real scalar',
-    'Double precision complex data with a double precision real scalar'], "BLAS's sc, dz, cs and zd say what their letters stand for");
-  ok([['sc', 'scasum', 'scnrm2', 'real32'], ['dz', 'dzasum', 'dznrm2', 'real64'], ['cs', 'csscal', 'csrot', 'real32'], ['zd', 'zdscal', 'zdrot', 'real64']]
+    'Double precision complex data with a double precision real scalar', 'Double precision real result of double precision complex data',
+    'Single precision real data and result'], "BLAS's sc, dz, cs, zd, dc and sds say what their letters stand for");
+  ok([['sc', 'scasum', 'scnrm2', 'real32'], ['dz', 'dzasum', 'dznrm2', 'real64'], ['cs', 'csscal', 'csrot', 'real32'], ['zd', 'zdscal', 'zdrot', 'real64'],
+    ['dc', 'dcabs1', 'real64'], ['sds', 'sdsdot', 'real32', 'accumulated in double precision']]
     .every(([p, ...words]) => words.every((w) => mean(`precision-${p}`).includes(w))), 'and name their kinds and their routines');
+  // every precision the registry's families give a routine (registry/lapack.json, as src/emit/variants.js reads it)
+  // has a meaning: a strip draws none of them without a card
+  const { load } = await import('../registry/read.mjs');
+  const { precisionOf } = await import('../src/emit/variants.js');
+  const lettered = new Set(Object.keys(load('lapack').entries ?? {}).map((n) => precisionOf(n)).filter(Boolean));
+  eq([...lettered].filter((p) => !meanings.has(`precision-${p}`)).sort(), [],
+    "every precision of registry/lapack.json's families has a meaning, dcabs1's dc and sdsdot's sds among them");
 
   // the cards: the ::after of what they explain, drawn while it is hovered, in the look of a hover card
   const CARD_ON = ['.fdf-badge[data-term]:not(:has(> .fdf-badge-note)):hover::after', '.fdf-intent[data-term]:hover::after', '.fdf-flag[data-term]:hover::after',

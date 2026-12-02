@@ -995,7 +995,8 @@
     " precision accuracy";
 }
 /* BLAS's routines of two precisions, as their names give them: a real result of complex data (scasum and scnrm2,
-   dzasum and dznrm2), and complex data with a real scalar (csscal and csrot, zdscal and zdrot) */
+   dzasum and dznrm2, and dcabs1 beside scabs1), complex data with a real scalar (csscal and csrot, zdscal and zdrot),
+   and single precision data summed in double precision (sdsdot) */
 :where([data-term='precision-sc']) {
   --fdf-mean: "Single precision real result of single precision complex data (complex(real32)), as in scasum and"
     " scnrm2";
@@ -1009,6 +1010,12 @@
 }
 :where([data-term='precision-zd']) {
   --fdf-mean: "Double precision complex data with a double precision real scalar (real64), as in zdscal and zdrot";
+}
+:where([data-term='precision-dc']) {
+  --fdf-mean: "Double precision real result of double precision complex data (complex(real64)), as in dcabs1";
+}
+:where([data-term='precision-sds']) {
+  --fdf-mean: "Single precision real data and result (real32), the sum accumulated in double precision, as in sdsdot";
 }
 
 /* A badge with a condition says it after what the badge means, on a line of its own: the condition's own badge says
