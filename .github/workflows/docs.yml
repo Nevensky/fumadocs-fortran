@@ -6,8 +6,8 @@
 # runs Get started as a reader would, then fetches the showcases' sources and generates them, builds the static site,
 # whose postbuild checks every link, anchor and page action of the export (docs/scripts/check-links.mjs), checks that
 # the export fits GitHub Pages, and only then uploads and deploys it. Once a week, and by hand with "weekly", the Get
-# started test runs in other ways instead (the latest create-fumadocs-app, Node.js 22 and 26, the page's GitHub install
-# line itself), and reports without deploying.
+# started test runs in other ways instead (the latest create-fumadocs-app, Node.js 22 and 26, the page's install line
+# itself, from npm), and reports without deploying.
 name: Docs site
 
 on:
@@ -60,7 +60,7 @@ jobs:
         with:
           node-version: 24
       # the page's commands in an empty folder whose src/ is a copy of examples/modern/src, with this commit packed by
-      # npm pack in place of the page's GitHub install line, and then the guides' phases on the site they made
+      # npm pack in place of the page's install line, and then the guides' phases on the site they made
       - name: Run the page's commands
         run: node docs/scripts/test-get-started.mjs --work "$RUNNER_TEMP/get-started"
       # the work folder stays only when a check fails; its logs/report.txt lists every block, command and check
@@ -164,16 +164,16 @@ jobs:
           - leg: Node.js 26
             node: 26
             args: ''
-          # the page's own install line, as a reader runs it: only once npm can fetch the repository
-          - leg: GitHub install
+          # the page's own install line, as a reader runs it: only once npm's latest is package.json's version
+          - leg: npm install
             node: 24
-            args: --github
-            github: true
-          - leg: GitHub install, npm 12
+            args: --npm
+            released: true
+          - leg: npm install, npm 12
             node: 24
             npm: 12
-            args: --github
-            github: true
+            args: --npm
+            released: true
     steps:
       - uses: actions/checkout@v7
         with:
@@ -184,22 +184,20 @@ jobs:
       - name: Install npm ${{ matrix.npm }}
         if: matrix.npm
         run: npm install --global npm@${{ matrix.npm }}
-      # npm installs the package from GitHub only while the repository is public. github.event.repository.private is
-      # no test of that here: a scheduled run's event has no repository field, and GitHub's loose == takes the missing
-      # value for false.
-      - name: Check that the repository is public
-        id: visibility
-        if: matrix.github
+      # the install line gets npm's latest, which the page's quoted outputs match only once it is package.json's
+      # version: before that (before release prep, or between the tag and the approval) the leg is skipped, not failed
+      - name: Check that npm has this version
+        id: released
+        if: matrix.released
         run: |
-          public="$(gh api "repos/$GITHUB_REPOSITORY" --jq '.private == false')"
-          echo "public=$public" >> "$GITHUB_OUTPUT"
-          if [ "$public" != true ]; then
-            echo "::notice::The repository is private, so npm cannot install it from GitHub: this leg is skipped."
+          want="$(node -p "require('./package.json').version")"
+          have="$(npm view fumadocs-fortran@latest version 2>/dev/null || true)"
+          if [ "$want" = "$have" ]; then echo "match=true" >> "$GITHUB_OUTPUT"; else
+            echo "match=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::npm's latest is ${have:-none}, package.json has $want: this leg runs once $want is approved"
           fi
-        env:
-          GH_TOKEN: ${{ github.token }}
       - name: Run the page's commands
-        if: ${{ !matrix.github || steps.visibility.outputs.public == 'true' }}
+        if: ${{ !matrix.released || steps.released.outputs.match == 'true' }}
         run: node docs/scripts/test-get-started.mjs --work "$RUNNER_TEMP/get-started" ${{ matrix.args }}
       - name: Keep the logs
         if: failure()
