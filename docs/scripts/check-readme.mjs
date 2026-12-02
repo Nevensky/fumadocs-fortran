@@ -3,12 +3,13 @@
 // - their prose keeps to 120 characters a line, as test/site.test.mjs has it for the pages: outside code blocks, JSX
 //   lines and Markdown tables; and each shell block holds one command, without a $ prompt;
 // - their links are absolute, as only those work in all three places: a link to this site names one of its pages,
-//   with the trailing slash the static export's pages have, and an anchor of that page; a link to a file or folder of
-//   the repository names one that exists, and a link to an issue form one of .github/ISSUE_TEMPLATE; a same-page
-//   anchor names a heading of the file;
-// - the README's install line is Get started's, and the README carries Get started's status sentence (its Callout
-//   titled Status, or else its first) and the site's (statusSentence in docs/lib/shared.ts), so that a reader
-//   gets the same install and the same status on GitHub and on the site;
+//   with the trailing slash the static export's pages have, and an anchor of that page, and not a page that moved
+//   (movedPages in docs/lib/shared.ts), whose old address only redirects; a link to a file or folder of the repository
+//   names one that exists, and a link to an issue form one of .github/ISSUE_TEMPLATE; a same-page anchor names a
+//   heading of the file;
+// - the README's install line is Get started's, and the README carries the site's status sentence (statusSentence in
+//   docs/lib/shared.ts), which the site's home page and every page's footer show, so that a reader gets the same
+//   install and the same status on GitHub and on the site;
 // - the guide's map of the code to its pages (the section "The code and its pages") names every top folder of the
 //   package (package.json's files).
 //
@@ -18,12 +19,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { movedPages } from './check-docs.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
 /** The README and the guide, as the repository has them. */
 export const FILES = ['README.md', 'docs/CONTRIBUTING.md'];
-/** The page whose install line and status sentence the README repeats. */
+/** The page whose install line the README repeats. */
 export const GET_STARTED = 'docs/content/docs/get-started.mdx';
 /** The heading of the guide's map of the code to its pages. */
 export const MAP_HEADING = 'The code and its pages';
@@ -151,11 +153,11 @@ function addresses(root) {
       return false;
     }
   });
-  return { repoUrl, site, folders };
+  return { repoUrl, site, folders, moved: movedPages(root) };
 }
 
 /** Checks one link of `file`; returns a problem, or ''. */
-function checkLink(root, file, href, { repoUrl, site }, ownIds) {
+function checkLink(root, file, href, { repoUrl, site, moved }, ownIds) {
   if (href.startsWith('#')) return ownIds.has(decode(href.slice(1))) ? '' : `${href} names no heading of this file`;
   if (!/^(?:https?:\/\/|mailto:)/i.test(href)) {
     return `${href} is not absolute: on GitHub, on npm and on the site, a link works only as a full address`;
@@ -172,6 +174,11 @@ function checkLink(root, file, href, { repoUrl, site }, ownIds) {
     }
     if (!pathname) return anchor ? `${href}: the home page's anchors are not checked; link to a docs page` : '';
     const [route, ...slugs] = pathname.replace(/\/$/, '').split('/');
+    const to = route === 'docs' ? moved.get(slugs.join('/')) : undefined;
+    if (to) {
+      return `${href} names a page that moved, whose old address only redirects: link to ${site}${to.slice(1)
+        .replace(/^([^#?]*?)\/?(?=[#?]|$)/, '$1/')}`;
+    }
     const target = route === 'docs' ? pageFile(root, slugs) : null;
     if (!target) {
       const page = [CONTENT, ...slugs].join('/');
@@ -204,13 +211,6 @@ function checkLink(root, file, href, { repoUrl, site }, ownIds) {
     }
   }
   return '';
-}
-
-/** The text of a page's status Callout (titled Status, or else its first Callout), as plain words. */
-function statusCallout(text) {
-  const all = [...text.matchAll(/<Callout\b([^>]*)>([\s\S]*?)<\/Callout>/g)];
-  const m = all.find((c) => /\btitle=["']Status["']/.test(c[1])) ?? all[0];
-  return m ? words(m[2]) : '';
 }
 
 /** The site's status sentence, `statusSentence` in docs/lib/shared.ts, if it has one. */
@@ -286,7 +286,7 @@ export function checkReadme(root = ROOT) {
     });
   }
 
-  // ---- the README against Get started: the install line and the status sentence
+  // ---- the README against Get started's install line, and the site's status sentence
   const gsFile = path.join(root, GET_STARTED);
   const readme = texts['README.md'];
   if (!fs.existsSync(gsFile)) problems.push(`${GET_STARTED}: missing, so the README's install line cannot be compared`);
@@ -302,14 +302,12 @@ export function checkReadme(root = ROOT) {
       problems.push(`${mine[0].at}: the install line differs from Get started's (${theirs[0].at}): ${mine[0].cmd} `
         + `against ${theirs[0].cmd}`);
     }
-    const status = statusCallout(gs);
-    if (!status) problems.push(`${GET_STARTED}: no Callout, so no status sentence to compare the README's with`);
-    else if (!words(readme).includes(status)) {
-      problems.push(`README.md: Get started's status sentence is not in it: ${status}`);
-    }
-    // the site's own copy, which its home page and footer show
+  }
+  if (readme !== undefined) {
+    // the site's status sentence, which its home page and every page's footer show
     const constant = statusConstant(root);
-    if (constant && constant !== status && !words(readme).includes(constant)) {
+    if (!constant) problems.push(`${SHARED}: no statusSentence, so the README's status cannot be compared`);
+    else if (!words(readme).includes(constant)) {
       problems.push(`README.md: the status sentence of ${SHARED} (statusSentence) is not in it: ${constant}`);
     }
   }
