@@ -5,12 +5,181 @@ description: The complete rules for every FORD project-file setting and Doxyfile
 
 Describes fumadocs-fortran 0.9.0 (unreleased).
 
+Complete rules for FORD's and Doxygen's settings. The guide is
+[Move from FORD or Doxygen](/docs/guides/from-ford-doxygen).
+
 ## FORD project file [#ford]
+
+A FORD project file is read only when named: by the [`ford`](/docs/reference/configuration#ford) key, by
+`--ford FILE`, or by `init --from-ford FILE`, which writes the key. Each setting of FORD 7.0.13, the keys it gives, or
+why it is ignored:
 
 <include>../../../snippets/generated/ford-settings.mdx</include>
 
+| Rule | Detail |
+| --- | --- |
+| Layers | The command line and the config file override the project file; it overrides `fpm.toml` ([Layers](/docs/reference/configuration#layers)). |
+| `[extra.ford]` | Read from the root's `fpm.toml` without being named, as FORD 7.0.13 reads it first; a project file named beside it gives only its text, with a warning. Its ignored settings are named `extra.ford.KEY`. |
+| Metadata | As FORD 7.0.13 reads it: an optional first line starting with `---`, then `key: value` lines, keys in any case and up to 3 spaces in. A line 4 or more spaces in carries on the value above, and a blank line, or one starting with `---` or `...`, ends them. |
+| Values | A list takes one value a line, `true` and `false` are read in any case, `alias` and `external` take `name = value` lines and `extra_mods` `name: url` lines. A value of the wrong type is a setup error (`config-ford`, exit 2). |
+| Paths | Against the project file's folder; `$NAME` and `${NAME}` are taken from the environment. |
+| FORD's defaults | Used where they differ from the keys': `src_dir` is `./src`, `md_base_dir` the project file's folder, and `preprocessor` `pcpp -D__GFORTRAN__ --passthru-comments`, so `__GFORTRAN__` is defined. |
+| The text | The text after the metadata is the overview's introduction (`output.intro`), read as a FORD doc with its headings kept. `[TOC]` lines are dropped, and `*[…]: …` abbreviation lines left out. |
+| Links in the text | `page/x.html` and `./page/x.html` lead to the converted pages, as `\|page\|/x.html` does. A `media/x` image shows from the copied media. |
+| Ignored settings | `init` prints them with their reasons, and `loadConfig` returns them in `ignored`. A key FORD does not know is ignored as `not a FORD 7.0.13 setting`. |
+| Warnings | Every command prints the import's warnings: a `preprocessor` run as `cpp.command`, `fpp_extensions` set without fypp, a mark or a `display` word left out. With `strict`, they fail the command (exit 1). |
+
+How the values convert, where a setting is not copied as it is:
+
+| FORD setting | What it gives |
+| --- | --- |
+| `src_dir` | `sources.dirs`; without it, `./src`. |
+| `exclude` | `sources.exclude`, a glob from the root, where FORD's `*`, which crosses folders, becomes `**`. A pattern without `/` matches a name at any depth, and so does a path with no `*` that names no file and whose folder is no source folder's name. |
+| `exclude_dir` | `sources.exclude`: `DIR/**`, from the root. |
+| `extensions`, `fpp_extensions`, `fixed_extensions` | When any is set, together `sources.extensions`, with FORD's defaults for those not set. `fixed_extensions` also gives `sources.fixedExtensions`. |
+| `fixed_length_limit` | `sources.fixedLength`: `true` is 72, `false` 0. |
+| `macro` | `cpp.macros`: `NAME` is defined as 1, `NAME=VALUE` as the value. |
+| `include` | `cpp.includeDirs`, after the preprocessor command's own `-I` folders. |
+| `preprocessor` of cpp, pcpp, `gcc -E` or `gfortran -E`, a version suffix such as `gfortran-14` included | The built-in preprocessor: the command's `-D`, `-U` and `-I` go into `cpp.macros` and `cpp.includeDirs`, and `gfortran -E` defines `__GFORTRAN__`. |
+| `preprocessor` of fypp, or a Python running fypp | `fypp.command`: the command with `-D` for each `macro` and `-I` for each `include`. `fypp.extensions` comes from `fpp_extensions`. |
+| any other `preprocessor` | `cpp.command`, with `-D` and `-I` added as for fypp, and a warning: it runs on every file with directives, not on those of `fpp_extensions`. |
+| `fpp_extensions`, without fypp | A warning when it is set: FORD preprocesses only those files and keeps every `#if` branch of the others; here every file with directives is preprocessed. |
+| `preprocess` | `false` gives `cpp.keepAllBranches: true`, and the command's own `-D` are not read. |
+| `docmark`, `predocmark`, `docmark_alt`, `predocmark_alt` | `docs.marks` ([Marks](#marks)). A value of more than one character is left out, with a warning. |
+| `alias` | `docs.aliases` ([Aliases](#aliases)). |
+| `md_base_dir` | `docs.includeRoot`; without it, the project file's folder. |
+| `display` | `output.display`: `public`, `protected` and `private`, in any case. Another word is left out, with a warning. |
+| `source` | `output.source`: `true` is `embed`, `false` `link`. |
+| `graph`, `graph_maxdepth`, `graph_maxnodes` | `output.graphs`: `graph: false` is `none`; otherwise `{ depth, maxNodes }` from the other two, or `mermaid`. |
+| `page_dir`, `media_dir` | `pages.dir` and `pages.media` ([Pages](#pages)). |
+| `external` | `external`: a URL as it is, any other value a folder against the project file's folder ([External projects](#external)). |
+
 ## Doxyfile [#doxyfile]
+
+No Doxyfile is read: give its settings as keys of the config file, or as flags. Settings not listed have no
+counterpart.
+
+| Doxyfile setting | Key (flag) | What it does here |
+| --- | --- | --- |
+| `INPUT` | `sources.dirs` (the paths a command is given) | Files and folders to read. |
+| `RECURSIVE` | none | A folder is always searched with the folders in it. |
+| `FILE_PATTERNS`, `EXTENSION_MAPPING` | `sources.extensions`, `sources.fixedExtensions`, `sources.freeExtensions`, `sources.form` (`--form`) | A file named on the command line is read whatever its extension. |
+| `EXCLUDE`, `EXCLUDE_PATTERNS` | `sources.exclude` (`--exclude`) | Globs from the root, where `EXCLUDE_PATTERNS` matches absolute paths. A glob without `/` matches a name at any depth. |
+| `EXCLUDE_SYMLINKS` | none | A folder's symbolic links are passed over; a link named on the command line is read. |
+| `ENABLE_PREPROCESSING`, `SEARCH_INCLUDES` | none | `YES`, the default of both, is what happens. `ENABLE_PREPROCESSING = NO` is nearest to `cpp.keepAllBranches` (`--all-branches`). |
+| `PREDEFINED` | `cpp.macros` (`-D NAME[=VALUE]`) | Function-like macros too, as `{ 'SQUARE(x)': '((x)*(x))' }`. |
+| `INCLUDE_PATH` | `cpp.includeDirs` (`-I DIR`) | |
+| `MACRO_EXPANSION`, `EXPAND_ONLY_PREDEF` | none | Macros are always expanded, as with `MACRO_EXPANSION = YES`. |
+| `EXTRACT_ALL`, `HIDE_UNDOC_MEMBERS` | none | Every entity shows, documented or not; `doctor` lists the undocumented ones. |
+| `EXTRACT_PRIVATE` | `output.display` (`--display`) with `private` | |
+| `WARN_IF_UNDOCUMENTED`, `WARN_NO_PARAMDOC` | none | `doctor` lists undocumented entities and arguments. |
+| `WARN_AS_ERROR` | `strict` (`--strict`) | A warning fails the command (exit 1). |
+| `INLINE_SOURCES` | `output.source` (`--source`) | `embed`, the default: each entity's lines in a source block. |
+| `SOURCE_BROWSER` | `repo.url` (`--repo`) | No pages of whole files: each entity links to its lines in the repository. |
+| `CALL_GRAPH`, `CALLER_GRAPH`, `HAVE_DOT` | `output.graphs` (`--graphs`) | `mermaid`, the default: Mermaid diagrams drawn by the site's build, with no Graphviz. |
+| `DOT_GRAPH_MAX_NODES`, `MAX_DOT_GRAPH_DEPTH` | `output.graphs` as `{ maxNodes, depth }` | 40 and 2 by default. |
+| `REFERENCES_RELATION`, `REFERENCED_BY_RELATION` | none | Each procedure's Calls line, and the callers in its graph. |
+| `OUTPUT_DIRECTORY`, `HTML_OUTPUT` | `output.dir` (`-o`) with `output.baseUrl` (`--base-url`) | A content folder of the site, and its URL. |
+| `PROJECT_NAME`, `PROJECT_BRIEF` | `output.title` (`--title`), `output.description` (`--description`) | The overview's; the site's own name is set in its layout ([Name the site](/docs/get-started#name-the-site)). |
+| `PROJECT_NUMBER` | `output.project` (its `version`) | `fpm.toml`'s `version` gives it too. |
+| `PROJECT_LOGO`, `HTML_HEADER`, `HTML_FOOTER`, `HTML_EXTRA_STYLESHEET`, `GENERATE_TREEVIEW` | none | The site's own layout, sidebar and stylesheets. |
+| `SEARCHENGINE` | `output.search` (`--search`) | The site's search; the key sets how much of each page it indexes. |
+| `USE_MATHJAX`, `FORMULA_MACROFILE` | `output.math` (`--math`) | `katex`, the default: KaTeX in the site, with the macros of its `rehype-katex`. |
+| `USE_MDFILE_AS_MAINPAGE` | `output.intro` | The overview's introduction, read as a FORD doc; the config file can read the Markdown file into it. |
+| `IMAGE_PATH` | none | `\image html` shows its caption. Images of the site's own pages go into its `public/` folder. |
+| `ALIASES` | none | A command of your own stays in the text as written. `docs.aliases` holds FORD's `\|name\|` aliases. |
+| `MARKDOWN_SUPPORT` | none | The Markdown Doxygen reads is kept: emphasis, code spans, lists. |
+| `OPTIMIZE_FOR_FORTRAN` | none | Not needed. |
+| `INPUT_ENCODING` | none | A file is read as UTF-8, or as Latin-1 when it is not valid UTF-8. |
+| `FULL_PATH_NAMES`, `STRIP_FROM_PATH` | `root` (`--root`), `repo.root` | Paths are from the root; `repo.root` puts the project's folder before them in source links. |
+| `CASE_SENSE_NAMES` | none | Names keep the case they are written in; links find them in any case. |
+| `SORT_MEMBER_DOCS` | none | A unit's entities come in source order, section by section; external procedures by name. |
+| `TAGFILES`, `GENERATE_TAGFILE` | `external`; `output.siteUrl` with `output.public` | Links between references go through FORD's `modules.json` ([External projects](#external)). |
+| `GENERATE_LATEX`, `GENERATE_MAN`, `GENERATE_XML` | none | |
 
 ## Marks [#marks]
 
+The marks are `docs.marks`, or FORD's four settings in a project file. Each is the one character after a comment's
+`!`. Where each block attaches is in [Attach rules](/docs/agents/doc-comments#attach).
+
+| Key | FORD setting | Default | Comment | Documents |
+| --- | --- | --- | --- | --- |
+| `docmark` | `docmark` | `!` | `!!` | the item before it |
+| `predocmark` | `predocmark` | `>` | `!>` | the item after it |
+| `docmarkAlt` | `docmark_alt` | `*` | `!*` | the item before it, with the plain comment lines that follow |
+| `predocmarkAlt` | `predocmark_alt` | `\|` | `!\|` | the item after it, with the plain comment lines that follow |
+| `postmark` | none (Doxygen's) | `<` | `!<` | the item before it |
+
+| Rule | Detail |
+| --- | --- |
+| Off | An empty string switches a mark off. A comment written with a default mark's character that no mark has is a plain comment, with the reason `mark-off` in `doctor` and `dump --explain`. |
+| Two marks of one character | The later in this order wins: `postmark`, `predocmarkAlt`, `docmarkAlt`, `predocmark`, `docmark`. FORD stops with an error instead. |
+| Example | json-fortran's `predocmark: <` takes `!<`, which then documents the item after it, and its `predocmark_alt: >` makes `!>` take the plain lines that follow. |
+| Fixed form | `C>`, `c>` and `*>` in column 1 document the item after them, and `C<`, `c<` and `*<` the item before, whatever the marks. |
+
 ## Aliases [#aliases]
+
+A `|name|` in a FORD comment, a converted page or the overview's introduction is replaced with its alias's value,
+outside code. Doxygen and LAPACK comments keep it as written.
+
+| Alias | Value | Set by |
+| --- | --- | --- |
+| `\|url\|` | The reference's URL, `output.baseUrl`. | built in |
+| `\|page\|` | The converted pages' URL, `pages.baseUrl`. `\|page\|/a/b.html` leads to the page `a/b` under it and `\|page\|/a/index.html` to `a`, anchors kept. | built in, with `pages.dir` |
+| `\|media\|` | The path from the page to `<output.dir>/media`, where `pages.media` is copied: `./media` from a unit's page, the overview and the hpc page, `../media` from a split unit's pages. | built in, with `pages.media` |
+| `\|NAME\|` of an external project | That project's address, when it is an `http` or `https` one. | `external` |
+| `\|NAME\|` | Its text. | `docs.aliases` (FORD's `alias`) |
+
+| Rule | Detail |
+| --- | --- |
+| Order | The built-in aliases win over the external projects' names, which win over `docs.aliases`. |
+| Images | An image at `\|media\|/FILE` whose file is copied shows from the copy. Any other image with a relative path shows its alt text. |
+| Unknown | A name that is no alias stays as written. When it reads as a name and is not in a table row, it is reported: `alias-unknown` (info). |
+| The site's pages | `remarkFortran` replaces the aliases of the references `withFortran({ api })` names, and those of its own `aliases` option, which win. `\|media\|` is then the path from that page ([Aliases](/docs/guides/embed#aliases)). |
+
+A pipe escaped with a backslash, `\|name|`, is never replaced.
+
+## Pages [#pages]
+
+FORD's `page_dir` (`pages.dir`) becomes MDX pages under `pages.out`, at `pages.baseUrl` (`content/docs/guide` and
+`/docs/guide` by default; `init` writes the folder inside the site). The files written are in
+[Generated files](/docs/reference/generated-files).
+
+| Rule | Detail |
+| --- | --- |
+| Pages | Every `.md` file is a page, at its place under `pages.out`; an `index.md` is its folder's page. Folders without an `index.md` are converted too, where FORD skips them. |
+| URLs | `pages.baseUrl`, then the page's folders and name, each encoded as Fumadocs encodes slugs; an `index.md` has its folder's URL. |
+| Metadata | Read as in a project file: `title`, `author`, `date`, `ordered_subpage` and `copy_subdir`, other keys ignored. A page without a title is named after its file, an `index.md` after its folder. |
+| Order | Each folder's sidebar lists `ordered_subpage`'s entries first, then the other pages and folders by title. An entry that names nothing is `subpage-missing` (warning). |
+| Body | Read as a FORD doc: headings kept, with ids unique on the page; `[TOC]` dropped; `[[links]]` and aliases as in doc comments; notes as callouts; maths. |
+| Includes | `{!file!}` is read on every line, code blocks included, as FORD's markdown-include does: from `md_base_dir` (`docs.includeRoot`) first, then from the page's folder. Only from under the root, and never a file into itself. |
+| Links | Relative links of Markdown links, images, reference definitions and HTML `href` and `src`: `x.html`, `x.md`, `x/` and `x/index.html` lead to that page, anchors kept. |
+| FORD's links | One folder up: `../index.html` leads to the reference's overview, `../page/…` to the pages, `../media/…` to the media, and `../module/x.html` (or `type`, `interface`, `proc`, `program`, `blockdata`, `sourcefile`) to the entity. |
+| Broken links | A relative link to no page or file is `link-unresolved` (warning), at the page's line. |
+| Images | Kept when their files are copied or are in the media, an HTML `<img>` with a relative `src` as a Markdown image. An image whose file is not written shows its alt text. |
+| Copies | To the same place under `pages.out`: the other files of a folder that holds a page, the folders a page's `copy_subdir` names, and any file under `pages.dir` that a page links to or shows. |
+| Never copied | A file Fumadocs reads as content (`.md`, `.mdx`, `.json`, `.yaml`, `meta.js`, `meta.ts`): `copy-skipped` (info). Dot files and folders, `name~` backups, `node_modules`, the output folders and `pages.media` are left out. |
+| Media | `pages.media` (`media_dir`) is copied as it is into `<output.dir>/media`, where FORD puts it, with or without `pages.dir`. `init` writes no `pages` entry for `media_dir` alone. |
+| Folders | A `pages.dir` or `pages.media` that does not exist, or a `pages.out` that is the output folder, is `pages-folder` (warning), and nothing of it is written. |
+
+Not handled in 0.9.0:
+
+- a line starting with `\file` or `@file` drops its page;
+- a space in a file name is not encoded in `[[name(page)]]`;
+- `Index.md` is a page named Index, which `[[name(page)]]` takes as its folder's;
+- `x.md` beside `x/index.md` gives two pages one URL;
+- a link to a copied file other than an image leads into the content folder, which the site does not serve.
+
+## External projects [#external]
+
+| Rule | Detail |
+| --- | --- |
+| `external` | A name and a URL (FORD's `name = url`): each `generate`, `check` and `doctor` run fetches `URL/modules.json`, with a 10 s limit. It keeps a copy in `.fumadocs-fortran-cache/external/NAME.json` under the root, which `init` adds to `.gitignore`. |
+| Offline | When a fetch fails, the kept copy is used: `external-cached` (warning). With no copy, `external-unreachable` (warning), and the project's names stay unlinked. |
+| A folder | In place of a URL, a folder whose `modules.json` is read from disk. It needs the address of its pages in `ford-metadata.url`, which fumadocs-fortran writes and FORD does not; without it, `external-unreachable`. |
+| What links | `[[links]]`, Uses and Calls lines, and the cards of the names a use of its modules gives: after the project's own entities, before the HPC registry. |
+| `extraMods` | A module and a URL (FORD's `extra_mods`, `name: url`): a use of the module links to the URL, in Uses lines, `[[links]]` and the cards of the names it gives. |
+| Format | FORD 7.0.13's `modules.json`, or FORD 6's bare list of modules. Entities FORD could not correlate are skipped. |
+| Your `modules.json` | With `output.siteUrl` (an `http` or `https` address) and `output.public` (a folder that exists), `generate` writes `<output.public><output.baseUrl>/modules.json`, in FORD 7.0.13's format. |
+| Its addresses | Each `external_url` is `./PATH`, relative to the file's folder, whose address is `ford-metadata.url`. |
+| Not written | With only one of `output.siteUrl` and `output.public`, or a public folder that does not exist: `modules-json` (info). |
