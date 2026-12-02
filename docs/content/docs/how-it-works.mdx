@@ -24,6 +24,7 @@ flowchart TD
   model --> dump
   model --> generate
   generate --> site
+  click sources href "/docs/agents/reading#paths"
   click settings href "/docs/reference/configuration"
   click read href "/docs/agents/reading"
   click model href "/docs/agents/api#model"
@@ -32,15 +33,16 @@ flowchart TD
   click site href "/docs/get-started"
 ```
 
-Each box links to the page with its rules.
+Each box links to its page.
 
-No compiler runs: the parser is plain JavaScript, so the pages show what the sources say. A preprocessor of your own,
-such as fypp, runs only when you name one ([Choose the build](/docs/guides/preprocessing)). The network is read only
+No compiler runs: the parser is plain JavaScript, so the pages show what the sources say. A preprocessor such as
+fypp runs only when you name its command ([Choose the build](/docs/guides/preprocessing)). The network is read only
 for the [`external`](/docs/reference/configuration#external) projects you name.
 
-`generate` renders each doc comment in its style ([Write doc comments](/docs/reference/doc-comments)), links the names
-it resolves, gives library names their cards and draws the graphs. With `--from-ir`, it writes the pages from a model
-that `dump` saved: the IR (intermediate representation) of [Low-level API and model](/docs/agents/api#ir).
+`generate` renders each doc comment in its style, FORD, Doxygen or LAPACK
+([Write doc comments](/docs/reference/doc-comments)). It links the names it resolves, gives library names their cards
+and draws the graphs. With `--from-ir`, it writes the pages from a model that `dump` saved: the IR (intermediate
+representation) of [Low-level API and model](/docs/agents/api#ir).
 
 Each night, a workflow runs the parser on public codes such as LAPACK, stdlib and Quantum ESPRESSO, and compares its
 counts with a committed baseline ([Contributing](/docs/contributing#scheduled-runs)).
@@ -52,7 +54,8 @@ condition does not hold is not read, so nothing in it reaches the pages.
 
 What a branch that is read declares keeps its condition. Its badge, its row, its item in a Calls line and its edge
 in a graph say so, as in "when USE_MPI". The pages do not record the macros: say on a page of your own which build the
-reference shows. [Choose the build](/docs/guides/preprocessing) sets the macros, or reads every branch at once.
+reference shows. To set the macros, or to read every branch at once, follow
+[Choose the build](/docs/guides/preprocessing).
 
 ## Library names [#library-names]
 
@@ -83,7 +86,7 @@ summaries they quote: [Publish on GitHub Pages](/docs/guides/github-pages#regist
 | Modules | the overview | every module, submodule and program, with a node for each HPC library they use |
 
 A graph that would hold only its subject is left out. A large graph is cut, its last node standing for the rest, and a
-large project has no overview graph. [Limits](/docs/agents/limits#thresholds) gives the numbers, and
+large project has no overview graph. The numbers are on [Limits](/docs/agents/limits#thresholds), and
 [`output.graphs`](/docs/reference/configuration#output-graphs) changes them or leaves the graphs out.
 
 ### Calls [#calls]
@@ -127,9 +130,9 @@ not declare is drawn only for a known library routine, such as LAPACK's `dlamch`
 | Arrow labelled "submodule of" | from a submodule to its parent |
 
 The graph's subject has a heavier border. A node links to the heading that documents it, and a library routine to
-the interface body that documents it, if the project has one. `graphs.classify`, an option of `generate()`, names the
-libraries in the registry's place ([JavaScript API](/docs/reference/javascript)). The colours follow the site's theme
-through [the stylesheet](/docs/reference/components#styling).
+the interface body that documents it, if the project has one. The option `graphs.classify` of `generate()` names the
+libraries in the registry's place ([JavaScript API](/docs/reference/javascript)). With `fumadocs-fortran/style.css`,
+the colours follow the site's light and dark themes ([Styling](/docs/reference/components#styling)).
 
 ## What the model leaves out [#what-the-model-leaves-out]
 

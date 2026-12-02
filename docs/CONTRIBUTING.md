@@ -150,7 +150,9 @@ scripts/dev.sh node docs/scripts/check-cli.mjs --write
 
 The pages are MDX in `docs/content/docs/`, and each folder's `meta.json` orders the sidebar. The site builds with
 Fumadocs as `docs/package.json` pins it (`fumadocs-core` 16.19.4, `fumadocs-ui` 16.19.4 as `@fumadocs/base-ui`,
-`fumadocs-mdx` 15.6.3, Next.js 16.4.6). A page uses only the components that `docs/components/mdx.tsx` registers.
+`fumadocs-mdx` 15.6.3, Next.js 16.4.6). When a pin changes, the table of tested versions on
+[Limits](https://nevensky.github.io/fumadocs-fortran/docs/agents/limits/#versions) and the sentence above change with
+it. A page uses only the components that `docs/components/mdx.tsx` registers.
 
 Write in the [house style](#house-style), and keep to [what the checks hold](#what-the-checks-hold-the-pages-to). A
 change that moves something a check reads changes the check in the same commit. The checks need no packages:
