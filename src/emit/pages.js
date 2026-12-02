@@ -5,7 +5,7 @@
 // (split.js).
 
 import path from 'node:path';
-import { LINK_KINDS, renderDoc } from '../docs/index.js';
+import { LINK_FALLBACK, LINK_KINDS, LINK_RANK, renderDoc } from '../docs/index.js';
 import { externalIndex } from '../model/external.js';
 import { splitTop } from '../parse/text.js';
 import { buildGraphs } from './graphs.js';
@@ -129,15 +129,6 @@ const CONTROLS = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F]/g;
 const MKL_MODULE = /^(?:lapack95|blas95|f95_precision|mkl_\w+)$/i;
 const FORTRAN_MODULES = new Set(['iso_fortran_env', 'iso_c_binding', 'ieee_arithmetic', 'ieee_exceptions',
   'ieee_features']);
-// FORD's order between entities of one name that a link could mean: modules, submodules, types, procedures (generic
-// interfaces among them), source files, abstract interfaces, programs, block data, namelists; then what FORD does not
-// look for in the whole project
-const LINK_RANK = {
-  module: 0, submodule: 1, type: 2, subroutine: 3, function: 3, interface: 3, sourcefile: 4, absinterface: 5, program: 6,
-  blockdata: 7, namelist: 8, common: 8, variable: 9, component: 9, enum: 10, enumerator: 11, binding: 12, final: 12,
-};
-// [[name(subroutine)]] and [[name(function)]] that find none of that kind take any procedure, as FORD's project does
-const LENIENT = { subroutine: 'procedure', function: 'procedure' };
 // the libraries hpc.wrappers may name, by their names there: the badge's kind and label, and the hpc page's section
 const WRAPPED = {
   mpi: ['mpi', 'MPI'], openmp: ['omp', 'OpenMP'], omp: ['omp', 'OpenMP'], openacc: ['acc', 'OpenACC'],
@@ -434,10 +425,13 @@ export function buildPages(ir, opts = {}) {
     ...(extraMods.has(key) ? [{ name: key, kinds: ['module'], url: extraMods.get(key) }] : []),
     ...ext.find(key).map((e) => ({ name: e.name, kinds: e.kinds, url: e.url, ext: e })),
   ];
-  /** The candidates that fit the kinds wanted, best first: by FORD's order of kinds, then on the page being written. */
+  /**
+   * The candidates that fit the kinds wanted, best first: by FORD's order of kinds (LINK_RANK, by which a site's pages
+   * choose too), then on the page being written.
+   */
   const choose = (cands, want) => {
     const fit = want ? cands.filter((c) => c.kinds.some((k) => want.includes(k))) : cands;
-    const rank = (c) => Math.min(...c.kinds.map((k) => LINK_RANK[k] ?? 99));
+    const rank = (c) => Math.min(...c.kinds.map((k) => (Object.hasOwn(LINK_RANK, k) ? LINK_RANK[k] : 99)));
     return fit.map((c, i) => ({ c, r: rank(c), here: c.page === current ? 0 : 1, i }))
       .sort((a, b) => a.r - b.r || a.here - b.here || a.i - b.i).map((x) => x.c);
   };
@@ -494,7 +488,10 @@ export function buildPages(ir, opts = {}) {
       return { url: g.url, label: g.title || name };
     }
     let hits = candidates(name, kind && LINK_KINDS[kind], ctx);
-    if (!hits.length && LENIENT[kind]) hits = candidates(name, LINK_KINDS[LENIENT[kind]], ctx);
+    // [[name(subroutine)]] and [[name(function)]] that find none of that kind take any procedure, as FORD does
+    if (!hits.length && kind && Object.hasOwn(LINK_FALLBACK, kind)) {
+      hits = candidates(name, LINK_KINDS[LINK_FALLBACK[kind]], ctx);
+    }
     if (!hits.length) return { unresolved: `${written} links to nothing: no ${kind ? `${kind} ` : ''}${name} in the project${beyond}` };
     if (!child) return hits[0].url;
     const want = childKind && LINK_KINDS[childKind];
