@@ -49,15 +49,15 @@ Code under a condition says so on the page. In the MPI build, `norm2_parallel` h
 when USE_MPI, as its MPI call stands under `#ifdef USE_MPI`. The row of its `comm` argument and the `mpi_f08` item of
 the module's Uses line end in when USE_MPI too.
 
-An entry that stands under a condition as a whole has a dashed badge with the condition. `defined(USE_MPI)` reads as
-USE_MPI, `!defined(USE_MPI)` as not USE_MPI, and other conditions as written.
+An entry that stands under a condition as a whole has a dashed badge with the condition. Conditions read as written,
+but `defined(USE_MPI)` reads as USE_MPI and `!defined(USE_MPI)` as not USE_MPI.
 
 ## 3. Run fypp or another preprocessor [#preprocessor-commands]
 
-The generator runs fypp, or a preprocessor of your own, from the top folder on each file it applies to, with the
-file's path appended, and reads the Fortran it prints. A run that fails gives a `fypp-failed` or `cpp-failed` warning
-and skips the file. A command that cannot start stops the run before anything is written (`preprocessor-missing`,
-exit 2). A command has no time limit, so one that hangs holds the run.
+The generator runs fypp, or a preprocessor of your own, on each file it applies to. It runs the command from the top
+folder with the file's path appended, and reads the Fortran it prints. A run that fails gives a `fypp-failed` or
+`cpp-failed` warning and skips the file. A command that cannot start stops the run before anything is written
+(`preprocessor-missing`, exit 2). A command has no time limit, so one that hangs holds the run.
 
 ### fypp [#fypp]
 
