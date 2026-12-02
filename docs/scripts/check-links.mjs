@@ -8,6 +8,9 @@
 // - the absolute URLs of the metadata (canonical links, og:url, og:image and twitter:image), of sitemap.xml's <loc>
 //   and of the llms files are on the site's origin, and lead to a page or file of the export as its links must. A site
 //   with app/sitemap.ts must have exported sitemap.xml;
+// - each page that moved (movedPages in docs/lib/shared.ts) is a redirect in the export: a page whose meta refresh
+//   leads, at once, to its new address with the base path and the trailing slash, whose page and anchor exist; and no
+//   link leads to a moved page's old address;
 // - the search index, the JSON of Fumadocs' static search route, is a .json file, such as api/search.json, and a
 //   client chunk names its path under the base path, which the search dialog fetches. A server gives a file the type
 //   of its extension, and one that compresses by type sends a file without one (api/search, the route's path in
@@ -27,6 +30,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { movedPages } from './check-docs.mjs';
 
 const site = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 if (process.argv.length <= 2 && process.env.DOCS_EXPORT !== '1') {
@@ -99,6 +103,9 @@ const idsOf = (file) => {
   return idsMemo.get(file);
 };
 
+// the pages that moved, by their old path on the site (/docs/new-site/), each with its new address
+const moved = new Map([...movedPages(path.dirname(site))].map(([slug, to]) => [`/docs/${slug}/`, to]));
+
 const problems = new Map();
 const problem = (kind, where, href) => {
   const k = `${kind}: ${href}`;
@@ -155,6 +162,9 @@ function check(href, where, kind) {
   const isFile = /\.[^/]+$/.test(rel);
   let ok = true;
   if (!isFile && !rel.endsWith('/')) ok = fail('to a page without its trailing slash');
+  if (!isFile && moved.has(rel.endsWith('/') ? rel : `${rel}/`)) {
+    return fail(`to a page that moved, whose old address only redirects (link to ${moved.get(rel.replace(/\/?$/, '/'))})`);
+  }
   const target = isFile ? path.join(out, rel) : path.join(out, rel, 'index.html');
   if (!fs.existsSync(target)) return fail('to nothing');
   if (hash && !isFile && !idsOf(target).has(hash)) return fail('to a missing anchor');
@@ -239,6 +249,32 @@ for (const f of files) {
     }
   }
 }
+// the pages that moved: each old address a page of its own whose meta refresh (Next's permanentRedirect() in a static
+// export) leads at once to the new address, under the base path and with the page's trailing slash
+let redirects = 0;
+for (const [old, to] of moved) {
+  const where = path.join(out, old.slice(1), 'index.html');
+  const file = [where, path.join(out, `${old.slice(1, -1)}.html`)].find((f) => fs.existsSync(f));
+  if (!file) {
+    problem('moved page: no page at its old address, so its old links answer 404', where, `${base}${old}`);
+    continue;
+  }
+  redirects++;
+  const html = fs.readFileSync(file, 'utf8');
+  const meta = /<meta\b[^>]*\bhttp-equiv="refresh"[^>]*>/i.exec(html)?.[0] ?? '';
+  const content = decode(/\bcontent="([^"]*)"/.exec(meta)?.[1] ?? '');
+  const refresh = /^(\d+);\s*url=(.*)$/i.exec(content);
+  const cut = to.search(/[?#]/);
+  const page = cut < 0 ? to : to.slice(0, cut);
+  const want = `${base}${page.replace(/\/?$/, '/')}${cut < 0 ? '' : to.slice(cut)}`;
+  if (!refresh) problem('moved page without a meta refresh to its new address', file, `${base}${old}`);
+  else if (refresh[2] !== want) problem(`moved page whose meta refresh leads to ${refresh[2]}, not ${want}`, file, `${base}${old}`);
+  else {
+    if (refresh[1] !== '0') problem(`moved page whose meta refresh waits ${refresh[1]} s (redirect(), not permanentRedirect())`, file, `${base}${old}`);
+    check(refresh[2], file, "moved page's redirect");
+  }
+}
+
 // the sitemap a site with app/sitemap.ts writes (the out folder's parent is the site)
 if (fs.existsSync(path.join(path.dirname(out), 'app', 'sitemap.ts')) && !fs.existsSync(path.join(out, 'sitemap.xml'))) {
   problem('sitemap: the site has app/sitemap.ts, and the export has no sitemap.xml', path.join(out, 'sitemap.xml'),
@@ -284,7 +320,9 @@ if (!baseUrls.size) {
   problem('page actions: the client chunks disagree on the BASE_URL', chunks, [...baseUrls.keys()].join(' '));
 } else {
   // the page actions add the base path checked (the build's: the check before the walk found the two equal)
-  const pages = files.filter((x) => x.endsWith('.html') && x.startsWith(actions + path.sep));
+  // a moved page's old address is a redirect, with no page actions
+  const redirect = (f) => moved.has(`/${path.relative(out, path.dirname(f)).split(path.sep).join('/')}/`);
+  const pages = files.filter((x) => x.endsWith('.html') && x.startsWith(actions + path.sep) && !redirect(x));
   if (!pages.length) problem('page actions: the export has no docs pages', out, 'docs/');
   for (const f of pages) {
     const html = fs.readFileSync(f, 'utf8');
@@ -323,5 +361,6 @@ for (const [k, where] of [...problems].sort()) {
 console.log(`check-links: ${checked} links and assets on the site (${absolute} of them absolute URLs on ${origin}) and `
   + `${anchors} same-page anchors checked in ${files.length} files under ${base || '/'} (${samples} lines of code `
   + `samples in the llms files left out), page actions on ${withActions} pages, ${indexes} search `
-  + `${indexes === 1 ? 'index' : 'indexes'}; ${problems.size} distinct problems`);
+  + `${indexes === 1 ? 'index' : 'indexes'}, ${redirects} of ${moved.size} moved pages' redirects; ${problems.size} `
+  + 'distinct problems');
 process.exit(problems.size ? 1 : 0);
