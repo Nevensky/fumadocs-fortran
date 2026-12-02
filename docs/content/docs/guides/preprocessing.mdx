@@ -3,18 +3,114 @@ title: Choose the build
 description: Document the build your code compiles, with its macros, its include folders and its preprocessors.
 ---
 
+A reference shows one build of your code: the `#if` branches its macros select, the files it includes, and the
+Fortran that fypp or another preprocessor writes. Keep the build's settings in `fumadocs-fortran.config.mjs`, so that
+every run documents the same build.
+
 ## 1. Find your build's macros [#build-macros]
+
+`init` defines the HPC guards your sources test, such as `_OPENMP` and `USE_MPI`, in the config file. It lists the
+other names they test in a comment there, with how often each is tested. The build system gives their values and its
+include folders:
+
+| Build | Where they are |
+| --- | --- |
+| CMake | Configure with `-DCMAKE_EXPORT_COMPILE_COMMANDS=ON`: `compile_commands.json`, in the build folder, holds each file's command with its `-D` and `-I` flags. |
+| fpm | Nothing to copy: the generator reads the macros of `fpm.toml`'s `[preprocess.cpp]` and its `include-dir` itself ([fpm.toml](/docs/reference/configuration#fpm-toml)). |
+| Make | `make -n` prints the commands without running them; the flags often sit in `CPPFLAGS`, `FFLAGS` or `FCFLAGS`. |
+
+Compilers define macros of their own, such as gfortran's `__GFORTRAN__`, and the generator defines none: add those
+your code tests. A header that a configure step writes, such as `config.h`, has to exist before the generator runs.
 
 ## 2. Give them to the generator [#choose-the-build]
 
+Set the macros in `cpp.macros` and the include folders in `cpp.includeDirs`:
+
+```js title="fumadocs-fortran.config.mjs"
+export default {
+  // …
+  cpp: {
+    macros: { _OPENMP: 1, USE_MPI: 1 }, // -D _OPENMP -D USE_MPI
+    includeDirs: ['include'], // -I include
+  },
+};
+```
+
+With `_OPENMP`, which OpenMP compilers define, OpenMP's `!$` lines are code. To try a build first, give its macros to
+one run of the [reference script](/docs/guides/generate#reference-script):
+
+```bash
+npm run --prefix docs reference -- -D _OPENMP -D USE_MPI
+```
+
 ### How a condition shows [#conditions]
+
+Code under a condition says so on the page. In the MPI build, `norm2_parallel` has a dashed MPI badge that ends in
+when USE_MPI, as its MPI call stands under `#ifdef USE_MPI`. The row of its `comm` argument and the `mpi_f08` item of
+the module's Uses line end in when USE_MPI too.
+
+An entry that stands under a condition as a whole has a dashed badge with the condition. Conditions read as written,
+but `defined(USE_MPI)` reads as USE_MPI and `!defined(USE_MPI)` as not USE_MPI.
 
 ## 3. Run fypp or another preprocessor [#preprocessor-commands]
 
+The generator runs fypp, or a preprocessor of your own, on each file it applies to. It runs the command from the top
+folder with the file's path appended, and reads the Fortran it prints. A run that fails gives a `fypp-failed` or
+`cpp-failed` warning and skips the file. A command that cannot start stops the run before anything is written
+(`preprocessor-missing`, exit 2). A command has no time limit, so one that hangs holds the run.
+
 ### fypp [#fypp]
+
+```js title="fumadocs-fortran.config.mjs"
+export default {
+  // …
+  fypp: { command: 'fypp -DMAXRANK=4 -I include' }, // --fypp "fypp -DMAXRANK=4 -I include"
+};
+```
+
+[fypp](https://fypp.readthedocs.io) then runs on the `.fypp` files, which folders are searched for, and on any other
+file in fypp's syntax; `fypp.extensions` lists the extensions, `fypp` by default. The generator adds
+`--line-numbering`, so entries and source blocks point at the `.fypp` lines. Without `fypp.command`, each fypp source
+is skipped with the `fypp` warning.
+
+fypp's output does not go on to `cpp.command`: the built-in preprocessor reads the `#if` lines it leaves, with
+`cpp.macros`.
 
 ### Another preprocessor [#cpp-command]
 
+```js title="fumadocs-fortran.config.mjs"
+export default {
+  // …
+  cpp: { command: 'cpp -traditional-cpp -E -DUSE_MPI' }, // --cpp "cpp -traditional-cpp -E -DUSE_MPI"
+};
+```
+
+The command runs on each file with preprocessor lines, other than fypp sources, and its output needs the line markers
+that `cpp -E` prints. It gets no `cpp.macros`: give it its own `-D` flags.
+
 ## Every branch at once [#all-branches]
 
+`cpp.keepAllBranches: true` (`--all-branches`) keeps every branch instead, OpenMP's `!$` lines among them: the
+reference shows all the builds at once, each entry with the condition it stands under. A procedure that both branches
+of an `#ifdef` and its `#else` define appears twice.
+
 ## Check the result [#check]
+
+`dump --summary` reads what `generate` reads, with the same config file and flags:
+
+```bash
+npm exec --prefix docs -- fumadocs-fortran dump --summary
+```
+
+```text
+3 files, 540 lines, 53 entities, 0 diagnostics, 9 ms
+```
+
+Above the total, a row per file names the preprocessor that read it in its form column, such as `free+cpp`,
+`free+fypp` or `free+command`. The example's MPI build has 53 entities. Without `USE_MPI` it has 52, as the `comm`
+component of `dense_matrix` is only in that build.
+
+Each diagnostic names a file, a line and a code ([Diagnostics](/docs/reference/cli#diagnostics)). An
+`include-missing` warning names a file that no include folder holds, and `unclosed` or `unmatched-end` warnings often
+mean a missing macro. `0 files` means that nothing was read
+([Troubleshooting](/docs/guides/troubleshooting#zero-files)).
