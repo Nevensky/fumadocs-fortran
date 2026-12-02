@@ -16,8 +16,9 @@ scripts/docs.sh dev
 ```
 
 `scripts/docs.sh build` writes the static export into `docs/out`, and `scripts/docs.sh stop` ends a server it started.
-With Node.js 22.22 or later, `npm install` and `npm run dev` work in this folder too. After a change to the `exports`
-of the package's `package.json`, restart the development server: Node.js reads that file once a process.
+With Node.js at a version [CONTRIBUTING.md](CONTRIBUTING.md#work-in-docker) gives, `npm install` and `npm run dev`
+work in this folder too. After a change to the `exports` of the package's `package.json`, restart the development
+server: Node.js reads that file once a process.
 
 ## Generated files
 

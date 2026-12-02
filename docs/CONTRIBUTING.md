@@ -51,7 +51,7 @@ names, and so do you.
 | `node test/run.mjs remark site` | the parser's checks, then only the test files whose names hold a word given | — |
 | `npm run test:registry` | the HPC registry in `registry/`: counts, size, known entries, links, sources and notices, with no network | Tests |
 | `node bin/fumadocs-fortran.js check --render --config docs/showcase.config.mjs` | the committed Showcase: its files are what `examples/modern` gives, and each page renders | Tests |
-| `npm run test:shiki` | the grammars in `shiki/`, which `scripts/build-grammars.mjs --check` holds to tm-grammars | Shiki grammars |
+| `npm run test:shiki` | the grammars in `shiki/`, with Shiki, tm-grammars and `fumadocs-core` at the Shiki job's versions: that they are what `scripts/build-grammars.mjs` writes, their scopes and the code-block links | Shiki grammars |
 | `node scripts/gate.mjs` | the parser against the public codes that `scripts/fetch-corpus.sh` fetches into `.corpus/` | Parser gate |
 | `npm run --prefix docs check` | the documentation's five checks ([what they hold](#what-the-checks-hold-the-pages-to)) | Docs |
 
@@ -76,7 +76,8 @@ also links a page through `fumadocs-fortran/remark`, loads `transformerFortranLi
 through the package's exports.
 
 On demand, `scripts/oracle/ford.sh` runs FORD 7.0.13 in Docker, and `scripts/oracle/compare-ford.mjs` compares every
-dummy argument with FORD's. These scripts are GPL-3.0-or-later, like FORD, and not part of the package.
+dummy argument with FORD's. The Python script that `ford.sh` runs is GPL-3.0-or-later, like FORD, and not part of the
+package.
 `scripts/search/measure.mjs` measures a reference's search index with Fumadocs' own builder, and needs the site's
 `node_modules`:
 
@@ -293,9 +294,10 @@ Selected branches and tags, and add one rule: Ref type Tag, name pattern `v*`. A
 
 A tag ruleset keeps others with write access from pushing a release tag. In the repository's Settings, under Rules,
 Rulesets, add a tag ruleset that targets `v*`, with Restrict creations, Repository admin in its bypass list and the
-enforcement status Active. After the first release, also choose "Require two-factor authentication and disallow
-tokens" under Publishing access in the package's Settings: npm tokens then cannot publish, and the trusted publisher
-still can.
+enforcement status Active.
+
+After the first release, choose "Require two-factor authentication and disallow tokens" under Publishing access in
+the package's Settings on npmjs.com. npm tokens then cannot publish, and the trusted publisher still can.
 
 ### Release a version
 
