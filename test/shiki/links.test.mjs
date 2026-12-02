@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { transformerFortranLinks, transformerFortranNotation, transformerFortranDirectives } from '../../shiki/index.js';
 import { composeMdx, remarkFortranCodeLinks } from '../../fumadocs/compose.js';
+import { findLink, readInventory } from '../../remark/inventory.js';
 import { highlighter } from './helpers.mjs';
 
 const textOf = (n) => (n.type === 'text' ? n.value : (n.children ?? []).map(textOf).join(''));
@@ -207,6 +208,43 @@ export default async function ({ ok, eq, out }) {
     eq([before, run()], [[['solve', `${API}/linalg#solve`]], [['solve', '/docs/v2/linalg#solve']]],
       'inventories as a function: asked again for each block');
     eq(render('call solve(a)', 'fortran', {}).links, [[]], 'no inventories, no routines: nothing links');
+  }
+
+  // ---- entities of one name: FORD's order of kinds, as remarkFortran's [[name]] takes them, ties in inventory order
+  {
+    const ranked = { entities: [
+      entity('kinds::norm', 'variable', `${API}/kinds#norm`),
+      entity('norm', 'module', `${API}/norm`),
+      entity('linalg::dense', 'variable', `${API}/linalg#dense`),
+      entity('linalg::dense', 'type', `${API}/linalg#dense-type`),
+      entity('a::twice', 'function', `${API}/a#twice`),
+      entity('b::twice', 'subroutine', `${API}/b#twice`),
+    ] };
+    eq(render('y = norm(dense) + twice(x)', 'fortran', { inventories: [ranked] }).links,
+      [[['norm', `${API}/norm`], ['dense', `${API}/linalg#dense-type`], ['twice', `${API}/a#twice`]]],
+      'a module before a variable and a type before a variable, though later in the inventory; of one rank, the first');
+    // every pair of the kinds that link, in both orders: the code link is the entity remarkFortran's [[name]] finds
+    const kinds = ['module', 'submodule', 'type', 'interface', 'absinterface', 'subroutine', 'function', 'procedure',
+      'variable', 'parameter', 'enum', 'enumerator'];
+    const entities = [];
+    const names = [];
+    for (const a of kinds) {
+      for (const b of kinds) {
+        if (a === b) continue;
+        const name = `x_${a}_${b}`;
+        names.push(name);
+        for (const k of [a, b]) entities.push(entity(k === 'module' ? name : `m_${k}::${name}`, k, `/u/${name}/${k}`));
+      }
+    }
+    const folder = path.join(out, 'shiki-rank');
+    fs.mkdirSync(folder, { recursive: true });
+    fs.writeFileSync(path.join(folder, '.fumadocs-fortran.json'),
+      JSON.stringify({ generator: 'fumadocs-fortran', inventory: { version: 1, aliases: {}, entities } }));
+    const inventory = readInventory(folder);
+    const want = names.map((name) => [[name, findLink(inventory, { name })?.url]]);
+    eq(render(names.map((n) => `y = ${n}`).join('\n'), 'fortran', { inventories: [{ entities }] }).links
+      .map((line) => line.filter(([text]) => text !== 'y')), want,
+      "each pair of linked kinds, in either order: the entity remarkFortran's [[name]] takes");
   }
 
   // ---- other languages, and the options

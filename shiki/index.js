@@ -259,24 +259,38 @@ const KEYWORDS = new Set(`
 const LINKED_KINDS = new Set(['module', 'submodule', 'type', 'interface', 'absinterface', 'subroutine', 'function',
   'procedure', 'variable', 'parameter', 'enum', 'enumerator']);
 const NAME = /^[a-z]\w*$/;
+// FORD's order between entities of one name, as remarkFortran ranks them for [[name]] (remark/inventory.js's rankOf on
+// src/docs/index.js's LINK_RANK, an abstract interface ranked as an interface and an enumerator as a variable), for the
+// kinds that link here: lower first. Kept here, as this file imports nothing; test/shiki/links.test.mjs checks the two
+// agree.
+const RANK = { module: 0, submodule: 1, type: 2, subroutine: 3, function: 3, interface: 3, absinterface: 3, variable: 9,
+  enumerator: 9, enum: 10 };
+const rankOf = (kind) => (Object.hasOwn(RANK, kind) ? RANK[kind] : 99);
 
 /**
- * The names of the inventories' entities, in lower case, each with its link and title (`subroutine linalg::solve`):
- * the first inventory's, and in it the first entity of a name, as remarkFortran resolves [[name]]. An inventory is a
- * manifest's `inventory`, or the manifest.
+ * The names of the inventories' entities, in lower case, each with its link and title (`subroutine linalg::solve`),
+ * as remarkFortran resolves [[name]]: the first inventory that has a name, and in it the entity of that name whose kind
+ * FORD ranks first (a module before a type, a procedure before a variable), ties in the inventory's order. An
+ * inventory is a manifest's `inventory`, or the manifest.
  */
 function nameIndex(inventories) {
   const out = new Map();
   for (const inventory of inventories) {
     const entities = inventory?.entities ?? inventory?.inventory?.entities;
     if (!Array.isArray(entities)) continue;
+    const best = new Map();
     for (const e of entities) {
       if (!e || typeof e.ref !== 'string' || typeof e.url !== 'string' || !e.url || e.ref.includes('%')) continue;
       const kind = typeof e.kind === 'string' ? e.kind.toLowerCase() : '';
       if (!LINKED_KINDS.has(kind)) continue;
       const name = (typeof e.name === 'string' && e.name ? e.name : e.ref.split('::').pop()).toLowerCase();
-      if (NAME.test(name) && !out.has(name)) out.set(name, { href: e.url, title: `${kind} ${e.ref}` });
+      if (!NAME.test(name) || out.has(name)) continue;
+      const rank = rankOf(kind);
+      if (!best.has(name) || rank < best.get(name).rank) {
+        best.set(name, { rank, href: e.url, title: `${kind} ${e.ref}` });
+      }
     }
+    for (const [name, { href, title }] of best) out.set(name, { href, title });
   }
   return out;
 }
