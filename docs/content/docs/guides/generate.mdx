@@ -3,9 +3,8 @@ title: Generate the reference
 description: What the reference shows, links to your repository, where it goes, and keeping it in step with the code.
 ---
 
-Choose what the reference shows and where it goes, link it to your repository, and keep it in step with the code.
-The settings are keys of `fumadocs-fortran.config.mjs`, most with a flag for one run
-([Configuration](/docs/reference/configuration#keys)).
+Choose what the reference shows and where, link it to your repository, and keep it current. The settings are keys of
+`fumadocs-fortran.config.mjs`, most with a flag for one run ([Configuration](/docs/reference/configuration#keys)).
 
 ## Keep the command in a script [#reference-script]
 
@@ -102,8 +101,9 @@ file of its own, given with `--config`. Each folder has its own manifest, so nei
 ## Run it again [#run-again]
 
 Run the script again when the code changes. A run deletes the files its last run wrote and this one does not, such as
-the page of a renamed module, and leaves pages written by hand. Change the Fortran rather than the pages, as the next
-run replaces an edit to a page.
+the page of a renamed module, and leaves pages written by hand. With `--clean`, it first deletes every page an earlier
+run wrote, even when the folder's manifest is lost. Change the Fortran rather than the pages, as the next run replaces
+an edit to a page.
 
 `--watch` keeps the pages current while you write, beside `npm run dev`. After its first run, it writes the reference
 again whenever a source, an include folder, the config file or a FORD or `fpm.toml` file changes, until Ctrl+C:
