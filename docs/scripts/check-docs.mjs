@@ -26,9 +26,10 @@
 // - every hand-written page: a title without code font; a description of at most 107 characters, quoted when it holds
 //   ': '; no heading of depth 1, as the title is the page's h1 (lib/source.ts drops those of the files a page
 //   includes); no code font in a heading; a step heading (## 1. Create the site) with its explicit [#id], which
-//   remarkSteps needs; shell blocks of one command each, with no $ prompt; no link to a page that moved (movedPages in
-//   docs/lib/shared.ts), but to its new address; and, on the pages, the README and the contributor guide, no
-//   fumadocs-fortran command that the help lacks;
+//   remarkSteps needs; shell blocks of one command each, with no $ prompt; a deep dive (<Accordion>) inside
+//   <Accordions>, as fumadocs-ui's Accordion throws at render outside one, which fails the build; no link to a page
+//   that moved (movedPages in docs/lib/shared.ts), but to its new address; and, on the pages, the README and the
+//   contributor guide, no fumadocs-fortran command that the help lacks;
 // - the meta files: each entry names a page or a folder (a path such as ../reference/doc-comments lists a page of
 //   another folder), each separator has a page under it, and each page and folder is listed by some meta file (or
 //   taken by "..."), so that none goes missing from the sidebar, but a page that moved, whose file goes;
@@ -38,11 +39,14 @@
 //   DocsPage shows a TOC (those that are not full), so that a long page has the column from its first paint rather
 //   than from its TOC, which comes after the article; the class is fumadocs-ui's own, when the site's packages are
 //   installed;
-// - the house style (DOCS-PLAN §4.6), as warnings until STYLE_FAILS is true: each page's prose words within its budget
-//   (failing at 10% over) and its deep dives' within a quarter of it; none of the words the style drops; no paragraph
-//   over 80 words and at most 5% of sentences over 30, outside tables, code and Complete rules; at most one Callout,
-//   none titled Status. STYLE_EXCEPTIONS holds the exceptions, each with its reason.
-// The 120-character rule for prose lines is test/site.test.mjs's.
+// - the brief (agents/index.mdx) against Troubleshooting: its Failures and fixes (#failures) links every entry of
+//   guides/troubleshooting.mdx (each ### heading's id), and each of its links to that page names an id the page has;
+// - the house style (DOCS-PLAN §4.6), which fails the check (STYLE_FAILS; warnings while it was false): each page's
+//   prose words within its budget (failing at 10% over) and its deep dives' within a quarter of it; none of the words
+//   the style drops; no paragraph over 80 words and at most 5% of sentences over 30, outside tables, code and Complete
+//   rules; at most one Callout, none titled Status. STYLE_EXCEPTIONS holds the exceptions, each with its reason.
+// The 120-character rule for prose lines is test/site.test.mjs's. report-repeats.mjs lists the passages two pages share
+// (one home per fact), and each page's words against its budget, for an editor to judge.
 //
 //   node docs/scripts/check-docs.mjs [repository root]
 //
@@ -70,6 +74,8 @@ const AGENTS = 'agents/';
 const KEYWORDS_PAGE = 'agents/doc-comments.mdx';
 const READING_PAGE = 'agents/reading.mdx';
 const LIMITS_PAGE = 'agents/limits.mdx';
+/** The brief, whose Failures and fixes (#failures) links every entry of Troubleshooting. */
+const BRIEF = { page: 'agents/index.mdx', section: 'failures', troubleshooting: 'guides/troubleshooting.mdx' };
 /** The page that creates the site and installs the package, whose create-fumadocs-app version the others repeat. */
 const GET_STARTED = 'get-started.mdx';
 /**
@@ -111,13 +117,13 @@ function fumadocsToc(root) {
  * Whether a page under content/docs is generated: lib/source.ts's isGenerated, every page under showcase/ but its index
  * (the showcases' references and the sources page).
  */
-const generated = (rel) => rel.startsWith('showcase/') && rel !== 'showcase/index.mdx';
+export const generated = (rel) => rel.startsWith('showcase/') && rel !== 'showcase/index.mdx';
 
 /**
  * The lines of a Markdown or MDX text, each with whether it lies in a code block: fence is 'open', 'in' or 'close' for
  * a block's lines, '' outside, 'front' in the front matter; lang is the block's language.
  */
-function scan(text) {
+export function scan(text) {
   const out = [];
   const lines = text.split('\n');
   let i = 0;
@@ -158,7 +164,7 @@ function constant(text, name) {
 const lineAt = (text, offset) => text.slice(0, offset).split('\n').length;
 
 /** The pages (.mdx and .md) under a folder, as paths from it, sorted. */
-function pagesUnder(dir, rel = '') {
+export function pagesUnder(dir, rel = '') {
   const out = [];
   let entries;
   try {
@@ -276,6 +282,16 @@ function sectionById(text, id) {
   let end = at + 1;
   while (end < lines.length && !(new RegExp(`^#{1,${depth}}\\s`).test(lines[end]))) end++;
   return { text: lines.slice(at, end).join('\n'), line: at + 1 };
+}
+
+/** The ids of a page's headings outside its code: each explicit [#id], or the heading's text as a slug. */
+function headingIds(text) {
+  return new Set(scan(text).filter((l) => !l.fence).flatMap(({ line }) => {
+    const h = /^#{1,6}\s+(.*?)\s*$/.exec(line);
+    if (!h) return [];
+    const id = /\[#([^\]\s]+)\]$/.exec(h[1]);
+    return [id ? id[1] : h[1].toLowerCase().replace(/`/g, '').replace(/[^\p{L}\p{N}\s_-]/gu, '').trim().replace(/\s/g, '-')];
+  }));
 }
 
 /**
@@ -428,8 +444,11 @@ const later = (a, b) => {
 
 // ---------------------------------------------------------------- the house style (DOCS-PLAN §4.6)
 
-/** Whether the style's warnings fail the check: false while the docs are rewritten (DOCS-PLAN §8, Batch C sets it). */
-export const STYLE_FAILS = false;
+/**
+ * Whether the style's findings fail the check: false while the docs were rewritten, when they were warnings; true
+ * since DOCS-PLAN §8's Batch C.
+ */
+export const STYLE_FAILS = true;
 
 /**
  * The prose words each page may have (DOCS-PLAN §3.1), by its path under content/docs, or from the repository's top
@@ -461,7 +480,6 @@ const DROPPED_WORDS = ['you can', 'simply', 'just', 'easily', 'please', 'note th
 export const STYLE_EXCEPTIONS = [
   { file: 'changelog.mdx', rule: '*', reason: 'it includes CHANGELOG.md, whose entries record each release as written' },
   { file: 'contributing.mdx', rule: '*', reason: 'it includes docs/CONTRIBUTING.md, which is checked as itself' },
-  { file: 'new-site.mdx', rule: '*', reason: 'it moves into Get started (movedPages), and its file goes' },
 ];
 /** The JSX elements whose text is prose: callouts, deep dives, steps, tabs and cards. */
 const PROSE_ELEMENTS = new Set(['Callout', 'Accordion', 'Accordions', 'Steps', 'Step', 'Tabs', 'Tab', 'Cards', 'Card']);
@@ -469,9 +487,10 @@ const PROSE_ELEMENTS = new Set(['Callout', 'Accordion', 'Accordions', 'Steps', '
 /**
  * A page's prose, line for line: its text with what is no prose blanked (front matter, code blocks, tables, MDX
  * comments, includes, JSX tags and expressions, and the text of elements other than PROSE_ELEMENTS), inline code
- * kept; and, line for line too, the text inside an Accordion (a deep dive).
+ * kept; and, line for line too, the text inside an Accordion (a deep dive). With `tables`, a table's rows are kept as
+ * prose, their pipes with them, and only its delimiter row is blanked (report-repeats.mjs reads the cells).
  */
-export function proseOf(text) {
+export function proseOf(text, { tables = false } = {}) {
   const out = text.split('');
   const deep = new Array(text.length).fill(false);
   const blank = (from, to) => {
@@ -500,7 +519,7 @@ export function proseOf(text) {
         i = end;
         continue;
       }
-      if (/^\s*\|/.test(rest)) {
+      if (/^\s*\|/.test(rest) && (!tables || /^\s*\|?(?:\s*:?-+:?\s*\|)+\s*:?-*:?\s*$/.test(rest))) {
         blank(i, i + rest.length);
         i += rest.length;
         continue;
@@ -577,7 +596,7 @@ export function proseOf(text) {
 }
 
 /** Markdown prose as its words: link targets, image, heading and list markup, ids and emphasis left out. */
-function proseWords(line) {
+export function proseWords(line) {
   return line
     .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
     .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
@@ -801,6 +820,21 @@ export function checkDocs(root = ROOT) {
     }
     commands(rel, text);
     if (!movedFile(p)) movedLinks(rel, text);
+    // a deep dive inside <Accordions>: fumadocs-ui's Accordion (Base UI's Accordion.Item) throws 'AccordionRootContext
+    // is missing' at render outside one, which fails the build, and a check that only compiles the page passes it
+    const unfenced = lines.map(({ line, fence }) => (fence ? '' : line)).join('\n')
+      .replace(CODE_SPAN, (m) => m.replace(/[^\n]/g, ' '));
+    let accordions = 0;
+    for (const m of unfenced.matchAll(/<(\/?)(Accordions?)\b[^>]*?(\/?)>/g)) {
+      const [, closing, name, selfClosing] = m;
+      if (name === 'Accordions') {
+        if (closing) accordions = Math.max(0, accordions - 1);
+        else if (!selfClosing) accordions++;
+      } else if (!closing && !accordions) {
+        say(`${rel}:${lineAt(unfenced, m.index)}`, '<Accordion> outside <Accordions>: fumadocs-ui\'s Accordion throws at '
+          + 'render without the Accordions around it, which fails the build');
+      }
+    }
     // a page of Complete rules is plain Markdown, which its .md copy keeps whole: no component but the partials it
     // includes, and an explicit id on every heading, which guides and agents link to
     if (p.startsWith(AGENTS)) {
@@ -927,13 +961,7 @@ export function checkDocs(root = ROOT) {
       continue;
     }
     if (m[2]) {
-      const page = withIncludes(path.join(content, target), { base: root }).text;
-      const ids = new Set(scan(page).filter((l) => !l.fence).flatMap(({ line }) => {
-        const h = /^#{1,6}\s+(.*?)\s*$/.exec(line);
-        if (!h) return [];
-        const id = /\[#([^\]\s]+)\]$/.exec(h[1]);
-        return [id ? id[1] : h[1].toLowerCase().replace(/`/g, '').replace(/[^\p{L}\p{N}\s_-]/gu, '').trim().replace(/\s/g, '-')];
-      }));
+      const ids = headingIds(withIncludes(path.join(content, target), { base: root }).text);
       if (!ids.has(m[2])) say(`${CONTENT}/${target}`, `no heading #${m[2]}, where movedPages sends /docs/${slug}`);
     }
     const old = [`${slug}.mdx`, `${slug}.md`, `${slug}/index.mdx`].find((p) => texts.has(p));
@@ -960,6 +988,34 @@ export function checkDocs(root = ROOT) {
       + `${left > 0 ? 'below' : 'above'} the top folder, where the guides' commands run: end them with a cd back to it`);
   }
 
+  // ---------------------------------------------------------------- the brief's failures against Troubleshooting
+  // an agent finds a message's fix from the brief's table, so the table links every entry, and only ids that exist
+  const briefRel = `${CONTENT}/${BRIEF.page}`;
+  const troubleRel = `${CONTENT}/${BRIEF.troubleshooting}`;
+  if (texts.has(BRIEF.page) && texts.has(BRIEF.troubleshooting)) {
+    const brief = texts.get(BRIEF.page);
+    const trouble = texts.get(BRIEF.troubleshooting);
+    const failures = sectionById(brief, BRIEF.section);
+    const linkRe = /\/docs\/guides\/troubleshooting\/?#([\w-]+)/g;
+    const ids = headingIds(trouble);
+    for (const m of scan(brief).map(({ line, fence }) => (fence ? '' : line)).join('\n').matchAll(linkRe)) {
+      if (!ids.has(m[1])) {
+        say(`${briefRel}:${lineAt(brief, m.index)}`, `#${m[1]} is no heading of ${troubleRel}: link the entry's id`);
+      }
+    }
+    if (!failures) say(briefRel, `no section ## … [#${BRIEF.section}], whose table links Troubleshooting's entries`);
+    else {
+      const linked = new Set([...failures.text.matchAll(linkRe)].map((m) => m[1]));
+      for (const { line, n, fence } of scan(trouble)) {
+        const id = fence ? null : /^###\s+.*\[#([^\]\s]+)\]\s*$/.exec(line)?.[1];
+        if (id && !linked.has(id)) {
+          say(`${troubleRel}:${n}`, `the entry #${id} has no row in the brief's Failures and fixes (${briefRel} `
+            + `#${BRIEF.section}), from which an agent finds a fix`);
+        }
+      }
+    }
+  }
+
   // ---------------------------------------------------------------- the versions
   const docsPkg = JSON.parse(need('docs/package.json') ?? '{}');
   const site = {
@@ -974,11 +1030,8 @@ export function checkDocs(root = ROOT) {
     Shiki: /\bshiki@(\d+\.\d+\.\d+)/.exec(shikiJob)?.[1] ?? null,
     'fumadocs-core': /\bfumadocs-core@(\d+\.\d+\.\d+)/.exec(shikiJob)?.[1] ?? null,
   };
-  // the version Get started runs, which makes the site it adds the reference to; or, until its file goes, the one
-  // of the page that moved into Get started
-  const scaffoldIn = (p) => /create-fumadocs-app@(\d+\.\d+\.\d+)/.exec(texts.get(p) ?? '')?.[1];
-  const fallback = own.find((p) => movedFile(p) && scaffoldIn(p));
-  const scaffold = scaffoldIn(GET_STARTED) ?? (fallback ? scaffoldIn(fallback) : undefined);
+  // the version Get started runs, which makes the site it adds the reference to
+  const scaffold = /create-fumadocs-app@(\d+\.\d+\.\d+)/.exec(texts.get(GET_STARTED) ?? '')?.[1];
   if (!scaffold) say(`${CONTENT}/${GET_STARTED}`, 'no create-fumadocs-app@VERSION command, which creates the site');
   for (const p of own) {
     const text = texts.get(p);
