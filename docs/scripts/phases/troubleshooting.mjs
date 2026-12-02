@@ -1,32 +1,48 @@
-// Troubleshooting (guides/troubleshooting.mdx): each entry's cause reproduced where a run can reproduce it, with the
-// fix run after it; every message heading's words found in a log of this run (the logs of Get started and of every
-// phase), or, for the few no run can reproduce, named with the log of the trial or review that printed them; and the
-// Docker route of "Without Node.js", run as the page writes it on a published port, where docker is on PATH.
+// Troubleshooting (guides/troubleshooting.mdx): the commands of Diagnose, run as the page writes them or, for check
+// --render, on a page broken on purpose; each entry's cause reproduced where a run can reproduce it, with the fix run
+// after it; every message heading's words found in a log of this run (the logs of Get started and of every phase),
+// or, for the few no run can reproduce, named with the log of the trial or review that printed them; and the Docker
+// route of "Without Node.js", run as the page writes it on a published port, where docker is on PATH.
 import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
 
 // every heading of the page, and how it is checked. A message's heading holds its words as printed, without code
 // font: each part of it between commas must be in a log of this run (from: the phase whose logs hold it), or, where
-// no run can print it, in the log of the trial or review named (outside); words: more that a log must hold. A
-// symptom's heading says what the page or the site shows, and its check is the phase named, or the entry's below.
+// no run can print it, in the log of the trial or review named (outside); words: more that a log must hold; pattern:
+// what a log must match, in place of the heading's words, for a heading with placeholders (PAGE, N) or with a name
+// that a run cannot give (fypp, which no run here has). A symptom's heading says what the page or the site shows, and
+// its check is the phase named, or the entry's below.
 const ENTRIES = {
   'docs-exists': { message: true },
-  'code-128': { message: true, outside: 'the trial (logs/02-install-github-node24-root.log) and the clean-room review '
-    + '(logs/x9-github-install-today.log), with the repository private; Permission denied (publickey) in the first' },
-  eallowgit: { message: true },
-  'eallowgit-non-root': { message: true },
-  'no-git': { message: true },
+  // the Git installs below: the page's command, npm 12 with and without --allow-git=root, npm 11.12.1, no Git on PATH
+  // and a repository Git cannot read (Limits' npm matrix, which the entry links, has the rest)
+  'github-install': {},
   // npm 11's words; npm 12 says it blocked the script, and npm 10 runs it and says nothing
   esbuild: { message: true, from: 'get-started', npm: 11, words: ['esbuild@'] },
   'katex-version': {},
-  'zero-files': { message: true, words: ['from 0 sources'] },
+  // the changelog's Upgrading from 0.1, which the release writes; check-links checks the link
+  upgrade: {},
+  'zero-files': { message: true,
+    words: ['from 0 sources', 'no such file or folder', 'no Fortran file in this folder'] },
   fypp: { message: true, words: ['run fypp first, and give fumadocs-fortran the Fortran it writes'] },
+  // a program no PATH has, given as --fypp; exit 2
+  'preprocessor-missing': { message: true, pattern: /cannot start \S+ \(fypp\.command\): not found/ },
+  // false as fypp.command
+  'fypp-failed': { message: true, pattern: /: \S+ exited with status 1 \[fypp-failed\]/ },
   unclosed: { message: true },
+  'include-missing': { message: true, pattern: /include file not found: \S+ \[include-missing\]/ },
+  'link-unresolved': { message: true,
+    pattern: /\[\[\w+\]\] links to nothing: no \w+ in the project \[link-unresolved\]/ },
   'dot-dot-src': {},
   'hand-written': {},
   'not-in-sidebar': {},
   'base-url': {},
+  'page-over-budget': { message: true, pattern: /\.mdx is [\d,]+ bytes of MDX, over the page budget of [\d,]+/,
+    words: ['which is never split [page-over-budget]'] },
+  drift: { message: true },
+  // FUMADOCS_FORTRAN_WATCH=poll, the fix: --watch says it polls; no run here has a network drive
+  watch: {},
   acorn: { message: true, from: 'site-setup', words: ['Expecting Unicode escape sequence'] },
   // the component named is the first the first page built uses: FortranBadge or FortranArg, as the builds go
   'expected-component': { message: true, from: 'site-setup', pattern: /Expected component Fortran\w+ to be defined/,
@@ -42,6 +58,7 @@ const ENTRIES = {
   // no run here can be made to run out of memory as a reader's build does
   killed: { message: true, outside: 'the clean-room review\'s builds of stdlib\'s reference in a container of 6 GiB '
     + '(rc/logs/007-stdlib-build-.log, exit 137), the page\'s Large codes' },
+  // check --render on a page broken on purpose (Diagnose, below) names its file, line and column
   'generated-page': {},
   'graphs-as-code': { from: 'site-setup' },
   maths: { from: 'site-setup' },
@@ -86,6 +103,22 @@ const freePort = () => new Promise((ok, no) => {
 
 const version = (file) => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')).version : null);
 
+// a module with a public and a private procedure, whose doc links to both
+const LINKS = `!> See [[hidden]] and [[shown]].
+module links_m
+  implicit none
+  private
+  public :: shown
+contains
+  !> Shown.
+  subroutine shown()
+  end subroutine shown
+  !> Hidden.
+  subroutine hidden()
+  end subroutine hidden
+end module links_m
+`;
+
 export default {
   name: 'troubleshooting',
   async run(ctx) {
@@ -94,7 +127,51 @@ export default {
     for (const id of entries) ctx.expect(ENTRIES[id], `the heading #${id} has no check in phases/troubleshooting.mjs`);
     for (const id of Object.keys(ENTRIES)) ctx.expect(entries.includes(id), `no heading #${id} on the page`);
     const heading = (id) => page.headings.find((h) => h.id === id)?.title ?? '';
-    const npmExec = 'npm exec --prefix docs -- fumadocs-fortran';
+    // the site's copy of the command, from any folder: npm exec keeps the folder it runs in
+    const fdf = `npm exec --prefix "${ctx.site}" -- fumadocs-fortran`;
+    const out = ctx.scratch('generate');
+
+    // ---- Diagnose: doctor and dump --explain as the page writes them, from the top folder, with the output the page
+    // quotes; check --render on a reference written into the site's folder, outside its content, with a page broken
+    // on purpose, as the page's command reads the config file's folder, which earlier phases may have changed
+    {
+      const blockOf = (cmd) => page.blocks.find((b) => b.lang === 'bash' && b.sections.includes('diagnose')
+        && ctx.commands(b.body)[0]?.includes(cmd));
+      const doctor = blockOf('fumadocs-fortran doctor');
+      const explain = blockOf('fumadocs-fortran dump --explain ');
+      const render = blockOf('fumadocs-fortran check --render');
+      ctx.expect(doctor && explain && render, '#diagnose lacks the doctor, dump --explain or check --render command');
+      if (doctor) {
+        const r = ctx.run(ctx.commands(doctor.body)[0], { label: 'doctor, as Diagnose writes it' });
+        ctx.expect(r.code === 0 && r.out.includes('Doc coverage of what the pages show')
+          && r.out.includes('Doc comments not used:'), 'doctor printed no doc coverage, or no unused doc comments');
+      }
+      if (explain) {
+        const next = page.blocks[page.blocks.indexOf(explain) + 1];
+        const quoted = next?.lang === 'text' && next.sections.includes('diagnose') ? next : null;
+        ctx.expect(quoted, 'the dump --explain command has no output quoted after it');
+        // the command, then each line of the quoted output in what it printed
+        await ctx.follow({ ...page, blocks: [explain, quoted].filter(Boolean) });
+      }
+      const rel = 'docs/render-check';
+      const dir = path.join(ctx.project, rel);
+      const flags = `src -o ${rel} --math code --graphs none`;
+      ctx.run(`${fdf} generate ${flags}`, { label: 'a reference for check --render' });
+      const good = ctx.run(`${fdf} check ${flags} --render`, { allowFail: true, label: 'check --render' });
+      if (good.out.includes('prebuild mode')) {
+        ctx.note('  check --render is not checked: the config file sets prebuild mode, which renders no page on disk');
+      } else {
+        ctx.expect(good.code === 0 && /\d+ pages rendered in /.test(good.out),
+          `check --render on the reference as written: exit ${good.code}, or no "N pages rendered"`);
+        fs.appendFileSync(path.join(dir, 'demo.mdx'), '\nA broken expression: {1 +}\n');
+        const bad = ctx.run(`${fdf} check ${flags} --render`,
+          { allowFail: true, label: 'check --render, a page broken' });
+        ctx.expect(bad.code === 1 && bad.out.includes('1 page fails to render:')
+          && /demo\.mdx:\d+:\d+: Could not parse expression with acorn/.test(bad.out),
+        `check --render on a broken page: exit ${bad.code}, or the page not named with its line and the error`);
+      }
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
 
     // ---- creating the site over a docs/ with files in it, then with another name: Get started's command, in its
     // section #create-the-site (or Start a new site's, until that page's file goes)
@@ -118,7 +195,8 @@ export default {
         'step 1 with another name failed');
     }
 
-    // ---- installing from Git: a repository of the packed package, fetched by npm 12, 11.12.1, 10 and this one
+    // ---- installing from Git: a repository of the packed package, fetched by the page's command and by npm 12,
+    // 11.12.1, 10 and this one
     if (!ctx.tarball) ctx.note('  the Git installs are not checked: with --github, no tarball to make a repository of');
     else {
       const repoDir = ctx.scratch('git-repo');
@@ -139,9 +217,23 @@ export default {
       const npm = (v, args, cwd, label) => ctx.run(`npx --yes npm@${v} ${args} --no-audit --no-fund`,
         { cwd, allowFail: true, label });
 
+      // the page's command, with the repository for GitHub's and a folder of its own for docs
+      const block = page.blocks.find((b) => b.lang === 'bash' && b.sections.includes('github-install'));
+      const line = block && ctx.commands(block.body)[0];
+      const github = 'github:Nevensky/fumadocs-fortran';
+      const shaped = line?.startsWith('npm install --prefix docs ') && line.includes(github)
+        && line.includes('--allow-git=root');
+      if (ctx.expect(shaped, `#github-install has no npm install of ${github} with --allow-git=root`)) {
+        const d = fresh('github-install');
+        ctx.run(`${line.replace(github, spec).replace('--prefix docs', `--prefix "${d}"`)} --no-audit --no-fund`,
+          { label: 'the page\'s GitHub install, from the repository' });
+        ctx.expect(installed(d), 'the page\'s GitHub install, from the repository, installed nothing');
+      }
+
       let d = fresh('npm12');
       const n12 = npm(12, `install ${spec}`, d, 'npm 12 without --allow-git');
-      ctx.expect(n12.code !== 0 && !installed(d), 'npm 12 installed from Git without --allow-git');
+      ctx.expect(n12.code !== 0 && !installed(d) && n12.out.includes('EALLOWGIT'),
+        'npm 12 installed from Git without --allow-git, or did not say EALLOWGIT');
       const n12f = npm(12, `install ${spec} --allow-git=root`, d, 'npm 12 with --allow-git=root');
       ctx.expect(n12f.code === 0 && installed(d), 'npm 12 with --allow-git=root failed');
       fs.rmSync(path.join(d, 'node_modules'), { recursive: true });
@@ -151,7 +243,8 @@ export default {
 
       d = fresh('npm11-12-1');
       const n1112c = npm('11.12.1', `install ${spec} --allow-git=root`, d, 'npm 11.12.1, the install line');
-      ctx.expect(n1112c.code !== 0 && !installed(d), 'npm 11.12.1 installed from Git with --allow-git=root');
+      ctx.expect(n1112c.code !== 0 && !installed(d) && n1112c.out.includes('EALLOWGIT'),
+        'npm 11.12.1 installed from Git with --allow-git=root, or did not say EALLOWGIT');
       fs.writeFileSync(path.join(d, 'package.json'), JSON.stringify({ name: 'p', version: '1.0.0', private: true,
         dependencies: { 'fumadocs-fortran': spec } }, null, 2));
       const n1112 = npm('11.12.1', 'install --allow-git=root', d, 'npm 11.12.1 with the dependency in package.json');
@@ -167,12 +260,19 @@ export default {
       const warned = /unknown[^\n]*allow-git[^\n]*/i.exec(n10.out)?.[0];
       ctx.note(`  npm 10 on allow-git in .npmrc: ${warned ?? 'no warning'}`);
 
+      // a repository Git cannot read: code 128
+      d = fresh('no-repo');
+      const norepo = ctx.run(`npm install git+file://${path.join(d, 'nowhere')} --no-audit --no-fund`,
+        { cwd: d, allowFail: true, label: 'npm with a repository Git cannot read' });
+      ctx.expect(norepo.code !== 0 && norepo.out.includes('code 128'), 'a repository Git cannot read: no code 128');
+
       // no Git on PATH, then Git
       d = fresh('no-git');
       const nodeDir = path.dirname(process.execPath);
       const nogit = ctx.run(`PATH="${nodeDir}" "${nodeDir}/npm" install ${spec} --no-audit --no-fund`,
         { cwd: d, allowFail: true, label: 'npm without Git on PATH' });
-      ctx.expect(nogit.code !== 0 && !installed(d), 'npm installed from Git with no Git on PATH');
+      ctx.expect(nogit.code !== 0 && !installed(d) && nogit.out.includes('spawn git'),
+        'npm installed from Git with no Git on PATH, or did not say spawn git');
       // the lock records the commit; ci installs it again; installing again takes the newer one
       const withGit = ctx.run(`npm install ${spec} --no-audit --no-fund`, { cwd: d, label: 'npm with Git' });
       const lock = () => fs.readFileSync(path.join(d, 'package-lock.json'), 'utf8');
@@ -206,60 +306,147 @@ export default {
         + `, rehype-katex's own ${version(nested)}`);
     }
 
-    // ---- generating
+    // ---- generating: from the top folder, as the page's commands run, unless a check needs another folder
     {
-      const out = ctx.scratch('generate');
-      const z1 = ctx.run(`${npmExec} dump --summary scr`, { label: 'dump a mistyped folder' });
-      const z2 = ctx.run(`${npmExec} dump --summary src`, { cwd: ctx.site, label: 'dump from docs/' });
+      // no Fortran read: a mistyped folder, a folder read from docs/, a folder of other files; then a file named
+      const z1 = ctx.run(`${fdf} dump --summary scr`, { label: 'dump a mistyped folder' });
+      const z2 = ctx.run(`${fdf} dump --summary src`, { cwd: ctx.site, label: 'dump from docs/' });
       const fy = ctx.scratch('fypp-only');
       fs.writeFileSync(path.join(fy, 'a.fypp'), '#:set N = 3\nmodule m\nend module m\n');
       fs.writeFileSync(path.join(fy, 'b.inc'), 'integer :: x\n');
       fs.writeFileSync(path.join(fy, 'c.h'), '#define X 1\n');
-      const z3 = ctx.run(`${npmExec} dump --summary "${fy}"`, { label: 'dump a folder of .fypp, .inc and .h' });
-      const z4 = ctx.run(`${npmExec} generate scr -o "${out}/empty"`, { label: 'generate a mistyped folder' });
-      for (const [what, r] of [['a mistyped folder', z1], ['from docs/', z2], ['.fypp, .inc and .h', z3]]) {
-        ctx.expect(r.code === 0 && r.out.includes('0 files, 0 lines, 0 entities'), `dump of ${what}: no "0 files"`);
+      const z3 = ctx.run(`${fdf} dump --summary "${fy}"`, { label: 'dump a folder of .fypp, .inc and .h' });
+      const z4 = ctx.run(`${fdf} generate scr -o "${out}/empty"`, { label: 'generate a mistyped folder' });
+      for (const [what, r, warning] of [['a mistyped folder', z1, 'no such file or folder'],
+        ['from docs/', z2, 'no such file or folder'], ['.fypp, .inc and .h', z3, 'no Fortran file in this folder']]) {
+        ctx.expect(r.code === 0 && r.out.includes('0 files, 0 lines, 0 entities') && r.out.includes(warning),
+          `dump of ${what}: no "0 files", or no "${warning}"`);
       }
       ctx.expect(z4.code === 0 && z4.out.includes('from 0 sources'), 'a mistyped folder: no "from 0 sources"');
+      const inc = ctx.run(`${fdf} dump --summary "${fy}/b.inc"`, { label: 'dump a .inc file named' });
+      ctx.expect(inc.code === 0 && inc.out.includes('1 file, '), 'a .inc file named is not read');
 
-      const named = ctx.run(`${npmExec} generate "${fy}/a.fypp" -o "${out}/fypp"`, { label: 'generate a named .fypp' });
+      // fypp: a .fypp file named, without fypp.command; a program no PATH has; a command that fails
+      const named = ctx.run(`${fdf} generate "${fy}/a.fypp" -o "${out}/fypp"`, { label: 'generate a named .fypp' });
       ctx.expect(named.code === 0 && named.out.includes('[fypp]'), 'a named .fypp file gave no fypp warning');
+      const missing = ctx.run(`${fdf} dump --summary --fypp fumadocs-fortran-no-such-fypp "${fy}"`,
+        { allowFail: true, label: 'a fypp command no PATH has' });
+      ctx.expect(missing.code === 2 && ENTRIES['preprocessor-missing'].pattern.test(missing.out),
+        `a fypp command no PATH has: exit ${missing.code}, or no "cannot start … (fypp.command): not found"`);
+      const failed = ctx.run(`${fdf} generate "${fy}/a.fypp" --fypp false -o "${out}/fypp-failed"`,
+        { label: 'false as the fypp command' });
+      ctx.expect(failed.code === 0 && failed.out.includes('false exited with status 1 [fypp-failed]'),
+        'false as the fypp command gave no fypp-failed warning');
 
-      const wrong = ctx.run(`${npmExec} generate src/modern_ford.F90 --form fixed -o "${out}/form"`,
+      const wrong = ctx.run(`${fdf} generate src/modern_ford.F90 --form fixed -o "${out}/form"`,
         { label: 'free form read as fixed' });
       const unclosed = (wrong.out.match(/\[unclosed\]/g) ?? []).length;
       ctx.note(`  free form read as fixed form: ${unclosed} [unclosed] warnings`);
       ctx.expect(unclosed > 5, 'free-form code read as fixed form gave few [unclosed] warnings');
-      const right = ctx.run(`${npmExec} generate src/modern_ford.F90 -o "${out}/form"`, { label: 'its own form' });
+      const right = ctx.run(`${fdf} generate src/modern_ford.F90 -o "${out}/form"`, { label: 'its own form' });
       ctx.expect(!right.out.includes('[unclosed]'), 'the file in its own form still gives [unclosed]');
       for (const n of ['132', '0']) {
-        const r = ctx.run(`${npmExec} generate src/tridiag.f --fixed-length ${n} -o "${out}/len${n}"`,
+        const r = ctx.run(`${fdf} generate src/tridiag.f --fixed-length ${n} -o "${out}/len${n}"`,
           { label: `--fixed-length ${n}` });
         ctx.expect(r.code === 0, `--fixed-length ${n} failed`);
       }
 
+      // a Fortran include and an #include of a file in an include folder: not found, then found with -I
+      const inc2 = ctx.scratch('includes');
+      fs.mkdirSync(path.join(inc2, '.git'));
+      fs.mkdirSync(path.join(inc2, 'src'));
+      fs.mkdirSync(path.join(inc2, 'include'));
+      fs.writeFileSync(path.join(inc2, 'src', 'uses.F90'), "module uses_m\n  implicit none\n  include 'consts.inc'\n"
+        + '#include "macros.h"\nend module uses_m\n');
+      fs.writeFileSync(path.join(inc2, 'include', 'consts.inc'), 'integer, parameter :: n = 3\n');
+      fs.writeFileSync(path.join(inc2, 'include', 'macros.h'), '#define X 1\n');
+      const i1 = ctx.run(`${fdf} generate src -o "${out}/includes"`, { cwd: inc2, label: 'includes without -I' });
+      ctx.expect((i1.out.match(/include file not found: \S+ \[include-missing\]/g) ?? []).length === 2,
+        'an include and an #include of a file in an include folder: not two include-missing warnings');
+      const i2 = ctx.run(`${fdf} generate src -I include -o "${out}/includes"`,
+        { cwd: inc2, label: 'with -I include' });
+      ctx.expect(!i2.out.includes('[include-missing]'), 'with -I include, a file is still not found');
+
+      // a link to a private procedure: unresolved, shown as code; with the private entities shown, a link
+      const lnk = ctx.scratch('links');
+      fs.writeFileSync(path.join(lnk, 'links.f90'), LINKS);
+      const l1 = ctx.run(`${fdf} generate "${lnk}/links.f90" -o "${out}/links"`,
+        { label: 'a link to a private entity' });
+      const linked = () => fs.readFileSync(path.join(out, 'links', 'links_m.mdx'), 'utf8');
+      ctx.expect(l1.code === 0 && /\[\[hidden\]\] links to nothing: no hidden in the project/.test(l1.out)
+        && linked().includes('See `hidden` and [`shown`]('), 'a link to a private entity: no warning, or not code');
+      const l2 = ctx.run(`${fdf} generate "${lnk}/links.f90" -o "${out}/links" --display public,protected,private`,
+        { label: 'the same, with the private entities shown' });
+      ctx.expect(l2.code === 0 && !l2.out.includes('[link-unresolved]') && linked().includes('See [`hidden`]('),
+        'with the private entities shown, the link still does not resolve');
+
+      // from docs/ with ../src: in a copy with no config file (a .git of its own stops the search for one), the pages
+      // name ../src; from its top folder with src, src; with the project's config file, if it has one, src
       const repoFlag = '--repo https://github.com/OWNER/REPOSITORY';
-      ctx.run(`npm exec -- fumadocs-fortran generate ../src -o "${out}/dd" ${repoFlag}`, { cwd: ctx.site,
-        label: 'generate ../src from docs/' });
+      const bare = ctx.scratch('no-config');
+      fs.mkdirSync(path.join(bare, '.git'));
+      fs.mkdirSync(path.join(bare, 'docs'));
+      fs.cpSync(path.join(ctx.project, 'src'), path.join(bare, 'src'), { recursive: true });
+      ctx.run(`${fdf} generate ../src -o "${out}/dd" ${repoFlag}`, { cwd: path.join(bare, 'docs'),
+        label: 'generate ../src from docs/, with no config file' });
       const dd = fs.readFileSync(path.join(out, 'dd', 'solver_kernels.mdx'), 'utf8');
       ctx.expect(dd.includes('file="../src/') && dd.includes('/blob/main/../src/'), 'from docs/, no ../src/ there');
-      ctx.run(`${npmExec} generate src -o "${out}/top" ${repoFlag}`, { label: 'generate src from the top folder' });
+      ctx.run(`${fdf} generate src -o "${out}/top" ${repoFlag}`,
+        { cwd: bare, label: 'generate src from the top folder' });
       const top = fs.readFileSync(path.join(out, 'top', 'solver_kernels.mdx'), 'utf8');
       ctx.expect(top.includes('file="src/') && top.includes('/blob/main/src/'), 'from the top folder, no src/ there');
+      if (ctx.exists('fumadocs-fortran.config.mjs') || ctx.exists('fumadocs-fortran.config.js')) {
+        ctx.run(`${fdf} generate ../src -o "${out}/dd-config" ${repoFlag}`, { cwd: ctx.site,
+          label: 'generate ../src from docs/, with the config file' });
+        const ddc = fs.readFileSync(path.join(out, 'dd-config', 'solver_kernels.mdx'), 'utf8');
+        ctx.expect(ddc.includes('file="src/'), 'from docs/ with the config file, the pages do not name src/');
+      }
 
       fs.cpSync(path.join(ctx.site, 'content', 'docs', 'api'), path.join(out, 'api'), { recursive: true });
       fs.writeFileSync(path.join(out, 'api', 'notes.mdx'), '---\ntitle: Notes\n---\n\nWritten by hand.\n');
-      ctx.run(`${npmExec} generate src -o "${out}/api"`, { label: 'generate over a page written by hand' });
+      ctx.run(`${fdf} generate src -o "${out}/api"`, { label: 'generate over a page written by hand' });
       const meta = JSON.parse(fs.readFileSync(path.join(out, 'api', 'meta.json'), 'utf8'));
       ctx.expect(fs.existsSync(path.join(out, 'api', 'notes.mdx')) && !meta.pages.includes('notes'),
         'the page written by hand is gone, or in the sidebar');
 
-      ctx.run(`${npmExec} generate src -o "${out}/reference"`, { label: 'generate into reference/, the default URL' });
+      ctx.run(`${fdf} generate src -o "${out}/reference"`, { label: 'generate into reference/, the default URL' });
       const ref = fs.readFileSync(path.join(out, 'reference', 'demo.mdx'), 'utf8');
       ctx.expect(ref.includes('](/docs/api/'), 'with the default --base-url, the links do not start /docs/api/');
-      ctx.run(`${npmExec} generate src -o "${out}/reference" --base-url /docs/reference`, { label: 'with --base-url' });
+      ctx.run(`${fdf} generate src -o "${out}/reference" --base-url /docs/reference`, { label: 'with --base-url' });
       const ref2 = fs.readFileSync(path.join(out, 'reference', 'demo.mdx'), 'utf8');
       ctx.expect(ref2.includes('](/docs/reference/') && !ref2.includes('](/docs/api/'), '--base-url left the links');
+
+      // the page budget's note: a budget of 2 KB, which pages of one entity pass
+      const split = ctx.run(`${fdf} generate src -o "${out}/split" --split 2k`, { label: 'a page budget of 2 KB' });
+      ctx.expect(split.code === 0 && ENTRIES['page-over-budget'].pattern.test(split.out)
+        && split.out.includes('info:'), 'a page budget of 2 KB gave no page-over-budget note');
+
+      // check's drift: a page edited and one deleted; then generate, after which check passes
+      const drift = `src -o "${out}/drift"`;
+      ctx.run(`${fdf} generate ${drift}`, { label: 'a reference for check' });
+      const d0 = ctx.run(`${fdf} check ${drift}`, { allowFail: true, label: 'check the reference as written' });
+      if (d0.out.includes('prebuild mode')) {
+        ctx.note('  check\'s drift is not checked: the config file sets prebuild mode');
+      } else {
+        ctx.expect(d0.code === 0, `check on the reference as written: exit ${d0.code}`);
+        fs.appendFileSync(path.join(out, 'drift', 'demo.mdx'), '\nEdited by hand.\n');
+        fs.rmSync(path.join(out, 'drift', 'gtsv.mdx'));
+        const d1 = ctx.run(`${fdf} check ${drift}`, { allowFail: true, label: 'check after an edit and a deletion' });
+        ctx.expect(d1.code === 1 && d1.out.includes('2 files differ from what generate would write'),
+          `check after an edit and a deletion: exit ${d1.code}, or no "2 files differ"`);
+        ctx.run(`${fdf} generate ${drift}`, { label: 'generate again' });
+        const d2 = ctx.run(`${fdf} check ${drift}`, { allowFail: true, label: 'check after generate' });
+        ctx.expect(d2.code === 0, `check after generate: exit ${d2.code}`);
+      }
+
+      // --watch with FUMADOCS_FORTRAN_WATCH=poll, stopped after 15 s: the command itself (exec, so that the time
+      // limit's SIGTERM reaches it), which exits 0 on it
+      const bin = path.join(ctx.site, 'node_modules', '.bin', 'fumadocs-fortran');
+      const w = ctx.run(`exec "${bin}" generate src -o "${out}/watch" --watch`, {
+        env: { FUMADOCS_FORTRAN_WATCH: 'poll' }, timeout: 15_000, allowFail: true, label: 'generate --watch, polling',
+      });
+      ctx.expect(w.out.includes('watching for changes, polling every 500 ms'),
+        'with FUMADOCS_FORTRAN_WATCH=poll, --watch does not say it polls');
     }
 
     // ---- building: the sidebar's meta.json, the search route
