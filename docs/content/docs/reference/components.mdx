@@ -416,9 +416,9 @@ the pointer is on them. In the Arguments table of [FortranArgs and FortranArg](#
 return)". There `(lda,*)` says "rank 2, assumed size", and the `*` of `character(*)` "Assumed length (len=\*): taken
 from the actual argument".
 
-The meanings are written once, in `fumadocs-fortran/style.css`. Each pill names its term in a `data-term` attribute,
-and what goes with it in `data-arg` (`dp` in `default dp`). A site gives a term a meaning, or rewords one, with a rule
-in its own CSS, outside any `@layer`. This site gives the HDF5 badge above its meaning:
+The meanings are written once, in `fumadocs-fortran/style.css`. Each badge and pill names its term in a `data-term`
+attribute, and what goes with it in `data-arg` (`dp` in `default dp`). A site gives a term a meaning, or rewords one,
+with a rule in its own CSS, outside any `@layer`. This site gives the HDF5 badge above its meaning:
 
 ```css title="app/global.css"
 [data-term='hdf5'] {
@@ -430,21 +430,21 @@ in its own CSS, outside any `@layer`. This site gives the HDF5 badge above its m
 `[data-term='default'][data-arg] { --fdf-mean: "Defaults to " attr(data-arg); }` rewords `default dp`. A badge's line
 for its condition is `--fdf-also`, reworded the same way. The terms with a meaning are:
 
-| Pill | Terms |
+| On | Terms |
 | --- | --- |
 | a badge, by its kind | `module`, `submodule`, `program`, `blockdata`, `subroutine`, `function`, `type`, `interface`, `omp`, `acc`, `offload`, `mpi`, `coarray`, `cuda`, `blas`, `lapack`, `scalapack`, `cpp`, `bindc`, `pure`, `impure`, `elemental`, `recursive`, `non-recursive`, `simple`, `abstract`, `deferred`, `private`, `public`, `deprecated`, `parameter` |
 | a badge with a label of its own | `generic-interface`, `operator-interface`, `assignment-interface`, `dtio-interface`, `abstract-interface`, `module-interface`, `separate-procedure`, `omp-parallel`, `acc-routine`, `conditional` (with its condition in `data-arg` or without one); `when` for a badge with only a condition |
-| an intent | `intent-in`, `intent-out`, `intent-inout`, and `result` for a function's result |
-| an attribute, by its keyword | `allocatable`, `pointer`, `target`, `contiguous`, `optional`, `value`, `save`, `volatile`, `asynchronous`, `protected`, `external`, `intrinsic`, `parameter`, `private`, `public`, `bind` (`bind(c)`), `rank` (`rank(2)`), `kind`, `len`, `deferred`, `nopass`, `pass` (`pass(self)`), `non_overridable`, CUDA Fortran's `device`, `managed` and `pinned`; `default` (`default dp`), `init` (`= 0`), `pointer-init` (`=> null()`) |
-| a condition, a shape, a length | `when`; `shape`, with its words in `data-arg`; `assumed-length` and `deferred-length` for the `*` and `:` of a character length, `assumed-length-result` for the `*` of a function's result; `kind` and `len` for a type parameter's `integer, kind` |
+| an intent pill | `intent-in`, `intent-out`, `intent-inout`, and `result` for a function's result |
+| an attribute pill, by its keyword | `allocatable`, `pointer`, `target`, `contiguous`, `optional`, `value`, `save`, `volatile`, `asynchronous`, `protected`, `external`, `intrinsic`, `parameter`, `private`, `public`, `bind` (`bind(c)`), `rank` (`rank(2)`), `kind`, `len`, `deferred`, `nopass`, `pass` (`pass(self)`), `non_overridable`, CUDA Fortran's `device`, `managed` and `pinned`; `default` (`default dp`), `init` (`= 0`), `pointer-init` (`=> null()`) |
+| a condition, a shape, a character length | `when`; `shape`, with its words in `data-arg`; `assumed-length` and `deferred-length` for the `*` and `:` of a character length, `assumed-length-result` for the `*` of a function's result; `kind` and `len` for a type parameter's `integer, kind` |
 | a variant's precision letters | `precision-s`, `precision-d`, `precision-c`, `precision-z`, `precision-ds`, `precision-zc`; BLAS's routines of two precisions: `precision-sc`, `precision-dz`, `precision-dc` (a real result of complex data), `precision-cs`, `precision-zd` (complex data with a real scalar) and `precision-sds` (`sdsdot`) |
 
 <Accordions>
 <Accordion title="Deep dive: cards, keyboards, screens and the cascade">
 
-The cards are for the pointer: Tab does not stop at a pill, and screen readers do not read a card. So a row with an
-intent, an attribute or a type parameter's `kind` or `len` opens, to say the same in words. A badge's `title` is text
-that screen readers read with it. On a touch screen, a tap on a pill opens its row instead.
+The cards are for the pointer: Tab does not stop at a badge or a pill, and screen readers do not read a card. So a row
+with an intent, an attribute or a type parameter's `kind` or `len` opens, to say the same in words. A badge's `title`
+is text that screen readers read with it. On a touch screen, a tap on a pill opens its row instead.
 
 The stylesheet's meanings are in `:where()` and in no cascade layer, so a site's rule inside a layer, such as
 Tailwind's `@layer base`, loses to them. A rule for a term rewords an opened row's words too, but for its Shape line. A
@@ -491,7 +491,8 @@ button that shows the card while it has the focus. A `FortranRef` without a name
 
 The card describes its name for screen readers (`aria-describedby`) and is hidden from them itself (`aria-hidden`).
 It is CSS only: it hides when the pointer or the focus leaves the name, and Escape cannot dismiss it. Where the
-browser lacks CSS anchor positioning, it opens below its paragraph, so that it stays on a phone's screen.
+browser lacks CSS anchor positioning, it opens below the name, or below the paragraph in running text, so that it
+stays on a phone's screen.
 
 </Accordion>
 </Accordions>
