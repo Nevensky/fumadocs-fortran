@@ -5,20 +5,211 @@ description: The brief for an agent that sets up fumadocs-fortran, with links to
 
 Describes fumadocs-fortran 0.9.0 (unreleased).
 
+Add the API reference of a project's Fortran to its Fumadocs site with the commands below, and keep to the
+invariants. [Get started](/docs/get-started) is the guide for people, and [Complete rules](#complete-rules) lists the
+pages of exact rules.
+
 ## What it is [#what-it-is]
+
+fumadocs-fortran is an npm package that writes the API reference of Fortran code as MDX pages into the content folder
+of a [Fumadocs](https://www.fumadocs.dev/) site. It reads the sources with its own parser, in JavaScript, and their
+doc comments in FORD, Doxygen or LAPACK style. The site builds the pages with Fumadocs MDX on Next.js, with the
+package's components, stylesheet and plugins.
+
+Its command line, `fumadocs-fortran`, has six commands: `dump`, `generate`, `check`, `doctor`, `init` and
+`trim-export` ([Command line](/docs/reference/cli)).
 
 ## Install [#install]
 
+The command line runs on Node.js 18 or later. The site needs Node.js 22.22 or a later 22 release, or 24.11 or later,
+and `fumadocs-core` and `fumadocs-ui` 16.18.4 or later, the oldest the pages are checked with. A project without a
+Fumadocs site creates one in `docs/` first, as [Create the site](/docs/get-started#create-the-site) does.
+
+```bash
+# in the site's folder, docs/
+npm install fumadocs-fortran
+```
+
+[Limits](/docs/agents/limits#versions) lists the tested versions of Node.js, npm and Fumadocs.
+
 ## The run [#run]
+
+The Fortran is in `src/` and the site in `docs/`, both in the project's top folder. In `docs/`, `init` writes
+`fumadocs-fortran.config.mjs` into the top folder, `..`:
+
+```bash
+# a FORD project adds its project file: --from-ford ../ford.md
+npx fumadocs-fortran init --root ..
+```
+
+It prints what it found, the edits the site needs and the next commands. It makes none of the edits:
+
+| Piece | Where | Get started |
+| --- | --- | --- |
+| `fortranPageSchema` and `withFortran`, from `fumadocs-fortran/mdx` | the docs collection's `schema`, and its `mdxOptions` inside `applyMdxPreset`, in `lib/source.ts` or `source.config.ts` | [Set up the content source](/docs/get-started#source) |
+| `fortranPlugin()`, from `fumadocs-fortran/source` | the loader's `plugins`, in `lib/source.ts` | [Set up the content source](/docs/get-started#source) |
+| `fortranComponents`, from `fumadocs-fortran/react` | the MDX components, after Fumadocs' own, in `components/mdx.tsx` | [Register the components](/docs/get-started#register) |
+| `fumadocs-fortran/style.css` | the global stylesheet, after Fumadocs' own, in `app/global.css` | [Import the stylesheet](/docs/get-started#stylesheet) |
+
+Add the `reference` script that `init` prints, which runs `generate` from the top folder. Run it, then build the site:
+
+```bash
+npm pkg set scripts.reference="cd .. && fumadocs-fortran generate"
+```
+
+```bash
+npm run reference
+```
+
+```bash
+npm run build
+```
+
+From the top folder, `dump --summary` counts what the generator reads. In CI, `check --render` fails when the
+committed pages differ from what `generate` would write, or when a page does not render:
+
+```bash
+# back to the top folder, where the other commands run
+cd ..
+```
+
+```bash
+npm exec --prefix docs -- fumadocs-fortran dump --summary
+```
+
+```bash
+npm exec --prefix docs -- fumadocs-fortran check --render
+```
+
+[`doctor`](/docs/reference/cli#doctor) reports what is not documented, and the doc comments and links a run did not
+use. The guides cover the rest:
+
+| When the project | Guide |
+| --- | --- |
+| has maths in its doc comments, or wants graphs | [Add maths and graphs](/docs/guides/site-setup) |
+| builds with other macros, or with fypp | [Choose the build](/docs/guides/preprocessing) |
+| has a FORD project file or a Doxyfile | [Move from FORD or Doxygen](/docs/guides/from-ford-doxygen#import) |
+| generates the reference before each build, rather than commit it | [Commit or build](/docs/guides/generate#workflow) |
+| links to its entries, or embeds them, in its own pages | [Use entries in your pages](/docs/guides/embed) |
+| publishes on GitHub Pages | [Publish on GitHub Pages](/docs/guides/github-pages) |
+| has over 200,000 lines, or a build that runs out of memory | [Large references](/docs/guides/large-references) |
 
 ## Invariants [#invariants]
 
+| Rule | Why | Symptom when broken |
+| --- | --- | --- |
+| Keep `fumadocs-fortran.config.mjs` in the top folder, and run the commands from there | Paths on the command line are read from the working folder, and the config file is looked for there and in the folders above, up to the repository's root | `from 0 sources` with `no such file or folder` ([0 files](/docs/guides/troubleshooting#zero-files)); source blocks headed `../src/…` ([../src](/docs/guides/troubleshooting#dot-dot-src)) |
+| Leave the output folder, `output.dir`, to the generator: change the Fortran, not the pages | A run replaces the pages it writes, deletes those its last run wrote and this one did not, and lists only its own pages in the folder's `meta.json` | A page written by hand there goes missing ([hand-written page](/docs/guides/troubleshooting#hand-written)); an edit to a generated page is lost |
+| Give `output.dir` with `output.baseUrl` (`-o` with `--base-url`); `init` writes both | Links between the pages, and those of cards and graph nodes, start with `output.baseUrl`, the folder's address on the site | Links between reference pages answer 404 ([404](/docs/guides/troubleshooting#base-url)) |
+| Keep the site's `katex` at 0.16 | rehype-katex 7 renders with KaTeX 0.16, and the stylesheet of 0.19 does not fit it | Maths laid out wrong after `npm install katex` or `npm audit fix --force` ([KaTeX](/docs/guides/troubleshooting#katex-version)) |
+| In commit mode, the default, run the `reference` script after a change to the sources or the options, and commit what it writes | `check` compares the committed pages with what `generate` would write, and an update of the package can change them too | `check` exits 1 with `files differ from what generate would write` ([drift](/docs/guides/troubleshooting#drift)) |
+| Read the exit code: `generate` exits 0 on diagnostics without `--strict` | It writes the pages all the same; `--strict`, or `strict: true`, makes a warning exit 1 ([exit codes](#exit-codes)) | CI passes while a warning, such as `link-unresolved`, leaves a name as code rather than a link |
+
 ## Exit codes [#exit-codes]
+
+| Command | 0 | 1 | 2 |
+| --- | --- | --- | --- |
+| none | `--help`, `--version` | | No command (the help is printed), an unknown command or option, a bad value |
+| `dump` | The model printed | An error diagnostic; with `--strict`, a warning too | A usage or setup error |
+| `dump --explain FILE:LINE` | A doc comment covers the line | None does, and the nearest is named | A usage or setup error |
+| `generate` | The pages written, the diagnostics printed | With `--strict`, a warning or an error diagnostic | A usage or setup error; a `--from-ir` model that cannot be read, or of another IR major version |
+| `generate --watch` | Stopped by a signal, such as Ctrl+C | Never | A setup error before the first run |
+| `check` | No drift, and with `--render` every page renders | Drift; a page that fails to render; with `--strict`, a warning | A usage or setup error; `--render` without `@mdx-js/mdx`, `remark-gfm`, React or `react-dom` in the site |
+| `doctor` | The report printed | With `--strict`, a warning | A usage or setup error |
+| `init` | The config file written | | A config file there, without `--force`; no site found; a usage error |
+| `trim-export` | The pages trimmed; no export, or no default route, with a note | | A usage error; a `--route` the export does not have |
+
+A setup error is a missing config or FORD file, a config error, a preprocessor command that cannot start or an output
+that cannot be written: the command stops before it writes anything. With `--strict`, or `strict: true`, a warning
+of the configuration fails the run too. An info diagnostic never fails a run, and an internal error exits 1 with
+Node's stack trace. [Command line](/docs/reference/cli#exit-codes-and-messages) has every message.
+
+These command lines, run on a small project, exit with the code shown and print that message first:
 
 <include>../../../snippets/generated/exit-codes.mdx</include>
 
 ## Success signals [#success]
 
+| Signal | Printed by | When it is missing |
+| --- | --- | --- |
+| `sources: src, N files, …`, with N above 0 | `init` | `warning: no Fortran source found in DIRS`: give the top folder with `--root` |
+| `N files (C changed, R removed) from S sources in T ms`, with S above 0 | `generate`, as `npm run reference` | [0 files, 0 lines, 0 entities](/docs/guides/troubleshooting#zero-files) |
+| `F files, L lines, E entities, D diagnostics, T ms`, with F and E above 0 | `dump --summary` | [0 files, 0 lines, 0 entities](/docs/guides/troubleshooting#zero-files) |
+| No `Expected component` error | `npm run build` | [Expected component FortranBadge or FortranArg to be defined](/docs/guides/troubleshooting#expected-component) |
+| A letter for each entry's kind in a reference page's table of contents, such as `s` for a subroutine | the site, at `/docs/api` | [No letters in the table of contents](/docs/guides/troubleshooting#no-letters) |
+| `N files checked (0 changed, 0 missing, 0 stale)`, and exit 0 | `check` | [files differ from what generate would write](/docs/guides/troubleshooting#drift) |
+
 ## Failures and fixes [#failures]
 
+A command's own message follows `fumadocs-fortran: ` on standard error, and a diagnostic reads
+`FILE:LINE: SEVERITY: MESSAGE [CODE]`. [Diagnostics](/docs/reference/cli#diagnostics) says what to do for each code.
+[Diagnose](/docs/guides/troubleshooting#diagnose) shows `doctor`, `dump --explain` and `check --render`, which find
+the cause. Each message or symptom below has its fix on Troubleshooting:
+
+| Stage | Message or symptom | Fix |
+| --- | --- | --- |
+| Creating the site | `directory docs already exists and is not empty` | [Another folder for the site](/docs/guides/troubleshooting#docs-exists) |
+| Installing | `EALLOWGIT`, `spawn git` or `code 128`, from a GitHub install | [Installing from GitHub](/docs/guides/troubleshooting#github-install) |
+| Installing | `install scripts not yet covered by allowScripts` | [Harmless](/docs/guides/troubleshooting#esbuild) |
+| Installing | Maths wrong after `npm install katex` or `npm audit fix --force` | [KaTeX 0.16](/docs/guides/troubleshooting#katex-version) |
+| Installing | A command or link that worked with 0.1.0 fails | [Upgrading from 0.1](/docs/guides/troubleshooting#upgrade) |
+| Generating | `0 files, 0 lines, 0 entities`, or `from 0 sources` | [The folder or the paths](/docs/guides/troubleshooting#zero-files) |
+| Generating | `fypp source skipped: run fypp first` | [fypp's command](/docs/guides/troubleshooting#fypp) |
+| Generating | `cannot start fypp (fypp.command): not found` | [Install the preprocessor](/docs/guides/troubleshooting#preprocessor-missing) |
+| Generating | `fypp exited with status 1` | [The build's flags](/docs/guides/troubleshooting#fypp-failed) |
+| Generating | `has no end statement [unclosed]` | [The source form, or the build's macros](/docs/guides/troubleshooting#unclosed) |
+| Generating | `include file not found [include-missing]` | [The include folder](/docs/guides/troubleshooting#include-missing) |
+| Generating | `links to nothing [link-unresolved]` | [The name, the display or the other project](/docs/guides/troubleshooting#link-unresolved) |
+| Generating | The pages name `../src` | [The top folder](/docs/guides/troubleshooting#dot-dot-src) |
+| Generating | A page written by hand in the reference's folder is missing | [Pages outside the folder](/docs/guides/troubleshooting#hand-written) |
+| Generating | The API reference is missing from the sidebar | [The root meta.json](/docs/guides/troubleshooting#not-in-sidebar) |
+| Generating | Links between reference pages answer 404 | [output.baseUrl](/docs/guides/troubleshooting#base-url) |
+| Generating | `PAGE is N bytes of MDX, over the page budget` | [A note](/docs/guides/troubleshooting#page-over-budget) |
+| Generating | `files differ from what generate would write` | [Generate, and commit](/docs/guides/troubleshooting#drift) |
+| Generating | `generate --watch` misses a change | [Polling](/docs/guides/troubleshooting#watch) |
+| Building | `Could not parse expression with acorn` | [The maths plugins](/docs/guides/troubleshooting#acorn) |
+| Building | `Expected component FortranBadge to be defined`, or another component of the package | [Register the components](/docs/guides/troubleshooting#expected-component) |
+| Building | `Expected component Mermaid to be defined` | [Register Mermaid](/docs/guides/troubleshooting#expected-mermaid) |
+| Building | `metadataBase property in metadata export is not set` | [The site's address](/docs/guides/troubleshooting#metadatabase) |
+| Building | `Failed to collect configuration for /api/search` | [A static search route](/docs/guides/troubleshooting#api-search) |
+| Building | `Cannot find module '../../../app/api/search/route.js'` | [The old types](/docs/guides/troubleshooting#route-types) |
+| Building | `Failed to fetch Inter from Google Fonts` | [The font](/docs/guides/troubleshooting#font) |
+| Building | `Killed`, exit code 137 | [Memory](/docs/guides/troubleshooting#killed) |
+| Building | An error in a generated page, with its line | [The doc comment](/docs/guides/troubleshooting#generated-page) |
+| On the page | Graphs show as Mermaid code | [graphs in withFortran](/docs/guides/troubleshooting#graphs-as-code) |
+| On the page | Maths shows as code, in red or twice | [The maths setup](/docs/guides/troubleshooting#maths) |
+| On the page | No letters in the table of contents | [fortranPlugin and fortranPageSchema](/docs/guides/troubleshooting#no-letters) |
+| On the page | Badges and tables without their layout | [The stylesheet](/docs/guides/troubleshooting#no-layout) |
+| On the page | Search is slow on a phone | [The search index](/docs/guides/troubleshooting#slow-search) |
+| On GitHub Pages | `Liquid syntax error` | [GitHub Actions as the source](/docs/guides/troubleshooting#liquid) |
+| On GitHub Pages | The whole site answers GitHub's 404 page | [GitHub Pages turned on](/docs/guides/troubleshooting#pages-404) |
+| On GitHub Pages | Links lead off the site, to `OWNER.github.io/docs/…` | [Links on the site](/docs/guides/troubleshooting#off-site) |
+| On GitHub Pages | A page reloads when a link to one of its own entries is opened | [The trailing slash](/docs/guides/troubleshooting#reload) |
+| On GitHub Pages | Copy Markdown answers 404, with the repository's name twice | [The Markdown URL](/docs/guides/troubleshooting#markdown-twice) |
+| Any | No Node.js on the machine | [Docker](/docs/guides/troubleshooting#without-nodejs) |
+
+Anything else goes to [Ask for help](/docs/guides/troubleshooting#help).
+
 ## The complete rules [#complete-rules]
+
+The exact rules, mostly as tables, a page for each subject:
+
+| Page | Holds |
+| --- | --- |
+| [Doc-comment syntax](/docs/agents/doc-comments) | The comment styles and marks, the attach rules, every FORD, Doxygen and LAPACK keyword read, maths, summaries, and the comments that document nothing |
+| [Reading and preprocessing](/docs/agents/reading) | Paths and extensions, the source form, encoding, the built-in cpp, includes, directives, preprocessor commands, what the model leaves out, and every diagnostic code |
+| [Low-level API and model](/docs/agents/api) | The low-level exports, the model's types and entity ids, the IR as JSON (`schema/ir-1.json`, `readIR`, `--from-ir`), and the highlighting grammars |
+| [FORD and Doxygen settings](/docs/agents/ford-doxygen) | Every FORD project-file setting and Doxyfile setting with its key or flag, marks, aliases, FORD's pages and external projects |
+| [Limits](/docs/agents/limits) | The tested versions, npm's behaviour by release, the thresholds and the edge cases |
+
+Every option is a key on [Configuration](/docs/reference/configuration#keys), and every command, message and
+diagnostic code is on [Command line](/docs/reference/cli).
+
+The site also serves its pages as Markdown, for an agent that reads files:
+
+- [llms.txt](https://nevensky.github.io/fumadocs-fortran/llms.txt) lists these pages first, then the others, each with
+  the address of its Markdown copy;
+- [llms-full.txt](https://nevensky.github.io/fumadocs-fortran/llms-full.txt) holds every page in one Markdown file,
+  without the showcases' generated references;
+- a page's Markdown copy is its path under `/llms.mdx`, ending in `/content.md`: for the brief, `/docs/agents`, it is
+  `https://nevensky.github.io/fumadocs-fortran/llms.mdx/docs/agents/content.md`.
