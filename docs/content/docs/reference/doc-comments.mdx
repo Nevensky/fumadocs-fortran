@@ -101,8 +101,8 @@ A kind decides between entities of one name, as in `[[grid(type)]]`. A name that
 <include>../../../snippets/doc-comments/ford-links.mdx</include>
 
 A link looks in the item's own children and its parent's first, then in the whole project, then in the
-[external projects](/docs/reference/configuration#external). `[[file.f90]]` names a source file and `[[name(page)]]` a
-page of FORD's; [every kind](/docs/agents/doc-comments#ford-links) is in the complete rules.
+[external projects](/docs/reference/configuration#external). `[[file.f90]]` names a source file, and `[[name(page)]]` a
+page converted from FORD's `page_dir`; [every kind](/docs/agents/doc-comments#ford-links) is in the complete rules.
 
 ### Includes and aliases [#includes-and-aliases]
 
@@ -113,8 +113,10 @@ under the root.
 <include>../../../snippets/doc-comments/ford-includes.mdx</include>
 
 In a FORD comment, `|name|` becomes the text that [`docs.aliases`](/docs/reference/configuration#docs-aliases) gives
-it. `|url|` is built in, the reference's address, and so are `|page|` and `|media|` for FORD's pages and media. An
-alias that is not defined stays as written, with an info note (`alias-unknown`).
+it. `|url|` is built in: the reference's address. So are `|page|` with
+[`pages.dir`](/docs/reference/configuration#pages-dir) and `|media|` with
+[`pages.media`](/docs/reference/configuration#pages-media). An alias that is not defined stays as written, with an
+info note (`alias-unknown`).
 
 ### Images [#images]
 

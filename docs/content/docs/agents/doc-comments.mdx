@@ -63,11 +63,11 @@ A doc comment is a comment whose first character after the `!` is a mark:
 
 | Rule | Comment | Documents |
 | --- | --- | --- |
-| `before` | a block of `!>`, `!\|` or `C>` | what the next statement declares, across blank lines, plain comments and banners |
-| `after-unit` | a block of `!!`, `!<`, `!*` or `C<`, trailing or below a header | what the header opens: the unit, procedure, type, interface block or enum |
+| `before` | a block of `!>` or `!\|`, or of `C>`, `c>` or `*>` | what the next statement declares, across blank lines, plain comments and banners |
+| `after-unit` | a block of `!!`, `!<` or `!*`, or of `C<`, `c<` or `*<`, trailing or below a header | what the header opens: the unit, procedure, type, interface block or enum |
 | `after-decl` | the same, trailing or below a declaration | every name the declaration declares |
 | `after-line` | the same, trailing one line of a continued declaration | only the names on that line |
-| `enclosing` | either, before, trailing or below a statement that declares nothing, such as `use`, `implicit none`, `public` or `private` | the module, procedure or type the statement is in |
+| `enclosing` | any block before, trailing or below a statement that declares nothing, such as `use`, `implicit none`, `public` or `private` | the module, procedure or type the statement is in |
 
 - An after-block documents the statement above it however it reads. A heading for the declarations below it, or an
   example after a procedure's last argument, joins the declaration above; after `public`, it joins the module
@@ -146,7 +146,7 @@ in any case:
 | `bound`, `binding` | type-bound procedures |
 | `final` | final procedures |
 | `constructor` | a generic interface of the name only; if none, nothing, as no other kind is tried |
-| `sourcefile`, `file` | a source file by its path or name, as `[[name.f90]]` does: its lines in the repository with `repo`, else its path as code |
+| `sourcefile`, `file` | a source file by its path or name, as `[[name.f90]]` does: its file in the repository with `repo`, else its path as code |
 | `page` | a page of `pages.dir` (FORD's `page_dir`) by its file's name, shown with its title |
 
 | Place | Where a link looks, in order |
@@ -195,8 +195,9 @@ A later row of the alias table wins over an earlier one. Aliases are read outsid
 
 - The text is plain text, escaped: `B(LDB,*)` and `a * b` stay as written, and an underscore inside a name is left
   alone. The Markdown Doxygen reads is kept: `**bold**`, `*emphasis*`, code spans, fenced code blocks and list items.
-- Each command starts a section, which runs to the next command, blank lines included. The commands of
-  [the mid-line list](#keywords) start one in the middle of a line too. Every command works with `@` as with `\`.
+- A command at the start of a line, such as `\brief`, `\param` or `\note`, starts a section that runs to the next one,
+  blank lines included. The commands of [the mid-line list](#keywords) start one in the middle of a line too. Once a
+  comment is Doxygen's, every command works with `@` as with `\`.
 - The entry shows, whatever their order: the summary, the text, the Type parameters and Exceptions lists, the
   callouts, the See also line, then the small line of authors and dates.
 
@@ -259,10 +260,10 @@ LAPACK and BLAS write Doxygen with `*>` marks in fixed form: a `\brief`, a Purpo
 
 ## Maths [#maths]
 
-Maths never crosses a blank line, and code is left alone: code spans, fenced code, `\verbatim` and `\code`. The pages
-write it for remark-math and KaTeX; with [`output.math`](/docs/reference/configuration#output-math) `'code'`
-(`--math code`), it is code, inline and in `latex` blocks. In a page's description and in hover cards, maths is its
-TeX, as plain text.
+Maths never crosses a blank line, but in a `.. math::` block's indented lines. Code is left alone: code spans, fenced
+code, `\verbatim` and `\code`. The pages write maths for remark-math and KaTeX; with
+[`output.math`](/docs/reference/configuration#output-math) `'code'` (`--math code`), it is code, inline and in `latex`
+blocks. In a page's description and in hover cards, maths is its TeX, as plain text.
 
 | Written | Read as |
 | --- | --- |
@@ -285,7 +286,8 @@ TeX, as plain text.
 ## Summaries [#summaries]
 
 In FORD, a doc's summary is its first paragraph of text, passing over a callout, a code block, a heading and a line
-that is only bold. In Doxygen, it is the `\brief`, or else the first sentence of the text.
+that is only bold. In Doxygen, it is the `\brief`, or else the first sentence of the text; a `\brief` that is only the
+item's name is passed over.
 
 | The summary, as plain text | Cut |
 | --- | --- |
