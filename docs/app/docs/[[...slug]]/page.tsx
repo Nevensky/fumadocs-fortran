@@ -1,4 +1,4 @@
-import { isGenerated, largeReferences, source } from '@/lib/source';
+import { isGenerated, isTrimmed, largeReferences, source } from '@/lib/source';
 import {
   DocsBody,
   DocsDescription,
@@ -7,7 +7,7 @@ import {
   MarkdownCopyButton,
   ViewOptionsPopover,
 } from 'fumadocs-ui/layouts/docs/page';
-import { notFound, permanentRedirect } from 'next/navigation';
+import { notFound } from 'next/navigation';
 import { getMDXComponents, SiteLink } from '@/components/mdx';
 import { PageFooter } from '@/components/page-footer';
 import type { Metadata } from 'next';
@@ -29,10 +29,9 @@ import {
 
 export default async function Page(props: PageProps<'/docs/[[...slug]]'>) {
   const params = await props.params;
-  // a page that moved (movedPages in lib/shared.ts) redirects to its new address: in the static export, a page whose
-  // meta refresh sends the reader there at once (permanentRedirect's), which check-links.mjs checks
+  // a page that moved (movedPages in lib/shared.ts) redirects to its new address (Moved, below)
   const moved = movedTo(params.slug);
-  if (moved) permanentRedirect(moved);
+  if (moved) return <Moved to={siteHref(moved)} />;
   const page = source.getPage(params.slug);
   if (!page) notFound();
 
@@ -59,6 +58,9 @@ export default async function Page(props: PageProps<'/docs/[[...slug]]'>) {
         // lib/source.ts gives their tables of contents the letters
         toc={page.data.toc}
         full={page.data.full}
+        // fumadocs-ui's breadcrumb prefetches the pages it links, and a trimmed route's have no payload files left
+        // (lib/source.ts's trimmedRoutes), so a page under one has none
+        breadcrumb={{ enabled: !isTrimmed(page.url) }}
         footer={{
           children: (
             <PageFooter
@@ -96,6 +98,25 @@ export default async function Page(props: PageProps<'/docs/[[...slug]]'>) {
         </DocsBody>
       </DocsPage>
     </>
+  );
+}
+
+/**
+ * A moved page's old address: a page whose meta refresh sends the reader to the new one at once, with JavaScript or
+ * without (React hoists the element into the head), and a link to it. check-links.mjs checks it in the export, where
+ * Next's permanentRedirect() writes no meta refresh, only its error page.
+ */
+function Moved({ to }: { to: string }) {
+  return (
+    <DocsPage>
+      <meta httpEquiv="refresh" content={`0;url=${to}`} />
+      <DocsTitle>This page moved</DocsTitle>
+      <DocsBody>
+        <p>
+          It is now at <a href={to}>{to}</a>.
+        </p>
+      </DocsBody>
+    </DocsPage>
   );
 }
 
