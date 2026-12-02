@@ -3,284 +3,300 @@ title: Troubleshooting
 description: Messages and symptoms from installing, generating, building and publishing, with causes and fixes.
 ---
 
-Each heading below is a message as npm, the generator or the build prints it, or a symptom on the page, so that the
-site's search finds it. Under each: the cause, and the fix. Paths start at your project's top folder, with the site
-in `docs/`, as in [Get started](/docs/get-started).
+Start with [Diagnose](#diagnose), then find the message or the symptom under its stage.
+
+## Diagnose [#diagnose]
+
+`doctor` reads the sources as `generate` does, and writes no page:
+
+```bash
+# in your project's top folder, as every command on this page
+npm exec --prefix docs -- fumadocs-fortran doctor
+```
+
+It reports the doc coverage and the entities and arguments without docs. It also lists the doc comments that document
+nothing, the links that resolve to nothing, the files skipped and the includes not found.
+
+For a doc comment that does not show, ask what it documents:
+
+```bash
+npm exec --prefix docs -- fumadocs-fortran dump --explain src/modern_ford.F90:46
+```
+
+```text
+src/modern_ford.F90:46: a !> line, for the item after it
+  | An abstract matrix type.
+Documents the type abstract_matrix (module:solver_kernels/type:abstract_matrix, src/modern_ford.F90:47).
+Rule before: a before-block documents the next statement, across blank lines, plain comments and banners.
+```
+
+A comment that documents nothing gets `Not attached` and a [reason](/docs/agents/doc-comments#unattached).
+
+For a build that stops on a generated page, render every page as the build would:
+
+```bash
+npm exec --prefix docs -- fumadocs-fortran check --render
+```
+
+It names each page that fails, with its line and error. The three commands read the config file that `init` writes;
+without one, give them the paths and options of your `generate` command.
+
+A command exits 1 on a problem it reports, and 2 on a mistake in its options or setup
+([exit codes](/docs/reference/cli#exit-codes-and-messages)). A diagnostic ends with its code, such as `[unclosed]`,
+which [Diagnostics](/docs/reference/cli#diagnostics) explains.
 
 ## Creating the site [#creating]
 
 ### directory docs already exists and is not empty [#docs-exists]
 
-`create-fumadocs-app` stops with exit code 1 and changes nothing, as the folder it would write holds files, such as
-FORD's or Doxygen's output. Give the site another name, as [Start a new site](/docs/new-site#before-you-begin) says.
+`create-fumadocs-app` stops and changes nothing, as `docs/` holds files, such as FORD's output. Give the site another
+name, such as `site`, as [Get started](/docs/get-started#before-you-begin) says.
 
 ## Installing [#installing]
 
-### npm error code 128, Could not read from remote repository [#code-128]
+### Installing from GitHub [#github-install]
 
-npm ran Git to fetch the package, over HTTPS and then over SSH, and Git could read the repository neither way: its
-name is mistyped, or Git cannot reach GitHub. The error printed is the SSH one, such as Permission denied (publickey)
-when Git has no key that GitHub knows, which HTTPS does not need. Copy the install line again from
-[Get started](/docs/get-started#install), and check that Git reaches the repository:
+A commit that is not on npm yet installs from GitHub. npm needs Git for it (without Git, `spawn git` fails), and npm
+12 needs `--allow-git=root`:
 
 ```bash
-git ls-remote https://github.com/Nevensky/fumadocs-fortran.git
+npm install --prefix docs github:Nevensky/fumadocs-fortran --allow-git=root
 ```
 
-It lists the repository's branches and tags, or prints Git's own error, such as one about a proxy.
-
-### npm error code EALLOWGIT, Fetching packages of type "git" have been disabled [#eallowgit]
-
-npm 12 fetches a package from GitHub only with `--allow-git=root`. Add the flag, as the install line has it, or
-write `allow-git=root` into the site's `.npmrc`, as [Set up your site](/docs/guides/site-setup#install) shows, so that
-every npm command in the site has it.
-
-### npm error code EALLOWGIT, Fetching non-root packages of type "git" have been disabled [#eallowgit-non-root]
-
-npm 11.12.1 refuses to install a package from GitHub, even with `--allow-git=root`: the install line of Get started
-stops with this message, and so does a later `npm install` of a site that has one. Update npm to a later release of
-11, such as the 11.19.1 that Node.js 24.22 comes with, or use npm 10 or 12.
-
-### npm error code ENOENT, spawn git [#no-git]
-
-npm found no Git to fetch the package with. Install Git, and check it with `git --version`. Docker's Node.js images
-whose name ends in `-slim` have no Git: use one without it, such as `node:24-bookworm`.
+npm 11.12.1 refuses it even so, with `EALLOWGIT`, and `code 128` means that Git cannot read the repository.
+[Installing with npm](/docs/agents/limits#npm) gives each npm release's behaviour and fix.
 
 ### install scripts not yet covered by allowScripts [#esbuild]
 
-npm 11 warns that esbuild, which `fumadocs-mdx` uses, has an install script that `allowScripts` does not cover, and
-npm 12 that it blocked the script. Nothing needs doing: the site builds and runs either way.
+npm 11 warns about the install script of esbuild, which `fumadocs-mdx` uses, and npm 12 blocks it. Harmless: the site
+builds either way.
 
 ### Maths looks wrong after npm install katex or npm audit fix --force [#katex-version]
 
-A plain `npm install katex` gives KaTeX 0.19, and so does `npm audit fix --force`, the fix npm offers for its
-advisory on KaTeX 0.16. KaTeX 0.19's stylesheet does not fit the KaTeX 0.16 that rehype-katex renders with. Install
-0.16, as [Set up your site](/docs/guides/site-setup#packages) does:
+Both give KaTeX 0.19, whose stylesheet does not fit the KaTeX 0.16 that rehype-katex renders with. Install 0.16:
 
 ```bash
 npm install --prefix docs katex@0.16
 ```
 
+### A command or link that worked with 0.1.0 fails [#upgrade]
+
+Release 0.9.0 changed the command line, some exit codes, the cards and the addresses of entries on large pages. The
+[changelog](/docs/changelog)'s Upgrading from 0.1 gives each change and what to do.
+
 ## Generating [#generating]
 
 ### 0 files, 0 lines, 0 entities [#zero-files]
 
-`dump --summary` prints this total, and `generate` a line with `from 0 sources` in it, both with exit code 0, when no
-Fortran was found. There are three causes:
+`dump --summary` prints this, and `generate` a line with `from 0 sources`, when no Fortran was read. The warning
+before it gives the cause:
 
-- the folder's name is mistyped: a path that does not exist is skipped without a message;
-- the command ran in another folder than the top one, such as `docs/`: paths are read from the folder it runs in, so
-  go back with `cd ..`, as [Get started](/docs/get-started#generate) does;
-- the folder holds no file with a Fortran extension: a folder is searched for `.f`, `.for`, `.f77`, `.ftn`, `.fpp`,
-  `.f90`, `.f95`, `.f03`, `.f08`, `.f18` and `.f23` files, each also in capitals, so `.fypp`, `.inc` and `.h` files
-  are not found. Name such a file on the command line to read it whatever its extension.
-
-A `generate` run that found nothing leaves an empty overview: run it again with the right folder.
-[Check what it read](/docs/guides/generate#check) shows what to run first.
+| Warning | Cause and fix |
+| --- | --- |
+| `no such file or folder` | The path is mistyped, or the command ran in another folder, such as `docs/`. Paths on the command line are read from the folder it runs in. |
+| `no Fortran file in this folder` | No file has a Fortran extension, which [Paths](/docs/reference/cli#paths) lists. Name a file to read it whatever its extension. |
 
 ### fypp source skipped: run fypp first [#fypp]
 
-The full warning reads fypp source skipped: run fypp first, and give fumadocs-fortran the Fortran it writes. The
-generator does not run fypp, and skips a file named `.fypp` or written in fypp's syntax. Run fypp to write the
-Fortran into a folder, and generate from that folder; see [Choose what to show](/docs/guides/generate#what-to-show).
+A `.fypp` file, or one in fypp's syntax, is read only through fypp. Give the generator your build's fypp command, as
+[Choose the build](/docs/guides/preprocessing#fypp) shows.
+
+### cannot start fypp (fypp.command): not found [#preprocessor-missing]
+
+The program that [`fypp.command`](/docs/reference/configuration#fypp-command) or
+[`cpp.command`](/docs/reference/configuration#cpp-command) names is not on the `PATH`, so the command writes nothing.
+Install it, such as with `pip install fypp`, or give its full path.
+
+### fypp exited with status 1 [#fypp-failed]
+
+fypp stopped on the file, which is left out; the message ends with fypp's first line of error. Give the command the
+flags your build gives fypp, such as `-D` and `-I`.
 
 ### has no end statement [unclosed] [#unclosed]
 
-Many of these warnings, one for each unit and procedure of a file, mean the file was read in the wrong source form:
-free-form code read as fixed form, or the other way round. The form comes from the extension, and `.F` and `.fpp`
-files from their text. Give the form with `--form free` or `--form fixed`, which applies to every file of the run,
-and the fixed-form line length with `--fixed-length 132` or `0` for code written past column 72.
+| How many | Cause and fix |
+| --- | --- |
+| One for each unit and procedure of a file | The file was read in the wrong source form. Give it with `--form free` or `--form fixed`, and give code past column 72 `--fixed-length 132` or `0`. |
+| A few, in a file with `#if` lines | A macro of the build is missing, so a unit's `end` stands in a branch that is off. Give it with `-D`, as [Choose the build](/docs/guides/preprocessing#choose-the-build) shows. |
 
-Fewer of them, in a file with preprocessor lines, often mean that a macro the build defines is missing: the `end` of
-a unit then stands in a branch that is off. Give the build's macros with `-D`, as
-[Choose the build](/docs/guides/generate#choose-the-build) shows. One or two of these warnings can be real: a unit
-whose end statement is missing.
+### links to nothing [link-unresolved] [#link-unresolved]
+
+A link of a doc comment names no entity the pages show: a mistyped name, a private entity or one of another project.
+The page shows the name as code. Fix the name, show the entity with
+[`output.display`](/docs/reference/configuration#output-display), or name the other project in
+[`external`](/docs/reference/configuration#external).
 
 ### The pages name ../src [#dot-dot-src]
 
-The source blocks are headed `../src/…`, and the links to your repository lose their revision, as
-`blob/REV/../src/…` opens `blob/src/…`. The pages name the files as the command was given them: generate ran in
-`docs/` with `../src`. Run it from the top folder with `src`, as the reference script of
-[Get started](/docs/get-started#generate) does.
+`generate` ran in `docs/` with `../src`, and no config file gave the top folder. The source blocks are then headed
+`../src/…`, and the links to your repository lose their revision. Run it from the top folder with `src`, as the
+[reference script](/docs/guides/generate#reference-script) does.
 
 ### A page written by hand in the reference's folder is missing [#hand-written]
 
-The folder of the reference belongs to the generator. Its `meta.json` lists only the generated pages, so a page
-written by hand in it stays out of the sidebar, and a page with a generated page's name is replaced by the next run.
-Keep your own pages outside the folder, such as `docs/content/docs/guide.mdx`.
+The reference's folder belongs to the generator: its `meta.json` lists only the generated pages, and a run replaces
+a page that has a generated page's name. Keep your own pages outside the folder.
 
 ### The API reference is missing from the sidebar [#not-in-sidebar]
 
-A `meta.json` in `docs/content/docs/` lists the pages of the sidebar, and Fumadocs leaves out a folder its `pages`
-do not name. Add the folder's name, `"api"`, to the list, or `"..."` for every page and folder not named, as
-[Place the reference](/docs/guides/generate#place) says.
+The `meta.json` of `docs/content/docs/` lists the sidebar's pages, and Fumadocs leaves out a folder it does not name.
+Add `"api"` to its `pages`, or `"..."` for every page and folder it does not name.
 
 ### Links between reference pages answer 404 [#base-url]
 
-`--base-url` is the URL of the `-o` folder, and the pages' links to each other start with it. Its default,
-`/docs/api`, fits `-o docs/content/docs/api` only: with `-o docs/content/docs/reference`, give
-`--base-url /docs/reference` as well ([Place the reference](/docs/guides/generate#place)).
+The pages' links start with [`output.baseUrl`](/docs/reference/configuration#output-baseurl), the address of the
+output folder. Its default, `/docs/api`, fits `docs/content/docs/api` only: for another folder, give its address too.
+
+### PAGE is N bytes of MDX, over the page budget [#page-over-budget]
+
+A note, not an error: the page holds one entity, which is never split, or it is the index of a split page.
+[Large references](/docs/guides/large-references) shows how to make pages smaller.
+
+### files differ from what generate would write [#drift]
+
+`check` found generated files that the sources, or the options, no longer give. Run `generate` with the same config
+file, and commit what it writes. To commit no pages, have the site generate them before each build:
+[`output.mode`](/docs/reference/configuration#output-mode) `'prebuild'`.
+
+### generate --watch misses a change [#watch]
+
+On a network drive, or in a folder that a container or virtual machine mounts, the system may not report changes. Set
+`FUMADOCS_FORTRAN_WATCH=poll`, and `--watch` reads the files' times every 500 ms instead.
 
 ## Building [#building]
 
 ### Could not parse expression with acorn [#acorn]
 
-The build stops on a generated page with Could not parse expression with acorn, and then Expecting Unicode escape
-sequence: the page holds `$…$` maths, which MDX reads as JavaScript without remark-math. Give `withFortran` the maths
-plugins, as [Set up your site](/docs/guides/site-setup#mdx-options) shows, or generate with `--math code`.
+The build stops on a generated page, often with Expecting Unicode escape sequence: the page holds `$…$` maths, and the
+site has no remark-math. Give `withFortran` the maths plugins, as
+[Add maths and graphs](/docs/guides/site-setup#mdx-options) shows, or generate with
+[`output.math`](/docs/reference/configuration#output-math) `'code'`.
 
 ### Expected component FortranBadge or FortranArg to be defined [#expected-component]
 
-The build stops with Expected component `FortranBadge` to be defined: you likely forgot to import, pass, or provide
-it, or the same for `FortranArg` or another component whose name starts with Fortran, whichever the first page built
-uses first. The site's MDX components lack `fortranComponents`: register them, as
+The site's MDX components lack `fortranComponents`; the message names the first one a page uses. Register them, as
 [Get started](/docs/get-started#register) does.
 
 ### Expected component Mermaid to be defined [#expected-mermaid]
 
-The pages' graphs are ` ```mermaid ` blocks, which `withFortran` turns into `Mermaid` elements with `graphs: true`, and
-the site has no `Mermaid` component. Register the one of `fumadocs-fortran/mermaid`, as
-[Set up your site](/docs/guides/site-setup#graphs) shows, or generate with `--graphs none`.
+With `graphs: true`, `withFortran` turns the pages' graphs into `Mermaid` elements, and the site has no such component.
+Register the one of `fumadocs-fortran/mermaid`, as [Add maths and graphs](/docs/guides/site-setup#graphs) shows, or
+generate with `--graphs none`.
 
 ### metadataBase property in metadata export is not set [#metadatabase]
 
-A warning, not an error: Next.js makes the Open Graph images' addresses absolute with `http://localhost:3000`. It
-matters once the site is published, and [Publish on GitHub Pages](/docs/guides/github-pages#address) sets the
-site's address.
+A warning: Next.js makes the Open Graph images' addresses absolute with `http://localhost:3000`.
+[Publish on GitHub Pages](/docs/guides/github-pages#address) sets the site's address.
 
 ### Failed to collect configuration for /api/search [#api-search]
 
-The site exports static files, and its search route is not static: the line under it says that
-`export const revalidate` is not configured on the route with `output: export`. The message gives the route's path:
-`/api/search` for the template's, and `/api/search.json` for the folder that
-[Large references](/docs/guides/large-references#search) names `search.json`. Make the route static, as
-[Publish on GitHub Pages](/docs/guides/github-pages#other-sites) shows.
+The site is a static export, and its search route is not static: the line after the message says that
+`export const revalidate` is not configured. Make the route static, as Fumadocs'
+[guide to static builds](https://www.fumadocs.dev/docs/next/deploying/static) shows.
 
 ### Cannot find module '../../../app/api/search/route.js' [#route-types]
 
-The build's type check stops with error TS2307 after the search route's folder is renamed `search.json`: it reads
-the types the development server keeps in `docs/.next/dev`, which name the template's folder. Delete them, as
-[Large references](/docs/guides/large-references#search) does, and build again:
+The search route's folder was renamed `search.json`, and the type check reads the development server's old types in
+`docs/.next/dev`. Delete them, and build again:
 
 ```bash
 rm -rf docs/.next/dev
 ```
 
-The development server writes them again when it starts.
-
 ### Failed to fetch Inter from Google Fonts [#font]
 
-The static template's root layout loads the Inter font with `next/font/google`, which fetches it from
-`fonts.googleapis.com` when the site is built, so a site's first build without internet access, such as on a
-cluster's login node, stops with this error. A site built once with internet access builds again without it, from
-the font its `.next/` folder keeps, and `npm run dev` runs without it, with a fallback font and the warning Failed to
-download Inter from Google Fonts. Build where the machine reaches that address; behind a proxy, set `HTTPS_PROXY` or
-`HTTP_PROXY`; or load a font from the site's own files with `next/font/local`, as the message suggests.
+The template's layout fetches the Inter font from `fonts.googleapis.com` when the site is built. A first build without
+internet access, such as on a cluster's login node, stops. Build where the machine reaches that address, set
+`HTTPS_PROXY` behind a proxy, or load a font of the site's own with `next/font/local`.
 
 ### Killed, exit code 137 [#killed]
 
-On Linux, as in Docker and in CI, the system stops a build that runs out of memory: `npm run build` prints Killed,
-with no error from Next.js, and exits with 137. The build's memory grows with the size of the pages and with the
-number of workers Next.js builds them with. [The site's build](/docs/guides/generate#large-build) gives the memory
-stdlib's reference needed, the flags that make the pages smaller and the setting for fewer workers.
+The build ran out of memory, and the system stopped it: on Linux, as in Docker and CI, Next.js prints no error. Make
+the pages smaller and the build's workers fewer, as [Large references](/docs/guides/large-references) shows.
 
 ### An error in a generated page [#generated-page]
 
-The build names the page's file and a line and column, such as `./content/docs/api/solver_kernels.mdx` and
-`30:64`. The comment under the page's front matter, Generated by fumadocs-fortran from and the source file, names the
-Fortran file, and the nearest heading above the line names the entity whose doc comment holds the text. Until it is
-fixed, generate with `--math code` if the line holds maths, or leave the file out with `--exclude`, and report it,
-with the doc comment, as [Ask for help](#help) says.
+The build names the page and a line, such as `./content/docs/api/solver_kernels.mdx` and `30:64`. The nearest heading
+above that line is the entity whose doc comment holds the text. Until it is fixed, leave the file out with
+`--exclude`, and [ask for help](#help).
 
 ## On the page [#on-the-page]
 
 ### Graphs show as Mermaid code [#graphs-as-code]
 
-Every graph shows as code when the site's `withFortran` lacks `graphs: true`: add it, as
-[Set up your site](/docs/guides/site-setup#mdx-options) shows. One graph shown as code, under the title Mermaid, is
-one Pele cannot read, such as a diagram written in a doc comment: the component shows it as code rather than
-failing the build.
+Every graph shows as code when `withFortran` lacks `graphs: true`: add it, as
+[Add maths and graphs](/docs/guides/site-setup#mdx-options) shows. One graph shown as code, titled Mermaid, is one
+that Pele cannot read, such as a diagram in a doc comment.
 
 ### Maths shows as code, in red or twice [#maths]
 
-- As code, in `$…$`: the pages were generated with `--math code`.
-- Commands in red, such as `\norm`: KaTeX lacks them, and the site gives rehype-katex its options itself, without
-  `katexMacros`; give rehype-katex to `withFortran`'s `math`, which adds them, as
-  [Set up your site](/docs/guides/site-setup#mdx-options) shows.
-- Each formula twice and unstyled: the layout lacks `katex/dist/katex.css`, or the site's `katex` is 0.19
-  ([above](#katex-version)).
+| What the page shows | Cause and fix |
+| --- | --- |
+| Maths as code, in `$…$` | The pages were generated with `--math code`. |
+| Commands in red, such as `\norm` | KaTeX lacks them. Give rehype-katex to `withFortran`'s `math`, which adds them, as [Add maths and graphs](/docs/guides/site-setup#mdx-options) shows. |
+| Each formula twice, unstyled | The layout lacks `katex/dist/katex.css`, or the site's `katex` is 0.19 ([above](#katex-version)). |
 
 ### No letters in the table of contents [#no-letters]
 
-Neither the tables of contents nor the sidebar show the kinds' letters when the site's loader lacks `fortranPlugin`,
-or when the docs collection's schema drops the generated pages' `fortran` field, which the plugin reads. Give the
-loader the plugin and the collection `fortranPageSchema`, as [Get started](/docs/get-started#source) does.
+The site's loader lacks `fortranPlugin`, or the docs collection's schema drops the `fortran` field that the plugin
+reads. Give the loader the plugin and the collection `fortranPageSchema`, as
+[Get started](/docs/get-started#source) does.
 
 ### Tables without their layout [#no-layout]
 
 Badges show as plain words and argument tables as text when the site's global CSS does not import
-`fumadocs-fortran/style.css`: import it, as [Get started](/docs/get-started#stylesheet) does.
+`fumadocs-fortran/style.css`. Import it, as [Get started](/docs/get-started#stylesheet) does.
 
 ### Search is slow on a phone [#slow-search]
 
-The search dialog downloads the site's whole index on its first search, and shows no result before it has arrived.
-In the browser's developer tools, the Network tab lists the index's request, `search.json` or `search`. Without a
-`Content-Encoding` among its response headers, the server sent it uncompressed, as `npm start` and nginx send the
-static template's `api/search`, a file without an extension: name the route `search.json`, as
-[Large references](/docs/guides/large-references#search) shows. GitHub Pages compresses the index under either name,
-so there the index's size is the cause. `withFortran` keeps it smaller with the Fortran components' text in place of
-their tags, as [Get started](/docs/get-started#source) sets it up.
+The search dialog downloads the site's whole index on its first search. If the index's response has no
+`Content-Encoding`, in the browser's Network tab, name the route `search.json`, as
+[Large references](/docs/guides/large-references#search) shows. Otherwise choose a smaller
+[search level](/docs/reference/configuration#output-search).
 
 ## On GitHub Pages [#on-github-pages]
 
 ### Liquid syntax error, was not properly terminated [#liquid]
 
-The repository's Actions tab shows a failed run named pages build and deployment, whose build step prints Jekyll's
-log and stops on one of the `.mdx` files. That run is GitHub's own build for Pages set to deploy from a branch: it
-reads the repository's Markdown and MDX files as a Jekyll site, and the `{{` of a code sample ends it. The docs
-workflow builds the site instead. In the repository's Settings, under Pages, set Build and deployment's Source to
-GitHub Actions, as [Turn on GitHub Pages](/docs/guides/github-pages#turn-on) says, then run the docs workflow again
-from the Actions tab.
+A failed run named pages build and deployment is GitHub's own Jekyll build, which reads the `.mdx` files and stops on
+a `{{`. In the repository's Settings, under Pages, set the Source to GitHub Actions, as
+[Turn on GitHub Pages](/docs/guides/github-pages#turn-on) says. Then run the docs workflow again.
 
 ### The whole site answers GitHub's 404 page [#pages-404]
 
-GitHub Pages is not turned on for the repository with GitHub Actions as its source, the workflow has not deployed
-the site, or the address lacks the repository's name, `https://OWNER.github.io/REPOSITORY/`. See
-[Turn on GitHub Pages](/docs/guides/github-pages#turn-on), and the workflow's run in the repository's Actions tab.
+GitHub Pages is not on with GitHub Actions as its source, the workflow has not deployed the site, or the address
+lacks the repository's name: `https://OWNER.github.io/REPOSITORY/`. See
+[Turn on GitHub Pages](/docs/guides/github-pages#turn-on), and the workflow's run in the Actions tab.
 
 ### Links lead off the site, to OWNER.github.io/docs/… [#off-site]
 
-The links of cards, source headers and graph nodes lack the repository's name, and answer 404. The site registers
-`fortranComponents` rather than `createFortranComponents({ href: siteHref })`, or its `Mermaid` component lacks
-`href={siteHref}`: see [Keep the reference's links on the site](/docs/guides/github-pages#links).
+The links of cards, source headers and graph nodes lack the repository's name. The site registers `fortranComponents`
+rather than `createFortranComponents({ href: siteHref })`, or its `Mermaid` lacks `href={siteHref}`: see
+[Keep the reference's links on the site](/docs/guides/github-pages#links).
 
 ### A page reloads when a link to one of its own entries is opened [#reload]
 
-The link lacks the page's trailing slash, so GitHub Pages answers with a redirect to the page's folder and the page
-loads again, instead of scrolling to the entry. `siteHref` adds the slash, and `trailingSlash: true` in
-`next.config.mjs` gives every page its folder: see [Publish on GitHub Pages](/docs/guides/github-pages#base-path).
+The link lacks the page's trailing slash, so GitHub Pages redirects to the page's folder. `siteHref` adds the slash,
+and `trailingSlash: true` in `next.config.mjs` gives every page its folder: see
+[Publish on GitHub Pages](/docs/guides/github-pages#base-path).
 
 ### Copy Markdown answers 404, with the repository's name twice [#markdown-twice]
 
-`fumadocs-ui` adds the base path to the Markdown URL of Copy Markdown and View as Markdown, so the page template must
-give it without one. Leave the template's `markdownUrl` as it is:
-see [Search, Copy Markdown and the llms files](/docs/guides/github-pages#search).
+`fumadocs-ui` adds the base path to the Markdown URL of Copy Markdown, so the page template must give it without one.
+Leave the template's `markdownUrl` as it is: see
+[Search, Copy Markdown and the llms files](/docs/guides/github-pages#search).
 
 ## Without Node.js on your machine [#without-nodejs]
 
-Docker runs the steps of Start a new site and Get started in a container with Node.js. In your project's top folder,
-start a shell in the `node:24-bookworm` image, with the folder mounted, your own user and port 3000 published on your
-machine alone:
+Run the steps in a container with Node.js. In your project's top folder, start a shell in the `node:24-bookworm` image,
+with the folder mounted, your own user and port 3000 published on your machine alone:
 
 ```bash
 docker run --rm -it -p 127.0.0.1:3000:3000 -v "$PWD":/work -w /work -u "$(id -u):$(id -g)" -e HOME=/tmp node:24-bookworm bash
 ```
 
-The steps then run unchanged in that shell, each page's from its step 1, and http://localhost:3000 opens in your own
-browser, as the development server and `npm start` listen on every address of the container. `node_modules/` then
-holds Linux builds, so run the site's commands in the container from then on. With Docker on macOS, the development
-server can miss a page added while it runs: stop it and start it again. `HOME=/tmp` keeps npm's cache in the
-container, so each new container downloads the packages again.
+Then follow [Get started](/docs/get-started) in that shell; http://localhost:3000 opens in your own browser.
+`node_modules/` then holds Linux builds, so run the site's commands in a container from then on.
 
 ## Ask for help [#help]
 
