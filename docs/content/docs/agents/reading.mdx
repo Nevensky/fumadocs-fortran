@@ -78,7 +78,7 @@ expands in it. A directive that ends in a backslash goes on to the next line.
 
 | Rule | Detail |
 | --- | --- |
-| `cpp.macros` (`-D`) | `-D NAME` (`true`) defines `1`, `-D NAME=VALUE` the value, `-D NAME=` nothing; `false` in a config file leaves the name undefined. A function-like macro has its parameters in its name: `-D 'SQR(x)=((x)*(x))'`. |
+| `cpp.macros` (`-D`) | `-D NAME` (`true`) defines `1`, `-D NAME=VALUE` the value, `-D NAME=` an empty value; `false` in a config file leaves the name undefined. A function-like macro has its parameters in its name: `-D 'SQR(x)=((x)*(x))'`. |
 | In the file | `#define` and `#undef` in a branch that is on, of object-like and function-like macros, with `...` and `__VA_ARGS__`, `#` (a parameter as a string), `##` (pasting) and traditional cpp's `/**/` pasting. |
 | Where they expand | In code, not in Fortran strings, after a `!` comment or in fixed-form comment lines; in a directive such as `!$omp parallel do`, after the sentinel. |
 | Tokens | A number such as `1.0e-3_dp` is one token, so its kind is no macro. A macro does not expand inside its own expansion. |
@@ -124,14 +124,14 @@ The directives that the reader keeps, by their sentinel, in any case:
 | Where | From the root, the file relative to it (`./` before a name that starts with `-`) | The same |
 | Its output | Standard output, read through the built-in cpp, which follows its line markers back to the file's own lines; `cpp.macros` apply to the directives fypp leaves | The same, without `cpp.macros` |
 | At a time | As many as Node may use CPUs; nothing is cached, and there is no timeout | The same |
-| Exits with a status other than 0, or a signal stops it | The file is skipped with `fypp-failed`: `PROGRAM exited with status N: FIRST LINE`, `PROGRAM exited with status N` or `PROGRAM was stopped by SIGNAL`. PROGRAM is the command's file name and FIRST LINE that of its standard error; the line is the one that it names in the file, else 0 | The same, with `cpp-failed` |
+| Exits with a status other than 0, or a signal stops it | The file is skipped with `fypp-failed`: `PROGRAM exited with status N: FIRST LINE`, `PROGRAM exited with status N` or `PROGRAM was stopped by SIGNAL`. PROGRAM is the command's file name and FIRST LINE that of its standard error; the diagnostic's line is the one its standard error names in the file, else 0 | The same, with `cpp-failed` |
 | Cannot start | `preprocessor-missing`, an error, on the first file only: `cannot start PROGRAM (fypp.command): REASON`, REASON `not found`, `permission denied`, `not permitted`, `not an executable file` or the system's. Every file of the command is skipped, and the command exits with 2 before it writes | The same, `(cpp.command)` |
 | Without it | A fypp source is skipped with the `fypp` warning | The built-in cpp reads the file |
 | In the model | `preprocessor: 'fypp'`; the form `free+fypp`, or `free+fypp+cpp` when fypp's output kept cpp directives | `preprocessor: 'command'`; the form `free+command` |
 | Includes | The files the line markers name, but system headers (cpp's flag 3), are the file's `includes` | The same |
 
-Only `extract()` and `generate()` run the commands, and so `dump`, `generate`, `check` and `doctor`;
-`extractFiles()` and `parseSource()` start no process. Not built for 0.9.0: fypp's output chained into
+Only `extract()`, `buildOutputs()` and `generate()` run the commands, and so `dump`, `generate`, `check` and
+`doctor`; `extractFiles()` and `parseSource()` start no process. Not built for 0.9.0: fypp's output chained into
 `cpp.command`, and a timeout.
 
 ## What the model leaves out [#left-out]
