@@ -10,7 +10,7 @@ const round = (text, mode) => {
   return restoreMath(t, spans, mode);
 };
 
-export default function ({ ok, eq }) {
+export default async function ({ ok, eq }) {
   // ---- delimiters
   eq(ford('The energy $E = mc^2$ is conserved.'), 'The energy $E = mc^2$ is conserved.', '$…$ inline');
   eq(ford('With \\( a_{ij} = \\frac{1}{2} \\) inline.'), 'With $a_{ij} = \\frac{1}{2}$ inline.', '\\( \\) inline, braces kept');
@@ -48,6 +48,34 @@ export default function ({ ok, eq }) {
   // ---- structure
   eq(ford('| x | $a_{i}$ |\n|---|---|\n| y | $$b$$ |'), '| x | $a_{i}$ |\n|---|---|\n| y | $b$ |', 'display maths in a table row stays inline');
   eq(ford('- item $$y^2$$ here'), '- item $y^2$ here', 'and in a list item');
+  {
+    // a bar in maths on a table row would split the cell before remark-math reads it: \vert and \Vert there, and the
+    // bars of maths in prose as they were
+    const table = ford('| a | b |\n|---|---|\n| \\( \\min_i{ \\left|a_i\\right| } \\) | \\( \\|x\\| \\) and $|y|$ |\n'
+      + 'c | \\( a \\\\| b \\)\n\nThe norm \\( \\|x\\| \\) and $|y|$.');
+    eq(table, '| a | b |\n|---|---|\n| $\\min_i{ \\left\\vert a_i\\right\\vert }$ | $\\Vert x\\Vert$ and $\\vert y\\vert$ |\n'
+      + 'c | $a \\\\\\vert b$\n\nThe norm $\\|x\\|$ and $|y|$.', 'bars in maths on table rows, with or without a leading |');
+    let mdx = null, gfm = null, math = null;
+    try {
+      [mdx, gfm, math] = await Promise.all([import('@mdx-js/mdx'), import('remark-gfm'), import('remark-math')]);
+    } catch {
+      console.log('table maths MDX check skipped: @mdx-js/mdx, remark-gfm or remark-math is not installed');
+    }
+    if (mdx) {
+      const tree = mdx.createProcessor({ remarkPlugins: [gfm.default, math.default] }).parse(table);
+      const rows = tree.children.find((n) => n.type === 'table')?.children ?? [];
+      const maths = (n) => (n.type === 'inlineMath' ? 1 : (n.children ?? []).reduce((k, c) => k + maths(c), 0));
+      eq(rows.map((r) => r.children.length), [2, 2, 2], 'the table keeps its two columns');
+      eq(rows.map(maths), [0, 3, 1], 'and each span is maths');
+      let error = '';
+      try {
+        await mdx.compile(table, { remarkPlugins: [gfm.default, math.default] });
+      } catch (e) {
+        error = e.message;
+      }
+      eq(error, '', 'the page compiles');
+    }
+  }
   eq(ford('* order 2:\n    \\[ \\rho(t+dt) =\n       2\\rho(t) \\]\n* order 3'), '* order 2:\n    $$\n    \\rho(t+dt) =\n       2\\rho(t)\n    $$\n* order 3', 'display maths below a list item keeps its indentation, so it stays in the item');
   eq(ford('Text\n\n    \\[ x^2 \\]\n\nMore'), 'Text\n\n    $$\n    x^2\n    $$\n\nMore', 'indented display maths is maths, not indented code');
   eq(ford('Text \\[ x \\] more'), 'Text\n$$\nx\n$$\nmore', 'the text after a display block goes on');
