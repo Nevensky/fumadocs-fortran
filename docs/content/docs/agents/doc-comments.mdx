@@ -47,10 +47,10 @@ A doc comment is a comment whose first character after the `!` is a mark:
 
 ### Blocks [#blocks]
 
-- Marked lines in a row form a block. It ends at a blank line, a line of code, a comment line without a mark, or a line
-  from another file (a Fortran `include`). A line that cpp removes, a directive or a switched-off branch, does not.
-- A block of `!*` or `!|` takes in the plain comment lines below it, up to a blank line or code. An empty comment line
-  in it starts another paragraph.
+- A block is a run of marked lines. A blank line ends it, and so do code, an unmarked comment line and a line from
+  another file (a Fortran `include`). A line that cpp removes, a directive or a switched-off branch, does not.
+- Under `!*` or `!|`, unmarked comment lines join the block until a blank line or code; an empty comment line among
+  them starts another paragraph.
 - A before-mark line after a block of the item before starts another block, for the item after. An after-mark line
   right after before-mark lines carries on their block (Doxygen's `!>` brief, then `!!` lines).
 - Blocks of one item on consecutive lines read as one paragraph, and blocks apart as separate paragraphs, in the order
@@ -63,11 +63,11 @@ A doc comment is a comment whose first character after the `!` is a mark:
 
 | Rule | Comment | Documents |
 | --- | --- | --- |
-| `before` | a block of `!>` or `!\|`, or of `C>`, `c>` or `*>` | what the next statement declares, across blank lines, plain comments and banners |
+| `before` | a block of `!>` or `!\|`, or of `C>`, `c>` or `*>` | the entities of the following statement; blank lines, plain comments and banners may come between |
 | `after-unit` | a block of `!!`, `!<` or `!*`, or of `C<`, `c<` or `*<`, trailing or below a header | what the header opens: the unit, procedure, type, interface block or enum |
 | `after-decl` | the same, trailing or below a declaration | every name the declaration declares |
 | `after-line` | the same, trailing one line of a continued declaration | only the names on that line |
-| `enclosing` | any block before, trailing or below a statement that declares nothing, such as `use`, `implicit none`, `public` or `private` | the module, procedure or type the statement is in |
+| `enclosing` | any block before, trailing or below `use`, `implicit none`, `public`, `private` or another statement with no entity of its own | the module, procedure or type the statement is in |
 
 - An after-block documents the statement above it however it reads. A heading for the declarations below it, or an
   example after a procedure's last argument, joins the declaration above; after `public`, it joins the module
@@ -117,8 +117,8 @@ metadata, so a later `version: 2` is text.
 ### Environments [#ford-environments]
 
 `@note`, `@warning`, `@todo`, `@bug` and `@history`, in any case, start at a line that begins with the marker and take
-the rest of that line. Each ends at its end marker, such as `@endnote`, or without one at the first blank line outside
-code; a marker in code is text. Each becomes the callout that
+the rest of that line. Each runs to its `@end` marker (`@endnote`, `@endwarning`, …), or, with none, to the first
+blank line outside code; a marker in code is text. Each becomes the callout that
 [Notes and warnings](/docs/reference/doc-comments#notes-and-warnings) gives it.
 
 ### Links, aliases and includes [#ford-links]
@@ -193,8 +193,8 @@ A later row of the alias table wins over an earlier one. Aliases are read outsid
 
 ## Doxygen [#doxygen]
 
-- The text is plain text, escaped: `B(LDB,*)` and `a * b` stay as written, and an underscore inside a name is left
-  alone. The Markdown Doxygen reads is kept: `**bold**`, `*emphasis*`, code spans, fenced code blocks and list items.
+- Text is plain and escaped, so `B(LDB,*)` or `a * b` keeps its characters, and an underscore inside a name stays.
+  Doxygen's own Markdown survives: `**bold**`, `*emphasis*`, code spans, fenced code blocks and list items.
 - A command at the start of a line, such as `\brief`, `\param` or `\note`, starts a section that runs to the next one,
   blank lines included. The commands of [the mid-line list](#keywords) start one in the middle of a line too. Once a
   comment is Doxygen's, every command works with `@` as with `\`.
@@ -243,8 +243,8 @@ A later row of the alias table wins over an earlier one. Aliases are read outsid
 
 ## LAPACK [#lapack]
 
-LAPACK and BLAS write Doxygen with `*>` marks in fixed form: a `\brief`, a Purpose in a `\verbatim` block, and a
-`\param` with a `\verbatim` block for each argument.
+LAPACK's and BLAS's comments are Doxygen's, in fixed form with `*>` marks: a `\brief`, a Purpose in a `\verbatim`
+block, and for each argument a `\param` with a `\verbatim` block.
 
 | Written | On the page |
 | --- | --- |
