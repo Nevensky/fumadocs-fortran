@@ -5,86 +5,944 @@ description: The complete rules for the low-level exports, the model's types and
 
 Describes fumadocs-fortran 0.9.0 (unreleased).
 
+Complete rules for the low-level exports of `fumadocs-fortran` and the model they read and write. The guide is
+[JavaScript API](/docs/reference/javascript).
+
 ## Reading the sources [#reading]
+
+These read sources into the model by the rules of [Reading and preprocessing](/docs/agents/reading), and write nothing.
 
 ### extract [#extract]
 
+```ts
+import { extract } from 'fumadocs-fortran';
+
+function extract(options?: ExtractOptions): Promise<FortranIR>;
+```
+
+Finds the sources and reads them into the model with the
+[reading options](/docs/reference/javascript#reading-options), as `dump` does. The commands of `fypp.command` and
+`cpp.command` run first, and their output is read in place of their files.
+
+```js
+const model = await extract({ sources: ['src'], cpp: { macros: { USE_MPI: true } } });
+```
+
 ### extractFiles [#extractfiles]
+
+```ts
+import { extractFiles } from 'fumadocs-fortran';
+
+function extractFiles(files: string[], options?: ExtractOptions, read?: (file: string) => string): FortranIR;
+```
+
+Reads the files given, relative to the root, without searching folders. `read` takes an absolute path and returns its
+text, for sources held in memory; include files are read through it too. It runs no preprocessor command: a fypp
+source is skipped with a `fypp` warning.
 
 ### parseSource [#parsesource]
 
+```ts
+import { parseSource } from 'fumadocs-fortran';
+
+function parseSource(text: string, options?: ExtractOptions & { path?: string }): FortranIR;
+```
+
+Reads one source held in memory. `path` names it, `input.f90` by default, and its extension decides the form. The
+files it includes are read from the disk, and no command runs.
+
+```js
+const one = parseSource('subroutine hello(n)\n  integer, intent(in) :: n\nend subroutine\n');
+one.entities['procedure:hello'].args[0].intent; // 'in'
+```
+
 ### discover [#discover]
+
+```ts
+import { discover } from 'fumadocs-fortran';
+
+function discover(
+  paths: string[],
+  options?: { root?: string; extensions?: string[]; exclude?: string[]; fypp?: { extensions?: string[] } },
+): string[];
+```
+
+Lists the sources under the files and folders given, as `extract` finds them: absolute paths, a folder's files by
+name. `root`, `extensions` and `exclude` are the reading options'; with `fypp`, its extensions' files are found too.
 
 ### readText [#readtext]
 
+```ts
+import { readText } from 'fumadocs-fortran';
+
+function readText(file: string): string;
+```
+
+Reads a file as UTF-8, or as Latin-1 when it is not valid UTF-8.
+
 ### detectForm [#detectform]
+
+```ts
+import { detectForm } from 'fumadocs-fortran';
+
+function detectForm(text: string, fallback?: 'free' | 'fixed'): 'free' | 'fixed';
+```
+
+Decides a source's form from its text, as for a `.F` file. It returns `fallback`, `'fixed'` by default, when the text
+shows neither. [Source form](/docs/agents/reading#form) gives the signs.
 
 ### formFromPath [#formfrompath]
 
+```ts
+import { formFromPath } from 'fumadocs-fortran';
+
+function formFromPath(
+  path: string,
+  options?: { fixedExtensions?: string[]; freeExtensions?: string[] },
+): 'free' | 'fixed' | null;
+```
+
+The form a file's extension implies, or `null` where the text decides: for `.F`, `.fpp` and `.FPP`, and for an
+extension it does not know. `fixedExtensions` and `freeExtensions` come before the extensions it knows.
+
 ### resolveForm [#resolveform]
+
+```ts
+import { resolveForm } from 'fumadocs-fortran';
+
+function resolveForm(
+  path: string,
+  text: string,
+  options?: { form?: 'free' | 'fixed'; fixedExtensions?: string[]; freeExtensions?: string[] },
+): 'free' | 'fixed';
+```
+
+A file's form as `extract` decides it: `form` when it is `'free'` or `'fixed'`, else the extension's, with
+`fixedExtensions` and `freeExtensions`, else the text's.
 
 ### EXTENSIONS [#extensions]
 
+```ts
+import { EXTENSIONS } from 'fumadocs-fortran';
+
+const EXTENSIONS: string[];
+```
+
+The extensions a folder is searched for by default, without the dot: the default of the `sources.extensions` key.
+
 ### evaluate [#evaluate]
+
+```ts
+import { evaluate } from 'fumadocs-fortran';
+
+function evaluate(expression: string): number;
+```
+
+Evaluates an integer expression of the C preprocessor, as `#if` does once the macros are expanded:
+`evaluate('(2 + 3) * 4 > 10 && !0')` is `1`. It throws on a name, such as `defined(X)`, which the preprocessor
+replaces first.
 
 ### parseDirective [#parsedirective]
 
+```ts
+import { parseDirective } from 'fumadocs-fortran';
+
+function parseDirective(
+  sentinel: string,
+  text: string,
+): { family: string; construct: string; end: boolean; clauses: string };
+```
+
+Names the construct of a compiler directive from its sentinel, without the `!$`, and the text after it. `family` is
+`omp`, `acc`, `cuf`, `cond` for a `!$` line, or `vendor`, whose construct is its sentinel and whose clauses are its
+text.
+
+```js
+parseDirective('omp', ' parallel do private(i) schedule(static)');
+// { family: 'omp', construct: 'parallel do', end: false, clauses: 'private(i) schedule(static)' }
+```
+
 ### DEFAULT_MARKS [#default-marks]
+
+```ts
+import { DEFAULT_MARKS } from 'fumadocs-fortran';
+
+const DEFAULT_MARKS: Marks;
+
+interface Marks {
+  docmark: string; // '!' by default: !! documents the item before it
+  predocmark: string; // '>': !> documents the item after it
+  docmarkAlt: string; // '*': as docmark, and the plain comment lines that follow belong to it
+  predocmarkAlt: string; // '|': as predocmark, and the plain comment lines that follow belong to it
+  postmark: string; // '<': Doxygen's !<, which documents the item before it
+}
+```
+
+The doc-comment marks by default, each the character after a comment's `!`, as FORD's settings of the same names.
+[Marks](/docs/agents/doc-comments#marks) has the rules.
 
 ## Building the pages [#pages]
 
+These build pages from a model, and only `writePages` writes.
+
 ### buildPages [#buildpages]
+
+```ts
+import { buildPages } from 'fumadocs-fortran';
+
+function buildPages(
+  ir: FortranIR,
+  options?: PageOptions,
+): {
+  pages: GeneratedPage[];
+  metas: Array<{ path: string; data: { title: string; defaultOpen?: boolean; pages: string[] } }>;
+  diagnostics: Diagnostic[];
+  split: { pages: number; parts: number; passes: number };
+  inventory: FortranInventory;
+  modules: Array<Record<string, unknown>>;
+  resolve: NonNullable<RenderDocOptions['resolve']>;
+  search: { level: 'full' | 'arguments' | 'entities'; bytes: number | null };
+};
+
+interface GeneratedPage {
+  path: string; // from the output folder: index.mdx, solver_kernels.mdx, stdlib_x/mean.mdx
+  url: string;
+  title: string;
+  mdx: string; // the page, its front matter included
+}
+
+interface FortranFrontmatter {
+  kind?: 'module' | 'submodule' | 'program' | 'blockdata' | 'procedures'; // absent on the overview
+  toc?: Record<string, 'type' | 'interface' | 'subroutine' | 'function' | 'variable' | 'parameter' | 'enum'>;
+  split?: true; // the index page of a split unit
+  part?: string; // a part page: its unit's slug
+  search?: 'full' | 'arguments' | 'entities';
+}
+
+interface FortranInventory {
+  version: 1;
+  aliases: Record<string, string>;
+  entities: InventoryEntity[];
+}
+
+interface InventoryEntity {
+  ref: string; // linalg, linalg::solve, linalg::dense_matrix%solve, or a bare name for an external procedure
+  kind: string;
+  name: string;
+  url: string;
+  file: string; // the MDX file of its section, from the output folder
+  anchor: string; // empty for a unit
+  summary?: string; // its doc's first paragraph as text, at most 200 characters
+}
+
+interface ExternalProject {
+  name: string;
+  url: string; // the folder of its modules.json, ending in /
+  entities: ExternalEntity[];
+}
+
+interface ExternalEntity {
+  name: string;
+  kinds: string[];
+  url: string;
+  module: string;
+  parent?: string; // a component's or a binding's type
+  project: string;
+}
+```
+
+Builds the pages of a model and their `meta.json` files, with the
+[page options](/docs/reference/javascript#page-options). It reads nothing: source blocks, includes and external
+projects come from `readSource`, `include` and `externalProjects`. A page's `fortran` front matter is a
+`FortranFrontmatter`. It throws on a `split`, `search` or `hpc` value it cannot read.
+
+| Result | What it holds |
+| --- | --- |
+| `pages` | The pages: the overview, the hpc page, a page per unit or group of external procedures, and a split unit's index page and parts. |
+| `metas` | The folder's `meta.json`, and one in each split unit's folder. |
+| `diagnostics` | `link-unresolved` and `alias-unknown`, at the doc block's file and line, then `page-over-budget`. |
+| `split` | The pages split, the parts they became, and the passes that rendered the pages, 1 to 3. |
+| `inventory` | Every entity a link or an embed can name, at its final URL: the manifest holds it. |
+| `modules` | The modules as FORD's `modules.json` lists them, each entity's `external_url` relative to the output folder's URL. |
+| `resolve` | The reference's link resolver, by the final URLs, for docs outside the reference: [`renderDoc`](#renderdoc)'s `resolve`. |
+| `search` | The level the pages' front matter gives, and the bytes of index projected for the level `auto` chose, `null` for a level set. |
 
 ### writePages [#writepages]
 
+```ts
+import { writePages } from 'fumadocs-fortran';
+
+function writePages(
+  result: { pages: GeneratedPage[]; metas: Array<{ path: string; data: object }>; inventory?: FortranInventory },
+  outDir: string,
+): { written: string[]; changed: string[]; removed: string[] };
+
+interface FortranManifest {
+  generator: 'fumadocs-fortran';
+  version: string;
+  baseUrl?: string;
+  repo?: { url: string; rev: string; root?: string };
+  files: string[]; // relative to the folder, sorted, the manifest left out
+  inventory?: FortranInventory;
+}
+```
+
+Writes the `pages` and `metas` of `buildPages` into `outDir`, with the folder's manifest, `.fumadocs-fortran.json`,
+which holds `inventory` when given. Unchanged files are not rewritten; a file the last manifest lists and `result`
+lacks is deleted. It returns the files written, changed and removed, relative to `outDir`.
+
 ### buildGraphs [#buildgraphs]
+
+```ts
+import { buildGraphs } from 'fumadocs-fortran';
+
+function buildGraphs(ir: FortranIR, options?: GraphOptions): FortranGraphs;
+
+interface FortranGraphs {
+  dependencies(unit: Entity | string): string | null; // what a unit uses, to depth, what uses it, its submodules
+  inheritance(type: Entity | string): string | null; // the types a type extends, and those that extend it
+  calls(procedure: Entity | string): string | null; // its callees, to depth, and its callers
+  overview(): string | null; // every module, submodule and program, and the HPC libraries they use
+}
+```
+
+The graphs of a model as Mermaid flowcharts, whose node classes `style.css` colours. Each method takes an entity or its
+id and returns the chart without a fence, or `null` for its subject alone. `calls` also takes a program or a generic.
+
+| `GraphOptions` | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `url?` | `(entity: Entity) => string \| null` | no links | The URL of the entity's heading, for its node to link to; `null` for an entity without a heading. |
+| `shown?` | `(entity: Entity) => boolean` | every entity | The access filter. What it hides is not drawn, except what a page names anyway: a shown generic's specifics, a shown binding's procedure, a type's ancestors. |
+| `classify?` | `(name: string, how: { subroutine: boolean }) => string \| null` | MPI, OpenMP, OpenACC, CUDA, the coarray collectives and BLAS, by their names | The library of a routine called by name that the project does not define: a family such as `lapack` or `mpi`, or a class such as `fdfLapack`; `null` when unknown. `buildPages` passes the HPC registry's, which knows LAPACK and ScaLAPACK too. |
+| `maxNodes?` | `number` | `40` | The most nodes a graph draws, its "… N more" node included; below 2 counts as 2. Past it, the routines from outside the project go first, the farthest first. For the overview, the most units: `80` by default. |
+| `depth?` | `number` | `2` | How far uses and callees are followed. |
 
 ### renderDoc [#renderdoc]
 
+```ts
+import { renderDoc } from 'fumadocs-fortran';
+
+function renderDoc(blocks: DocBlock[] | undefined, options?: RenderDocOptions): RenderedDoc;
+
+interface RenderedDoc {
+  style: 'ford' | 'doxygen' | 'lapack' | 'none';
+  summary: string; // the first paragraph
+  body: string; // the whole documentation, the summary included
+  params: Record<string, string>; // Doxygen's \param docs, by lower-case name
+  paramIntents: Record<string, 'in' | 'out' | 'inout'>; // the intents of \param[in], [out] and [in,out]
+  paramTypes: Record<string, string>; // the "X is DOUBLE PRECISION array" lines of LAPACK's argument docs
+  returns?: string;
+  meta: Record<string, string>; // FORD's metadata, and Doxygen's \author, \date and the like
+  group?: string; // Doxygen's \ingroup
+  deprecated?: boolean;
+}
+
+type LinkTarget = string | { url?: string; label?: string; unresolved?: string } | null;
+
+interface DocDiagnostic {
+  code: 'link-unresolved' | 'alias-unknown';
+  severity: 'warning' | 'info';
+  message: string;
+  line: number; // the line of the doc block that holds the text
+}
+```
+
+Renders an entity's doc blocks, `entity.doc?.blocks`, as Markdown that MDX reads, in the style they are written in
+([Doc-comment syntax](/docs/agents/doc-comments)). A `LinkTarget` is a URL; an object whose `label` replaces the name
+and whose `unresolved` reports a `link-unresolved`; or `null`, for nothing.
+
+| `RenderDocOptions` | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `resolve?` | `(name: string, child?: string, how?: { kind?: string; childKind?: string }) => LinkTarget` | none: the names show as code | The link of a name the doc names: FORD's `[[name]]`, `[[name(kind)]]` and `[[name:child]]`, with the kinds as written in `how`, and Doxygen's `\ref` and `\see`. |
+| `style?` | `'ford' \| 'doxygen' \| 'lapack'` | the one the text shows | The style to read the doc in. |
+| `name?` | `string` | none | The entity's name: a Doxygen `\brief` that only repeats it, as BLAS's `\brief \b DGEMM` does, is not the summary. |
+| `math?` | `'katex' \| 'code'` | `'katex'` | `'katex'` writes `$…$` for remark-math; `'code'` shows maths as code. |
+| `ns?` | `string` | none | A prefix for the doc's footnote and link labels, unique on the page, so that two docs' labels do not clash. |
+| `include?` | `(file: string) => string \| null` | none: the includes are dropped | Reads FORD's `{!file!}` includes. |
+| `aliases?` | `Record<string, string>` | none | FORD's aliases by name; with `page` among them, `\|page\|/a/b.html` becomes `<page>/a/b`. |
+| `headings?` | `boolean \| { ids?: Set<string> }` | `false` | Markdown headings stay headings, each with a unique `[#id]`, rather than bold paragraphs. `ids` holds the ids the page has taken, and gets the doc's. |
+| `report?` | `(diagnostic: DocDiagnostic) => void` | none | Called for each `[[link]]` that names nothing and each `\|name\|` that is no alias. |
+
 ### escapeText [#escapetext]
+
+```ts
+import { escapeText } from 'fumadocs-fortran';
+
+function escapeText(text: string, options?: { links?: boolean }): string;
+```
+
+Escapes plain text, such as Doxygen's and LAPACK's prose, so that MDX shows it as written. A bare URL becomes a link,
+unless `links` is `false`, as for the text of a link.
+
+```js
+escapeText('B(LDB,*) holds the right-hand sides, see https://netlib.org/lapack');
+// 'B(LDB,\\*) holds the right-hand sides, see [https://netlib.org/lapack](https://netlib.org/lapack)'
+```
 
 ### safeMarkdown [#safemarkdown]
 
+```ts
+import { safeMarkdown } from 'fumadocs-fortran';
+
+function safeMarkdown(markdown: string, options?: { math?: 'katex' | 'code' }): string;
+```
+
+Makes Markdown, such as FORD's, safe for MDX: braces and `$` escaped, a stray `<` as `&lt;`, HTML tags as JSX that
+pairs, headings as bold paragraphs. With `math: 'code'`, a ```` ```math ```` block becomes a text block. A doc with
+maths goes through [`renderDoc`](#renderdoc), as here every `$` is a dollar sign.
+
 ### anchorOf [#anchorof]
+
+```ts
+import { anchorOf } from 'fumadocs-fortran';
+
+function anchorOf(entity: Pick<Entity, 'name' | 'kind' | 'id'>): string;
+```
+
+The anchor of an entity's heading: its name in lower case, each run of other characters than letters, digits and `_`
+as `-`. Some names are fixed: `operator-plus` for `operator(+)`, `assignment`, `read-formatted`, and `interface-2`
+for an unnamed interface. Where a section heading or another kind holds the anchor, the entity takes its kind after
+it, `point-interface`; a second entity of one kind takes a number, `point-2`.
 
 ### prettyType [#prettytype]
 
+```ts
+import { prettyType } from 'fumadocs-fortran';
+
+function prettyType(type: FortranType | null | undefined): string | undefined;
+```
+
+A type as written, `type.text`, with a blank after each comma, and ` (implicit)` after a type the implicit rules give.
+
 ### prettyCond [#prettycond]
+
+```ts
+import { prettyCond } from 'fumadocs-fortran';
+
+function prettyCond(conditions: string[]): string;
+```
+
+cpp conditions as words, joined by "and": `prettyCond(['defined(USE_MPI)', '!defined(SERIAL)'])` is
+`'USE_MPI and not SERIAL'`. Any other condition reads as written.
 
 ## The model [#model]
 
+What `extract` returns, `dump` prints as JSON and `generate --from-ir` reads: a `FortranIR`.
+[The model as JSON](#ir) has each object's fields.
+
+### IR_VERSION [#ir-version]
+
+```ts
+import { IR_VERSION } from 'fumadocs-fortran';
+
+const IR_VERSION: string;
+```
+
+The model's version, `'1.0'`. [Versions](#ir-versions) says which versions a reader takes.
+
 ## Entity ids [#entity-ids]
+
+An entity's id is its key in `entities`: the segments `kind:name` of its unit and of each entity down to it, in lower
+case, joined by `/`, as `module:solver_kernels/type:dense_matrix/binding:matvec`. It holds no line numbers, so an edit
+elsewhere keeps it.
+
+| Case | Its id | Example |
+| --- | --- | --- |
+| A submodule | `submodule:ANCESTOR:NAME` | `submodule:solver_kernels:solver_impl` |
+| An unnamed interface, enum, block data or main program | its kind and `@N`, numbered by kind within its parent | `module:linalg/interface:@1` |
+| A unit or external procedure whose segment another file has too | `@` and its file after the segment | `procedure:init@src/a.f90` |
+| A second entity of one id in one parent, as two cpp branches give | `~2`, then `~3`, after it | `module:linalg/procedure:solve~2` |
 
 ## The model as JSON [#ir]
 
+`dump` writes the model as JSON. [`schema/ir-1.json`](https://nevensky.github.io/fumadocs-fortran/schema/ir-1.json),
+served at its `$id`, describes it field for field in JSON Schema 2020-12, every object closed. A program imports it:
+`import schema from 'fumadocs-fortran/schema/ir-1.json' with { type: 'json' }`. Explain-only fields are there only
+with the `explain` option. A nested field is named by its path: `generator.name`, `commons[].line`.
+
 ### FortranIR [#ir-fortranir]
+
+```ts
+interface FortranIR {
+  irVersion: string;
+  generator: { name: string; version: string };
+  options?: { macros?: Record<string, string | number | boolean>; keepAllBranches?: boolean };
+  files: SourceFile[];
+  entities: Record<string, Entity>;
+  diagnostics: Diagnostic[];
+  unattached?: UnattachedBlock[];
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `irVersion` | The model's version: `1.0`, or a later 1.x. |
+| `generator` | What wrote the model. |
+| `generator.name` | `fumadocs-fortran`, or another producer of IR 1.x. |
+| `generator.version` | Its version: fumadocs-fortran writes its package's. |
+| `options` | The cpp settings the model was read with, which decide the branches it holds. fumadocs-fortran writes it always, empty when neither is set. |
+| `options.macros` | The macros defined, as `-D` defines them: a name and its value. |
+| `options.keepAllBranches` | Every `#if` branch was kept instead of evaluated. |
+| `files` | The files read, in the order they were read. |
+| `entities` | Every entity under its [id](#entity-ids), in source order. |
+| `diagnostics` | What the reading found: unclosed units, includes not found, files skipped. [Diagnostics](/docs/agents/reading#diagnostics) lists the codes. |
+| `unattached` | Explain-only: the doc comments attached to nothing, in the order of the files and lines. |
 
 ### SourceFile [#ir-sourcefile]
 
+```ts
+interface SourceFile {
+  path: string;
+  preprocessor?: 'fypp' | 'command';
+  form?: 'free' | 'fixed';
+  lines?: number;
+  cpp?: boolean;
+  includes?: string[];
+  inactiveLines?: number;
+  skipped?: string;
+  directives?: Directive[];
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `path` | Relative to the root, with `/` between folders. |
+| `preprocessor` | The command whose output was read in place of the file: `fypp` (`fypp.command`) or `command` (`cpp.command`). The output's line markers map it to the file's own lines. |
+| `form` | `free` or `fixed`. |
+| `lines` | The number of lines of the file itself, where a command ran on it too. |
+| `cpp` | The file has preprocessor directives; where fypp ran on it, its output has. |
+| `includes` | The files it includes, relative to the root: those `#include` and `include` lines read, and those a command's line markers name. |
+| `inactiveLines` | The lines in `#if` branches that are switched off. |
+| `skipped` | Why the file was not parsed: `fypp` (a fypp source with no command), `fypp-failed`, `cpp-failed` or `preprocessor-missing`. A string, so that a 1.x can add a reason. |
+| `directives` | The directives outside every program unit. |
+
 ### Diagnostic [#ir-diagnostic]
+
+```ts
+interface Diagnostic {
+  code: string;
+  severity: 'error' | 'warning' | 'info';
+  file: string;
+  line: number;
+  message: string;
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `code` | What it is: [Diagnostics](/docs/agents/reading#diagnostics) lists the codes. |
+| `severity` | `error`, `warning` or `info`. An info never fails a run. |
+| `file` | The file, relative to the root. |
+| `line` | Its line; 0 for the whole file. |
+| `message` | What was found. |
 
 ### FortranType [#ir-fortrantype]
 
+```ts
+interface FortranType {
+  base: string;
+  kind: string | null;
+  len: string | null;
+  params?: string;
+  text: string;
+  implicit?: boolean;
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `base` | `integer`, `real`, `complex`, `logical`, `character`, `double precision`, `double complex`, `byte`, `type`, `class`, `procedure`, `typeof` or `classof`. |
+| `kind` | The kind as written (`dp`, `c_int`, `8`), the derived type, or the procedure's interface; `null` when there is none. |
+| `len` | The character length as written (`*`, `:`, `10`); `null` when there is none. |
+| `params` | A parameterised derived type's parameters as written: `k=dp,kl=*` in `class(banded_matrix(k=dp,kl=*))`. |
+| `text` | The type as written, without blanks: `real(dp)`, `character(len=*)`. A length written after the name is the type's: `character*(*)` for `character :: a*(*)`. |
+| `implicit` | Typed by the implicit rules, not declared. |
+
 ### DocBlock [#ir-docblock]
+
+```ts
+interface DocBlock {
+  dir: 'before' | 'after';
+  line: number;
+  end?: number;
+  lines: string[];
+  inline?: boolean;
+  rule?: 'before' | 'after-unit' | 'after-decl' | 'after-line' | 'enclosing';
+  mark?: string;
+  file?: string;
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `dir` | `before`: the block comes before the item it documents (`!>`); `after`: after it (`!!`, `!<`). |
+| `line` | Its first line. |
+| `end` | Its last line, when it spans more than one; lines cpp removed may lie inside it. |
+| `lines` | The comment lines after their mark, unprocessed. |
+| `inline` | A comment after a statement, on its line. |
+| `rule` | Explain-only: the rule that attached it. [Attach rules](/docs/agents/doc-comments#attach) gives each. |
+| `mark` | Explain-only: the mark of its first line as written: `!>`, `!!`, `!<`, `C>`, `*>`. |
+| `file` | Explain-only: the file it is in, where that is not its entity's file, as for an include. |
 
 ### UnattachedBlock [#ir-unattachedblock]
 
+```ts
+interface UnattachedBlock {
+  file: string;
+  dir?: 'before' | 'after';
+  line: number;
+  end?: number;
+  lines: string[];
+  inline?: boolean;
+  mark: string;
+  reason: 'directive' | 'commented-code' | 'banner' | 'executable' | 'mark-off' | 'local' | 'no-item' | 'trailing-before';
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `file` | The file it is in, relative to the root. |
+| `dir` | The way its mark points, where the marks in force give it one. |
+| `line` | Its first line. |
+| `end` | Its last line, when it spans more than one. |
+| `lines` | The comment lines after their mark, unprocessed. |
+| `inline` | A comment after a statement, on its line. |
+| `mark` | The mark of its first line as written. |
+| `reason` | Why it documents nothing. [Comments that document nothing](/docs/agents/doc-comments#unattached) gives each reason. |
+
 ### Doc [#ir-doc]
+
+```ts
+interface Doc {
+  blocks: DocBlock[];
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `blocks` | The entity's doc comments, unprocessed: [`renderDoc`](#renderdoc) renders them when the pages are built. |
 
 ### Variable [#ir-variable]
 
+```ts
+interface Variable {
+  name: string;
+  type?: FortranType | null;
+  intent?: 'in' | 'out' | 'inout';
+  optional?: boolean;
+  value?: boolean;
+  dims?: string[];
+  codims?: string[];
+  init?: string;
+  pointerInit?: boolean;
+  attrs?: string[];
+  cond?: string[];
+  doc?: Doc;
+  typeInHeader?: boolean;
+}
+```
+
+A dummy argument, or a function's result.
+
+| Field | Meaning |
+| --- | --- |
+| `name` | As spelled in the source. |
+| `type` | Its type; `null` when no declaration gives one and `implicit none` is in force. |
+| `intent` | `in`, `out` or `inout`. |
+| `optional` | Declared `optional`. |
+| `value` | Declared `value`. |
+| `dims` | The array spec as written, a bound each: `[':', ':']`, `['n']`, `['*']`. |
+| `codims` | The coarray spec as written, a cobound each: `['*']`. |
+| `init` | The initial value as written, without its `=` or `=>`. |
+| `pointerInit` | The initial value is a pointer's: `=> null()`. |
+| `attrs` | The other attributes as written: `pointer`, `allocatable`, `target`, `contiguous`. |
+| `cond` | The cpp conditions it sits under, where they differ from its procedure's. |
+| `doc` | Its doc comments. |
+| `typeInHeader` | On a function's result: its type is written in the function's header, as in `pure real(dp) function f(x)`. |
+
 ### TypeParam [#ir-typeparam]
+
+```ts
+interface TypeParam {
+  name: string;
+  attr?: 'kind' | 'len';
+  type?: FortranType;
+  init?: string;
+  doc?: Doc;
+}
+```
+
+A type parameter of a parameterised derived type: `k` in `type :: matrix(k)`.
+
+| Field | Meaning |
+| --- | --- |
+| `name` | As spelled in the type's statement. |
+| `attr` | `kind` or `len`; absent when the type's statements do not declare it. |
+| `type` | Its declared type, such as `integer`. |
+| `init` | Its default value as written. |
+| `doc` | Its doc comments. |
 
 ### Use [#ir-use]
 
+```ts
+interface Use {
+  module: string;
+  line: number;
+  nature?: 'intrinsic' | 'non_intrinsic';
+  only?: Array<{ name: string; local?: string }>;
+  renames?: Array<{ name: string; local?: string }>;
+  cond?: string[];
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `module` | The module, as spelled. |
+| `line` | The line of the `use` statement. |
+| `nature` | `intrinsic` or `non_intrinsic`, as written. |
+| `only` | The names of `use m, only: …`. |
+| `only[].name` | The module's name for it. |
+| `only[].local` | Its local name, when it is renamed: `local => name`. |
+| `renames` | The renames of `use m, local => name`, without `only`. |
+| `renames[].name` | The module's name for it. |
+| `renames[].local` | Its local name. |
+| `cond` | The cpp conditions it sits under. |
+
 ### Call [#ir-call]
+
+```ts
+interface Call {
+  name: string;
+  line: number;
+  cond?: string[];
+  local?: true;
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `name` | The procedure, as written; through components, its path: `self%solver%run`. |
+| `line` | The line of the `call` statement. |
+| `cond` | The cpp conditions it sits under. |
+| `local` | The call goes through a procedure pointer the caller declares, so it calls the project's target: no library card, no node in the call graph. |
 
 ### Directive [#ir-directive]
 
+```ts
+interface Directive {
+  family: string;
+  construct: string;
+  line: number;
+  lineEnd?: number;
+  end?: boolean;
+  clauses?: string;
+  sentinel?: string;
+  cond?: string[];
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `family` | `omp`, `acc`, `cuf`, `cond` for an OpenMP `!$` line, or `vendor`. |
+| `construct` | `parallel do`, `declare target`, `routine` and the like; a vendor directive's sentinel; empty for a `!$` line. |
+| `line` | Its first line. |
+| `lineEnd` | The last line of a continued directive. |
+| `end` | An end directive: `!$omp end parallel do`. |
+| `clauses` | The clauses as written; for a `!$` line or a vendor directive, the text after the sentinel. |
+| `sentinel` | A vendor directive's sentinel: `dir`, `dec`, `gcc`. |
+| `cond` | The cpp conditions it sits under. |
+
 ### Entity [#ir-entity]
+
+```ts
+type EntityKind =
+  | 'module' | 'submodule' | 'program' | 'blockdata' | 'procedure' | 'interface' | 'type' | 'component' | 'binding'
+  | 'variable' | 'enum';
+
+interface Entity {
+  id: string;
+  kind: EntityKind;
+  name: string;
+  parent?: string;
+  children?: string[];
+  file: string;
+  line: number;
+  lineEnd?: number;
+  cond?: string[];
+  access?: 'public' | 'private';
+  doc?: Doc;
+  // programs
+  implicit?: boolean;
+  // procedures; programs too have uses, calls, refs, hpc, commons and namelists
+  proc?: 'subroutine' | 'function' | 'procedure';
+  scope?: 'external' | 'module' | 'internal' | 'interface' | 'separate';
+  prefix?: string[];
+  bind?: string;
+  args?: Variable[];
+  result?: Variable;
+  separate?: boolean;
+  uses?: Use[];
+  calls?: Call[];
+  refs?: string[];
+  hpc?: { directives?: Directive[]; coarray?: boolean };
+  commons?: Array<{ name: string; members: string[]; line: number }>;
+  namelists?: Array<{ name: string; members: string[]; line: number }>;
+  // interfaces
+  ikind?: 'generic' | 'operator' | 'assignment' | 'dtio' | 'abstract' | 'explicit';
+  procedures?: string[];
+  statement?: boolean;
+  // types
+  extends?: string;
+  abstract?: boolean;
+  params?: TypeParam[];
+  finals?: string[];
+  sequence?: boolean;
+  // bindings
+  binding?: 'procedure' | 'generic';
+  impl?: string;
+  iface?: string;
+  deferred?: boolean;
+  nopass?: boolean;
+  pass?: string | true;
+  nonOverridable?: boolean;
+  // submodules
+  ancestor?: string;
+  parentSubmodule?: string;
+  // variables and components
+  type?: FortranType | null;
+  dims?: string[];
+  codims?: string[];
+  init?: string;
+  pointerInit?: boolean;
+  parameter?: boolean;
+  attrs?: string[];
+  intent?: 'in' | 'out' | 'inout';
+  optional?: boolean;
+  value?: boolean;
+  // enums
+  enumeration?: boolean;
+  enumerators?: Array<{ name: string; init?: string; access?: 'public' | 'private'; doc?: Doc }>;
+}
+```
+
+A module, submodule, program, block data, procedure, interface, type, component, binding, variable or enum. Which
+fields it has depends on its kind.
+
+| Field | Meaning |
+| --- | --- |
+| `id` | Its key in `entities`: [Entity ids](#entity-ids). |
+| `kind` | One of `EntityKind`. |
+| `name` | As spelled in the source; empty for an unnamed interface, enum or main program. |
+| `parent` | The id of the entity it is defined in; absent for a program unit and an external procedure. |
+| `children` | The ids of the entities defined in it, in source order. |
+| `file` | The file it starts in, relative to the root. |
+| `line` | Its first line. |
+| `lineEnd` | Its last line, where it spans more than one. |
+| `cond` | The cpp conditions it sits under, such as `defined(USE_MPI)`. |
+| `access` | `public` or `private`: what a module defines has one, its interface bodies too, and so have a type's components and bindings. |
+| `doc` | Its doc comments. |
+| `implicit` | A main program without a `program` statement. |
+| `proc` | `subroutine`, `function`, or `procedure` for a `module procedure` body. |
+| `scope` | `external`, `module`, `internal`, `interface` for an interface body, or `separate` for a separate module procedure. |
+| `prefix` | The prefixes as written: `pure`, `elemental`, `recursive`; `module` only on an interface body. |
+| `bind` | The text inside `bind(…)`: `c, name="f_"` for a procedure, `c` for a type or an enum. |
+| `args` | The dummy arguments; absent for a separate module procedure that takes them from its interface. |
+| `result` | A function's result. |
+| `separate` | A separate module procedure, `module procedure f`, or its interface body, `module function f`. |
+| `uses` | Its `use` statements. |
+| `calls` | Its `call` statements. |
+| `refs` | Names referenced with parentheses that are not local arrays: candidate procedure references. A reference through components, such as `a%b%f(…)`, is kept as its path. |
+| `hpc` | Its directives, and whether it uses coarrays. |
+| `hpc.directives` | The directives in it. |
+| `hpc.coarray` | It uses coarrays: an image selector, a `sync` statement, `co_sum` and the like. |
+| `commons` | Its common blocks. |
+| `commons[].name` | The block's name; empty for the blank common. |
+| `commons[].members` | Its members' names. |
+| `commons[].line` | The line of the `common` statement. |
+| `namelists` | Its namelist groups. |
+| `namelists[].name` | The group's name. |
+| `namelists[].members` | Its members' names. |
+| `namelists[].line` | The line of the `namelist` statement. |
+| `ikind` | What kind of interface: `generic`, `operator`, `assignment`, `dtio` for defined input/output, `abstract`, or `explicit` for a block without a generic name. |
+| `procedures` | The specific procedures of a generic interface's `module procedure` and `procedure` statements, or of a generic binding. A generic's interface bodies are its children. |
+| `statement` | A generic interface declared by a `generic ::` statement outside a type, not by an interface block. |
+| `extends` | The type it extends. |
+| `abstract` | An abstract type. |
+| `params` | Its type parameters, in the order of the type's statement. |
+| `finals` | Its final procedures. |
+| `sequence` | A `sequence` type. |
+| `binding` | `procedure` or `generic`. |
+| `impl` | The procedure a binding binds, after `=>`. |
+| `iface` | The interface of `procedure(iface)`. |
+| `deferred` | A deferred binding. |
+| `nopass` | A `nopass` binding. |
+| `pass` | `pass(name)`'s name, or `true` for `pass` alone. |
+| `nonOverridable` | A `non_overridable` binding. |
+| `ancestor` | The module a submodule extends. |
+| `parentSubmodule` | The submodule it extends, when it extends one. |
+| `type` | A variable's or component's type; `null` for a name that only a `parameter` statement gives. |
+| `dims` | The array spec as written, a bound each. |
+| `codims` | The coarray spec as written, a cobound each. |
+| `init` | The initial value as written. |
+| `pointerInit` | The initial value is a pointer's: `=> null()`. |
+| `parameter` | A named constant. |
+| `attrs` | Other attributes as written: `pointer`, `allocatable`, `target`, `contiguous`. |
+| `intent` | As written on a variable or a component. Fortran allows it only on dummy arguments, so valid code gives none. |
+| `optional` | As `intent`. |
+| `value` | As `intent`. |
+| `enumeration` | A Fortran 2023 enumeration type, not a C-interoperable `enum`. |
+| `enumerators` | Its enumerators. |
+| `enumerators[].name` | As spelled. |
+| `enumerators[].init` | Its value as written. |
+| `enumerators[].access` | `public` or `private`. |
+| `enumerators[].doc` | Its doc comments. |
 
 ### readIR [#readir]
 
+```ts
+import { readIR } from 'fumadocs-fortran';
+
+function readIR(json: string | object): FortranIR;
+```
+
+Reads a model of IR 1.x, as `dump` writes it: its JSON text, or the object it parses to. It checks the version and that
+`files`, `entities` and `diagnostics` are a list, an object and a list, and returns the model as it is.
+`generate --from-ir FILE` and `generate`'s `ir` option read through it.
+
+| Error `code` | Message |
+| --- | --- |
+| `ir-version` | `IR version 2.0 is not supported (this reader takes 1.x)`, for another major version |
+| `ir-invalid` | `not an IR: the text is not JSON (…)`, with `JSON.parse`'s message |
+| `ir-invalid` | `not an IR: a JSON object is expected` |
+| `ir-invalid` | `not an IR: it has no irVersion` |
+| `ir-invalid` | `not an IR: files should be a list`, and the same for `entities` (an object) and `diagnostics` |
+
 ### Versions [#ir-versions]
 
+- `irVersion` is `1.0`, `IR_VERSION`.
+- A 1.x minor version only adds optional fields. A model validates against the schema of its own version and of every
+  later 1.x.
+- A reader takes any 1.x, ignores the fields it does not know, and refuses another major version.
+- `readIR` reads 0.1.0's `1.0-draft` as a 1.x.
+
 ### The freeze audit [#ir-freeze]
+
+Before 1.0, each field of 0.1.0's model was kept, added, renamed or left out (2026-12-01). Every field not listed
+here is kept as 0.1.0 wrote it.
+
+| Field | Decision |
+| --- | --- |
+| `irVersion` | `1.0`, was `1.0-draft`. |
+| `generator` | Required: what wrote the model, fumadocs-fortran or another producer of 1.x. Nothing reads it to build pages. |
+| `options` | Optional, and always written: only the cpp settings, which decide the branches the model holds. The other reading options shape what was read, which `files` records. |
+| `SourceFile.preprocessor` | Added: the command whose output was read. |
+| `SourceFile.skipped` | A string, so that a 1.x can add a reason without breaking validation. |
+| `DocBlock` | The raw blocks, rendered when the pages are built, so the format does not depend on the doc engine. A processed doc (summary, body, params) was left out. |
+| `DocBlock.rule`, `mark` and `file`, `unattached` | Added, explain-only, for `dump --explain` and `doctor`. `file` lets `--explain` find a block read from an include. |
+| `Variable.typeInHeader` | Added: the parser wrote it and the pages read it. |
+| `TypeParam` | Renamed from `Variable & { attr }`: a type parameter has exactly `name`, `attr`, `type`, `init` and `doc`. |
+| `Entity.implicit`, `statement`, `nonOverridable`, `pointerInit`, `enumeration`, `intent`, `optional`, `value` | Added: the parser wrote them, and the pages show them. |
+| `Call.target`, `Entity.hpc.libs` | Not added: the pages resolve calls and find libraries from the project, the external projects and the registry. |
+| A top-level `project` | Not in 1.0: the project's title, description and repository are configuration, read when the pages are built. |
+| Normalised kinds, dimensions and initial values | Not in 1.0: the model keeps the source text. |
+| Shards, one model a unit | A 1.x addition: each shard a complete 1.x model of its unit, an optional field naming them, and `--from-ir` taking several files. |
