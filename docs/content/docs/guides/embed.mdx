@@ -27,21 +27,20 @@ Write `<auto-fortran>` on a line of its own, with the entity:
 <auto-fortran entity="solver_kernels::norm2_parallel" />
 ```
 
-The build puts the entry there, from its generated page, with its heading in the table of contents:
-
-<auto-fortran entity="solver_kernels::norm2_parallel" />
-
 The entity takes one of these forms:
 
 | `entity` | What it embeds |
 | --- | --- |
-| `solver_kernels::norm2_parallel` | the entity of that reference, as its page's link names it |
+| `solver_kernels::norm2_parallel` | the entity of that name in that module |
 | `norm2_parallel` | the entity of that name, in any case |
 | `dense_matrix%matvec` | a type's binding or component: the type's entry |
 | `dense_matrix(type)` | of the entities of one name, the one of that FORD kind |
 | `solver_kernels` | a module, submodule or program: the head of its page |
 
-Embed each entry once: two embeds of one entry, such as a type and its binding, give two headings one id.
+Embed each entry once: two embeds of one entry, such as a type and its binding, give two headings one id. The build
+puts the entry in place from its generated page, with its heading in the table of contents, as here:
+
+<auto-fortran entity="solver_kernels::norm2_parallel" />
 
 ## 3. Link to an entry [#links]
 
@@ -65,7 +64,10 @@ For aliases of your pages' own, put `remarkFortran` in `remarkPlugins` with its 
 ```ts
 import { remarkFortran } from 'fumadocs-fortran/remark';
 
-withFortran({ api: 'content/docs/api', remarkPlugins: [[remarkFortran, { aliases: { repo: 'https://github.com/OWNER/REPOSITORY' } }]] });
+withFortran({
+  api: 'content/docs/api',
+  remarkPlugins: [[remarkFortran, { aliases: { repo: 'https://github.com/OWNER/REPOSITORY' } }]],
+});
 ```
 
 ## Include a file [#include-file]
@@ -97,6 +99,7 @@ only warn, and fumadocs-mdx prints no warning, so they show on the page:
 | `no entity x in the references of content/docs/api` | Generate the reference, and check the entity and the `api` folder. |
 | `x names 2 entities; write a::x or b::x` | Write one of the names the message gives. |
 | `FILE has no heading #x for REF: generate the reference again` | Run the reference script. |
+| `the section of REF in FILE cannot be parsed (its line 16): Could not parse expression with acorn` | Give `withFortran` the `math` of Add maths and graphs, as the entry holds maths. |
 | The embed shows nothing. | Give `withFortran` the `api`. |
 | A link shows as code. | Write a name the reference has. |
 | `{!file!}` stays as written. | Include a file that is there, under the site's folder. |

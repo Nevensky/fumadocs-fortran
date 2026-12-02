@@ -4,7 +4,7 @@ description: What the reference shows, links to your repository, where it goes, 
 ---
 
 Choose what the reference shows and where it goes, link it to your repository, and keep it in step with the code.
-Each setting is a key of `fumadocs-fortran.config.mjs`, with a flag for one run
+The settings are keys of `fumadocs-fortran.config.mjs`, most with a flag for one run
 ([Configuration](/docs/reference/configuration#keys)).
 
 ## Keep the command in a script [#reference-script]
@@ -24,8 +24,8 @@ npm run --prefix docs reference
 8 files (0 changed, 0 removed) from 3 sources in 48 ms
 ```
 
-A run rewrites only the files whose content changed. Diagnostics follow its line; the pages are written all the
-same, and the run exits with 0 unless `strict` is set.
+A run rewrites only the files whose content changed. Diagnostics come under the count line; the pages are written all
+the same, and the run exits with 0 unless `strict` is set.
 
 ### Flags for one run [#one-run]
 
@@ -50,8 +50,8 @@ npm run --prefix docs reference -- --strict
 | open the folder in the sidebar | [`output.defaultOpen`](/docs/reference/configuration#output-defaultopen) | `--default-open` |
 
 A folder is searched with the folders in it, for the extensions [Paths](/docs/reference/cli#paths) lists; a file you
-name is read whatever its extension. The macros, include folders and preprocessors are
-[Choose the build](/docs/guides/preprocessing)'s.
+name is read whatever its extension. [Choose the build](/docs/guides/preprocessing) sets the macros, include folders
+and preprocessors.
 
 ## Link to your repository [#repository-links]
 
@@ -96,8 +96,8 @@ The folder belongs to the generator: a run rewrites its `meta.json` and its page
 stays out of the sidebar ([Generated files](/docs/reference/generated-files)). Keep your own pages beside it, and link
 to the entries by name ([Use entries in your pages](/docs/guides/embed)).
 
-Two references, such as a library and its tools, go into two folders, each with a config file of its own, given with
-`--config`. Each folder has its own manifest, so neither run deletes the other's pages.
+Two references, such as a library and its tools, or a serial and an MPI build, go into two folders, each with a config
+file of its own, given with `--config`. Each folder has its own manifest, so neither run deletes the other's pages.
 
 ## Run it again [#run-again]
 

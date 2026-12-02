@@ -9,9 +9,9 @@ every run documents the same build.
 
 ## 1. Find your build's macros [#build-macros]
 
-`init` defines the HPC guards your sources test, such as `_OPENMP` and `USE_MPI`. It lists the other names they test
-in a comment of the config file, with how often each is tested. The build system gives their values and its include
-folders:
+`init` defines the HPC guards your sources test, such as `_OPENMP` and `USE_MPI`, in the config file. It lists the
+other names they test in a comment there, with how often each is tested. The build system gives their values and its
+include folders:
 
 | Build | Where they are |
 | --- | --- |
@@ -36,8 +36,8 @@ export default {
 };
 ```
 
-With `_OPENMP`, which OpenMP compilers define, OpenMP's `!$` lines are code. To try a build first, give its macros
-for one run:
+With `_OPENMP`, which OpenMP compilers define, OpenMP's `!$` lines are code. To try a build first, give its macros to
+one run of the [reference script](/docs/guides/generate#reference-script):
 
 ```bash
 npm run --prefix docs reference -- -D _OPENMP -D USE_MPI
@@ -85,8 +85,8 @@ export default {
 };
 ```
 
-The command runs on each file with preprocessor lines, but fypp sources, and its output needs the line markers that
-`cpp -E` prints. It gets no `cpp.macros`: give it its own `-D` flags.
+The command runs on each file with preprocessor lines, other than fypp sources, and its output needs the line markers
+that `cpp -E` prints. It gets no `cpp.macros`: give it its own `-D` flags.
 
 ## Every branch at once [#all-branches]
 
