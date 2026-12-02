@@ -1,4 +1,4 @@
-// Set up your site (guides/site-setup.mdx) on the site Get started made: the guide's commands and files in its order,
+// Add maths and graphs (guides/site-setup.mdx, once Set up your site) on the site Get started made: the guide's commands and files in its order,
 // a build whose reference has maths, graphs, kind letters (in the tables of contents and the sidebar) and directive
 // lines, and each row of its Check the result table, the piece taken out again with the error or symptom the row
 // names: the build errors one at a time, the symptoms of the pieces that stand apart in one build, and the page schema,
@@ -60,7 +60,8 @@ export default {
     const page = ctx.page('guides/site-setup.mdx');
     ctx.write(MATHS_PAGE, MATHS);
     try {
-      const generated = '7 files (6 changed, 0 removed) from 3 sources';
+      // every page but meta.json and the hpc page changes once the reference has maths and graphs
+      const generated = '8 files (6 changed, 0 removed) from 3 sources';
       const r = await ctx.follow(page, {
         sections: ['install', 'packages', 'mdx-options', 'graphs', 'stylesheets', 'generate'],
         expect: [['npm run --prefix docs reference', generated]],

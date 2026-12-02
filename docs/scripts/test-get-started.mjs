@@ -1,8 +1,10 @@
 #!/usr/bin/env node
-// The tutorial is the test. This follows docs/content/docs/new-site.mdx, which makes a site, and then
-// docs/content/docs/get-started.mdx, which adds the reference to it, as a reader would, in a new folder whose src/ is a
-// copy of examples/modern/src, and then the guides' phases (docs/scripts/phases/*.mjs) on the site they made. Get
-// started's GitHub install line installs a tarball packed from this repository instead (npm pack), unless --github.
+// The tutorial is the test. This follows docs/content/docs/get-started.mdx as a reader would, in a new folder whose
+// src/ is a copy of examples/modern/src: first its sections that create and name the site (#create-the-site and
+// #name-the-site; Start a new site, docs/content/docs/new-site.mdx, while its file is there and Get started lacks
+// them), then the rest of the page, which adds the reference to it; and then the guides' phases
+// (docs/scripts/phases/*.mjs) on the site they made. Get started's GitHub install line installs a tarball packed from
+// this repository instead (npm pack), unless --github.
 //
 //   node docs/scripts/test-get-started.mjs [options]
 //
@@ -10,8 +12,7 @@
 //   --tarball FILE   the packed package to install in place of the GitHub line (default: npm pack of this repository)
 //   --github         run the page's GitHub install line as it is written (the repository must be public)
 //   --scaffold VER   run create-fumadocs-app@VER in place of the page's version, such as latest (the weekly run)
-//   --page FILE      the Get started page to follow (default: docs/content/docs/get-started.mdx), after Start a new
-//                    site (docs/content/docs/new-site.mdx)
+//   --page FILE      the Get started page to follow (default: docs/content/docs/get-started.mdx)
 //   --phases LIST    the phases to run after Get started: all (default), none, or names, comma-separated
 //   --keep-going     run the later phases when one fails
 //   --keep           keep the work folder when every check passes (it is always kept when one fails)
@@ -21,7 +22,7 @@
 // pkg/ (the tarball), project/ (the reader's folder: src/ and the site in docs/) and logs/, whose report.txt lists
 // every block, command and check.
 //
-// Start a new site and Get started fail on:
+// Get started fails on:
 // - a command that exits non-zero, a bash block of more than one command, a cd to a folder that does not exist;
 // - drift: a titled file block whose lines, without those marked [!code ++], differ from the file already there
 //   (the template's), or a diff block whose context lines are not in the file;
@@ -29,7 +30,7 @@
 //   not 200, holds "Expected component", lacks "API reference" in its sidebar, or (but for the overview) lacks badges
 //   and source blocks; no argument table on any page; the same checks on the pages of the static export, where the
 //   reference also needs the letters of fortranPlugin (in its tables of contents and in the sidebar) and the marked
-//   directive lines of withFortran, and the navigation bar the site's name (Name the site);
+//   directive lines of withFortran, and the navigation bar the site's name (#name-the-site);
 // - a quoted output the run does not print: each ```text block against the output of the bash block before it, and
 //   each EXPECT entry below, which the page must also quote; times (12 ms, 3.4 s) are masked on both sides.
 //
@@ -488,28 +489,41 @@ async function follow(page, { sections = null, cwd = project, expect = [], dir =
   return { ok: true, cwd };
 }
 
-// ---- Start a new site, then Get started
+// ---- Get started: the site, then the reference
+// the sections that create and name the site, which run first
+const SITE_SECTIONS = ['create-the-site', 'name-the-site'];
+
 async function getStarted() {
-  const newSite = parsePage(path.join(contentDir, 'new-site.mdx'));
-  const made = await follow(newSite, { expect: [['npx --yes create-fumadocs-app', 'Done']] });
-  if (!made.ok) return false;
-  if (path.resolve(made.cwd) !== path.resolve(project)) fail(`${newSite.rel} ends in ${made.cwd}, not the top folder`);
   const page = parsePage(opt.page ?? path.join(contentDir, 'get-started.mdx'));
+  // the site first: Get started's sections that create and name it, or Start a new site while its file is there and
+  // Get started lacks them (the page moved into Get started)
+  const own = page.headings.some((h) => h.id === SITE_SECTIONS[0]);
+  const newSite = path.join(contentDir, 'new-site.mdx');
+  const sited = (b) => b.sections.some((s) => SITE_SECTIONS.includes(s));
+  const first = own ? { ...page, blocks: page.blocks.filter(sited) }
+    : fs.existsSync(newSite) ? parsePage(newSite) : null;
+  if (!first) {
+    fail(`${page.rel} has no section #${SITE_SECTIONS[0]}, whose steps create the site`);
+    return false;
+  }
+  const made = await follow(first, { expect: [['npx --yes create-fumadocs-app', 'Done']] });
+  if (!made.ok) return false;
+  if (path.resolve(made.cwd) !== path.resolve(project)) fail(`${first.rel} ends in ${made.cwd}, not the top folder`);
+  const rest = own ? { ...page, blocks: page.blocks.filter((b) => !sited(b)) } : page;
   const install = page.blocks.filter((b) => b.lang === 'bash' && commands(b.body).some((c) => c.includes(INSTALL)));
   if (install.length !== 1) fail(`${page.rel} has ${install.length} bash blocks with ${INSTALL}, not one`);
   const version = opt.github
     ? JSON.parse(fs.readFileSync(path.join(repo, 'package.json'), 'utf8')).version
     : JSON.parse(spawnSync('tar', ['-xOzf', tarball, 'package/package.json'], { encoding: 'utf8' }).stdout).version;
-  // quoted outputs: the start of the command, and what its output must hold (also quoted on the page)
+  // quoted outputs: the start of the command, and what its output must hold (also quoted on the page); the warning
+  // that metadataBase is not set is Troubleshooting's, whose phase finds it in these runs' logs
   const EXPECT = [
     ['npx fumadocs-fortran --version', version],
-    ['npm run reference', '7 files (7 changed, 0 removed) from 3 sources in 70 ms'],
+    ['npm run reference', '8 files (8 changed, 0 removed) from 3 sources in 70 ms'],
     ['npm run dev', `http://localhost:${PORT}`],
-    ['npm run dev', 'metadataBase'],
-    ['npm run build', 'metadataBase'],
     ['npm start', `http://localhost:${PORT}`],
   ];
-  const r = await follow(page, { expect: EXPECT });
+  const r = await follow(rest, { expect: EXPECT });
   if (!r.ok) return false;
   const out = path.join(site, 'out');
   if (!fs.existsSync(out)) {
@@ -532,7 +546,7 @@ async function getStarted() {
   if (!sum.navLetters) fail('no kind letters in the sidebar of the reference (fortranPlugin)');
   if (!sum.directive) fail('no directive line marked in the source blocks of the reference (withFortran)');
   if (!(outHtml('/docs/api') ?? '').includes('My Fortran code')) {
-    fail("the site's name, appName (Start a new site), is not in the navigation bar");
+    fail("the site's name, appName (Get started's #name-the-site), is not in the navigation bar");
   }
   return problems.length === 0;
 }
