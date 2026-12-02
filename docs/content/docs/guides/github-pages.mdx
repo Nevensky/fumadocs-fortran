@@ -4,7 +4,8 @@ description: The site at https://OWNER.github.io/REPOSITORY/, built and publishe
 ---
 
 Publish the site of [Get started](/docs/get-started) at `https://OWNER.github.io/REPOSITORY/`, built with its
-reference by a workflow on every push to `main`.
+reference by a workflow on every push to `main`. For a code of LAPACK's size,
+[Large references](/docs/guides/large-references) keeps the site within GitHub Pages' limits.
 
 ## 1. Serve the site under the repository's name [#base-path]
 
@@ -252,6 +253,7 @@ entry, search, and Copy Markdown on a page.
 | Links lead off the site, to `OWNER.github.io/docs/…` | [the components lack `siteHref`](/docs/guides/troubleshooting#off-site) |
 | A link to an entry of the same page reloads the page | [the link lacks its trailing slash](/docs/guides/troubleshooting#reload) |
 | Copy Markdown answers 404, with the repository's name twice | [the Markdown URL has the base path](/docs/guides/troubleshooting#markdown-twice) |
+| The deploy job fails, or stops after 10 minutes | [the export is over GitHub Pages' limits](/docs/guides/large-references#export-size) |
 
 ## Credit the registry's text [#registry]
 
