@@ -108,7 +108,7 @@ export function slugger(used = new Set()) {
  * @param {number} count the entities on the part
  */
 export function rangeOf(first, last, count) {
-  return count > 1 ? `${first} to ${last}` : first;
+  return count > 1 && first !== last ? `${first} to ${last}` : first;
 }
 
 /**

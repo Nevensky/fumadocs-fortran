@@ -93,7 +93,8 @@ export default async function ({ ok, eq, here, out }) {
       ['enum-1', 'enum'], ['operator-plus', 'interface']].map(([n, k]) => name(n, k)),
     ['mean', 'function-index', 'dup-2-subroutine', 'mean-interface', 'mean-interface_2', 'enum-1-enum', 'operator-plus'],
     'part slugs: never index, never ending in -<digits>, unique in the folder');
-    eq([rangeOf('mean', 'median', 3), rangeOf('mean', 'mean', 1)], ['mean to median', 'mean'], 'a range, or one name');
+    eq([rangeOf('mean', 'median', 3), rangeOf('mean', 'mean', 1), rangeOf('point', 'point', 2)], ['mean to median', 'mean',
+      'point'], 'a range, or one name: for one entity, or for entities that share their name (type and interface point)');
     const long = `${'word '.repeat(40)}end`;
     eq([clipText('a  short\n summary'), Array.from(clipText(long)).length <= 160, clipText(long).endsWith('word…'),
       clipText('x'.repeat(170)), clipText('é'.repeat(161)).length], ['a short summary', true, true, `${'x'.repeat(159)}…`, 160],
