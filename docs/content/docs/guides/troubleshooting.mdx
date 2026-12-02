@@ -125,6 +125,11 @@ flags your build gives fypp, such as `-D` and `-I`. A failing `cpp.command` give
 | One for each unit and procedure of a file | The file was read in the wrong source form. Give it with `--form free` or `--form fixed`, and give code past column 72 `--fixed-length 132` or `0`. |
 | A few, in a file with `#if` lines | A macro of the build is missing, so a unit's `end` stands in a branch that is off. Give it with `-D`, as [Choose the build](/docs/guides/preprocessing#choose-the-build) shows. |
 
+### include file not found [include-missing] [#include-missing]
+
+A Fortran `include` line or an `#include` names a file in neither the including file's folder nor an include folder.
+Give the folder that holds it with `-I`, or in [`cpp.includeDirs`](/docs/reference/configuration#cpp-includedirs).
+
 ### links to nothing [link-unresolved] [#link-unresolved]
 
 A link of a doc comment names no entity the pages show: a mistyped name, a private entity or one of another project.

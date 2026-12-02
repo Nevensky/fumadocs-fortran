@@ -31,6 +31,7 @@ const ENTRIES = {
   // false as fypp.command
   'fypp-failed': { message: true, pattern: /: \S+ exited with status 1 \[fypp-failed\]/ },
   unclosed: { message: true },
+  'include-missing': { message: true, pattern: /include file not found: \S+ \[include-missing\]/ },
   'link-unresolved': { message: true,
     pattern: /\[\[\w+\]\] links to nothing: no \w+ in the project \[link-unresolved\]/ },
   'dot-dot-src': {},
@@ -349,6 +350,22 @@ export default {
           { label: `--fixed-length ${n}` });
         ctx.expect(r.code === 0, `--fixed-length ${n} failed`);
       }
+
+      // a Fortran include and an #include of a file in an include folder: not found, then found with -I
+      const inc2 = ctx.scratch('includes');
+      fs.mkdirSync(path.join(inc2, '.git'));
+      fs.mkdirSync(path.join(inc2, 'src'));
+      fs.mkdirSync(path.join(inc2, 'include'));
+      fs.writeFileSync(path.join(inc2, 'src', 'uses.F90'), "module uses_m\n  implicit none\n  include 'consts.inc'\n"
+        + '#include "macros.h"\nend module uses_m\n');
+      fs.writeFileSync(path.join(inc2, 'include', 'consts.inc'), 'integer, parameter :: n = 3\n');
+      fs.writeFileSync(path.join(inc2, 'include', 'macros.h'), '#define X 1\n');
+      const i1 = ctx.run(`${fdf} generate src -o "${out}/includes"`, { cwd: inc2, label: 'includes without -I' });
+      ctx.expect((i1.out.match(/include file not found: \S+ \[include-missing\]/g) ?? []).length === 2,
+        'an include and an #include of a file in an include folder: not two include-missing warnings');
+      const i2 = ctx.run(`${fdf} generate src -I include -o "${out}/includes"`,
+        { cwd: inc2, label: 'with -I include' });
+      ctx.expect(!i2.out.includes('[include-missing]'), 'with -I include, a file is still not found');
 
       // a link to a private procedure: unresolved, shown as code; with the private entities shown, a link
       const lnk = ctx.scratch('links');
