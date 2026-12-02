@@ -47,8 +47,7 @@
 //   node docs/scripts/check-docs.mjs [repository root]
 //
 // It needs no packages: fumadocs-ui's table of contents is read as a file, and only when the site has it installed. It
-// exits 1 when it finds a problem, printing one line per problem with its file and line, and the style's warnings
-// after them.
+// exits 1 when it finds a problem, printing one line per problem with its file and line, after the style's warnings.
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -1265,8 +1264,9 @@ function metaFiles(dir, rel = '') {
 if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href) {
   const root = path.resolve(process.argv[2] ?? ROOT);
   const problems = checkDocs(root);
-  for (const p of problems) console.log(p);
+  // the style's warnings first, so that the problems, which fail the check, end the output with the summary
   for (const w of problems.warnings) console.log(`warning: ${w}`);
+  for (const p of problems) console.log(p);
   const c = problems.counts;
   console.log(`check-docs: ${c.pages} hand-written pages and ${c.meta} meta files; Components: ${c.props} props, `
     + `${c.kinds} badge kinds, ${c.properties} custom properties; Doc-comment syntax: ${c.keywords} keywords; `
