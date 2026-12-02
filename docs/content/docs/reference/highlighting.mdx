@@ -1,13 +1,11 @@
 ---
 title: Highlighting
-description: Shiki grammars for Fortran code blocks, with OpenMP, OpenACC and CUDA directives, fypp and code notations.
+description: "Shiki grammars for Fortran code blocks: OpenMP, OpenACC and CUDA directives, fypp, notations and links."
 ---
 
-`fumadocs-fortran/shiki` holds Shiki grammars for Fortran, in free and fixed form, and two transformers for Fumadocs'
-code blocks. Shiki's own Fortran grammars read a directive such as `!$omp parallel do` as a comment. These highlight
-it as a directive and mark its line, so that OpenMP, OpenACC and CUDA Fortran stand out in every theme. They work in
-any Fumadocs or Shiki site, with or without the generated pages, and every Fortran code block in these docs uses
-them.
+`fumadocs-fortran/shiki` holds Shiki grammars for Fortran, free and fixed form, and transformers for Fumadocs' code
+blocks. Shiki's own grammars read `!$omp parallel do` as a comment. These highlight it as a directive and tint its
+line. Every Fortran block in these docs uses them.
 
 ```f90 title="smooth.F90"
 subroutine smooth(u, v, n)
@@ -31,36 +29,26 @@ subroutine smooth(u, v, n)
 end subroutine smooth
 ```
 
-The module is plain JavaScript and imports neither Shiki nor Fumadocs, so it works with the versions the site has. It
-loads on Node 18 or later, as the rest of the package does, while Shiki 4 itself needs Node 20 or later. It is tested
-with Shiki 4.6.0 and `fumadocs-core` 16.19.5, the versions CI's grammar tests install, and this site builds with it
-on `fumadocs-core` 16.19.4.
+The module is plain JavaScript and imports neither Shiki nor Fumadocs, so it works with the versions the site has.
+[Limits](/docs/agents/limits#versions) lists the versions it is tested with.
 
 ## What they highlight
 
-- **Free form**, as `fortran`, and under the ids `fortran-free-form`, `f90`, `f95`, `f03`, `f08`, `f18`, `f23`, `fpp`
-  and `fypp`. **Fixed form**, as `fortran-fixed`, and under `fortran-fixed-form`, `f`, `for`, `f77` and `ftn`. The ids
-  of Shiki's own Fortran grammars are among them. Shiki looks an id up among the aliases before the names, and skips a
-  grammar whose name already leads to a loaded one, so every Fortran fence uses these grammars, whichever loads
-  first.
-- **Directives**, in both forms (`!$omp` after blanks, or `c$omp`, `C$OMP` and `*$omp` in column 1 of fixed form):
-  OpenMP 6.1 and the spellings of 5.2 and earlier, OpenACC 3.4, CUDA Fortran's `!$cuf kernel do`, conditional
-  compilation (`!$` and `!@cuf` lines), and the compiler directives `!dir$`, `!dec$`, `!gcc$`, `!ms$`, `!cdir$`,
-  `!nec$`, `!pgi$` and `!ibm*`. A directive's sentinel, name, clauses and modifiers each have a scope, such as
-  `keyword.control.directive.openmp.fortran`, `keyword.other.directive.openmp.fortran`,
-  `entity.other.attribute-name.clause.openmp.fortran` and `keyword.other.modifier.openmp.fortran`, inside the line's
-  `meta.directive.openmp.fortran`. The others have `openacc`, `cuf` or `compiler` in the place of `openmp`, and the
-  sentinel of a `!$` line is `keyword.control.directive.conditional.fortran`. A directive ends with its line, so an
-  unclosed parenthesis cannot colour the code after it.
-- **fypp**, in free form: `#:if`, `$:` and `@:` lines, and `${…}$`, `#{…}#` and `@{…}@`, also in strings and
-  comments.
-- **Fortran 2018 and 2023**: enumeration types, `typeof` and `classof`, `simple` procedures, conditional expressions,
-  the locality of `do concurrent`, `change team` and `notify wait`.
-- **Doc comments**: `!!`, `!<` and `!>` in both forms (a `!!!` or `!!$` line is none), and `*>`, `C>` and `c>` in
-  column 1 of fixed form, have the scope `comment.line.documentation.fortran`, which themes can colour.
-- **Fixed-form columns**: text after column 72 is a comment, strings included, as compilers ignore it, such as the
-  sequence numbers of old card decks. A `D` or `d` in column 1 starts a debug line, a comment as compilers read one by
-  default (`comment.line.debug.fortran`).
+| Fence ids | Grammar |
+| --- | --- |
+| `fortran`, `fortran-free-form`, `f90`, `f95`, `f03`, `f08`, `f18`, `f23`, `fpp`, `fypp` | free form |
+| `fortran-fixed`, `fortran-fixed-form`, `f`, `for`, `f77`, `ftn` | fixed form |
+
+The ids include those of Shiki's own Fortran grammars, so every Fortran fence uses these grammars.
+
+| Construct | What the grammars do |
+| --- | --- |
+| Directives | OpenMP 6.1 and the spellings of 5.2 and earlier, OpenACC 3.4, CUDA Fortran's `!$cuf kernel do`, conditional compilation (`!$` and `!@cuf` lines), and `!dir$`, `!dec$`, `!gcc$`, `!ms$`, `!cdir$`, `!nec$`, `!pgi$` and `!ibm*`. A directive ends with its line, so an unclosed parenthesis cannot colour the code after it. |
+| Directives in fixed form | `c$omp`, `C$OMP` and `*$omp` in column 1, as well as `!$omp` after blanks. |
+| fypp | `#:if`, `$:` and `@:` lines, and `${…}$`, `#{…}#` and `@{…}@`, in strings and comments too; free form only. |
+| Fortran 2018 and 2023 | Enumeration types, `typeof` and `classof`, `simple` procedures, conditional expressions, the locality of `do concurrent`, `change team` and `notify wait`. |
+| Doc comments | `!!`, `!<` and `!>` (a `!!!` or `!!$` line is none), and `*>`, `C>` and `c>` in column 1 of fixed form, have a scope of their own, which themes can colour. |
+| Fixed-form columns | Text after column 72 is a comment, strings included, as compilers ignore it. A `D` or `d` in column 1 starts a debug line, a comment by default. |
 
 ```f77 title="dscal.f"
       SUBROUTINE DSCAL(N, DA, DX)                                       DSCA0010
@@ -73,20 +61,16 @@ C$OMP PARALLEL DO                                                       DSCA0040
       END                                                               DSCA0080
 ```
 
-Code that the grammars do not know stays plain and never takes an error colour. They are made from the grammars of
-fortran-lang's VS Code extension, as `tm-grammars` 1.32.22 publishes them (MIT), with the patches that
-`scripts/build-grammars.mjs` in the repository lists; `shiki/NOTICE` in the package carries both projects' notices.
+Code the grammars do not know stays plain, never in an error colour. They are made from fortran-lang's VS Code
+grammars, as `tm-grammars` 1.32.22 publishes them (MIT), with the patches `scripts/build-grammars.mjs` lists. The
+package's `shiki/NOTICE` carries both projects' notices. Each part of a directive has a TextMate scope of its own:
+[Low-level API and model](/docs/agents/api#grammars) lists them.
 
 ## Use with Fumadocs
 
-In a Fumadocs site, [`withFortran`](/docs/reference/javascript#withfortran) of `fumadocs-fortran/mdx` sets them up:
-the `rehypeCodeOptions` it gives the docs collection are Fumadocs' own, `rehypeCodeDefaultOptions`, with the site's
-`rehypeCodeOptions` over them, the grammars added to their `langs` and the two transformers to their `transformers`.
-A site whose collection takes its MDX options from `withFortran`, as [Get started](/docs/get-started#source) sets
-one up, has these grammars in every code block, those of its own pages included.
-
-A site without `withFortran` calls `fortranRehypeCode(base, options)` itself. It returns `base` with the grammars added
-to its `langs` and the two transformers to its `transformers`, for the `rehypeCodeOptions` of `fumadocs-mdx`:
+[`withFortran`](/docs/reference/javascript#withfortran) adds the grammars and the transformers to the docs
+collection's code blocks, those of the site's own pages included. A site without it passes its options through
+`fortranRehypeCode`:
 
 ```ts title="lib/source.ts"
 import { rehypeCodeDefaultOptions } from 'fumadocs-core/mdx-plugins';
@@ -96,19 +80,13 @@ import { fortranRehypeCode } from 'fumadocs-fortran/shiki';
 rehypeCodeOptions: fortranRehypeCode(rehypeCodeDefaultOptions),
 ```
 
-Pass `rehypeCodeDefaultOptions`, or the site's own options, as `base`: `rehypeCode` replaces its default transformers
-with the ones it is given, so a base without them would lose Fumadocs' notations in other languages. A `langAlias`
-for Fortran is not needed, as these grammars answer to every Fortran id; given one, `rehypeCode` creates a highlighter
-of its own rather than share Fumadocs' (`fumadocs-core` 16.19.4). The line tints come from
-`fumadocs-fortran/style.css`, which a site with the generated pages imports already
-([Get started](/docs/get-started#stylesheet)), and any other site imports for them. This site's own
-[`lib/source.ts`](https://github.com/Nevensky/fumadocs-fortran/blob/main/docs/lib/source.ts) and
-[`app/global.css`](https://github.com/Nevensky/fumadocs-fortran/blob/main/docs/app/global.css) are examples of both.
+Pass `rehypeCodeDefaultOptions`, or the site's own options, as the base. `rehypeCode` replaces its default
+transformers with those it is given, so a base without them loses Fumadocs' notations in other languages. The line
+tints need `fumadocs-fortran/style.css`, which a site with the generated pages imports already.
 
 ## Use with Shiki
 
-With Shiki alone, load the grammars as a set, since the fixed-form grammar includes the free-form one and the
-directives come in through both:
+Load the grammars as a set: the fixed-form grammar includes the free-form one, and both bring in the directives.
 
 ```ts
 import { createHighlighter } from 'shiki';
@@ -122,15 +100,14 @@ const html = highlighter.codeToHtml(code, {
 });
 ```
 
-`fortranLanguages` holds the four grammars, `fortran`, `fortran-fixed`, `fortran-directives` and `fortran-fypp`, with
-the defaults. The same grammars are files of the package too, for tools that load TextMate grammars as JSON:
-`fumadocs-fortran/shiki/fortran.json`, `fortran-fixed.json`, `fortran-directives.json` and `fortran-fypp.json`, with
-the defaults. `directive-words.json` beside them holds the word lists the directive grammar is built from.
+`fortranLanguages` holds the four grammars with the defaults: `fortran`, `fortran-fixed`, `fortran-directives` and
+`fortran-fypp`. Tools that load TextMate grammars as JSON read the same grammars from the package's files:
+`fumadocs-fortran/shiki/fortran.json`, `fortran-fixed.json`, `fortran-directives.json` and `fortran-fypp.json`.
 
 ## Options
 
-`getFortranLanguages(options)` returns the grammars with other options, and `fortranRehypeCode(base, options)` passes
-them on.
+`getFortranLanguages(options)` returns the grammars with other options, `fortranRehypeCode(base, options)` passes them
+on, and `withFortran` takes them as `grammars`.
 
 <TypeTable
   type={{
@@ -155,22 +132,18 @@ them on.
 />
 
 ```ts
+// a site without withFortran
 fortranRehypeCode(rehypeCodeDefaultOptions, { fixedLineLength: 132, fypp: false });
-```
-
-`withFortran` takes the same options as `grammars`:
-
-```ts
+// a site with it
 applyMdxPreset(withFortran({ graphs: true, grammars: { fixedLineLength: 132 } }));
 ```
 
-Fumadocs keeps one highlighter for a process, so the grammars are loaded with the options of the first collection
-that uses them: give every collection the same.
+Fumadocs keeps one highlighter for a process, which loads the grammars with the first collection's options. Give
+every collection the same.
 
 ## Directive lines
 
-`transformerFortranDirectives()` gives each directive line of a Fortran code block the class `fdf-directive`, the
-class of its model's colour and a `data-directive` attribute:
+`transformerFortranDirectives()` marks each directive line of a Fortran block with classes and an attribute:
 
 | Line | Classes | `data-directive` |
 | --- | --- | --- |
@@ -181,8 +154,7 @@ class of its model's colour and a `data-directive` attribute:
 | `!@cuf` (conditional compilation) | `fdf-directive fdf-kind-cuda` | `conditional` |
 | `!dir$`, `cdir$` and the other compiler directives | `fdf-directive` | `compiler` |
 
-`fumadocs-fortran/style.css` tints these lines and draws a bar at their start, in the OpenMP, OpenACC and CUDA colours
-of the badges, and in the cpp colour for compiler directives:
+`fumadocs-fortran/style.css` tints these lines and draws a bar at their start, in the badges' colours:
 
 ```css
 .fdf-directive {
@@ -191,21 +163,25 @@ of the badges, and in the cpp colour for compiler directives:
 }
 ```
 
-The colours are the variables `--fdf-omp`, `--fdf-acc`, `--fdf-cuda` and `--fdf-cpp`, which a site can change (see
-[Styling](/docs/reference/components#styling)). Fumadocs' highlighted and diff lines are more specific, so a directive
-line marked with a notation takes their colours. For a style of its own, a site can select the lines by
-`data-directive`, or give them another class with `transformerFortranDirectives({ className: 'my-directive' })`.
+The colours are `--fdf-omp`, `--fdf-acc`, `--fdf-cuda` and, for compiler directives, `--fdf-cpp`
+([Styling](/docs/reference/components#styling)). A line marked with a notation takes Fumadocs' colours. For a style of
+your own, select the lines by `data-directive`, or rename the class with
+`transformerFortranDirectives({ className: 'my-directive' })`.
 
 ## Code notations
 
-Fumadocs' notations work in Fortran comments: `[!code highlight]` (or `[!code hl]`), `[!code focus]`, `[!code ++]`,
-`[!code --]` and `[!code word:name]`, each with an optional `:n` for the number of lines; a word notation without one
-marks the word to the end of the block. They go after a `!` outside a string, or in a comment line of fixed form, one
-with `C`, `c`, `*`, `D`, `d` or `!` in column 1 (a `!` in column 6 marks a continuation there). A notation alone on a
-comment line applies to the next line, and the comment is removed; after code, it applies to its own line.
-`transformerFortranNotation()` reads them, since Shiki's notation transformers, which Fumadocs uses, do not know `!`
-comments. It gives the lines, the words and the block the classes Shiki's transformers give, which
-`fumadocs-ui` styles.
+`transformerFortranNotation()` reads Fumadocs' notations in Fortran comments, which Shiki's own transformers miss:
+
+| Notation | Marks |
+| --- | --- |
+| `[!code highlight]`, or `[!code hl]` | the line, highlighted |
+| `[!code focus]` | the line, focused |
+| `[!code ++]` and `[!code --]` | the line, as added or removed |
+| `[!code word:name]` | each `name`, to the end of the block |
+
+Each takes `:n`, for n lines. Write it after a `!` outside a string, or on a comment line of fixed form, one with `C`,
+`c`, `*`, `D`, `d` or `!` in column 1. Alone on a comment line, a notation marks the next line, and the comment goes.
+After code, it marks its own line.
 
 <Tabs items={['Preview', 'MDX']}>
 <Tab value="Preview">
@@ -250,9 +226,57 @@ end subroutine saxpy
 </Tab>
 </Tabs>
 
+## Links in code blocks
+
+With `codeLinks: true`, `withFortran` turns the names a Fortran block uses into links. On this site, the Showcase's
+names link to its entries, and `dgemv` to BLAS's page:
+
+```f90 title="refine.f90"
+subroutine refine(m, x, b)
+  use, intrinsic :: iso_fortran_env, only: dp => real64
+  use solver_kernels, only: dense_matrix, solve_dense
+  type(dense_matrix), intent(in) :: m
+  real(dp), intent(inout) :: x(:)
+  real(dp), intent(in) :: b(:)
+  real(dp) :: lu(m%n, m%n), r(m%n, 1)
+  r(:, 1) = b
+  call dgemv('N', m%n, m%n, -1.0_dp, m%a, m%n, x, 1, 1.0_dp, r(:, 1), 1)  ! r = b - A x
+  lu = m%a
+  call solve_dense(lu, r)
+  x = x + r(:, 1)
+end subroutine refine
+```
+
+```ts title="lib/source.ts"
+// api: the folders generate writes, from the folder the site builds in
+withFortran({ api: 'content/docs/api', codeLinks: true });
+```
+
+| A name in the code | Links to |
+| --- | --- |
+| a module, submodule, type, interface, procedure, variable, parameter, enum or enumerator of a reference in `api` | its entry; the first reference that has the name wins |
+| any other routine of BLAS, LAPACK, ScaLAPACK, MPI, OpenMP or OpenACC | the page its card links to by default |
+| a keyword, an intrinsic, a name after `%` or before `=>`, a keyword argument, a program, a component or a binding | nothing |
+| anything in a comment, a string, or a directive, cpp or fypp line | nothing |
+
+A project's own name wins, so its own `dgemm` links to its entry. Without `api`, only library routines link. A link
+keeps its token's colour, with a dotted underline (`.fdf-code-link`). The generated pages' code blocks link too.
+
+`codeLinks` needs Fumadocs' code blocks: with preset `'minimal'` or `rehypeCodeOptions: false`, it throws. Such a site
+adds [`transformerFortranLinks`](/docs/reference/javascript#transformerfortranlinks) to its own `rehypeCode`.
+
+<Accordions>
+<Accordion title="Deep dive: what the links leave out">
+
+Library routines link to their default pages, never to those `hpc.links` chooses, which the manifest does not record.
+Links go by name, without scopes, so a local variable named like an entity links. A site that sets `rehypeCode`'s
+`cache` keeps a block's links until the process ends, even when the reference is generated again.
+
+</Accordion>
+</Accordions>
+
 ## The generated pages
 
-`fumadocs-fortran generate` writes each signature in an `f90` fence, and each source block in an `f90` fence, or an
-`f77` one for a file in fixed form. A code block in a doc comment that names Fortran, such as ` ```fortran ` or
-FORD's `{.f90}`, becomes `f90` or `f77` as well. These are ids of Shiki's own grammars, so the pages build on a site
-without `fumadocs-fortran/shiki`; with it, they use these grammars.
+`generate` writes signatures and source blocks in `f90` fences, or `f77` for a file in fixed form. A doc comment's
+Fortran block becomes one of the two. These are ids of Shiki's own grammars, so the pages build on a site without
+`fumadocs-fortran/shiki`.

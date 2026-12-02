@@ -1,24 +1,26 @@
 ---
 title: Generated files
-description: "The files generate writes: pages, their names, anchors and front matter, meta.json and the manifest."
+description: "The files generate writes: pages, names, anchors, front matter, meta.json, the manifest and modules.json."
 ---
 
-Every file `fumadocs-fortran generate` writes, how each is named, what a page holds and how a later run treats the
-files it finds. [Generate the reference](/docs/guides/generate) says where to put the folder and when to run the
-command again; this page describes what is in the folder.
+What `fumadocs-fortran generate` writes into its output folder, how each file is named, what a page holds, and what
+the next run does with the files.
 
 ## The output folder
 
-`generate` writes into the folder that `-o` names, `content/docs/api` by default, relative to the folder it runs in,
-and makes the folder if it is missing. It writes, all at the top of the folder:
+`generate` writes into [`output.dir`](/docs/reference/configuration#output-dir) (`-o`), `content/docs/api` by default:
 
-- `index.mdx`, the overview;
-- a page for each module, submodule, program and block data unit, and one for each group of external procedures;
-- `meta.json`, the folder's entry in the sidebar;
-- `.fumadocs-fortran.json`, the manifest of what it wrote.
+| File | What it is |
+| --- | --- |
+| `index.mdx` | the overview |
+| `hpc.mdx` | where the code uses OpenMP, OpenACC, CUDA Fortran, MPI, BLAS, LAPACK, ScaLAPACK and coarrays; written when it uses any, unless [`output.hpcPage`](/docs/reference/configuration#output-hpcpage) is `false` |
+| `<name>.mdx` | a page for each module, submodule, program and block data unit, and one for each group of external procedures |
+| `<name>/` | a page split into parts ([Split pages](#split-pages)) |
+| `meta.json` | the folder's entry in the sidebar |
+| `media/` | the files of [`pages.media`](/docs/reference/configuration#pages-media) (FORD's `media_dir`), copied as they are and listed in the manifest |
+| `.fumadocs-fortran.json` | the manifest: what the run wrote, and the inventory of the entities |
 
-The Showcase's folder, which `docs/scripts/gen-showcase.mjs` writes from `examples/modern`, holds two modules, a
-submodule, a program and a group of external procedures:
+The Showcase's folder, generated from `examples/modern`:
 
 <Files>
   <Folder name="showcase/modern" defaultOpen>
@@ -26,6 +28,7 @@ submodule, a program and a group of external procedures:
     <File name="demo.mdx" />
     <File name="eigen_wrappers.mdx" />
     <File name="gtsv.mdx" />
+    <File name="hpc.mdx" />
     <File name="index.mdx" />
     <File name="meta.json" />
     <File name="solver_kernels.mdx" />
@@ -33,47 +36,61 @@ submodule, a program and a group of external procedures:
   </Folder>
 </Files>
 
-The line `generate` prints counts the pages and `meta.json`, without the manifest. Run on `examples/modern/src` a
-second time, with no source changed, it prints `7 files (0 changed, 0 removed) from 3 sources` and the time it took.
-
 ## Page names
 
-A page's file name, without `.mdx`, is the last part of its address, after the folder's `--base-url` (`/docs/api` by
-default): `solver_kernels.mdx` is `/docs/showcase/modern/solver_kernels` on this site. It is made from the unit's name:
-
-- the name in lower case, with every run of characters other than letters, digits and `_` written as `-`;
-- `main` for an unnamed program, and `blockdata` for an unnamed block data unit;
-- for a group of external procedures, the group's name, from the `\ingroup` of their doc comments, or else the name
-  of their file without its extension.
-
-Names are given in this order: modules, submodules, programs and block data units, each kind by name, then the groups
-by name. A name taken already, or one that ends in `-` and a number, gets the kind after it. A name taken in that form
-too gets `_2`, `_3` and so on, as does a name that is its kind already, such as `blockdata`. A unit or a group named
-`index` takes its kind first, as `index.mdx` is the overview.
+A page's file name, without `.mdx`, is the last part of its address, after
+[`output.baseUrl`](/docs/reference/configuration#output-baseurl) (`/docs/api` by default). It is the unit's name in
+lower case, with each run of characters other than letters, digits and `_` written as `-`:
 
 | Units | Pages |
 | --- | --- |
-| a module `solver_kernels` | `solver_kernels.mdx` |
+| a module `solver_kernels` | `solver_kernels.mdx`, at `/docs/api/solver_kernels` |
 | a module `solver` and a program `solver` | `solver.mdx` and `solver-program.mdx` |
 | a second program `solver` | `solver-program_2.mdx` |
-| a module `index` | `module-index.mdx` |
+| a module `index`, and a module `hpc` | `module-index.mdx` and `module-hpc.mdx`, as the overview and the hpc page have those names |
 | an unnamed program | `main.mdx` |
 | two unnamed block data units | `blockdata.mdx` and `blockdata_2.mdx` |
 | external procedures with `\ingroup gtsv` | `gtsv.mdx` |
 | external procedures in `fft-2.f90`, with no `\ingroup` | `fft-2-procedures.mdx` |
 
-No address ends in `-` and a number because Fumadocs' search gives the records of a page the ids of its address
-followed by `-0`, `-1` and so on. A page named so could share its id with another page's record, and the site's search
-index would not build.
+Modules, submodules, programs and block data units are named first, each kind by name, then the groups. A name taken
+already gets its kind, then `_2`, `_3`. No name ends in `-` and a number, as Fumadocs' search gives a page's records
+the ids of its address followed by `-0`, `-1`. A page's title is the unit's name as the source writes it; an unnamed
+program's is `main program`.
 
-A page's title is the unit's name as the source writes it (`SETUP` for `BLOCK DATA SETUP`), or the group's name. An
-unnamed program's page is titled main program, and so, by a fault of the generator, is an unnamed block data unit's,
-on its page, its card and in the sidebar.
+## Split pages
+
+A page whose MDX passes [`output.split`](/docs/reference/configuration#output-split), 256 KiB by default, becomes a
+folder of its name. The sidebar shows the unit as a folder, its parts under it:
+
+| File | Address | What it holds |
+| --- | --- | --- |
+| `<name>/index.mdx` | the page's own, `<baseUrl>/<name>` | the unit's head, then a section for each kind of entity, with a [`FortranIndex`](/docs/reference/components#fortranindex) table: Name, Kind and Summary |
+| `<name>/<part>.mdx` | `<baseUrl>/<name>/<part>` | a run of the entities, after the line "Part of `unit`: first to last."; its title is `unit: first to last` |
+| `<name>/meta.json` | | the unit's name, and the parts in order |
+
+Split at 16 KiB (`--split 16k`), the Showcase's `solver_kernels` gives:
+
+<Files>
+  <Folder name="solver_kernels" defaultOpen>
+    <File name="color.mdx" />
+    <File name="dense_matvec.mdx" />
+    <File name="index.mdx" />
+    <File name="meta.json" />
+    <File name="norm2_parallel.mdx" />
+    <File name="solve_dense.mdx" />
+  </Folder>
+</Files>
+
+- A part is named after its first entity's anchor, by the page names' rules.
+- A link to an entity goes to its part: `/docs/api/solver_kernels/dense_matvec#check_length`. An old link,
+  `/docs/api/solver_kernels#check_length`, lands on the entity's row of the index.
+- Over 2,000 entities, the index's tables have no Summary column.
+- A page of one entity stays whole, and an index page over the budget is not split again: the run reports both
+  (`page-over-budget`).
+- When the page is whole again, the next run deletes the folder.
 
 ## Front matter
-
-The page of a unit or a group starts with its title, its description and a `fortran` field, each string in double
-quotes:
 
 ```yaml title="solver_kernels.mdx"
 ---
@@ -84,48 +101,41 @@ fortran:
   toc:
     "color": "type"
     "abstract_matrix": "type"
-    "dense_matrix": "type"
-    "banded_matrix": "type"
-    "matvec_iface": "subroutine"
-    "operator-plus": "interface"
+    # …
+    "sum_squares": "interface"
     # …
     "max_order": "parameter"
     "enum-1": "enum"
+  search: "full"
 ---
 ```
 
-- `description` is the summary of the unit's doc comment as plain text, cut at a word near 300 characters, and is
-  left out when the unit has no doc. A group's page of one procedure has that procedure's summary, or "The external
-  procedure" and its name; a group of several has "External procedures:" and their names.
-- `fortran.kind` is `module`, `submodule`, `program`, `blockdata` or `procedures`, which gives the page its letter in
-  the sidebar: `mod`, `smod`, `prog`, `bd` or `proc`.
-- `fortran.toc` gives each entry's anchor its kind: `type`, `interface`, `subroutine`, `function`, `variable`,
-  `parameter` or `enum`, which give the entries their letters in the table of contents: `t`, `i`, `s`, `f`, `v`, `p`
-  and `e`.
+| Field | Value |
+| --- | --- |
+| `title` | the unit's or group's name; a part's `unit: first to last` |
+| `description` | the plain-text summary of the unit's doc, cut near 300 characters, left out without a doc; for a group of one procedure its summary, else "External procedures:" and their names |
+| `fortran.kind` | `module`, `submodule`, `program`, `blockdata` or `procedures`, for the page's letter in the sidebar |
+| `fortran.toc` | each entry's anchor and kind, for its letter in the table of contents |
+| `fortran.search` | the search level [`output.search`](/docs/reference/configuration#output-search) chose, `full`, `arguments` or `entities` (`auto` takes the richest whose index stays within 8 MB), which `withFortran` follows |
+| `fortran.split` | `true` on a split unit's index page, whose `toc` is empty |
+| `fortran.part` | the unit's page name, on a part page |
 
-Fumadocs' page schema drops a field it does not know, so a site keeps this one with `fortranPageSchema` of
-`fumadocs-fortran/mdx`, which checks it as well: `kind` a string, and `toc` an object of strings. `fortranPlugin` of
-`fumadocs-fortran/source` reads it for both kinds of letter (see [Components](/docs/reference/components#fortrantoc)).
-Without the two, the pages build as well, without the letters.
-
-An MDX comment, `{/* … */}`, follows the front matter. It names the files the page comes from, as
-`Generated by fumadocs-fortran from examples/modern/src/modern_ford.F90. Do not edit.`, and does not show.
-
-The overview, `index.mdx`, has a title of `--title` (API reference by default) and the description
-`Generated by fumadocs-fortran from 3 source files (520 lines).`, or the `description` option of the JavaScript API.
-It has no `fortran` field.
+The overview and the hpc page have a `fortran` field with `search` alone. The overview's description is
+[`output.description`](/docs/reference/configuration#output-description), else a line such as
+`Generated by fumadocs-fortran from 3 source files (540 lines).` Fumadocs' page schema drops the `fortran` field, so a
+site keeps it with [`fortranPageSchema`](/docs/reference/javascript#fortranpageschema), for the letters. An MDX
+comment after the front matter names the source files: `Generated by fumadocs-fortran from …. Do not edit.`
 
 ## The sidebar
 
-`meta.json` names the folder and lists its pages, the overview first, then a separator for each kind that has pages
-(Modules, Submodules, Programs, Block data and Procedures) with its pages after it. For `examples/modern/src`,
-generated with the defaults:
+`meta.json` lists the overview, the hpc page, then a separator for each kind that has pages, with its pages:
 
 ```json title="meta.json"
 {
   "title": "API reference",
   "pages": [
     "index",
+    "hpc",
     "---Modules---",
     "eigen_wrappers",
     "solver_kernels",
@@ -139,147 +149,134 @@ generated with the defaults:
 }
 ```
 
-The title is `--title`, API reference by default. `"defaultOpen": true`, which opens the folder in the sidebar, is
-written only when the JavaScript API's `defaultOpen` option is given. The list has no `...`, so Fumadocs leaves any
-other page in the folder out of the sidebar. A parent `meta.json` that lists its pages has to name the folder for the
-reference to show in the sidebar at all.
+The title is [`output.title`](/docs/reference/configuration#output-title), and
+[`output.defaultOpen`](/docs/reference/configuration#output-defaultopen) adds `"defaultOpen": true`. The list has no
+`...`, so any other page in the folder stays out of the sidebar.
 
 ## The manifest
 
-`.fumadocs-fortran.json` lists, in order, the files the last run wrote, itself left out. For the same run:
+`.fumadocs-fortran.json` records the last run. The next run reads `files` to find what it wrote before. The inventory
+lists every entity, for the site's own pages ([Use entries in your pages](/docs/guides/embed)) and for
+[links in code blocks](/docs/reference/highlighting#links-in-code-blocks):
 
 ```json title=".fumadocs-fortran.json"
 {
   "generator": "fumadocs-fortran",
-  "files": [
-    "demo.mdx",
-    "eigen_wrappers.mdx",
-    "gtsv.mdx",
-    "index.mdx",
-    "meta.json",
-    "solver_kernels.mdx",
-    "solver_kernels_lapack.mdx"
-  ]
+  "version": "0.9.0",
+  "baseUrl": "/docs/showcase/modern",
+  "repo": { "url": "https://github.com/Nevensky/fumadocs-fortran", "rev": "main" },
+  "files": ["demo.mdx", "eigen_wrappers.mdx", "gtsv.mdx", "hpc.mdx", "index.mdx", "meta.json", "…"],
+  "inventory": {
+    "version": 1,
+    "aliases": { "url": "/docs/showcase/modern" },
+    "entities": [
+      { "ref": "solver_kernels::check_length", "kind": "subroutine", "name": "check_length",
+        "url": "/docs/showcase/modern/solver_kernels#check_length", "file": "solver_kernels.mdx",
+        "anchor": "check_length", "summary": "Stops with a message when a vector of length m does not fit a matrix of order n." }
+    ]
+  }
 }
 ```
 
-It is for `generate` alone: the next run reads it to find the files it wrote before.
+| Key | Value |
+| --- | --- |
+| `version` | the package's version |
+| `baseUrl` | [`output.baseUrl`](/docs/reference/configuration#output-baseurl) |
+| `repo` | `url`, `rev` and `root` of [`repo`](/docs/reference/configuration#repo-url), when it has a URL |
+| `files` | the files the run wrote, the manifest left out |
+| `inventory.entities` | an entity a line: `ref` (`module::name`, `module::type%member`), `kind`, `name`, `url` (its part's, when split), `file`, `anchor` (empty for a unit), `summary` (plain text, at most 200 characters) |
+| `inventory.aliases` | FORD's `\|alias\|` names: [`docs.aliases`](/docs/reference/configuration#docs-aliases), the external projects' addresses, `url`, `page` and `media` |
+
+## modules.json
+
+With [`output.siteUrl`](/docs/reference/configuration#output-siteurl) and
+[`output.public`](/docs/reference/configuration#output-public) set, `generate` also writes
+`<output.public><output.baseUrl>/modules.json`, in FORD 7.0.13's format. A FORD project lists it under `external`
+to link this reference's names. Its `external_url`s are relative, `./<path>`, and `ford-metadata.url` holds the
+folder's address.
+
+Each project in [`external`](/docs/reference/configuration#external) given by its address is fetched, and its
+`modules.json` kept in `.fumadocs-fortran-cache/external/<name>.json` under the top folder, for a run whose fetch
+fails. `init` adds the folder to `.gitignore`.
+
+## FORD's pages
+
+With [`pages.dir`](/docs/reference/configuration#pages-dir) (FORD's `page_dir`), `generate` also converts its Markdown
+pages into [`pages.out`](/docs/reference/configuration#pages-out):
+
+| File | What it is |
+| --- | --- |
+| `**/*.mdx` | a page for each `.md` file, at its place; `index.md` becomes its folder's `index.mdx`. Front matter `title` (else the file's name), `author` and `date`; after the banner, a `<small>` line with the author and the date |
+| `**/meta.json` | for each folder: the index page's title, `ordered_subpage`'s pages first, then the rest by title |
+| other files | a folder's other files, those of the folders `copy_subdir` names, and the files a page links to or shows |
+| `.fumadocs-fortran.json` | the pages' manifest: `generator`, `version`, `baseUrl` and `files` |
+
+[Move from FORD or Doxygen](/docs/guides/from-ford-doxygen) has the rules.
 
 ## Later runs
 
-Each run writes the folder again from the sources, and:
+Each run writes the folder again from the sources:
 
-- leaves a file whose content has not changed as it is, with its modification time, and counts it as unchanged;
-- deletes each file the manifest lists that this run did not write, such as the page of a module that was removed or
-  renamed, and counts it as removed;
-- keeps every file the manifest does not list, such as a page written by hand, which `meta.json` leaves out of the
-  sidebar, though its address still works;
-- replaces a file that has the name of a page it writes, a hand-written one included, and lists it in the manifest
-  from then on;
-- rewrites `meta.json`, so that an edit made to it lasts only until the next run.
+| A file | The run |
+| --- | --- |
+| whose content has not changed | leaves it as it is, with its modification time, and counts it as unchanged |
+| that the manifest lists and the run does not write, such as a removed module's page | deletes it, and counts it as removed |
+| that the manifest does not list, such as a page written by hand | keeps it, out of the sidebar, at its address |
+| with the name of a page the run writes | replaces it, and lists it in the manifest |
+| `meta.json` | writes it again: an edit lasts until the next run |
 
-Without its manifest, a run deletes nothing, and the pages of units that have gone stay in the folder. Keep pages
-written by hand outside the folder, and link to the reference from them.
+Without its manifest, a run deletes nothing. `--clean` first deletes what an earlier run wrote: the files the manifest
+lists, and every page whose banner says fumadocs-fortran generated it. Keep pages written by hand outside the folder.
 
 ## Page layout
 
-### Unit pages
-
-A module's, submodule's, program's or block data unit's page holds, from the top:
-
-1. its badges: its kind, and the HPC models and libraries that it and its procedures use (OpenMP, OpenMP offload,
-   OpenACC, CUDA Fortran, MPI, coarrays), each once, and dashed when every use of it sits under one cpp condition;
-2. its doc comment, without a plain first paragraph that the description holds whole;
-3. for a submodule, the module it belongs to;
-4. the Uses line, the Calls line of a program and the source header, which links to the unit's lines with `--repo`;
-5. its Dependencies graph, open, and for a program its call graph, collapsed;
-6. its sections, each a `##` heading, in this order: Types, Interfaces, Procedures, Internal procedures (a program's
-   are under Procedures), Variables and Enumerations, with an entry for each entity under a `###` heading.
-
-A block data unit's page has its badge, its doc comment and its source header. The common blocks it gives initial
-values to are in the model but on no page, and so are COMMON and NAMELIST statements anywhere: see
-[How it works](/docs/how-it-works#what-the-model-leaves-out).
-
-### Pages of external procedures
-
-A group's page opens with the files its procedures come from, then has an entry for each procedure, in order of name,
-with no `##` sections.
-
-### The overview
-
-`index.mdx` has a `##` section of cards for each kind: Modules, Submodules, Programs, Block data and Procedures. Each
-card has the unit's name, the summary of its doc (or its kind, or its procedures' names) and a link to its page.
-A Dependencies section follows, with the graph of every module, submodule and program, when graphs are on and the
-project is small enough to draw (see [How it works](/docs/how-it-works#graphs)).
+| Page | What it holds, from the top |
+| --- | --- |
+| a unit's | its badges; its doc comment; a submodule's module; the Uses line, a module's Used by line and a program's Calls line; the source header; the dependency graph, and a program's call graph; then `##` sections (Types, Interfaces, Procedures, Internal procedures, Variables and Enumerations) of `###` entries |
+| a block data unit's | its badge, its doc comment and its source header |
+| a group of external procedures' | for two or more procedures, a strip of their variants ([FortranVariants](/docs/reference/components#fortranvariants-and-fortranvariant)); the files they come from; an entry for each procedure, by name |
+| the overview | the project's badges and a line of its version, licence, authors, maintainers and copyright ([`output.project`](/docs/reference/configuration#output-project)); [`output.intro`](/docs/reference/configuration#output-intro); a section of cards for each kind of unit; the units' dependency graph, for up to 80 units |
+| the hpc page | a section for each of OpenMP, OpenACC, CUDA Fortran, MPI, BLAS, LAPACK, ScaLAPACK and coarrays; an item a line, with the entities that use it: a directive, a library routine with its card, a wrapper of [`hpc.wrappers`](/docs/reference/configuration#hpc-wrappers), a module used or `include 'mpif.h'`, a coarray user |
 
 ### Entries
 
-Each entry is a `###` heading with its anchor, and no heading under it. What follows depends on the entity:
+| Entity | Its entry, under its `###` heading |
+| --- | --- |
+| a procedure | signature, badges, doc, the interface it implements, an Arguments and a Result table or a Returns line, Calls and Uses lines, call graph, source block |
+| a type | type statement, badges, doc, the type it extends, the Type parameters, Components and Type-bound procedures tables, what it inherits, final procedures, inheritance graph, source block |
+| a generic interface | interface block, badges, doc, its specific procedures, an Arguments table for each body, call graph, source block |
+| a variable | declaration, badges, doc, source block |
+| an enum | enum block, doc, an Enumerators table, source block |
 
-- a procedure: its signature, badges, doc comment, the interface it implements (for a separate module procedure), an
-  Arguments table, a Result table or a Returns line, the Calls and Uses lines, its call graph and its source block;
-- a type: its type statement, badges, doc comment, the type it extends, the Type parameters, Components and
-  Type-bound procedures tables, a table of what it inherits from each ancestor, its final procedures, its
-  inheritance graph and its source block;
-- a generic interface: its interface block or generic statement, badges, doc comment, its specific procedures, an
-  Arguments table for each interface body, its call graph and its source block; each body of an abstract interface,
-  or of an interface block with no name, is an entry of its own, as a procedure;
-- a variable: its declaration, badges, doc comment and source block;
-- an enum: its enum block, doc comment, an Enumerators table and its source block, under a heading of its
-  enumerators' names when it has no name of its own.
+Interface bodies that differ only in types and shapes are written once: a line of their names, then one table whose
+merged rows list the types and the shapes ([FortranArg](/docs/reference/components#fortranargs-and-fortranarg)). In
+each table, a name in the types has its card in its first row; later rows link it without one.
 
-The source block opens to the entity's lines when it spans at most 400 of them; otherwise, and with `--source link`,
-it is the header alone, which links to the lines with `--repo`.
-[Embed one entry in another page](#embed-one-entry-in-another-page) shows one entry as it is generated.
+The Calls lines and the hpc page carry the library cards ([Library names](/docs/reference/components#library-names)).
+The hpc page also counts library functions a procedure references, which a Calls line leaves out, and is never split.
 
 ## Anchors
 
 An entry's anchor is written into its heading as an explicit id, `### check_length [#check_length]`, so it does not
-depend on how the site makes ids from headings. The heading keeps the name as the source writes it, with an
-underscore between letters or digits left unescaped, so that search finds `norm2_parallel` as one word. A link to an
-entry is the page's address and the anchor: `/docs/showcase/modern/solver_kernels#check_length`.
+depend on how the site makes ids. A link to an entry is its page's address and the anchor:
+`/docs/showcase/modern/solver_kernels#check_length`.
 
-- A name gives its anchor in lower case, with every run of characters other than letters, digits and `_` written as
-  `-`.
-- An operator gives `operator-` and a word for it: `plus`, `minus`, `times`, `divide`, `power`, `concat`, `eq`, `ne`,
-  `lt`, `le`, `gt` and `ge` for `+`, `-`, `*`, `/`, `**`, `//`, `==`, `/=`, `<`, `<=`, `>` and `>=`, or a defined
-  operator's name, as `operator-cross` for `operator(.cross.)`. `assignment(=)` gives `assignment`, and
-  `read(formatted)` gives `read-formatted`.
-- An unnamed enum gives `enum-` and its number, as `enum-1`.
-- On one page the first entity, in the order of the sections, keeps the plain anchor. Another of a different kind
-  gets its kind after it, as `point-interface` for a generic interface named like the type `point`, and another of
-  the same kind `-2`, `-3` and so on. The section headings keep `types`, `interfaces`, `procedures`,
-  `internal-procedures`, `variables` and `enumerations`, so a variable named `types` is `#types-variable`.
+| Entity | Anchor |
+| --- | --- |
+| `check_length`, `Check_Length` | `check_length`: the name in lower case, each run of characters other than letters, digits and `_` as `-` |
+| `operator(+)`, `operator(.cross.)` | `operator-plus`, `operator-cross`: `plus`, `minus`, `times`, `divide`, `power`, `concat`, `eq`, `ne`, `lt`, `le`, `gt` and `ge` stand for `+`, `-`, `*`, `/`, `**`, `//`, `==`, `/=`, `<`, `<=`, `>` and `>=` |
+| `assignment(=)`, `read(formatted)` | `assignment`, `read-formatted` |
+| an unnamed enum | `enum-1`, `enum-2` |
+| a generic interface `point` on the page of the type `point` | `point-interface`: the first entity of a name, in the order of the sections, keeps the plain anchor, and one of another kind takes its kind |
+| another entity of a name and kind the page has | `point-2`, then `point-3` |
+| a variable `types` | `types-variable`, as the sections keep `types`, `interfaces`, `procedures`, `internal-procedures`, `variables` and `enumerations` |
 
-A component, a type-bound procedure and an enumerator have no anchor of their own: a link to one leads to its type's
-or its enum's entry.
+A component, a binding and an enumerator have no anchor of their own: a link to one goes to its type's or enum's
+entry. The heading keeps the name as written, so search finds `norm2_parallel` as one word.
 
 ## The MDX the pages use
 
-- The seven components of `fumadocs-fortran/react` (see [Components](/docs/reference/components)), Fumadocs'
-  `Callout` for the notes and warnings of doc comments, and its `Cards` and `Card` on the overview.
-- Code blocks: an `f90` block for each signature; an `f90` block, or `f77` for a file in fixed form, with
-  `lineNumbers=` and the first line, for each source block; a `mermaid` block in each `FortranGraph`; and the code
-  blocks of doc comments, in their own language when Shiki knows it, else `text`.
-- Maths as `$…$` and `$$…$$`, for `remark-math` and `rehype-katex`, or as code with `--math code`.
-- Headings with explicit ids, and MDX comments.
-
-[Get started](/docs/get-started) gives the components and the code blocks what they need, and
-[Set up your site](/docs/guides/site-setup) the maths and the graphs. With `--graphs none` the pages hold no graphs,
-with `--math code` no maths and with `--source link` no code of the sources.
-
-## Embed one entry in another page
-
-Fumadocs' `<include>` embeds a part of another page, given its file and an anchor: from that heading up to the next
-heading of any level. A generated entry has no heading under its own, so the part is the whole entry. The path is
-relative to the page that holds the `<include>`. This page embeds the Showcase's `check_length`:
-
-```mdx
-<include>../showcase/modern/solver_kernels.mdx#check_length</include>
-```
-
-<include>../showcase/modern/solver_kernels.mdx#check_length</include>
-
-The site's build reads the entry from the generated page, so the embedded copy follows the sources whenever the
-reference is generated again. When the entry or its page is gone, the build stops with an error that names the
-missing section.
+The pages use the ten components of `fumadocs-fortran/react`, and Fumadocs' `Callout` for doc comments' notes,
+`Cards` and `Card` on the overview. Their code blocks are `f90`, or `f77` for fixed form, and `mermaid` for the
+graphs. Maths is `$…$` and `$$…$$`. [Get started](/docs/get-started) and
+[Add maths and graphs](/docs/guides/site-setup) set up what they need.

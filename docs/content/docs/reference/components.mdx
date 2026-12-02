@@ -3,26 +3,18 @@ title: Components
 description: The React components the generated pages are drawn with, each shown live with its props.
 ---
 
-The generated pages use seven components from `fumadocs-fortran/react`, Fumadocs' own `Callout`, `Cards` and `Card`,
-and, for the graphs, the `Mermaid` component of `fumadocs-fortran/mermaid`. `Callout` holds the notes and warnings of
-doc comments (see [Doc comments](/docs/reference/doc-comments#notes-and-warnings)), and the cards are the overview
-page's. The seven are plain `createElement` code with no state, effects or context and no `'use client'`, so the same
-set renders on the server and in client-side MDX. `FortranRef` uses `useId`, which server components have too, to tie
-a hover card to its name. Rows that open, source blocks, hover cards and the cards in which badges and pills say what
-they mean are HTML and CSS only. Every prop is a string, a number or a boolean, except a row's `refs`, and
-`types/react.d.ts` in the package declares them.
+The generated pages use the ten components of `fumadocs-fortran/react`, Fumadocs' `Callout`, `Cards` and `Card`, and
+the `Mermaid` component of `fumadocs-fortran/mermaid`. They render on the server and in client-side MDX, and
+`types/react.d.ts` declares their props. Each is drawn live below, as this site registers them.
 
-[Get started](/docs/get-started#register) registers the seven and imports their stylesheet, and
-[Set up your site](/docs/guides/site-setup#graphs) adds the `Mermaid` component. The links of hover cards, source
-headers and graph nodes are plain links, which Next.js never sees: a site served under a base path passes them through
-a function of its own, with [`createFortranComponents`](#fortrancomponents) and the `href` of [`Mermaid`](#mermaid).
-[Publish on GitHub Pages](/docs/guides/github-pages#links) shows how. This page draws each component live, as this
-site registers them.
+[Get started](/docs/get-started) registers the components, and [Add maths and graphs](/docs/guides/site-setup#graphs)
+adds `Mermaid`. A site served under a base path passes their links through
+[`createFortranComponents`](#fortrancomponents) ([Publish on GitHub Pages](/docs/guides/github-pages#links)).
 
 ## FortranBadges and FortranBadge
 
-`FortranBadges` lays out a wrapping row of `FortranBadge` pills. The `kind` picks the colour and the default label,
-and each badge says what it means in a card while the pointer is on it (see [Meanings](#meanings)). Hover over these:
+`FortranBadges` lays out a wrapping row of `FortranBadge` pills. The `kind` picks the colour and the label, and a card
+says what the badge means while the pointer is on it ([Meanings](#meanings)). Hover over these:
 
 <Tabs items={['Preview', 'MDX']}>
 <Tab value="Preview">
@@ -73,7 +65,7 @@ Attributes
 <FortranBadge kind="deprecated" />
 </FortranBadges>
 
-A label of its own, a condition, a note and a kind the package does not know, which this site gives a meaning
+A label of its own, a condition, a title, and a kind this site gives a meaning
 
 <FortranBadges>
 <FortranBadge kind="omp" label="OpenMP parallel region" />
@@ -99,11 +91,35 @@ A label of its own, a condition, a note and a kind the package does not know, wh
 </Tab>
 </Tabs>
 
-The generator writes the kinds of entity and of block data, `omp`, `acc`, `offload`, `mpi`, `coarray`, `cuda`, `cpp`,
-`bindc`, the procedure prefixes (`pure`, `impure`, `elemental`, `recursive`, `non-recursive` and `simple`),
-`abstract`, `private` and `parameter`. The kinds `blas`, `lapack`, `scalapack`, `deferred`, `public` and
-`deprecated` have a colour or label and a meaning for hand-written pages, and no generated page uses them: a deferred
-binding says so in its row's attributes.
+Generated pages use every kind but `blas`, `lapack`, `scalapack`, `deferred`, `public` and `deprecated`, which are for
+hand-written pages.
+
+### What the HPC badges show
+
+An entry has a badge for each HPC feature its code uses:
+
+| Badge | When |
+| --- | --- |
+| OpenMP parallel region | an OpenMP construct with `parallel` or `teams` and without `target`, such as `!$omp parallel do` |
+| OpenMP | other OpenMP directives and no such region, such as `!$omp simd` or `!$omp task` |
+| OpenMP offload | an OpenMP construct with `target`, such as `!$omp target teams distribute` or `!$omp declare target` |
+| OpenACC routine | `!$acc routine` and no other OpenACC directive |
+| OpenACC | any other OpenACC directive, such as `!$acc parallel loop` |
+| CUDA Fortran | a `!$cuf` directive |
+| MPI | a call of a routine whose name starts with `mpi_`, in any case; the card lists the routines |
+| MPI, titled `include 'mpif.h' (deprecated: use mpi_f08)` | an include of MPI's Fortran header, `mpif.h` |
+| coarrays | an image selector such as `x[2]`, a call of `co_sum`, `co_min`, `co_max`, `co_reduce` or `co_broadcast`, or an image control statement such as `sync all`, `critical` or `event post` |
+| the library's, titled `via mp_bcast` | a call of a wrapper that [`hpc.wrappers`](/docs/reference/configuration#hpc-wrappers) names, here `mp_bcast` |
+
+A badge whose directives or calls all stand under one condition is dashed and ends in "when" and the condition. A
+unit's page has one badge of each kind its procedures have, hidden ones included, and adds one for each module it uses:
+
+| Module used | Badge on the unit's page |
+| --- | --- |
+| `mpi`, `mpi_f08`, `mpif` | MPI |
+| `omp_lib`, `omp_lib_kinds` | OpenMP |
+| `openacc` | OpenACC |
+| `cudafor`, `cublas`, `cufft`, `curand`, `cusparse`, `cusolverdn` | CUDA Fortran |
 
 ### Props of FortranBadge
 
@@ -124,30 +140,24 @@ binding says so in its row's attributes.
     conditional: {
       type: 'string',
       description:
-        'A cpp condition, such as USE_MPI. The badge is dashed and ends in "when USE_MPI", because the feature exists only in builds where the condition holds, and its card says so under the meaning.',
+        'A cpp condition, such as USE_MPI. The badge is dashed and ends in "when USE_MPI", as the feature exists only in builds where the condition holds; its card says so under the meaning.',
     },
     title: {
       type: 'string',
       description:
-        'More about the badge, such as the routines or the constructs it stands for: a line of its card, under the meaning, which screen readers read with the badge. It is no native tooltip. The generator leaves out a title that would only repeat the label, such as parallel under OpenMP parallel region.',
+        'More about the badge, such as the routines or constructs it stands for: a line of its card, under the meaning, which screen readers read with the badge. It is no native tooltip.',
     },
   }}
 />
 
-`FortranBadges` takes only `children`: the badges. A `FortranBadge` with no kind, label or condition draws nothing.
+`FortranBadges` takes only `children`, the badges. A `FortranBadge` with no kind, label or condition draws nothing.
 
 ## FortranArgs and FortranArg
 
-`FortranArgs` is a table in the manner of Fumadocs' `TypeTable`: a title, a header row and a `FortranArg` row for
-each argument, result, component, type parameter, type-bound procedure or enumerator. A row shows the name, the type,
-the shape (dimensions and codimensions), the intent and the attributes. It opens to its documentation, as full
-Markdown, with the whole declaration, the intent, a type parameter's `kind` or `len` and each attribute beside its
-meaning, the shape in words, a character type's length and the cpp condition it exists under. A name in the type
-that `refs` lists links to its definition and shows a card on hover or keyboard focus. The intent, each attribute,
-the shape, the `*` or `:` of `character(*)` and `character(:)` and the `kind` or `len` of a type parameter's type say
-what they mean in a card on hover (see [Meanings](#meanings)). A type parameter's row reads as its declaration does:
-the type `integer, kind` and one attribute, `default dp`, for `integer, kind :: k = dp`. In a column narrower than
-34rem, a row keeps its name and intent, and the rest moves into what it opens to.
+`FortranArgs` is a table in the manner of Fumadocs' `TypeTable`, with a `FortranArg` row for each argument, result,
+component, type parameter, binding or enumerator. A row opens to its documentation and its declaration, and says what
+its cells mean in words. In a column narrower than 34rem, a row keeps its name and intent, and the rest moves into what
+it opens to.
 
 <Tabs items={['Preview', 'MDX']}>
 <Tab value="Preview">
@@ -236,6 +246,10 @@ The order of the matrix, which each object gives: `type(matrix(n=3)) :: a`.
 </FortranArg>
 </FortranArgs>
 
+<FortranArgs title="Arguments of 2 specific procedures" columns="type shape intent">
+<FortranArg name="x" type="real(sp) | real(dp)" dims="(:), (:,:)" intent="in" refs={{ sp: { href: 'https://gcc.gnu.org/onlinedocs/gfortran/ISO_005fFORTRAN_005fENV.html', title: 'sp ⇒ real32', detail: 'Real kind with a storage size of 32 bits: single precision' }, dp: { href: 'https://gcc.gnu.org/onlinedocs/gfortran/ISO_005fFORTRAN_005fENV.html', title: 'dp ⇒ real64', detail: 'Real kind with a storage size of 64 bits: double precision' } }} />
+</FortranArgs>
+
 </Tab>
 <Tab value="MDX">
 
@@ -287,16 +301,21 @@ The kind of the entries.
 
 </FortranArg>
 </FortranArgs>
+
+<FortranArgs title="Arguments of 2 specific procedures" columns="type shape intent">
+<FortranArg name="x" type="real(sp) | real(dp)" dims="(:), (:,:)" intent="in" />
+</FortranArgs>
 ```
 
 Leave a blank line after an opening `<FortranArg>` and before its closing tag, so that what is between them is read as
-Markdown. A row opens when it has more to say than its cells: a doc, a declaration, a shape, a condition, a `*` or `:`
-length, or an intent (`in`, `out` or `inout`), an attribute or a type parameter's `kind` or `len`. It says the meanings
-of these in words for the keyboard and screen readers, as `info` does. A row with none of these, such as a result's with
-only its type, does not open, and its `result` pill says what it means on hover alone.
+Markdown. A row with no more to say than its cells, such as a result's with only its type, does not open.
 
 </Tab>
 </Tabs>
+
+The last table is a variant group's merged row, written once for interface bodies that differ only in types and
+shapes ([Generated files](/docs/reference/generated-files#entries)). Each of its types has its own cards, and its
+shape's card joins the shapes' words with "or".
 
 ### Props of FortranArgs
 
@@ -332,12 +351,12 @@ only its type, does not open, and its `result` pill says what it means on hover 
     type: {
       type: 'string',
       description:
-        "The type, as declared: integer, real(dp), type(MPI_Comm), class(*) and so on, or a type parameter's, such as integer, kind, whose kind or len says what it means on hover and in the opened row. The * or : of character(*) and character(:) says what it means on hover, and an opened row gives the length of any character type: assumed, deferred, as written, or 1, the default. The * of a result's character(*), an obsolescent form, says that it takes the length the caller declares for the function.",
+        "The type, as declared: integer, real(dp), type(MPI_Comm), class(*), or a type parameter's, such as integer, kind. A merged row lists its group's types with ' | ': real(sp) | real(dp). The * or : of character(*) and character(:), and the kind or len of a type parameter, say what they mean on hover; an opened row gives the length of any character type.",
     },
     dims: {
       type: 'string',
       description:
-        'The dimensions, in the shape column, such as (:,:) or (lda,*). Parentheses are added when missing. The card and the opened row say the shape in words: rank 2, assumed shape.',
+        "The dimensions, in the shape column, such as (:,:) or (lda,*); parentheses are added when missing. A merged row lists its group's shapes as written: (:), (:,:) or scalar, (:). The card and the opened row say the shape in words: rank 2, assumed shape.",
     },
     codims: {
       type: 'string',
@@ -346,7 +365,7 @@ only its type, does not open, and its `result` pill says what it means on hover 
     intent: {
       type: "'in' | 'out' | 'inout'",
       description:
-        'The intent: → in, ← out and ↔ inout, each in a colour of its own and with a card that says what it means, as the opened row does; in out reads as inout, and any other value is shown as written, with no card.',
+        'The intent: → in, ← out and ↔ inout, each in a colour of its own and with a card that says what it means. In out reads as inout, and any other value is shown as written, with no card.',
     },
     result: {
       type: 'boolean',
@@ -366,7 +385,7 @@ only its type, does not open, and its `result` pill says what it means on hover 
     attrs: {
       type: 'string',
       description:
-        "Other attributes, as comma-separated text, such as allocatable, target or pass(self), or a type parameter's default, as default dp. Each is a pill with a card that says what it means, as the opened row does beside it.",
+        "Other attributes, as comma-separated text, such as allocatable, target or pass(self), or a type parameter's default, as default dp. Each is a pill with a card that says what it means.",
     },
     cond: {
       type: 'string',
@@ -391,35 +410,15 @@ only its type, does not open, and its `result` pill says what it means on hover 
 
 ## Meanings
 
-A badge, an intent, an attribute, a condition and a shape say what they mean in a card while the pointer is on them,
-in the look of the hover cards. So do the `*` or `:` of `character(*)` and `character(:)`, and the `kind` or `len` of
-a type parameter's `integer, kind`. In the Arguments table of
-[FortranArgs and FortranArg](#fortranargs-and-fortranarg), `allocatable` says "Allocated at run time, by allocate or
-on assignment, and freed by deallocate (a local one also on return)". There `(lda,*)` says "rank 2, assumed size", and
-the `*` of `character(*)` "Assumed length (len=\*): taken from the actual argument".
+A badge, an intent, an attribute, a condition, a shape and a variant's precision say what they mean in a card while
+the pointer is on them. In the Arguments table of [FortranArgs and FortranArg](#fortranargs-and-fortranarg),
+`allocatable` says "Allocated at run time, by allocate or on assignment, and freed by deallocate (a local one also on
+return)". There `(lda,*)` says "rank 2, assumed size", and the `*` of `character(*)` "Assumed length (len=\*): taken
+from the actual argument".
 
-The meanings are written once, in `fumadocs-fortran/style.css`. The components name each one's term in a `data-term`
-attribute, and what goes with it in `data-arg` (`self` in `pass(self)`, `dp` in `default dp`, `USE_MPI` in
-`when USE_MPI`). The stylesheet draws the card for the term, so that a page of thousands of pills holds no meaning
-twice. A shape is the exception: its words are the components' own, in English, made from the dimensions and written
-in `data-arg`. A term the stylesheet has no meaning for, such as a site's own badge kind, shows no card, but for a
-badge with a `title`, whose card holds the title alone.
-
-The cards are for the pointer: Tab does not stop at a pill, which has no native tooltip either, and screen readers do
-not read a card with its row. So a row with an intent, an attribute or a type parameter's `kind` or `len` opens, if
-only to say the same for the keyboard and screen readers. It gives its intent and its type parameter's `kind` or `len`
-in words, each attribute beside its meaning, and its shape, length and condition. A badge's meaning is for the pointer
-alone; its `title` is text in the badge, which screen readers read with it. On a touch screen, a tap on a pill in a
-row opens the row, which says what the pill means, so the pill shows no card there. Where the browser has CSS anchor
-positioning, a card is placed against what it explains and the screen, as a hover card is. Elsewhere the card of a
-pill in the table's last columns opens towards the table, and a badge's below its row of badges, from the row's
-start, so that it stays on a phone's screen. Cards are not printed, and an opened row prints its meanings.
-
-A site gives a term a meaning, or one in its own words or language, with a rule in its own CSS. The stylesheet's
-meanings are in `:where()`, which has no specificity, and in no cascade layer, so a rule on `[data-term='…']` outside
-any `@layer` wins wherever the site's CSS comes. Inside one, such as Tailwind's `@layer base` or `@layer components`,
-it loses to the stylesheet's meaning, whatever its specificity. `attr(data-arg)` puts in what goes with the term.
-This site gives the HDF5 badge above its meaning:
+The meanings are written once, in `fumadocs-fortran/style.css`. Each badge and pill names its term in a `data-term`
+attribute, and what goes with it in `data-arg` (`dp` in `default dp`). A site gives a term a meaning, or rewords one,
+with a rule in its own CSS, outside any `@layer`. This site gives the HDF5 badge above its meaning:
 
 ```css title="app/global.css"
 [data-term='hdf5'] {
@@ -427,37 +426,38 @@ This site gives the HDF5 badge above its meaning:
 }
 ```
 
-and `[data-term='default'][data-arg] { --fdf-mean: "Defaults to " attr(data-arg); }` would reword the card of
-`default dp`. A rule for a term rewords what an opened row says of it as well, as its Intent, Type parameter and
-Length lines and its list of attributes show the same meanings. A shape's card is reworded one shape at a time, as with
-`[data-term='shape'][data-arg='rank 2, assumed size']`, and its Shape line not at all. A badge with a condition says
-so on a line under its meaning, "Only when the preprocessor condition USE_MPI holds": that line is `--fdf-also`,
-which `[data-term='mpi'][data-arg] { --fdf-also: "\A Only in builds with " attr(data-arg); }` would reword for the
-MPI badge. The terms the stylesheet has meanings for are:
+`attr(data-arg)` puts in what goes with the term:
+`[data-term='default'][data-arg] { --fdf-mean: "Defaults to " attr(data-arg); }` rewords `default dp`. A badge's line
+for its condition is `--fdf-also`, reworded the same way. The terms with a meaning are:
 
-- for a badge, its kind: `module`, `submodule`, `program`, `blockdata`, `subroutine`, `function`, `type`,
-  `interface`, `omp`, `acc`, `offload`, `mpi`, `coarray`, `cuda`, `blas`, `lapack`, `scalapack`, `cpp`, `bindc`,
-  `pure`, `impure`, `elemental`, `recursive`, `non-recursive`, `simple`, `abstract`, `deferred`, `private`,
-  `public`, `deprecated` and `parameter`; or that of a label of its own: `generic-interface`, `operator-interface`,
-  `assignment-interface`, `dtio-interface`, `abstract-interface`, `module-interface`, `separate-procedure`,
-  `omp-parallel`, `acc-routine` and `conditional` (with its condition in `data-arg` or without one); and `when` for a
-  badge with only a condition;
-- for an intent, `intent-in`, `intent-out` and `intent-inout`, and `result` for a function's result;
-- for an attribute, its keyword in lower case: `allocatable`, `pointer`, `target`, `contiguous`, `optional`,
-  `value`, `save`, `volatile`, `asynchronous`, `protected`, `external`, `intrinsic`, `parameter`, `private`,
-  `public`, `bind` (for `bind(c)`), `rank` (for `rank(2)`), `kind` and `len`, the bindings' `deferred`, `nopass`,
-  `pass` (for `pass(self)`) and `non_overridable`, and CUDA Fortran's `device`, `managed` and `pinned`; `default` for
-  `default dp`, `init` for `= 0` and `pointer-init` for `=> null()`;
-- `when` for a condition, `shape` for a shape, with its words in `data-arg`, `assumed-length` and `deferred-length`
-  for the `*` and `:` of a character length, `assumed-length-result` for the `*` of a function's result, and `kind`
-  and `len`, as for an attribute, for the word of a type parameter's type, as in `integer, kind`.
+| On | Terms |
+| --- | --- |
+| a badge, by its kind | `module`, `submodule`, `program`, `blockdata`, `subroutine`, `function`, `type`, `interface`, `omp`, `acc`, `offload`, `mpi`, `coarray`, `cuda`, `blas`, `lapack`, `scalapack`, `cpp`, `bindc`, `pure`, `impure`, `elemental`, `recursive`, `non-recursive`, `simple`, `abstract`, `deferred`, `private`, `public`, `deprecated`, `parameter` |
+| a badge with a label of its own | `generic-interface`, `operator-interface`, `assignment-interface`, `dtio-interface`, `abstract-interface`, `module-interface`, `separate-procedure`, `omp-parallel`, `acc-routine`, `conditional` (with its condition in `data-arg` or without one); `when` for a badge with only a condition |
+| an intent pill | `intent-in`, `intent-out`, `intent-inout`, and `result` for a function's result |
+| an attribute pill, by its keyword | `allocatable`, `pointer`, `target`, `contiguous`, `optional`, `value`, `save`, `volatile`, `asynchronous`, `protected`, `external`, `intrinsic`, `parameter`, `private`, `public`, `bind` (`bind(c)`), `rank` (`rank(2)`), `kind`, `len`, `deferred`, `nopass`, `pass` (`pass(self)`), `non_overridable`, CUDA Fortran's `device`, `managed` and `pinned`; `default` (`default dp`), `init` (`= 0`), `pointer-init` (`=> null()`) |
+| a condition, a shape, a character length | `when`; `shape`, with its words in `data-arg`; `assumed-length` and `deferred-length` for the `*` and `:` of a character length, `assumed-length-result` for the `*` of a function's result; `kind` and `len` for a type parameter's `integer, kind` |
+| a variant's precision letters | `precision-s`, `precision-d`, `precision-c`, `precision-z`, `precision-ds`, `precision-zc`; BLAS's routines of two precisions: `precision-sc`, `precision-dz`, `precision-dc` (a real result of complex data), `precision-cs`, `precision-zd` (complex data with a real scalar) and `precision-sds` (`sdsdot`) |
+
+<Accordions>
+<Accordion title="Deep dive: cards, keyboards, screens and the cascade">
+
+The cards are for the pointer: Tab does not stop at a badge or a pill, and screen readers do not read a card. So a row
+with an intent, an attribute or a type parameter's `kind` or `len` opens, to say the same in words. A badge's `title`
+is text that screen readers read with it. On a touch screen, a tap on a pill opens its row instead.
+
+The stylesheet's meanings are in `:where()` and in no cascade layer, so a site's rule inside a layer, such as
+Tailwind's `@layer base`, loses to them. A rule for a term rewords an opened row's words too, but for its Shape line. A
+shape's card is reworded one shape at a time: `[data-term='shape'][data-arg='rank 2, assumed size']`.
+
+</Accordion>
+</Accordions>
 
 ## FortranRef
 
 A name that links to its definition and shows a card while it is hovered or has the keyboard's focus: a first line
 in code, a line of text and a muted note. The rows use it for kind names and derived types, and a "Calls:" line for
-the library routines it names (see [Library names](/docs/how-it-works#library-names)); in text it stands on its own.
-Hover over these names, or reach them with Tab:
+the library routines it names ([Library names](#library-names)). Hover over these names, or reach them with Tab:
 
 {/* the examples are expressions, which search leaves out */}
 <p>
@@ -469,7 +469,7 @@ Hover over these names, or reach them with Tab:
 </p>
 
 <p>
-  {<>The Showcase's <code>solve_dense_real</code> calls <FortranRef href="https://netlib.org/lapack/explore-html/d8/da6/group__gesv_ga831ce6a40e7fd16295752d18aed2d541.html#ga831ce6a40e7fd16295752d18aed2d541" title="subroutine dgesv (LAPACK)" detail="Computes the solution to system of linear equations A * X = B for GE matrices"><code>dgesv</code></FortranRef>, as its "Calls:" line shows.</>}
+  {<>In the Showcase, <code>solve_dense_real</code> calls <FortranRef href="https://netlib.org/lapack/explore-html/d8/da6/group__gesv_ga831ce6a40e7fd16295752d18aed2d541.html#ga831ce6a40e7fd16295752d18aed2d541" title="subroutine dgesv (LAPACK)" detail={"Computes the solution to system of linear equations A * X = B for GE matrices.\n?gesv: s [d] c z; ds zc"} note="Leading dimensions: LDA ≥ max(1,N), LDB ≥ max(1,N). INFO is 0 on success; -i means argument i is wrong, and a positive value that the computation failed."><code>dgesv</code></FortranRef>, as its "Calls:" line shows.</>}
 </p>
 
 ```mdx
@@ -479,23 +479,61 @@ Hover over these names, or reach them with Tab:
 **Calls:** <FortranRef
   href="https://netlib.org/lapack/explore-html/d8/da6/group__gesv_ga831ce6a40e7fd16295752d18aed2d541.html#ga831ce6a40e7fd16295752d18aed2d541"
   title="subroutine dgesv (LAPACK)"
-  detail="Computes the solution to system of linear equations A * X = B for GE matrices">`dgesv`</FortranRef>
+  detail={"Computes the solution to system of linear equations A * X = B for GE matrices.\n?gesv: s [d] c z; ds zc"}
+  note="Leading dimensions: LDA ≥ max(1,N), LDB ≥ max(1,N). INFO is 0 on success; …">`dgesv`</FortranRef>
 ```
 
-The card sits inside the name, so that a click on it follows the link and, in a row, does not open or close the row.
-Without `href` the name is a button that does nothing, which the keyboard reaches and which shows the card while it
-has the focus. For screen readers the card describes its name (`aria-describedby`) and has no text of its own
-(`aria-hidden`), so that a row is read without it. The card is CSS only: it hides when the pointer or the focus
-leaves the name, and Escape cannot dismiss it. Where the browser has CSS anchor positioning, the card is placed
-against its name and the screen, on the side where it fits. Elsewhere it opens below the name. In an opened row, or
-in a paragraph of running text such as a "Calls:" line, it opens below the row's field or the paragraph instead, from
-its start, so that it stays on a phone's screen. Cards are not printed. A `FortranRef` without a name draws nothing.
+A click on the card follows the link and, in a row, does not open or close the row. Without `href` the name is a
+button that shows the card while it has the focus. A `FortranRef` without a name draws nothing.
+
+<Accordions>
+<Accordion title="Deep dive: how the card behaves">
+
+The card describes its name for screen readers (`aria-describedby`) and is hidden from them itself (`aria-hidden`).
+It is CSS only: it hides when the pointer or the focus leaves the name, and Escape cannot dismiss it. Where the
+browser lacks CSS anchor positioning, it opens below the name, or below the paragraph in running text, so that it
+stays on a phone's screen.
+
+</Accordion>
+</Accordions>
 
 ### Library names
 
-The cards of library routines in "Calls:" lines, and of `mpi_f08`'s types and `omp_lib`'s kinds in the rows, come
-from the registry of HPC library names that the package ships. [How it works](/docs/how-it-works#library-names) says
-what it holds, where its cards link and how a site chooses other pages or leaves the cards out.
+The cards of library routines, and of `mpi_f08`'s types and `omp_lib`'s kinds, come from the registry of HPC library
+names that the package ships. The generator reads it the first time a page needs it:
+
+| Library | From | Entries |
+| --- | --- | --- |
+| BLAS and LAPACK | Reference-LAPACK 3.12.1 | 2,265 routines, 155 of them BLAS |
+| ScaLAPACK, with PBLAS, BLACS, its tools and REDIST | Reference-ScaLAPACK 2.2.2 | 1,028 routines |
+| MPI | MPI 5.0, with 4.1, and Open MPI 5.0 | 463 procedures and callbacks callable from Fortran, and the 12 derived types of `mpi_f08` |
+| OpenMP | the 6.1, 6.0 and 5.2 specifications | 469 directives, clauses, routines, environment variables, kinds and constants |
+| OpenACC | the 3.4 specification | 147 directives, clauses, routines and environment variables |
+| Fortran intrinsics | M_intrinsics | 218 procedures |
+
+| Where | The card |
+| --- | --- |
+| a "Calls:" line: a library subroutine or an intrinsic subroutine | the routine's kind, name and library, the registry's summary and a link to its documentation; for BLAS and LAPACK, the family line, the called routine's letters in brackets (`?gesv: s [d] c z; ds zc`) |
+| a row's type: a derived type of `mpi_f08` or a kind of `omp_lib` or `omp_lib_kinds` | the registry's line on the name, a link to the MPI 5.0 standard or the OpenMP specification, and the use statement it comes from, when the declaration's scope uses the module; `use mpi`, whose handles are integers, gives none |
+
+A routine's note holds the registry's hints: a collective or nonblocking call, the workspace query (`LWORK = -1`),
+the leading dimensions, what INFO means, array descriptors, and the `ierror` that `mpi_f08` makes optional. The
+project wins: its own `dgemm` keeps its own link.
+
+[`hpc.links`](/docs/reference/configuration#hpc-links) (`--links`) chooses the documentation the cards link to, and
+[`hpc.cards`](/docs/reference/configuration#hpc-cards) `false` (`--library-cards none`) leaves the names as code.
+[Publish on GitHub Pages](/docs/guides/github-pages#registry) says what a site that publishes the summaries credits.
+
+<Accordions>
+<Accordion title="Deep dive: which calls have cards">
+
+A "Calls:" line lists `CALL` statements, so a function such as `dnrm2` has no card there. A routine renamed by a use
+statement is looked up by its own name. A dummy argument or a procedure pointer is never a library's routine. A call
+of a routine the project only describes in an interface body links to the body's entry, or, without one, has the
+library's card.
+
+</Accordion>
+</Accordions>
 
 ### Props of FortranRef
 
@@ -513,11 +551,12 @@ what it holds, where its cards link and how a site chooses other pages or leaves
     },
     detail: {
       type: 'string',
-      description: 'A line of text under it, such as the summary of its doc.',
+      description:
+        "A line of text under it, such as the summary of its doc. A line break starts a line of its own, as a library routine's family line does.",
     },
     note: {
       type: 'string',
-      description: 'A muted line last, such as where the name was renamed.',
+      description: "A muted line last, such as where the name was renamed, or a library routine's hints.",
     },
     children: {
       type: 'ReactNode',
@@ -529,19 +568,16 @@ what it holds, where its cards link and how a site chooses other pages or leaves
 ## FortranSource
 
 An entity's source: "Source code in" its file, its lines and a link to them. With a code block inside, it is a block
-that opens to the code, numbered from the entity's first line; without one, the line alone, which links when `href`
-is given. The generator puts in the code of each procedure, type, interface, variable and enum of up to 400 lines,
-and only links modules, submodules, programs and block data units; `source: 'link'`, or `--source link`, only links.
-It reads the code from the files it parsed and the files they include, wherever they lie. The file names, and the
-links that `--repo` gives, are relative to the folder `generate` runs in, so run it from the repository root (see
-[Generate the reference](/docs/guides/generate)).
+that opens to the code; without one, the header alone. The generator embeds the code of each procedure, type,
+interface, variable and enum of up to 400 lines, and links a unit's lines alone. With
+[`output.source`](/docs/reference/configuration#output-source) `'link'`, it only links.
 
 <Tabs items={['Preview', 'MDX']}>
 <Tab value="Preview">
 
-<FortranSource file="examples/modern/src/modern_ford.F90" line={166} lineEnd={171} href="https://github.com/Nevensky/fumadocs-fortran/blob/main/examples/modern/src/modern_ford.F90#L166-L171">
+<FortranSource file="examples/modern/src/modern_ford.F90" line={178} lineEnd={183} href="https://github.com/Nevensky/fumadocs-fortran/blob/main/examples/modern/src/modern_ford.F90#L178-L183">
 
-```f90 lineNumbers=166
+```f90 lineNumbers=178
   subroutine check_length(n, m, what)
     integer, intent(in) :: n !! the matrix's order
     integer, intent(in) :: m !! the vector's length
@@ -555,20 +591,20 @@ links that `--repo` gives, are relative to the folder `generate` runs in, so run
 <FortranSource
   file="examples/modern/src/modern_ford.F90"
   line={3}
-  lineEnd={256}
-  href="https://github.com/Nevensky/fumadocs-fortran/blob/main/examples/modern/src/modern_ford.F90#L3-L256"
+  lineEnd={268}
+  href="https://github.com/Nevensky/fumadocs-fortran/blob/main/examples/modern/src/modern_ford.F90#L3-L268"
 />
 
-<FortranSource file="examples/modern/src/modern_doxygen.f90" line={25} />
+<FortranSource file="examples/modern/src/modern_doxygen.f90" line={29} />
 
 </Tab>
 <Tab value="MDX">
 
 ````mdx
-<FortranSource file="examples/modern/src/modern_ford.F90" line={166} lineEnd={171}
-  href="https://github.com/Nevensky/fumadocs-fortran/blob/main/examples/modern/src/modern_ford.F90#L166-L171">
+<FortranSource file="examples/modern/src/modern_ford.F90" line={178} lineEnd={183}
+  href="https://github.com/Nevensky/fumadocs-fortran/blob/main/examples/modern/src/modern_ford.F90#L178-L183">
 
-```f90 lineNumbers=166
+```f90 lineNumbers=178
   subroutine check_length(n, m, what)
   ! …
   end subroutine check_length
@@ -579,8 +615,8 @@ links that `--repo` gives, are relative to the folder `generate` runs in, so run
 <FortranSource
   file="examples/modern/src/modern_ford.F90"
   line={3}
-  lineEnd={256}
-  href="https://github.com/Nevensky/fumadocs-fortran/blob/main/examples/modern/src/modern_ford.F90#L3-L256"
+  lineEnd={268}
+  href="https://github.com/Nevensky/fumadocs-fortran/blob/main/examples/modern/src/modern_ford.F90#L3-L268"
 />
 ````
 
@@ -608,7 +644,7 @@ links that `--repo` gives, are relative to the folder `generate` runs in, so run
     href: {
       type: 'string',
       description:
-        'Where the lines can be read, such as the file on GitHub with #L166-L171. The link is named after its host: GitHub, GitLab, Codeberg, Bitbucket or sourcehut, any other host by its name, and a path on the site Open. A link with a scheme other than http, https or mailto is dropped.',
+        'Where the lines can be read, such as the file on GitHub with #L178-L183. The link is named after its host: GitHub, GitLab, Codeberg, Bitbucket or sourcehut, any other host by its name, and a path on the site Open. A link with a scheme other than http, https or mailto is dropped.',
     },
     children: {
       type: 'ReactNode',
@@ -622,10 +658,10 @@ A `FortranSource` with neither a file nor a link draws nothing.
 ## FortranGraph
 
 A graph, with an optional title: an open card, or, with `collapsed`, a block that opens to it. The generator draws a
-unit's dependencies and the overview's units open, the overview's with no title, under a heading of its own, and a
-type's inheritance and the calls of a procedure, a program or a generic collapsed. The graph inside is a
-` ```mermaid ` block, which `withFortran({ graphs: true })` turns into a `Mermaid` element, for the
-[`Mermaid`](#mermaid) component to draw.
+unit's dependencies and the overview's units open, and a type's inheritance and the calls of a procedure, a program or
+a generic collapsed. The graph is a ` ```mermaid ` block, which `withFortran({ graphs: true })` hands to the
+[`Mermaid`](#mermaid) component. [How it works](/docs/how-it-works#graphs) says what each graph draws, and
+[Styling](#styling) names its colours.
 
 <Tabs items={['Preview', 'MDX']}>
 <Tab value="Preview">
@@ -679,11 +715,6 @@ flowchart LR
 </Tab>
 </Tabs>
 
-### What the graphs show
-
-What each graph draws, how far it reaches, its limit of 40 nodes, and the shapes and colours of its nodes are on
-[How it works](/docs/how-it-works#graphs); the colours' variables are under [Styling](#styling).
-
 ### Props of FortranGraph
 
 <TypeTable
@@ -707,12 +738,144 @@ What each graph draws, how far it reaches, its limit of 40 nodes, and the shapes
 
 A `FortranGraph` without a diagram draws nothing.
 
+## FortranIndex
+
+`FortranIndex` holds a section's table on the index page of a split unit
+([Generated files](/docs/reference/generated-files#split-pages)). Each row's name links to the part that holds the
+entity, and its span keeps the entity's old anchor, so an old link lands on the row. The stylesheet makes the table
+compact for thousands of rows, and tints the row under the pointer and the row a link lands on.
+
+<Tabs items={['Preview', 'MDX']}>
+<Tab value="Preview">
+
+<FortranIndex>
+
+| Name | Kind | Summary |
+| --- | --- | --- |
+| [`dense_matvec`](/docs/showcase/modern/solver_kernels#dense_matvec) | subroutine | Dense product y = A x, threaded with OpenMP when available. |
+| [`banded_matvec`](/docs/showcase/modern/solver_kernels#banded_matvec) | subroutine |  |
+| [`check_length`](/docs/showcase/modern/solver_kernels#check_length) | subroutine | Stops with a message when a vector of length m does not fit a matrix of order n. |
+| [`norm2_parallel`](/docs/showcase/modern/solver_kernels#norm2_parallel) | function | 2-norm reduced across OpenMP threads and MPI ranks. |
+
+</FortranIndex>
+
+</Tab>
+<Tab value="MDX">
+
+```mdx
+## Procedures
+
+<FortranIndex>
+
+| Name | Kind | Summary |
+| --- | --- | --- |
+| <span id="check_length" />[`check_length`](/docs/api/solver_kernels/dense_matvec#check_length) | subroutine | Stops with a message when a vector of length m does not fit a matrix of order n. |
+
+</FortranIndex>
+```
+
+Leave a blank line around the table, so that it is read as Markdown.
+
+</Tab>
+</Tabs>
+
+### Props of FortranIndex
+
+<TypeTable
+  type={{
+    children: {
+      type: 'ReactNode',
+      description:
+        "A Markdown table, | Name | Kind | Summary |, as the generator writes one for each section of a split unit's index page. Without a table, the component draws nothing.",
+    },
+  }}
+/>
+
+## FortranVariants and FortranVariant
+
+`FortranVariants` is the strip at the head of a page of external procedures, such as a LAPACK routine's precisions.
+It holds a `FortranVariant` for each, its precision letters before its name, and a card says what the letters mean
+([Meanings](#meanings)). Hover over these, which link to Netlib:
+
+<Tabs items={['Preview', 'MDX']}>
+<Tab value="Preview">
+
+<FortranVariants>
+<FortranVariant name="sgesv" href="https://netlib.org/lapack/explore-html/d8/da6/group__gesv_ga5ac9906b2a7bca68858dfe016552afde.html#ga5ac9906b2a7bca68858dfe016552afde" precision="s" />
+<FortranVariant name="dgesv" href="https://netlib.org/lapack/explore-html/d8/da6/group__gesv_ga831ce6a40e7fd16295752d18aed2d541.html#ga831ce6a40e7fd16295752d18aed2d541" precision="d" current />
+<FortranVariant name="cgesv" href="https://netlib.org/lapack/explore-html/d8/da6/group__gesv_ga1fcd0ed2365ceb46a2071a6d64e76b48.html#ga1fcd0ed2365ceb46a2071a6d64e76b48" precision="c" />
+<FortranVariant name="zgesv" href="https://netlib.org/lapack/explore-html/d8/da6/group__gesv_ga0850dc117a6c7ec3cb64905d5de1cd23.html#ga0850dc117a6c7ec3cb64905d5de1cd23" precision="z" />
+<FortranVariant name="dsgesv" href="https://netlib.org/lapack/explore-html/d8/dc6/group__gesv__mixed_ga2dd852850de165b9150bb7ee4f4ca3e9.html#ga2dd852850de165b9150bb7ee4f4ca3e9" precision="ds" />
+<FortranVariant name="zcgesv" href="https://netlib.org/lapack/explore-html/d8/dc6/group__gesv__mixed_ga9b946b51174bbfe8754786f779fab3d4.html#ga9b946b51174bbfe8754786f779fab3d4" precision="zc" />
+</FortranVariants>
+
+</Tab>
+<Tab value="MDX">
+
+```mdx
+<FortranVariants>
+<FortranVariant name="sgesv" href="#sgesv" precision="s" />
+<FortranVariant name="dgesv" href="#dgesv" precision="d" current />
+<FortranVariant name="zcgesv" href="#zcgesv" precision="zc" />
+</FortranVariants>
+```
+
+</Tab>
+</Tabs>
+
+The generator writes a strip for a page of two or more procedures, in the order s, d, c, z, ds, zc, then the others.
+Each variant links to its entry, or to its part once the page is split; a strip lists only its own page's procedures.
+`current` marks the variant a page is about: it is drawn filled.
+
+### Props of FortranVariants
+
+<TypeTable
+  type={{
+    title: {
+      type: 'string',
+      default: 'Variants',
+      description:
+        "What the strip is, for screen readers: the label of its navigation landmark. An empty or blank title is 'Variants' too.",
+    },
+    children: {
+      type: 'ReactNode',
+      description: 'The FortranVariant elements, in the order they are drawn. Without one, the strip draws nothing.',
+    },
+  }}
+/>
+
+### Props of FortranVariant
+
+<TypeTable
+  type={{
+    name: {
+      type: 'string',
+      required: true,
+      description: "The routine's name, such as dgesv. Without it the variant draws nothing.",
+    },
+    href: {
+      type: 'string',
+      description:
+        'Where it is documented: an anchor on the page, such as #dgesv, or a page. Without it the variant is text. A link with a scheme other than http, https or mailto is dropped.',
+    },
+    precision: {
+      type: "'s' | 'd' | 'c' | 'z' | 'ds' | 'zc' | string",
+      description:
+        "Its precision letters, drawn before the name: s, d, c and z, ds and zc, and BLAS's sc, dz, dc, cs, zd and sds. Their card says what they mean; other letters have none.",
+    },
+    current: {
+      type: 'boolean',
+      default: 'false',
+      description: 'The variant the page is about: drawn filled, and aria-current for screen readers.',
+    },
+  }}
+/>
+
 ## Mermaid
 
 The `Mermaid` component of `fumadocs-fortran/mermaid` draws a ` ```mermaid ` block as SVG, with Pele, where the page
 renders: for a static site, when it is built, so that no script reaches the browser. `withFortran({ graphs: true })`
-turns each block into `<Mermaid chart="…" />`, those of the generated graphs and those a page writes itself, such as
-this one:
+turns each block into `<Mermaid chart="…" />`, the generated graphs' and a page's own, such as this one:
 
 <Tabs items={['Preview', 'MDX']}>
 <Tab value="Preview">
@@ -755,13 +918,9 @@ flowchart LR
 </Tab>
 </Tabs>
 
-The diagram takes Fumadocs' fonts and colours from `fumadocs-fortran/style.css`, so that it follows the light and dark
-themes (see [Graphs](#graphs) under Styling), and scrolls when it is wider than the column. Its ids take a prefix of
-their own, as a page holds several diagrams. A diagram Pele cannot draw, such as one written in a doc comment for
-another renderer, shows as its code under the title Mermaid, rather than failing the build. This site registers the
-component as `Mermaid: (props) => <Mermaid {...props} href={siteHref} narrow={320} />`: the two nodes above that link
-go to the JavaScript API through `siteHref`, which adds the base path the site is served under, and in a column under
-600px wide, as on a phone, the diagram shows a second layout, at most 320 pixels across.
+The diagram follows the light and dark themes ([Graphs](#graphs)), and scrolls when it is wider than the column. A
+diagram Pele cannot draw shows as its code, rather than failing the build. This site passes `href={siteHref}`, which
+adds the base path to the nodes' links, and `narrow={320}`.
 
 ### Props of Mermaid
 
@@ -789,18 +948,9 @@ go to the JavaScript API through `siteHref`, which adds the base path the site i
 ## fortranToc
 
 `fortranToc(toc, kinds)` returns Fumadocs' table of contents with a letter before each entry whose anchor `kinds`
-names. `kinds` maps anchors, without `#`, to kinds, as a generated page's front matter `fortran.toc` does; a
-percent-encoded anchor is looked up decoded too. An entry it has no kind for stays as it is, and without `kinds` it
-returns `toc` itself. The letter is hidden from screen readers, which read the entry's title alone.
-
-A Fumadocs site calls it through `fortranPlugin`, the plugin of `fumadocs-fortran/source` for its `loader()`. The
-plugin passes each generated page's table of contents through `fortranToc`, with the kinds of the page's
-`fortran.toc`, so that the page template passes `page.data.toc` to `DocsPage` as it is. It also gives each generated
-page a letter for its own kind in the sidebar, in the place of its icon, from `fortran.kind`. Both need the
-`fortran` field, which the collection's schema keeps with `fortranPageSchema` of `fumadocs-fortran/mdx`:
-[Get started](/docs/get-started#source) sets the two up, and the
-[JavaScript API](/docs/reference/javascript#fortranplugin) has the plugin's options. The letters of the table of
-contents are:
+maps to a kind, as a page's `fortran.toc` does. [`fortranPlugin`](/docs/reference/javascript#fortranplugin) calls it
+for each generated page, and gives the page a letter in the sidebar from `fortran.kind`. The table of contents' letters
+are:
 
 <div className="not-prose flex flex-wrap gap-x-5 gap-y-2 text-sm">
   <span className="fdf-toc"><span className="fdf-toc-kind fdf-toc-module">mod</span><span className="fdf-toc-name">module</span></span>
@@ -825,12 +975,13 @@ and those of the sidebar, for a module, a submodule, a program, block data and a
   <span className="fdf-toc"><span className="fdf-nav-kind fdf-nav-procedures">proc</span><span className="fdf-toc-name">procedures</span></span>
 </div>
 
+A part of a split page has no letter in the sidebar; its folder takes the letter of its index page.
+
 ## fortranComponents
 
-`fortranComponents` holds all seven, `{ FortranBadges, FortranBadge, FortranArgs, FortranArg, FortranRef,
-FortranSource, FortranGraph }`, to spread into `getMDXComponents()`:
-`{ ...defaultMdxComponents, ...fortranComponents, ...components }`. Each is also a named export, for use in TSX,
-with its props' types: this site's home page draws a procedure with them.
+`fortranComponents` holds the ten components, to spread into `getMDXComponents()`:
+`{ ...defaultMdxComponents, ...fortranComponents, ...components }`. Each is also a named export, with its props' type,
+for use in TSX: this site's home page draws a procedure with them.
 
 ```tsx
 import {
@@ -839,30 +990,30 @@ import {
   FortranBadge,
   FortranBadges,
   FortranGraph,
+  FortranIndex,
+  FortranRef,
   FortranSource,
+  FortranVariant,
+  FortranVariants,
   type FortranRefTarget,
 } from 'fumadocs-fortran/react';
 ```
 
-`createFortranComponents({ href })` returns the seven with the links they write to the site's own pages passed
-through `href`: the links of `FortranRef`, of the names in a row's type that its `refs` lists, and of source headers,
-each a path that starts with one `/`. Links to other sites, such as GitHub's, stay as they are. A site served under a
-base path spreads these in the place of `fortranComponents`, with a function that adds the path
-([Publish on GitHub Pages](/docs/guides/github-pages#links) shows one). This site's is `siteHref`, which also adds the
-trailing slash of the static export's pages, without which a link to an entry of the page being read loads the page
-again rather than scroll to it:
+`createFortranComponents({ href })` returns the ten with each link to the site's own pages, a path that starts with
+one `/`, passed through `href`. These are the links of `FortranRef`, of a row's `refs`, of source headers and of
+variants; anchors such as `#dgesv` and other sites' links stay as they are. A site under a base path spreads these
+in the place of `fortranComponents`. This site's `siteHref` adds the base path and the export's trailing slash:
 
 ```tsx title="components/mdx.tsx"
 const fortranMdxComponents = createFortranComponents({ href: siteHref });
 ```
 
-Without `href`, it returns the seven as `fortranComponents` has them, in an object of its own.
+Without `href`, it returns the ten as `fortranComponents` has them, in an object of its own.
 
 ## Styling
 
-`fumadocs-fortran/style.css` is plain CSS on `.fdf-*` classes, built on Fumadocs' colour variables
-(`--color-fd-*`), so it follows the site's light and dark themes: its dark values apply under a `.dark` class, which
-Fumadocs puts on `<html>`. It needs no Tailwind `@source` line. Sites can change these colours:
+`fumadocs-fortran/style.css` is plain CSS on `.fdf-*` classes, built on Fumadocs' colour variables (`--color-fd-*`),
+so it follows the site's light and dark themes. It needs no Tailwind `@source` line. Sites can change these colours:
 
 | Variable | Colours |
 | --- | --- |
@@ -879,11 +1030,8 @@ Fumadocs puts on `<html>`. It needs no Tailwind `@source` line. Sites can change
 | `--fdf-k-variable` | the letter `v` in the table of contents |
 | `--fdf-k-function`, `--fdf-k-parameter`, `--fdf-k-enum` | the letters `f`, `p` and `e` in the table of contents |
 
-Each is one mid tone for both themes: the text mixes it with black in light mode and with white in dark mode, and
-the tint and the border are made from it. The grey of what lies outside the project is Fumadocs' muted foreground.
-The stylesheet's values are in `:where(:root)`, which has no specificity, and in no cascade layer, so a site's own
-`:root` rule outside any `@layer` wins wherever its CSS comes, and one inside a layer, such as Tailwind's, loses to
-them:
+Each is one mid tone for both themes, from which the text, the tint and the border are made. A site's own `:root`
+rule outside any `@layer` wins wherever its CSS comes, as the stylesheet's values have no specificity:
 
 ```css title="app/global.css"
 :root {
@@ -891,49 +1039,50 @@ them:
 }
 ```
 
-The meanings of badges and pills are custom properties too, one per term: [Meanings](#meanings) says how to add or
-reword one. The stylesheet's other custom properties are its own working values:
+The meanings of pills are custom properties too, one per term ([Meanings](#meanings)).
 
-- `--fdf-text-mix`, `--fdf-text-share` and `--fdf-fill-share`, how the text and the tints are made from a tone, set
-  on `:root` for the light theme and on `.dark` for the dark one;
-- `--fdf-shadow-sm` and `--fdf-shadow-md`, the shadows of an open row and of a hover card, set the same way;
-- `--fdf-mono`, `--fdf-line` and `--fdf-quiet`, the code font, the lines and the muted text, which each part works out
-  from Fumadocs' `--font-mono`, `--color-fd-border` and muted foreground;
-- `--fdf-col-name`, `--fdf-col-type`, `--fdf-col-shape`, `--fdf-col-intent` and `--fdf-col-attrs`, the widths of an
-  argument table's columns, set on the table and emptied for a column it leaves out;
-- `--fdf-c`, the tone a badge, an intent, a letter, a graph node or a directive line takes from its kind;
-- `--fdf-mean` and `--fdf-also`, the meanings and a badge's condition line.
+<Accordions>
+<Accordion title="Deep dive: the stylesheet's own variables and classes">
 
-Three classes are hooks for a site's own CSS, as the stylesheet gives them no style. Every badge has
-`.fdf-kind-<kind>` (`.fdf-kind-hdf5` for the one above), which has a style only for the HPC kinds. A row that exists
-only under a cpp condition has `.fdf-arg-conditional`, and an intent's arrow `.fdf-intent-arrow`.
+The stylesheet's values are in `:where(:root)`, and its dark values apply under Fumadocs' `.dark` class. A site's
+`:root` rule inside a cascade layer, such as Tailwind's, loses to them. Its other custom properties are working values:
 
-The kind letters have a class for all and one for each kind, which takes its tone from the table above. In the table
-of contents, a letter is `.fdf-toc-kind` with `.fdf-toc-module`, `.fdf-toc-type` and the like, beside the entry's
-title in `.fdf-toc-name`, both inside `.fdf-toc`. In the sidebar, it is `.fdf-nav-kind`, one width for all, so that
-the pages' names line up, with `.fdf-nav-module`, `.fdf-nav-submodule`, `.fdf-nav-program`, `.fdf-nav-blockdata` or
-`.fdf-nav-procedures`.
+| Variable | What it holds |
+| --- | --- |
+| `--fdf-text-mix`, `--fdf-text-share`, `--fdf-fill-share` | how the text and the tints are made from a tone, for each theme |
+| `--fdf-shadow-sm`, `--fdf-shadow-md` | the shadows of an open row and of a hover card |
+| `--fdf-mono`, `--fdf-line`, `--fdf-quiet` | the code font, the lines and the muted text |
+| `--fdf-col-name`, `--fdf-col-type`, `--fdf-col-shape`, `--fdf-col-intent`, `--fdf-col-attrs` | the widths of an argument table's columns |
+| `--fdf-c` | the tone a badge, an intent, a letter, a graph node or a directive line takes from its kind |
+| `--fdf-mean`, `--fdf-also` | a pill's meaning, and a badge's line for its condition |
+
+These classes are hooks for a site's own CSS:
+
+| Class | On |
+| --- | --- |
+| `.fdf-kind-<kind>` | every badge, such as `.fdf-kind-hdf5` |
+| `.fdf-arg-conditional`, `.fdf-intent-arrow` | a row under a cpp condition, and an intent's arrow |
+| `.fdf-toc`, `.fdf-toc-kind`, `.fdf-toc-<kind>`, `.fdf-toc-name` | a table of contents entry, its letter and its title |
+| `.fdf-nav-kind`, `.fdf-nav-<kind>` | a letter in the sidebar |
+| `.fdf-index` | a split unit's index table |
+| `.fdf-variants`, `.fdf-variant`, `.fdf-variant-precision`, `.fdf-variant-name`, `.fdf-variant[aria-current]` | the strip of variants, a variant, its letters, its name, and the current one |
+| `.fdf-arg-mean` | a meaning in an opened row |
+| `.fdf-code-link` | a link in a code block |
+
+On paper, every row is printed open, with its meanings, and cards are not printed. On a right-to-left page, the
+Fortran in the tables and cards still reads left to right.
+
+</Accordion>
+</Accordions>
 
 ### Graphs
 
-Pele, which the `Mermaid` component draws with, takes its fonts and colours from `--pele-*` variables, and without
-them draws for a light page: near-black arrows, which a dark theme hides, and labels in white boxes. The stylesheet
-maps them to Fumadocs' fonts and colours for every diagram the component draws, the generated graphs and the diagrams
-a page writes itself, so that their lines, arrows and labels follow the light and dark themes. It draws the nodes of
-the generated graphs in the tones of the table above; the Mermaid itself holds fixed mid tones for each kind of node,
-which read on light and dark backgrounds whatever draws them. The mapping is in `:where()`, which has no specificity,
-and in no cascade layer, so a site's own `.pele` rule outside any `@layer` wins wherever its CSS comes: it is how a
-site changes the lines and labels of its diagrams.
+The stylesheet maps Pele's `--pele-*` variables to Fumadocs' fonts and colours, so that every diagram follows the
+light and dark themes. It draws the generated graphs' nodes in the Styling table's tones. A site changes the lines and
+labels of its diagrams with a `.pele` rule of its own, outside any `@layer`.
 
-The component's diagram is a `.fdf-mermaid` block, which scrolls when it is wider than the column; in a
-`FortranGraph`, the graph's body scrolls instead. With `narrow`, when the second layout is the narrower, the block also
-has `.fdf-mermaid-two` and holds both, `.fdf-mermaid-wide` and `.fdf-mermaid-narrow`, of which a container query
-shows the narrow one where the block is under 600px wide. A diagram Pele cannot draw is a `.fdf-mermaid-code`
-figure, its code under a caption.
-
-### Print and right to left
-
-On paper, every row is printed open, with its documentation, its declaration and the meanings of its pills; source
-blocks and graphs are printed as they are on the screen, open or closed, and cards not at all. On a right-to-left
-page, the Fortran in the tables and cards (names, types, shapes, declarations and conditions) still reads left to
-right.
+| Class | On |
+| --- | --- |
+| `.fdf-mermaid` | a diagram, which scrolls when it is wider than the column (in a `FortranGraph`, the graph's body scrolls) |
+| `.fdf-mermaid-two`, `.fdf-mermaid-wide`, `.fdf-mermaid-narrow` | a diagram drawn in two layouts (`narrow`), and each layout |
+| `.fdf-mermaid-code` | a diagram Pele cannot draw, shown as its code |
