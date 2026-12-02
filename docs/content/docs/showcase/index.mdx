@@ -3,76 +3,56 @@ title: Showcase
 description: References that fumadocs-fortran generated for its own example and for real libraries, such as LAPACK.
 ---
 
-Each showcase is what fumadocs-fortran writes for a body of Fortran code, with nothing edited by hand:
+Each showcase is a reference that fumadocs-fortran generated, with nothing edited by hand:
 
 <include>../../../snippets/showcase/list.mdx</include>
 
-examples/modern is the repository's own example, and its pages are committed with it. The other showcases are
-generated from their projects' sources, fetched at pinned commits, each time the site is built, and the list above
-holds those that this build generated.
+examples/modern's pages are committed. The others are generated each time the site is built, from their projects'
+sources at pinned commits.
 
-## What the example holds
+## The example [#example]
 
-Three files of 520 lines, written to use what the generator reads:
+examples/modern is three files of 540 lines, written to use what the generator reads:
 
-- `modern_ford.F90`, 295 lines in free form with cpp conditions and FORD comments: the module solver_kernels, its
-  submodule solver_kernels_lapack and the program demo, with derived types, interfaces, OpenMP and OpenACC
-  directives, MPI calls under `#ifdef USE_MPI`, coarrays and maths in the comments;
-- `modern_doxygen.f90`, 61 lines in free form with Doxygen comments: the module eigen_wrappers, which calls BLAS and
-  LAPACK;
-- `tridiag.f`, 164 lines in fixed form with LAPACK-style comments: the external subroutine DTRIDS, whose page is named
-  gtsv after its `\ingroup gtsv`.
+| File | Form and comments | What it holds |
+| --- | --- | --- |
+| `modern_ford.F90` | Free form, with cpp conditions and FORD comments. | The module solver_kernels, its submodule solver_kernels_lapack and the program demo: types, interfaces, OpenMP and OpenACC directives, MPI, coarrays and maths. |
+| `modern_doxygen.f90` | Free form, with Doxygen comments. | The module eigen_wrappers, which calls BLAS and LAPACK. |
+| `tridiag.f` | Fixed form, with LAPACK-style comments. | The external subroutine DTRIDS, on the page gtsv that its `\ingroup` names. |
 
-It has no CUDA Fortran, no include files, no fypp and no block data.
+### Its pages [#pages]
 
-## The pages
+| Page | What it shows |
+| --- | --- |
+| [examples/modern](/docs/showcase/modern) | The overview: a card for each page, and a graph of the units and the HPC modules they use. |
+| [HPC](/docs/showcase/modern/hpc) | Where the code uses OpenMP, OpenACC, MPI, BLAS, LAPACK, ScaLAPACK and coarrays. |
+| [solver_kernels](/docs/showcase/modern/solver_kernels) | The largest page: types, interfaces, OpenMP regions, MPI and coarrays. |
+| [solver_kernels_lapack](/docs/showcase/modern/solver_kernels_lapack) | The submodule with the LAPACK solves. |
+| [eigen_wrappers](/docs/showcase/modern/eigen_wrappers) | A module documented in Doxygen comments. |
+| [demo](/docs/showcase/modern/demo) | The program, which calls ScaLAPACK. |
+| [gtsv](/docs/showcase/modern/gtsv) | The external subroutine DTRIDS. |
+| [Example sources](/docs/showcase/sources) | The three files. |
 
-- [examples/modern](/docs/showcase/modern), the overview: a card for each page, and a graph of the units and the HPC
-  modules they use;
-- [solver_kernels](/docs/showcase/modern/solver_kernels), the largest page, with types, interfaces, OpenMP regions,
-  MPI and coarrays;
-- [solver_kernels_lapack](/docs/showcase/modern/solver_kernels_lapack), the submodule with the LAPACK solves;
-- [eigen_wrappers](/docs/showcase/modern/eigen_wrappers), from Doxygen comments;
-- [demo](/docs/showcase/modern/demo), the program, which calls ScaLAPACK;
-- [gtsv](/docs/showcase/modern/gtsv), the page of the external subroutine DTRIDS;
-- [Example sources](/docs/showcase/sources), the three files.
+## How they are generated [#generate]
 
-## How they are generated
-
-`docs/scripts/gen-showcase.mjs` generates every showcase. For examples/modern, it reads the options of
-`docs/showcase.config.mjs` through `loadConfig()` of the [JavaScript API](/docs/reference/javascript), and gives them
-to `generate()`:
+`docs/scripts/gen-showcase.mjs` generates every showcase. examples/modern comes from this configuration:
 
 <include lang="js" meta='title="docs/showcase.config.mjs"'>../../../showcase.config.mjs</include>
 
-`_OPENMP` and `USE_MPI` are defined, so the pages show what the example has under `#ifdef _OPENMP` and
-`#ifdef USE_MPI`: the use of omp_lib and mpi_f08, the MPI badge and the `comm` argument of norm2_parallel, which a
-build without these macros leaves out. Private entities are shown as well as public and protected ones. From the
-repository's top folder, this command writes the same pages:
+From the repository's top folder, this command writes the same pages:
 
 ```bash
 node bin/fumadocs-fortran.js generate --config docs/showcase.config.mjs
 ```
 
-The LAPACK showcase holds the gesv, syev and heev, and gemm groups of Reference-LAPACK: 14 files, a page for each
-group that their `\ingroup` commands name. To generate it as well, fetch its sources into `.corpus`, then run the
-script, both from the repository's top folder:
+The other showcases need their sources. Fetch them into `.corpus`, then run the script, from the same folder:
 
 ```bash
-scripts/fetch-corpus.sh lapack
+scripts/fetch-corpus.sh lapack json-fortran
 ```
 
 ```bash
 node docs/scripts/gen-showcase.mjs
 ```
 
-Without a showcase's sources, the script skips it with one line. All of LAPACK, and stdlib, are generated every week
-in CI instead (`--weekly lapack` and `--weekly stdlib`), to check that a reference of that size still fits GitHub
-Pages.
-
-## Licence
-
-The example is under the MIT licence, as the rest of the repository is. The LAPACK showcase's doc comments and code
-are Reference-LAPACK's, under its modified BSD licence, and each entry links to the file it comes from. The pages
-also show material from other projects under their own licences: the HPC registry's names and summaries of library
-routines, whose notices are in `registry/NOTICE`, and the code blocks' grammars, whose notice is in `shiki/NOTICE`.
+Without a showcase's sources, the script skips it with one line.
