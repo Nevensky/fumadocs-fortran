@@ -19,17 +19,20 @@ npx fumadocs-fortran init --from-ford ford.md
 ```
 
 It writes `fumadocs-fortran.config.mjs` with `ford: 'ford.md'`. Every run then reads the project file as FORD 7.0.13
-does, with its marks, aliases, `page_dir`, `external` and `extra_mods`. Make the site edits `init` lists, and run the
-commands it prints last, as in [Get started](/docs/get-started).
+does, with its marks, aliases, `page_dir`, `external` and `extra_mods`. FORD's built-in aliases `|url|`, `|page|` and
+`|media|` point to the new reference, pages and media ([Aliases](/docs/agents/ford-doxygen#aliases)).
 
-It also prints the settings it ignores, each with its reason, and how the preprocessing differs from FORD's:
+Make the site edits `init` lists, and run the commands it prints last, as in [Get started](/docs/get-started). If the
+project has a config file already, add `ford: 'ford.md'` to it, or replace it with `init --force`.
+
+The command also prints the settings it ignores, each with its reason, and how the preprocessing differs from FORD's:
 
 | FORD's setting | What the import does |
 | --- | --- |
 | `preprocessor`: cpp, pcpp, `gcc -E` or `gfortran -E` | The built-in preprocessor stands in, with the command's `-D`, `-U` and `-I`. FORD's default command (pcpp) and `gfortran -E` define `__GFORTRAN__`, and so does the import. |
 | `preprocessor`: fypp | `fypp.command` runs it on the fypp sources, with `macro` and `include` ([fypp](/docs/guides/preprocessing#fypp)). |
 | `preprocessor`: another command | `cpp.command` runs it on every file with directives; its output needs line markers ([Another preprocessor](/docs/guides/preprocessing#cpp-command)). |
-| `fpp_extensions` | Every file with directives is preprocessed, whatever its extension, where FORD keeps every `#if` branch of the others. `init` names a file this changes. |
+| `fpp_extensions` | Every file with directives is preprocessed, whatever its extension, where FORD keeps every `#if` branch of the others. `init` counts such files, naming one. |
 | `preprocess: false` | Every `#if` branch is kept, each entry under its condition ([Every branch at once](/docs/guides/preprocessing#all-branches)). |
 
 A project that keeps its FORD settings in `fpm.toml`, under `[extra.ford]`, runs `init` without `--from-ford`.
@@ -87,8 +90,8 @@ npm exec --prefix docs -- fumadocs-fortran doctor
 ```
 
 The report shows what a move can break: `[[links]]` that name nothing, doc comments that document nothing, and
-external projects it cannot fetch ([doctor](/docs/reference/cli#doctor)). A comment that documents nothing often has a
-mark the config does not set ([Marks](/docs/agents/ford-doxygen#marks)).
+external projects it cannot fetch ([doctor](/docs/reference/cli#doctor)). A comment that documents nothing often uses
+a mark that the settings switch off ([Marks](/docs/agents/ford-doxygen#marks)).
 
 Beside the old pages, expect these differences:
 
@@ -157,7 +160,8 @@ export default {
 };
 ```
 
-Each run then writes `docs/public/docs/api/modules.json`, which a FORD project names in its own project file:
+Each run then writes `docs/public/docs/api/modules.json`. A FORD project links to your reference with this line in
+its project file:
 
 ```text
 external: NAME = https://OWNER.github.io/REPOSITORY/docs/api
