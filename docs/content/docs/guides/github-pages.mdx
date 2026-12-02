@@ -8,9 +8,9 @@ reference by a workflow on every push to `main`.
 
 ## 1. Serve the site under the repository's name [#base-path]
 
-A project site lives under `/REPOSITORY/`, and GitHub Pages serves each page from a folder, such as
-`docs/api/index.html`. Take the base path from `NEXT_PUBLIC_BASE_PATH`: the workflow sets it, and your machine leaves
-it unset.
+A project site lives under `/REPOSITORY/`, and GitHub Pages serves a page from its folder's `index.html`, which
+`trailingSlash` gives each page. Take the base path from `NEXT_PUBLIC_BASE_PATH`: the workflow sets it, and your
+machine leaves it unset.
 
 ```js title="docs/next.config.mjs"
 import { createMDX } from 'fumadocs-mdx/next';
@@ -30,11 +30,12 @@ export default withMDX(config);
 
 ## 2. Keep the reference's links on the site [#links]
 
-Next.js writes the base path and the trailing slash into Markdown links. The components' links are plain links it
-never sees: the cards of argument rows and Calls lines, and the headers of source blocks. Without the base path, such a
-link leads off the site, to `https://OWNER.github.io/docs/…`. Without the slash, a link to an entry of the same page
-loads the page again through a redirect. Add `siteHref`, which writes a link as Next.js would, and `siteLinks` for the
-llms files and Copy Markdown:
+Next.js writes the base path and the trailing slash into Markdown links, not into the components' plain links: the
+cards of argument rows and Calls lines, and source headers. Without the base path, such a link leads off the site, to
+`https://OWNER.github.io/docs/…`. Without the slash, a link to an entry of the same page reloads the page through a
+redirect.
+
+Add `siteHref`, which writes a link as Next.js would, and `siteLinks` for the llms files and Copy Markdown:
 
 ```diff title="docs/lib/shared.ts"
  export const docsImageRoute = '/og/docs';
@@ -230,8 +231,8 @@ jobs:
 
 In [prebuild mode](/docs/reference/configuration#output-mode), `npm run build` generates the reference itself: leave
 out the reference step, and set `repo.url` and `repo.rev` in the config file, such as
-`rev: process.env.GITHUB_SHA ?? 'main'`. To commit the reference instead, drop the reference step, and keep the
-folder current as [Generate the reference](/docs/guides/generate#workflow) shows.
+`rev: process.env.GITHUB_SHA ?? 'main'`. To commit the reference instead, leave out the `.gitignore` line and the
+reference step, and keep the folder current as [Generate the reference](/docs/guides/generate#workflow) shows.
 
 ## 7. Turn on GitHub Pages [#turn-on]
 
@@ -254,10 +255,17 @@ entry, search, and Copy Markdown on a page.
 
 ## Credit the registry's text [#registry]
 
-The cards of library routines quote summaries from other projects: BLAS and LAPACK from Reference-LAPACK; ScaLAPACK,
-PBLAS, its tools and REDIST from Reference-ScaLAPACK; MPI's procedures from Open MPI's manual pages; the intrinsics
-from M_intrinsics. A site that publishes generated pages publishes these summaries too. The rest, such as the lines on
-OpenMP and OpenACC and the cards' notes, is the package's own.
+The cards of library routines quote summaries from other projects, which a site that publishes generated pages
+publishes too:
+
+| Cards of | Summaries from |
+| --- | --- |
+| BLAS and LAPACK | Reference-LAPACK |
+| ScaLAPACK, PBLAS, its tools and REDIST | Reference-ScaLAPACK |
+| MPI's procedures | Open MPI's manual pages |
+| Fortran's intrinsic procedures | M_intrinsics |
+
+The rest, such as the lines on OpenMP and OpenACC and the cards' notes, is the package's own.
 
 `registry/SOURCES.md` in the package names each source with its version and licence, and `registry/NOTICE` holds
 their copyright notices and licence texts. These pages give no legal advice. A line in the site's footer that links
@@ -274,5 +282,5 @@ the notices is one way to credit them:
 
 A site from another template needs a static export first, as Fumadocs'
 [guide to static builds](https://www.fumadocs.dev/docs/next/deploying/static) shows. A site at the root of its own
-domain needs no base path, and any web server can serve `docs/out/`. `--repo` writes GitHub's form of a link to a
-file's lines.
+domain needs no base path, and any web server can serve `docs/out/`. Links to a file's lines take GitHub's form,
+`/blob/REV/FILE#L1-L9`, whatever host `--repo` names.

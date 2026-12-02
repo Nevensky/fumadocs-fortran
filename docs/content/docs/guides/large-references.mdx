@@ -4,7 +4,7 @@ description: Split pages, search levels, smaller pages and a lighter static expo
 ---
 
 A large code, such as LAPACK or stdlib, gives hundreds of long pages, a search index of megabytes and an export that
-can pass GitHub Pages' 1 GB. `init` points here for sources over 200,000 lines.
+can pass GitHub Pages' 1 GB. For sources over 200,000 lines, `init` points here.
 
 ## What the generator does by itself [#defaults]
 
@@ -20,10 +20,9 @@ After its count line, `generate` prints `split N pages into M parts` when a page
 ### Split pages [#split]
 
 A unit's page, or a page of external procedures, over the budget becomes a folder. Its index page keeps the page's
-URL and lists its entities in a table; each part holds a run of them, named after the first. An old link to an entity
-lands on its row of the index page. A page of one entity stays whole, and `generate` reports it (page-over-budget), as
-it does an index page over the budget. [Generated files](/docs/reference/generated-files) has the parts' names and
-anchors.
+URL and lists the entities in a table; each part holds a run of them, named after the first. An old link to an entity
+lands on its row of the index page. A page of one entity stays whole, and `generate` reports it (page-over-budget).
+The parts' names and anchors are on [Generated files](/docs/reference/generated-files).
 
 ### Search levels [#search-levels]
 
@@ -50,9 +49,9 @@ A split unit is a folder too, its parts named `first to last`.
 
 ## 1. Make the pages smaller [#smaller-pages]
 
-A link to the source lines in place of each source block cuts the markup by about a third. For a reference of stdlib's
-size, leave out the call graphs of procedures and generics too. `init` writes both lines into the config file,
-commented out.
+Links to the source lines, in place of source blocks, cut the HTML of stdlib's pages by about a third. For a reference
+of stdlib's size, leave out the call graphs of procedures and generics too. `init` writes both lines into the config
+file, commented out; the flags are `--source link` and `--graphs units`.
 
 ```diff title="fumadocs-fortran.config.mjs"
    output: {
@@ -139,9 +138,9 @@ that runs out prints Killed and exits with 137. Fewer workers need less memory:
 
 ## Keep the export under 1 GB [#export-size]
 
-GitHub Pages publishes a site of up to 1 GB, and a deployment stops after 10 minutes
-([GitHub Pages limits](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits)). Check
-the export's size after a build:
+GitHub Pages publishes a site of up to 1 GB, and a deployment stops after 10 minutes, as
+[its limits](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits) say. Check the
+export's size after a build:
 
 ```bash
 du -sh docs/out
@@ -201,4 +200,4 @@ A prefetch into a trimmed page asks for files that are gone. Turn it off for the
 ```
 
 The previous and next links under a page still prefetch, so a page next to a trimmed one logs one 404, which does no
-harm. [Limits](/docs/agents/limits#thresholds) has the budgets these settings keep to.
+harm. The budgets these settings keep to are on [Limits](/docs/agents/limits#thresholds).
