@@ -31,6 +31,7 @@
 // - the meta files: each entry names a page or a folder (a path such as ../reference/doc-comments lists a page of
 //   another folder), each separator has a page under it, and each page and folder is listed by some meta file (or
 //   taken by "..."), so that none goes missing from the sidebar, but a page that moved, whose file goes;
+// - the pages that moved (movedPages): each moves to a heading of a page that exists, and its own file is gone;
 // - the table of contents' column: the docs pages' component (app/docs/[[...slug]]/page.tsx) renders, before
 //   DocsPage, a hidden element with the class that gives fumadocs-ui's layout its TOC column, on the pages where
 //   DocsPage shows a TOC (those that are not full), so that a long page has the column from its first paint rather
@@ -902,6 +903,30 @@ export function checkDocs(root = ROOT) {
       say(`${path.relative(root, dir).split(path.sep).join('/')}/meta.json`, `${name} is in `
         + `${path.relative(root, dir)} and no meta file lists it, so it is missing from the sidebar`);
     }
+  }
+
+  // ---------------------------------------------------------------- the pages that moved
+  // each moves to a page of the docs, and to one of its headings; its own file goes once its text has moved there
+  for (const [slug, to] of moved) {
+    const m = /^\/docs(?:\/([^#?]*?))?\/?(?:#([^?]*))?$/.exec(to);
+    const base = m?.[1] ?? '';
+    const target = m && [`${base}.mdx`, `${base}.md`, `${base}${base ? '/' : ''}index.mdx`].find((p) => texts.has(p));
+    if (!target) {
+      say(SHARED, `movedPages sends /docs/${slug} to ${to}, which is no page of ${CONTENT}`);
+      continue;
+    }
+    if (m[2]) {
+      const page = withIncludes(path.join(content, target), { base: root }).text;
+      const ids = new Set(scan(page).filter((l) => !l.fence).flatMap(({ line }) => {
+        const h = /^#{1,6}\s+(.*?)\s*$/.exec(line);
+        if (!h) return [];
+        const id = /\[#([^\]\s]+)\]$/.exec(h[1]);
+        return [id ? id[1] : h[1].toLowerCase().replace(/`/g, '').replace(/[^\p{L}\p{N}\s_-]/gu, '').trim().replace(/\s/g, '-')];
+      }));
+      if (!ids.has(m[2])) say(`${CONTENT}/${target}`, `no heading #${m[2]}, where movedPages sends /docs/${slug}`);
+    }
+    const old = [`${slug}.mdx`, `${slug}.md`, `${slug}/index.mdx`].find((p) => texts.has(p));
+    if (old) say(`${CONTENT}/${old}`, `it moved to ${to} (movedPages in ${SHARED}): delete it once its text is there`);
   }
 
   // ---------------------------------------------------------------- the site's description

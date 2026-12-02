@@ -5,9 +5,9 @@
 // never sees, those of hover cards, source headers, graph nodes and the llms files, get what it gives the others,
 // the base path the site is served under and, in the static export, a page's trailing slash, so that a link to an
 // anchor of the page being read only scrolls; the search index's route, api/search.json, and the path the search
-// dialog fetches it from; and the search records of its pages. The site's modules are bundled with esbuild, with one
-// React; that part needs the site's node_modules (scripts/docs.sh keeps them in a Docker volume) and is skipped without
-// them.
+// dialog fetches it from; and the search records of its pages, deep dives (Accordion) included, compiled in docs/, where
+// the site builds and withFortran's folders are. The site's modules are bundled with esbuild, with one React; that part
+// needs the site's node_modules (scripts/docs.sh keeps them in a Docker volume) and is skipped without them.
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -419,6 +419,12 @@ export default async function ({ ok, eq, here, out }) {
   // its attributes; the site keeps the text of the Fortran components alone (an argument's docs, the names on a Calls
   // line), so that search shows no markup and the index is smaller. The records are otherwise fumadocs' own.
   const { loadSite } = await import(pathToFileURL(path.join(repo, 'scripts/search/records.mjs')).href);
+  // in docs/, as the site builds there: withFortran resolves its api folders (the showcases' references, for the pages'
+  // <auto-fortran> and [[links]] and their code blocks' links) against the working folder, when lib/source.ts runs, at
+  // the bundle's import, and when a page is compiled
+  const cwd = process.cwd();
+  process.chdir(docs);
+  try {
   const search = await loadSite({ docs, out: path.join(dir, 'records') });
   // a page with Markdown images: fumadocs leaves them out of its records, as the site's build does with this
   // paragraph, and the records are read although the images are not where the build would find them
@@ -470,4 +476,12 @@ export default async function ({ ok, eq, here, out }) {
     && argDocs.every((d) => under.includes(d)),
   "norm2_parallel's records keep its heading, the MPI_Allreduce of its Calls line without the card, and its arguments'"
     + ` docs: ${JSON.stringify(under)}`);
+  // a deep dive, a collapsed Accordion (DOCS-PLAN §4.4), stays searchable: its text reaches the records
+  const deep = await search.records('## Large codes\n\n<Accordion title="Deep dive: memory">\n\nThe build of a large '
+    + 'reference takes memory in proportion to its largest page.\n\n</Accordion>\n', 'site');
+  ok(deep.contents.some((r) => r.content.includes('takes memory in proportion to its largest page')),
+    `a deep dive's text (Accordion) reaches the search records: ${JSON.stringify(deep.contents)}`);
+  } finally {
+    process.chdir(cwd);
+  }
 }
