@@ -50,6 +50,10 @@ below, and the manifest `.fumadocs-fortran.json` now records the version that wr
   `hpc.mdx` follows the overview. A module named `hpc` moves to `module-hpc`, as one named `index` moves to
   `module-index`. `output.hpcPage: false` leaves the page out. See
   [Page names](https://nevensky.github.io/fumadocs-fortran/docs/reference/generated-files/#page-names).
+- **Same-named units.** Of the units of one kind that share a name, the first in the sources keeps its URL, and the
+  others move from `-program`, `-program_2` (or `-module`, `-module_2`) to their folder's, as `driver-bench`; external
+  procedures of one name on one page move from `#name-2` to `#name-<folder>`. See
+  [Page names](https://nevensky.github.io/fumadocs-fortran/docs/reference/generated-files/#page-names).
 - **Search and sidebar.** `output.search` is `auto`: a reference whose full index would pass 8 MB is indexed with
   fewer records; `--search full` keeps every record. `fortranPlugin` groups a run of more than 60 generated pages
   into range folders; `fortranPlugin({ sidebar: { group: 0 } })` keeps the run whole. See
@@ -119,7 +123,11 @@ below, and the manifest `.fumadocs-fortran.json` now records the version that wr
   Calls line, the call graph, Uses, Used by and `[[links]]` take the copy nearest the file that names it, and a call
   to a name the caller cannot see is not linked. Each such name gets a `duplicate-name` info
   note, which no run fails on, `--strict` included, and doctor's "Names defined in several files" section. A separate
-  module procedure of a module takes that module's interface body, in its arguments, doc and access.
+  module procedure of a module takes that module's interface body, in its arguments, doc and access. Units of one kind
+  that share a name are labelled `name · folder` (with the file when two share a folder) in their titles, the sidebar,
+  search, the overview's cards and graph, the hpc page, Uses, Used by and the graphs; the first in the sources keeps
+  its URL and the others take their folder's (`driver-bench`), as do the anchors of external procedures of one name on
+  one page.
 - **The site's own pages.** `fumadocs-fortran/remark`'s `remarkFortran` (also `withFortran({ api })`) reads the
   manifest's inventory of each reference, and gives a site's pages `[[links]]`, aliases, `{!file!}` includes and
   `<auto-fortran>` embeds of an entry. `withFortran({ codeLinks: true })`, with `transformerFortranLinks()` from

@@ -45,16 +45,21 @@ lower case, with each run of characters other than letters, digits and `_` writt
 | --- | --- |
 | a module `solver_kernels` | `solver_kernels.mdx`, at `/docs/api/solver_kernels` |
 | a module `solver` and a program `solver` | `solver.mdx` and `solver-program.mdx` |
-| a second program `solver` | `solver-program_2.mdx` |
+| programs `driver` in `apps/` and in `bench/` | `driver.mdx` and `driver-bench.mdx`, titled `driver · apps` and `driver · bench` |
 | a module `index`, and a module `hpc` | `module-index.mdx` and `module-hpc.mdx`, as the overview and the hpc page have those names |
 | an unnamed program | `main.mdx` |
-| two unnamed block data units | `blockdata.mdx` and `blockdata_2.mdx` |
+| two unnamed block data units, in `a/` and `b/` | `blockdata.mdx` and `blockdata-b.mdx` |
 | external procedures with `\ingroup gtsv` | `gtsv.mdx` |
 | external procedures in `fft-2.f90`, with no `\ingroup` | `fft-2-procedures.mdx` |
 
-Modules, submodules, programs and block data units are named first, each kind by name, then the groups. A name taken
-already gets its kind, then `_2`, `_3`. No name ends in `-` and a number. A page's title is the unit's name as the
-source writes it; an unnamed program's is `main program`.
+Modules, submodules, programs and block data units are named first, each kind by name, then the groups. A name another
+kind has taken gets its kind; a slug still taken, `_2`, `_3`. No name ends in `-` and a number. A page's title is the
+unit's name as the source writes it; an unnamed program's is `main program`.
+
+Units of one kind that share a name, whatever its case, are labelled `name · folder` wherever they are listed: the
+title, the sidebar, the cards, the graphs and the lists. The folder is the one the source line shows, with the file when
+two copies share it. The first copy keeps its page name; each other adds its folder (`driver-bench`). External
+procedures of one name on one page take the same rule for their headings and anchors.
 
 ## Split pages
 
