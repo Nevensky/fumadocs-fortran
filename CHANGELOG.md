@@ -22,8 +22,8 @@ folder, replace the GitHub spec in its `package.json`:
 npm install fumadocs-fortran
 ```
 
-Then run your reference script again, and commit what it writes: every page changes once, as the banners no longer
-carry a version. What else an upgrade meets:
+Then run your reference script again, and commit what it writes: the pages change with the cards, tables and anchors
+below, and the manifest `.fumadocs-fortran.json` now records the version that wrote it. What else an upgrade meets:
 
 - **Command line.** With no command, the help is printed and the exit code is 2, not 1. An option belongs to its
   command: `dump --title X` or `generate --summary`, which 0.1.0 ignored, now exit 2 with `--title is an option of
