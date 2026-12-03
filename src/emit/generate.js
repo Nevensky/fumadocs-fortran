@@ -117,6 +117,38 @@ function unlink(file) {
   }
 }
 
+/** A file's device and inode, which two names of one file share; null when it is not there. */
+function fileId(file) {
+  try {
+    const st = fs.statSync(file, { bigint: true });
+    return `${st.dev}:${st.ino}`;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Gives a file the same name in another case, through a name of its own between: a rename from one name of a file to
+ * another of the same file does nothing on Linux, as in a folder bind-mounted from macOS. A file that cannot be renamed
+ * keeps its name, and the page is there all the same.
+ */
+function rename(from, to) {
+  const between = `${from}.${process.pid}.case`;
+  try {
+    fs.renameSync(from, between);
+  } catch {
+    return;
+  }
+  for (const name of [to, from]) {
+    try {
+      fs.renameSync(between, name);
+      return;
+    } catch {
+      // the old name back
+    }
+  }
+}
+
 /**
  * Removes the folders a deleted file leaves empty, from its own up to, not including, `top` (its manifest's folder):
  * a split page's folder, when the page is whole again. A folder that holds anything stays.
@@ -193,8 +225,15 @@ export function writeOutputs(files, { root = '.', clean = false } = {}) {
     written.push(rel);
   }
   const kept = new Set(written.map(at));
-  for (const [f, dir] of stale) {
-    if (!kept.has(f) && unlink(f)) {
+  // on a disk that ignores case (APFS, NTFS), a stale file can be the file just written under a name that differs in
+  // case, Tutorial.mdx for tutorial.mdx: it takes the new name and stays
+  const gone = stale.filter(([f]) => !kept.has(f));
+  const twins = new Map();
+  for (const f of gone.length ? kept : []) twins.set(fileId(f), f);
+  for (const [f, dir] of gone) {
+    const twin = twins.get(fileId(f));
+    if (twin) rename(f, twin);
+    else if (unlink(f)) {
       deleted.set(f, keyOf(f));
       tops.set(f, dir);
     }
