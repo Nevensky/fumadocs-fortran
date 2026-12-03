@@ -29,7 +29,8 @@ export interface ExtractOptions {
      * (`cpp -traditional-cpp -E`); `macros` are not applied to it again. A non-zero exit skips the file with a
      * `cpp-failed` warning (the first line of standard error); a command that cannot be started gives one
      * `preprocessor-missing` error. Only `extract()` and `generate()` run it, at most as many at a time as Node may use
-     * CPUs. An empty command runs none.
+     * CPUs. An empty command runs none. Its `-D _OPENMP` or `-fopenmp` (`-qopenmp`, `-fiopenmp`, `-mp`) makes OpenMP's
+     * `!$` lines code in every file of the run.
      */
     command?: string[] | string;
   };

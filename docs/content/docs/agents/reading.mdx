@@ -107,7 +107,7 @@ The directives that the reader keeps, by their sentinel, in any case:
 | --- | --- |
 | Free form | The sentinel starts the line, after blanks. A `&` at the end continues the directive on the next line with the same sentinel, where a `&` after the sentinel is dropped. |
 | Fixed form | The sentinel stands in columns 1 to 5. A character other than a blank or `0` in column 6 continues the directive above with the same sentinel. |
-| OpenMP's conditional lines | `!$` and a blank, a `&` or the line's end in free form; `c$`, `*$` or `!$` in columns 1 and 2 of fixed form, then a label field. The line is code with `-D _OPENMP` or `--all-branches`, and left out otherwise. |
+| OpenMP's conditional lines | `!$` and a blank, a `&` or the line's end in free form; `c$`, `*$` or `!$` in columns 1 and 2 of fixed form, then a label field. The line is code with `-D _OPENMP` (in `cpp.macros`, or `-D _OPENMP` or `-fopenmp` in `cpp.command`, for every file) or `--all-branches`, and left out otherwise. |
 | Constructs | OpenMP's up to 6.1, older spellings included; OpenACC 3.4's; CUDA Fortran's `!$cuf kernel do`. |
 | Vendors' | Kept in the model, and shown on no page. |
 | Others | Another `!$` line is a comment. |

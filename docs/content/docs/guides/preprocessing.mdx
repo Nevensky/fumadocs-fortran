@@ -89,7 +89,8 @@ export default {
 ```
 
 The command runs on each file with preprocessor lines, other than fypp sources, and its output needs the line markers
-that `cpp -E` prints. It gets no `cpp.macros`: give it its own `-D` flags.
+that `cpp -E` prints. It gets no `cpp.macros`: give it its own `-D` flags. Its `-D _OPENMP`, or `-fopenmp`, makes
+OpenMP's `!$` lines code in every file, those it does not run on too.
 
 ## Every branch at once [#all-branches]
 
