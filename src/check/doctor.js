@@ -1,6 +1,7 @@
 // doctor's report (SPEC §2.12): how much of what the pages show is documented, and what a run did not use: the doc
 // comments attached to nothing (by reason, from the record extract keeps with `explain: true`, SPEC §2.13), the links
-// that do not resolve, the files skipped, the includes missing and the external projects that cannot be reached.
+// that do not resolve, the names several files define, the files skipped, the includes missing and the external
+// projects that cannot be reached.
 // doctorReport() builds it from a model extracted with `explain: true` and the run's diagnostics; doctorText() lays it
 // out for the terminal; `doctor --json` prints the report itself.
 //
@@ -27,9 +28,12 @@ import { UNATTACHED_REASONS } from '../parse/parser.js';
 const KINDS = ['module', 'submodule', 'program', 'blockdata', 'procedure', 'interface', 'type', 'component', 'binding',
   'variable', 'enum'];
 
-/** The diagnostic codes that have a section of their own: unresolved links, missing includes, unreachable projects. */
+/**
+ * The diagnostic codes that have a section of their own: unresolved links, names defined in several files, missing
+ * includes, unreachable projects.
+ */
 export const DOCTOR_CODES = Object.freeze({
-  links: 'link-unresolved', includes: 'include-missing', external: 'external-unreachable',
+  links: 'link-unresolved', duplicates: 'duplicate-name', includes: 'include-missing', external: 'external-unreachable',
 });
 
 /** The codes of the diagnostics that say why a file was skipped (the file's `skipped`). */
@@ -65,9 +69,11 @@ export function doctorReport(ir, diagnostics = ir.diagnostics, { display = ['pub
         separate.get(k).push(x);
       }
     }
+    // the body in the submodule's ancestor module (a module several files define has an ID of its own in each)
     const ancestor = E[e.parent]?.ancestor?.toLowerCase();
+    const unit = (x) => E[E[x.parent]?.parent];
     return (separate.get(String(e.name ?? '').toLowerCase()) ?? [])
-      .find((x) => !ancestor || x.id.startsWith(`module:${ancestor}/`)) ?? null;
+      .find((x) => !ancestor || (unit(x)?.kind === 'module' && unit(x).name.toLowerCase() === ancestor)) ?? null;
   };
   const accessOf = (e) => e.access ?? (e.scope === 'separate' ? interfaceOf(e)?.access : undefined);
   // an entity's own access against display; an internal procedure is shown where its host is
@@ -198,6 +204,7 @@ export function doctorReport(ir, diagnostics = ir.diagnostics, { display = ['pub
       list,
     },
     unresolvedLinks: byCode(DOCTOR_CODES.links),
+    duplicateNames: byCode(DOCTOR_CODES.duplicates),
     skippedFiles,
     missingIncludes: byCode(DOCTOR_CODES.includes),
     unreachableExternals: byCode(DOCTOR_CODES.external),
@@ -241,8 +248,9 @@ const at = (d) => `${d.file}${d.line ? `:${d.line}` : ''}`;
 
 /**
  * The report as text: the coverage, by kind and by file (the 20 least documented files), the undocumented entities and
- * arguments, the doc comments not used, by reason, then the unresolved links, the skipped files, the missing includes,
- * the unreachable external projects and the other diagnostics; each list shows its first 50.
+ * arguments, the doc comments not used, by reason, then the unresolved links, the names defined in several files, the
+ * skipped files, the missing includes, the unreachable external projects and the other diagnostics; each list shows
+ * its first 50.
  * @param {ReturnType<typeof doctorReport>} report
  * @param {{ files: number, rows: number }} [limits]
  * @returns {string}
@@ -276,6 +284,7 @@ export function doctorText(report, limits = DOCTOR_LIMITS) {
     if (u.list.length > limits.rows) out.push(`  … and ${u.list.length - limits.rows} more (--json lists them all)`);
   }
   list('Unresolved links', report.unresolvedLinks, (d) => [`${at(d)}: ${d.message}`]);
+  list('Names defined in several files', report.duplicateNames, (d) => [`${at(d)}: ${d.message}`]);
   list('Skipped files', report.skippedFiles, (f) => [`${f.file}: ${f.reason}${f.message ? ` (${f.message})` : ''}`]);
   list('Missing includes', report.missingIncludes, (d) => [`${at(d)}: ${d.message}`]);
   list('Unreachable external projects', report.unreachableExternals, (d) => [`${at(d)}: ${d.message}`]);

@@ -74,21 +74,28 @@ function condText(cond, own) {
 }
 
 /**
- * Of several definitions of one name, the one nearest the file that names it: the same file, else the fewest folders
- * apart, else the first. LAPACK ships SRC/dgetrf.f and its variants in SRC/VARIANTS/lu/CR/dgetrf.f and others, and
- * DGESV beside the first must call that one.
+ * How far apart two files are: -1 for the same file, else the folders between theirs (0 for one folder).
  */
-function nearest(list, file) {
+export function apart(a, b) {
+  if (a === b) return -1;
+  const from = String(a ?? '').split('/').slice(0, -1);
+  const to = String(b ?? '').split('/').slice(0, -1);
+  let i = 0;
+  while (i < from.length && i < to.length && from[i] === to[i]) i++;
+  return from.length + to.length - 2 * i;
+}
+
+/**
+ * Of several definitions of one name, the one nearest the file that names it: the same file, else the same folder,
+ * else the fewest folders apart, else the first. LAPACK ships SRC/dgetrf.f and its variants in
+ * SRC/VARIANTS/lu/CR/dgetrf.f and others, and DGESV beside the first must call that one.
+ */
+export function nearest(list, file) {
   if (list.length < 2) return list[0];
-  const from = String(file ?? '').split('/').slice(0, -1);
   let best = list[0];
   let far = Infinity;
   for (const x of list) {
-    if (x.file === file) return x;
-    const to = String(x.file ?? '').split('/').slice(0, -1);
-    let i = 0;
-    while (i < from.length && i < to.length && from[i] === to[i]) i++;
-    const d = from.length + to.length - 2 * i;
+    const d = apart(file, x.file);
     if (d < far) {
       best = x;
       far = d;
@@ -224,6 +231,19 @@ function arrow(e) {
  * @param {number} [options.depth] how far uses and callees are followed (default 2)
  */
 export function buildGraphs(ir, options = {}) {
+  return graphModel(ir, options).graphs;
+}
+
+/**
+ * buildGraphs' graphs, and `names`: how the graphs resolve the names code calls and uses, for the pages' Calls, Uses
+ * and Used by lines, so that a page and its graphs agree.
+ * - `names.call(x, name, isCall)`: what a call or reference by name means as seen from x.
+ * - `names.module(name, file)`: the project's module of a name nearest a file.
+ * - `names.parent(submodule)`: a submodule's parent in the project.
+ * @param {import('../../types/index.d.ts').FortranIR} ir
+ * @param {object} [options] buildGraphs' options
+ */
+export function graphModel(ir, options = {}) {
   const E = ir.entities;
   const all = Object.values(E);
   const depth = options.depth ?? 2;
@@ -245,14 +265,14 @@ export function buildGraphs(ir, options = {}) {
   };
 
   // ---- indexes
-  const modules = new Map(); // by name; the first, when two files define one
+  const modules = new Map(); // by name: every module of the name, as several folders may each define one
   const submodules = [];
   const externals = new Map(); // external procedures by name (two files may define one)
   const separates = new Map(); // separate module procedures by name
   const bodies = new Map(); // interface bodies of separate module procedures by name
   for (const e of all) {
     if (!e.parent) {
-      if (e.kind === 'module' && !modules.has(lc(e.name))) modules.set(lc(e.name), e);
+      if (e.kind === 'module') push(modules, lc(e.name), e);
       else if (e.kind === 'submodule') submodules.push(e);
       else if (e.kind === 'procedure') push(externals, lc(e.name), e);
     }
@@ -260,14 +280,19 @@ export function buildGraphs(ir, options = {}) {
     if (e.kind === 'procedure' && e.scope === 'interface' && e.separate) push(bodies, lc(e.name), e);
   }
 
+  /** The project's module of a name nearest a file (moduleOf), or null. */
+  const moduleOf = (name, file) => nearest(modules.get(lc(name)) ?? [], file) ?? null;
   const parentMemo = new Map();
-  /** A submodule's parent: its parent submodule, else its ancestor module; null when the project lacks it. */
+  /**
+   * A submodule's parent: its parent submodule, else its ancestor module, the nearest of that name; null when the
+   * project lacks it.
+   */
   const parentUnit = (s) => {
     if (!parentMemo.has(s.id)) {
       const anc = lc(s.ancestor);
       const p = s.parentSubmodule
-        ? submodules.find((x) => lc(x.ancestor) === anc && lc(x.name) === lc(s.parentSubmodule))
-        : modules.get(anc);
+        ? nearest(submodules.filter((x) => lc(x.ancestor) === anc && lc(x.name) === lc(s.parentSubmodule)), s.file)
+        : moduleOf(anc, s.file);
       parentMemo.set(s.id, p ?? null);
     }
     return parentMemo.get(s.id);
@@ -351,7 +376,8 @@ export function buildGraphs(ir, options = {}) {
     if (u.renames?.some((x) => x.local && lc(x.name) === n)) return null;
     return { name: n, written: null, explicit: false };
   };
-  const projectModule = (u) => (u.nature === 'intrinsic' ? null : modules.get(lc(u.module)) ?? null);
+  /** The project module a use statement in `file` names: of several of that name, the nearest. */
+  const projectModule = (u, file) => (u.nature === 'intrinsic' ? null : moduleOf(u.module, file));
 
   /**
    * What module m gives under its own name n: its entities of that name (only public ones to a use without only),
@@ -369,7 +395,7 @@ export function buildGraphs(ir, options = {}) {
     for (const u of m.uses ?? []) {
       const v = viaUse(u, n);
       if (!v) continue;
-      const m2 = projectModule(u);
+      const m2 = projectModule(u, m.file);
       if (m2) {
         const r = exported(m2, v.name, !v.explicit, seen);
         if (r) return r;
@@ -378,11 +404,14 @@ export function buildGraphs(ir, options = {}) {
     return null;
   };
 
-  /** What a use statement gives for `n`: { list } from a project module, { ext } named from another module, or null. */
-  const fromUse = (u, n) => {
+  /**
+   * What a use statement in `file` gives for `n`: { list } from a project module, { ext } named from another module,
+   * or null.
+   */
+  const fromUse = (u, n, file) => {
     const v = viaUse(u, n);
     if (!v) return null;
-    const m = projectModule(u);
+    const m = projectModule(u, file);
     if (m) return exported(m, v.name, !v.explicit);
     // a plain use of a module outside the project proves nothing about a name
     return v.explicit ? { ext: u, name: v.name, written: v.written } : null;
@@ -399,7 +428,7 @@ export function buildGraphs(ir, options = {}) {
       const own = declared(S).get(n);
       if (own) yield { list: own, scope: S };
       for (const u of S.uses ?? []) {
-        const r = fromUse(u, n);
+        const r = fromUse(u, n, S.file);
         if (r) yield { ...r, scope: S };
       }
     }
@@ -425,7 +454,7 @@ export function buildGraphs(ir, options = {}) {
       if (!S) continue;
       const n = lc(out[i].name);
       add(declared(S).get(n));
-      for (const u of S.uses ?? []) add(fromUse(u, n)?.list);
+      for (const u of S.uses ?? []) add(fromUse(u, n, S.file)?.list);
     }
     familyMemo.set(G.id, out);
     return out;
@@ -570,7 +599,7 @@ export function buildGraphs(ir, options = {}) {
         const procs = procedures(lv.list);
         const p = lv.list.some((x) => x.kind === 'arg') ? null
           : lv.list.find((x) => x.kind === 'interface') ?? nearest(procs, e.file);
-        r = p ? { entity: p } : { none: true };
+        r = p ? { entity: p } : { none: true, variable: lv.list.find((x) => x.kind === 'variable') ?? null };
         if (p?.kind === 'interface') {
           found = { scope: lv.scope, list: [p] };
           continue;
@@ -766,10 +795,10 @@ export function buildGraphs(ir, options = {}) {
     usesMemo.set(U.id, map);
     return map;
   };
-  /** A used module's node: the project's, else one classed by its name. */
-  const moduleNode = (use) => {
+  /** The node of a module a use statement in `file` names: the project's nearest, else one classed by its name. */
+  const moduleNode = (use, file) => {
     const k = lc(use.module);
-    const m = use.nature === 'intrinsic' ? null : modules.get(k);
+    const m = projectModule(use, file);
     if (m) return nodeOf(m);
     const intrinsic = INTRINSIC_MODULES.has(k) || use.nature === 'intrinsic';
     const cls = HPC_MODULES.get(k) ?? (intrinsic ? 'fdfIntrinsic' : 'fdfExternal');
@@ -781,7 +810,7 @@ export function buildGraphs(ir, options = {}) {
 
   const entityOf = (x) => (typeof x === 'string' ? E[x] : x && (E[x.id] ?? x)) ?? null;
 
-  return {
+  const graphs = {
     dependencies(x) {
       const U = entityOf(x);
       if (!U) return null;
@@ -817,7 +846,7 @@ export function buildGraphs(ir, options = {}) {
         const [m, key, level] = queue.shift();
         if (level >= depth) continue;
         for (const use of usesOf(m).values()) {
-          const node = moduleNode(use);
+          const node = moduleNode(use, m.file);
           if (!visible(node)) continue;
           g.add(node);
           for (const c of use.conds) g.link(key, node.key, 'solid', c);
@@ -827,12 +856,12 @@ export function buildGraphs(ir, options = {}) {
           }
         }
       }
-      // who uses it
-      if (U.kind === 'module' && modules.get(lc(U.name)) === U) {
+      // who uses it: the units whose use statements name it, U being the module of its name nearest their file
+      if (U.kind === 'module') {
         for (const T of all) {
           if (T.parent || T === U || !shown(T)) continue;
           const use = usesOf(T).get(lc(U.name));
-          if (!use || use.nature === 'intrinsic') continue;
+          if (!use || use.nature === 'intrinsic' || moduleOf(U.name, T.file) !== U) continue;
           g.add(nodeOf(T));
           for (const c of use.conds) g.link(T.id, subject, 'solid', c);
         }
@@ -947,7 +976,7 @@ export function buildGraphs(ir, options = {}) {
         }
         for (const use of usesOf(u).values()) {
           const k = lc(use.module);
-          const m = use.nature === 'intrinsic' ? null : modules.get(k);
+          const m = use.nature === 'intrinsic' ? null : moduleOf(k, u.file);
           let to = null;
           if (m) to = ids.has(m.id) ? m.id : null;
           else if (HPC_MODULES.has(k)) {
@@ -967,4 +996,37 @@ export function buildGraphs(ir, options = {}) {
       return g.edges.size ? g.render(undefined, Infinity) : null;
     },
   };
+  const names = {
+    /**
+     * What a call (`call f`, isCall) or a function reference by name means as seen from x, as the call graphs
+     * resolve it: { node } for the node a call graph draws (a project procedure or generic, or a routine outside the
+     * project), { variable } for a variable of the name (a procedure pointer: no node), { none: true } for a dummy
+     * argument or another name that calls no procedure of the project, or null for a reference to nothing known. The
+     * names in scope decide (the host scopes, each with its use statements), then the project's external procedures of
+     * the name, the nearest: the same file, the same folder, then the fewest folders apart.
+     */
+    call(x, written, isCall = true) {
+      const e = entityOf(x);
+      if (!e) return null;
+      const n = lc(written);
+      if (n.includes('%')) {
+        const node = boundTarget(e, n);
+        return node ? { node } : null;
+      }
+      const r = callable(e, n);
+      if (r?.none) return r.variable ? { variable: r.variable } : { none: true };
+      const node = nameTarget(e, written, isCall);
+      return node ? { node } : null;
+    },
+
+    /** The project's module of a name nearest `file` (the same file, the same folder, the fewest folders apart). */
+    module: (name, file) => moduleOf(name, file),
+
+    /** A submodule's parent in the project (its parent submodule, else its module, the nearest), or null. */
+    parent: (x) => {
+      const s = entityOf(x);
+      return s?.kind === 'submodule' ? parentUnit(s) : null;
+    },
+  };
+  return { graphs, names };
 }

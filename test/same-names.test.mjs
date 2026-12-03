@@ -1,0 +1,77 @@
+// Units of one name in several files (a module each folder ships, programs of one name, copies of an external
+// procedure): the Calls line, the call graph, the Uses and Used by lines and [[links]] all take the copy nearest the
+// file that names it, and agree; a duplicate-name warning names the files once per name, and doctor lists them.
+import path from 'node:path';
+import { buildPages, extractFiles } from '../src/index.js';
+import { doctorReport, doctorText } from '../src/check/doctor.js';
+
+export default function ({ ok, eq, out }) {
+  const files = {
+    'a/shared.f90': ['module shared', 'contains', '  subroutine work()', '  end subroutine', 'end module'],
+    'b/shared.f90': ['module shared', 'contains', '  subroutine work()', '  end subroutine', 'end module'],
+    'a/helper.f90': ['subroutine helper()', 'end subroutine'],
+    'b/helper.f90': ['subroutine helper()', 'end subroutine'],
+    'c/deep/helper.f90': ['subroutine helper()', 'end subroutine'],
+    'a/main.f90': ['program main', '  use shared', '  call work()', '  call helper()', 'end program'],
+    'b/main.f90': ['!> Runs [[shared]].', 'program main', '  use shared', '  call work()', '  call helper()',
+      'end program'],
+    'c/other.f90': ['module other', 'contains', '  subroutine solo()', '    call work()', '    call helper()',
+      '  end subroutine', 'end module'],
+  };
+  const ir = extractFiles(Object.keys(files), { root: out },
+    (abs) => files[path.relative(out, abs).split(path.sep).join('/')].join('\n'));
+  const r = buildPages(ir, {});
+  const page = (url) => r.pages.find((p) => p.url === url)?.mdx ?? '';
+  const line = (url, head) => page(url).split('\n').find((l) => l.startsWith(`**${head}:**`)) ?? '';
+  // which shared and which main is which: the page whose comment names the file
+  const of = (file) => r.pages.find((p) => p.mdx.includes(`from ${file}.`))?.url;
+  const [sharedA, sharedB, mainA, mainB] = ['a/shared.f90', 'b/shared.f90', 'a/main.f90', 'b/main.f90'].map(of);
+  ok(sharedA && sharedB && mainA && mainB && sharedA !== sharedB && mainA !== mainB,
+    `each copy of a module and of a program has a page: ${[sharedA, sharedB, mainA, mainB]}`);
+  // the copies of helper share a page, one heading each, in the order of their files
+  const helper = (file) => `/docs/api/helper#${['helper', 'helper-2', 'helper-3'][['a', 'b', 'c'].indexOf(file[0])]}`;
+  ok(['#helper]', '#helper-2]', '#helper-3]'].every((a) => page('/docs/api/helper').includes(a)),
+    'the copies of helper');
+
+  // ---- Uses, Calls and [[links]] from each copy: the copy in its own folder
+  eq(line(mainA, 'Uses'), `**Uses:** [\`shared\`](${sharedA})`, "a's program uses a's module");
+  eq(line(mainB, 'Uses'), `**Uses:** [\`shared\`](${sharedB})`, "b's program uses b's module, not the first one read");
+  eq(line(mainB, 'Calls'), `**Calls:** [\`work\`](${sharedB}#work), [\`helper\`](${helper('b/helper.f90')})`,
+    "b's program calls the procedure of the module it uses, and the external procedure beside it");
+  eq(line(mainA, 'Calls'), `**Calls:** [\`work\`](${sharedA}#work), [\`helper\`](${helper('a/helper.f90')})`,
+    "and a's program a's");
+  ok(page(mainB).includes(`Runs [\`shared\`](${sharedB}).`),
+    `a [[link]] takes the copy nearest the doc's file: ${page(mainB)}`);
+  // a procedure of a module the caller does not use is no link; the nearest copy by folders is c/deep's
+  eq(line(sharedA.replace(/\/[^/]+$/, '/other'), 'Calls'),
+    `**Calls:** \`work\`, [\`helper\`](${helper('c/deep/helper.f90')})`,
+    'a call of a name the caller cannot see is not linked into a module it does not use; an external procedure goes to '
+      + 'the copy fewest folders away');
+
+  // ---- Used by: each copy lists the units that use it
+  eq([line(sharedA, 'Used by'), line(sharedB, 'Used by')],
+    [`**Used by:** [\`main\`](${mainA})`, `**Used by:** [\`main\`](${mainB})`],
+    'each copy of the module is used by its own program');
+
+  // ---- every Calls link is a node of the page's call graphs
+  for (const p of r.pages) {
+    const hrefs = new Set([...p.mdx.matchAll(/^ {2}click n\d+ href "([^"]*)"$/gm)].map((m) => m[1]));
+    for (const l of p.mdx.split('\n').filter((x) => x.startsWith('**Calls:**'))) {
+      for (const m of l.matchAll(/\]\(([^)]+)\)/g)) {
+        ok(hrefs.has(m[1]), `${p.url}: the Calls line's ${m[1]} is in its call graph`);
+      }
+    }
+  }
+
+  // ---- the warning, once per name, and doctor's section
+  const dup = r.diagnostics.filter((d) => d.code === 'duplicate-name');
+  eq(dup.map((d) => [d.severity, d.file, d.line]), [['warning', 'a/helper.f90', 1], ['warning', 'a/main.f90', 1],
+    ['warning', 'a/shared.f90', 1]], 'one warning per name several files define, at its first copy');
+  eq(dup[0]?.message, 'subroutine helper is defined in 3 files (a/helper.f90, b/helper.f90, c/deep/helper.f90): links '
+    + 'and graphs take the copy nearest the file that names it', 'it lists the files and says which copy links take');
+  const report = doctorReport(ir, [...ir.diagnostics, ...r.diagnostics]);
+  eq([report.duplicateNames, report.otherDiagnostics], [dup, []], 'doctor: a section of their own');
+  const text = doctorText(report).split('\n');
+  ok(text.includes('Names defined in several files: 3') && text.includes(`  a/shared.f90:1: ${dup[2]?.message}`),
+    `doctor's text lists them: ${text.join('\n')}`);
+}

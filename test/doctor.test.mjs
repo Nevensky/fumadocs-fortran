@@ -148,7 +148,7 @@ export default async function ({ ok, eq, out }) {
   ok(r !== null, `doctor --json prints JSON: ${json.stdout.slice(0, 200)}`);
   r ??= {};
   eq(Object.keys(r), ['sources', 'coverage', 'undocumented', 'undocumentedArguments', 'unattached', 'unresolvedLinks',
-    'skippedFiles', 'missingIncludes', 'unreachableExternals', 'otherDiagnostics'], 'the JSON shape: its keys');
+    'duplicateNames', 'skippedFiles', 'missingIncludes', 'unreachableExternals', 'otherDiagnostics'], 'the JSON shape: its keys');
   eq(Object.keys(r.coverage ?? {}), ['entities', 'arguments', 'kinds', 'files'], 'the JSON shape: the coverage');
   eq(r.sources, 3, 'three source files read');
   eq([r.coverage?.entities, r.coverage?.arguments], [{ documented: 8, total: 16 }, { documented: 2, total: 6 }],
