@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { linkProviders } from '../emit/library.js';
+import { linkProviders, wrappersOf } from '../emit/library.js';
 import { KEYS, KEY, GROUPS, defaults, getPath } from './defaults.js';
 import { deepMerge, mergeLayers, isPlain, clone, setOwn } from './merge.js';
 import { parseToml, TomlError } from './toml.js';
@@ -114,6 +114,13 @@ function checkValue(row, v, where) {
         linkProviders(v, `${where}: hpc.links`);
       } catch (e) {
         throw new ConfigError('config-value', e.message);
+      }
+      return;
+    case 'hpc.wrappers':
+      try {
+        wrappersOf(v);
+      } catch (e) {
+        throw new ConfigError('config-value', `${where}: ${e.message}`);
       }
       return;
     default:

@@ -13,6 +13,7 @@ import { readText, toPosix } from '../source/files.js';
 import { buildGuides, copySkipped, GUIDES_OUT, mediaFiles, scanGuides } from './guides.js';
 import { modulesJsonText } from './inventory.js';
 import { buildPages } from './pages.js';
+import { searchLine } from './search.js';
 
 export const MANIFEST = '.fumadocs-fortran.json';
 
@@ -117,6 +118,38 @@ function unlink(file) {
   }
 }
 
+/** A file's device and inode, which two names of one file share; null when it is not there. */
+function fileId(file) {
+  try {
+    const st = fs.statSync(file, { bigint: true });
+    return `${st.dev}:${st.ino}`;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Gives a file the same name in another case, through a name of its own between: a rename from one name of a file to
+ * another of the same file does nothing on Linux, as in a folder bind-mounted from macOS. A file that cannot be renamed
+ * keeps its name, and the page is there all the same.
+ */
+function rename(from, to) {
+  const between = `${from}.${process.pid}.case`;
+  try {
+    fs.renameSync(from, between);
+  } catch {
+    return;
+  }
+  for (const name of [to, from]) {
+    try {
+      fs.renameSync(between, name);
+      return;
+    } catch {
+      // the old name back
+    }
+  }
+}
+
 /**
  * Removes the folders a deleted file leaves empty, from its own up to, not including, `top` (its manifest's folder):
  * a split page's folder, when the page is whole again. A folder that holds anything stays.
@@ -193,8 +226,15 @@ export function writeOutputs(files, { root = '.', clean = false } = {}) {
     written.push(rel);
   }
   const kept = new Set(written.map(at));
-  for (const [f, dir] of stale) {
-    if (!kept.has(f) && unlink(f)) {
+  // on a disk that ignores case (APFS, NTFS), a stale file can be the file just written under a name that differs in
+  // case, Tutorial.mdx for tutorial.mdx: it takes the new name and stays
+  const gone = stale.filter(([f]) => !kept.has(f));
+  const twins = new Map();
+  for (const f of gone.length ? kept : []) twins.set(fileId(f), f);
+  for (const [f, dir] of gone) {
+    const twin = twins.get(fileId(f));
+    if (twin) rename(f, twin);
+    else if (unlink(f)) {
       deleted.set(f, keyOf(f));
       tops.set(f, dir);
     }
@@ -251,13 +291,10 @@ export function sourceDiagnostics(ir, options = {}) {
   return out;
 }
 
-/** A number of bytes in MB (1,000,000 bytes), to two significant digits: 9.8, 12, 0.031. */
-const megabytes = (bytes) => String(Number((bytes / 1e6).toPrecision(2)));
-
 /**
  * The lines a run of generate prints about its pages besides the diagnostics: `split 2 pages into 7 parts` when pages
- * over the page budget were split, then, when `search` is given (the level that `auto` chose), `search: arguments (9.8
- * MB of index projected)`; none otherwise.
+ * over the page budget were split, then, when `search` is given (the level that `auto` chose), searchLine's `search:
+ * arguments (9.8 MB of index projected)`, which adds `; no level is within 8 MB` when none is; none otherwise.
  * @param {{ pages: number, parts: number }} [split] what buildPages split
  * @param {{ level: string, bytes: number }} [search] the search level `auto` chose, and its projected index's bytes
  * @returns {string[]}
@@ -266,10 +303,7 @@ export function logLines(split, search) {
   const out = [];
   const count = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
   if (split?.pages) out.push(`split ${count(split.pages, 'page')} into ${count(split.parts, 'part')}`);
-  if (search?.level) {
-    out.push(`search: ${search.level}${typeof search.bytes === 'number' ? ` (${megabytes(search.bytes)} MB of index `
-      + 'projected)' : ''}`);
-  }
+  if (search?.level) out.push(searchLine(search));
   return out;
 }
 

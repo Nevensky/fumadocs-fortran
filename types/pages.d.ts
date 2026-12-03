@@ -218,9 +218,10 @@ export interface PageOptions {
   /**
    * The search level written into the front matter of every generated page, the overview's too (`fortran.search`),
    * which `withFortran` follows: `full` records the components' text (the arguments' docs), `arguments` one record per
-   * argument (its name and the first sentence of its doc), `entities` only the headings and the doc text. `auto` (the
-   * default) takes the richest level whose search index, projected from the pages' text as Fumadocs' static index
-   * would hold it, is at most 8,000,000 bytes, else `entities`; `full`, `arguments` or `entities` sets one.
+   * documented argument (its name and the first sentence of its doc), `entities` only the headings and the doc text.
+   * `auto` (the default) takes the richest level whose search index, projected from the pages' text as Fumadocs'
+   * static index would hold it, is at most 8,000,000 bytes, else `entities`; `full`, `arguments` or `entities` sets
+   * one.
    */
   search?: 'auto' | 'full' | 'arguments' | 'entities';
   /**
@@ -294,7 +295,7 @@ export interface PageOptions {
    * `buildOutputs` and `generate` default `out` to `content/docs/guide` (relative to the root) and `baseUrl` to
    * `/docs/guide`.
    */
-  pages?: { dir?: string; out: string; baseUrl?: string; media?: string };
+  pages?: { dir?: string; out?: string; baseUrl?: string; media?: string };
   /**
    * First deletes the files the output folder's manifest lists, and every `.mdx` file under the folder whose banner
    * says fumadocs-fortran generated it (for a folder whose manifest was lost).
@@ -476,7 +477,7 @@ export interface FortranFrontmatter {
  * as the whole page would; and the folder's `meta.json`, `{ title, pages }`. Every link, card and graph node goes to
  * the part. `diagnostics` holds a `page-over-budget` diagnostic (info) for each page still over the budget: a part
  * of one entity, which is never split, an index page, or a page with no entity to move; `split` counts the pages
- * split, the parts they became and the passes that rendered the pages (1 when none is over the budget, at most 3:
+ * split, the parts they became and the passes that rendered the pages (1 when none is over the budget, at most 5:
  * a part that the parts' longer URLs took over the budget is packed again).
  *
  * Links (FORD's `[[name]]`, `[[name(kind)]]`, `[[name:child]]` and `[[name(kind):child(kind)]]`) look in the children of

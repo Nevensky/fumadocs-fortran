@@ -12,10 +12,11 @@ import { buildGraphs } from './graphs.js';
 import { HPC_SLUG, hpcPage } from './hpc-page.js';
 import { fordModules, INVENTORY_VERSION } from './inventory.js';
 import { INTRINSIC_MODULES } from './kinds.js';
-import { cardOf, classifyLibrary, directiveCard, familyLineOf, linkProviders, moduleName, routineHit } from './library.js';
+import { cardOf, classifyLibrary, directiveCard, familyLineOf, linkProviders, moduleName, routineHit, wrappersOf }
+  from './library.js';
 import { attr, decodeText, escapeText, inlineCode, plainText, safeInline, yamlString } from './mdx.js';
 import { SEARCH_LEVELS, searchLevel } from './search.js';
-import { budgetOf, clipText, pack, rangeOf, RESERVE, slugger, splits, SUMMARY_LIMIT } from './split.js';
+import { budgetOf, clipText, MAX_PASSES, pack, rangeOf, RESERVE, slugger, splits, SUMMARY_LIMIT } from './split.js';
 import { groupBodies, mergeArgs, orderVariants, precisionOf } from './variants.js';
 
 /**
@@ -129,12 +130,6 @@ const CONTROLS = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F]/g;
 const MKL_MODULE = /^(?:lapack95|blas95|f95_precision|mkl_\w+)$/i;
 const FORTRAN_MODULES = new Set(['iso_fortran_env', 'iso_c_binding', 'ieee_arithmetic', 'ieee_exceptions',
   'ieee_features']);
-// the libraries hpc.wrappers may name, by their names there: the badge's kind and label, and the hpc page's section
-const WRAPPED = {
-  mpi: ['mpi', 'MPI'], openmp: ['omp', 'OpenMP'], omp: ['omp', 'OpenMP'], openacc: ['acc', 'OpenACC'],
-  acc: ['acc', 'OpenACC'], cuda: ['cuda', 'CUDA Fortran'], coarray: ['coarray', 'coarrays'], blas: ['blas', 'BLAS'],
-  lapack: ['lapack', 'LAPACK'], scalapack: ['scalapack', 'ScaLAPACK'],
-};
 // the HPC modules' badge kinds, as the hpc page's sections name them
 const HPC_SECTION = { mpi: 'mpi', omp: 'omp', acc: 'acc', cuda: 'cuda' };
 // what the MPI badge of a user of MPI's Fortran header says (mpifUsers, in buildPages), as MPI deprecates the header
@@ -145,6 +140,10 @@ const MPIF_LINE = /^[ \t]*(?:#[ \t]*)?include[ \t]*(?:'mpif\.h'|"mpif\.h"|<mpif\
 const LIFTED = /(\d+)/g;
 // a Markdown image: its alt text, its destination and its title (as guides.js reads one)
 const IMAGE = /!\[((?:[^\[\]\\]|\\.)*)\]\([ \t]*(<[^<>\n]*>|(?:[^\s()\\]|\\.|\([^\s()]*\))+)([ \t]+(?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'))?[ \t]*\)/g;
+
+/** A unit's or entity's name, or for one without a name, what it is: `main program`, `block data`. */
+const nameOf = (e) => e.name
+  || (e.kind === 'program' ? 'main program' : e.kind === 'blockdata' ? 'block data' : e.kind);
 
 /** The anchor of an entity on its page: lower-case name; operators get fixed slugs. */
 export function anchorOf(e) {
@@ -970,7 +969,7 @@ export function buildPages(ir, opts = {}) {
     // |media| from this page: a split page's index and parts are one folder down
     if (aliases.media !== undefined) aliases.media = parts.has(p) ? `.${MEDIA}` : MEDIA;
     const { head, sections } = p.unit ? unitPage(p.unit) : groupPage(p);
-    const title = p.unit ? p.unit.name || 'main program' : p.group;
+    const title = p.unit ? nameOf(p.unit) : p.group;
     const desc = p.unit ? plainText(docOf(p.unit, p.unit.name).summary)
       : p.procs.length === 1 ? plainText(docOf(p.procs[0], p.procs[0].name).summary) || `The external procedure ${p.procs[0].name}`
         : `External procedures: ${p.procs.map((e) => e.name).join(', ')}`;
@@ -981,9 +980,11 @@ export function buildPages(ir, opts = {}) {
 
   // ---- the split (SPEC §1.1). Pass 1 renders every page with the URLs of whole pages, and the entities of a page
   // over the budget are packed into parts by those sizes, up to the budget less RESERVE. Pass 2 renders with the parts'
-  // URLs, which are longer: a unit with a part over the budget is packed again by these sizes, with the room its parts
-  // take besides their entities as measured, and a page they took over the budget is split. Pass 3 renders those; what
-  // is still over the budget is reported (page-over-budget). A reference with no page over the budget renders once.
+  // URLs, which are longer: a unit with a part over the budget is packed again by these sizes, keeping free the room
+  // its parts take besides their entities as measured and RESERVE on top, for the new parts' names lengthen the links
+  // again; and a page they took over the budget is split. Pass 3 renders those, and a part still over the budget is
+  // packed again with more room kept free, by as much as it is over, up to MAX_PASSES; what is still over the budget
+  // is then reported (page-over-budget). A reference with no page over the budget renders once.
   const parts = new Map(); // plan entry -> [{ slug, items: indices into its entities in page order }]
   let rendered = plan.map(render);
   let passes = 1;
@@ -992,7 +993,9 @@ export function buildPages(ir, opts = {}) {
     const sized = (d) => bytes(`${d.front(search === 'auto' ? 'arguments' : search)}\n${d.mdx}`);
     // an entity's share of a page: its section, the blank line before it and its line in the front matter's toc
     const share = (x) => bytes(x.text) + 2 + bytes(tocLine(x.e));
-    for (let pass = 1; pass < 3; pass++) {
+    // what a unit packed again keeps free besides its entities' shares; it only grows, so its parts only shrink
+    const reserves = new Map();
+    for (let pass = 1; pass < MAX_PASSES; pass++) {
       let moved = false;
       plan.forEach((p, k) => {
         const r = rendered[k];
@@ -1004,8 +1007,14 @@ export function buildPages(ir, opts = {}) {
         } else {
           // a part of one entity over the budget is reported, not packed again: no packing makes it smaller
           const onParts = partPages(p, r, now);
-          if (onParts.every((d) => d.items.length === 1 || sized(d) <= budget)) return;
-          for (const d of onParts) reserve = Math.max(reserve, sized(d) - d.items.reduce((n, x) => n + share(x), 0));
+          const over = onParts.filter((d) => d.items.length > 1 && sized(d) > budget);
+          if (!over.length) return;
+          // the room the parts take besides their entities, as measured, and RESERVE again on top; on a unit packed
+          // again before, its last room and as much again as its parts are over, if that is more
+          const most = Math.max(...onParts.map((d) => sized(d) - d.items.reduce((n, x) => n + share(x), 0)));
+          const before = reserves.get(p);
+          reserve = Math.max(most + RESERVE, before === undefined ? 0 : before + Math.max(...over.map(sized)) - budget);
+          reserves.set(p, reserve);
         }
         const groups = pack(r.items.map(share), budget - reserve);
         if (now && groups.map((g) => g.join()).join(';') === now.map((x) => x.items.join()).join(';')) return;
@@ -1190,7 +1199,7 @@ export function buildPages(ir, opts = {}) {
   function userOf(x) {
     for (let y = x; y; y = y.parent ? E[y.parent] : null) {
       const url = urlOf(y);
-      if (url) return { name: y.name || (y.kind === 'program' ? 'main program' : y.kind), url };
+      if (url) return { name: nameOf(y), url };
     }
     return null;
   }
@@ -1402,7 +1411,7 @@ export function buildPages(ir, opts = {}) {
   function overviewPage() {
     const card = (p) => {
       const summary = p.unit ? plainText(docOf(p.unit, p.unit.name).summary) : `${p.procs.length} external procedure${p.procs.length > 1 ? 's' : ''}: ${p.procs.map((e) => e.name).join(', ')}`;
-      const title = p.unit ? p.unit.name || 'main program' : p.group;
+      const title = p.unit ? nameOf(p.unit) : p.group;
       // the card is a link: its text is a JS string, not Markdown, so that no autolink nests in it
       return `<Card${attr('title', title)}${attr('href', p.url)}>\n{${JSON.stringify(summary || p.unit?.kind || '')}}\n</Card>`;
     };
@@ -2069,7 +2078,7 @@ export function buildPages(ir, opts = {}) {
     for (const { t, conds } of usersOf(lc(u.name))) {
       if (t === u || !shown(t)) continue;
       const url = urlOf(t);
-      const name = t.name || (t.kind === 'program' ? 'main program' : t.kind);
+      const name = nameOf(t);
       const cond = conds.size === 1 && !conds.has('') ? ` when ${escapeText([...conds][0])}` : '';
       items.push(`${url ? `[${inlineCode(name)}](${url})` : inlineCode(name)}${cond}`);
     }
@@ -2203,31 +2212,6 @@ export function buildPages(ir, opts = {}) {
     mkl ??= all.some((x) => (x.uses ?? []).some((u) => MKL_MODULE.test(u.module)));
     return mkl;
   }
-}
-
-/**
- * hpc.wrappers, checked: lower-case name → { kind, label, name } (the badge's kind and label, the hpc page's section,
- * and the name as listed). Throws a TypeError for anything but an object of names and libraries WRAPPED knows.
- * @param {unknown} wrappers
- * @returns {Map<string, { kind: string, label: string, name: string }>}
- */
-function wrappersOf(wrappers) {
-  const out = new Map();
-  if (wrappers === undefined || wrappers === null) return out;
-  if (typeof wrappers !== 'object' || Array.isArray(wrappers)) {
-    throw new TypeError("hpc.wrappers takes an object of procedure → library, such as { mp_bcast: 'mpi' }");
-  }
-  const known = 'mpi, openmp, openacc, cuda, coarray, blas, lapack or scalapack';
-  for (const [name, lib] of Object.entries(wrappers)) {
-    if (lib === undefined) continue;
-    const key = typeof lib === 'string' ? lib.toLowerCase() : '';
-    if (!name.trim() || !Object.hasOwn(WRAPPED, key)) {
-      throw new TypeError(`hpc.wrappers: ${JSON.stringify(name)} takes a library, ${known}, not ${JSON.stringify(lib)}`);
-    }
-    const [kind, label] = WRAPPED[key];
-    out.set(name.trim().toLowerCase(), { kind, label, name: name.trim() });
-  }
-  return out;
 }
 
 /** At most n characters (code points, so a surrogate pair is never split), cut at a word when one is near. */

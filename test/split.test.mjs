@@ -93,7 +93,8 @@ export default async function ({ ok, eq, here, out }) {
       ['enum-1', 'enum'], ['operator-plus', 'interface']].map(([n, k]) => name(n, k)),
     ['mean', 'function-index', 'dup-2-subroutine', 'mean-interface', 'mean-interface_2', 'enum-1-enum', 'operator-plus'],
     'part slugs: never index, never ending in -<digits>, unique in the folder');
-    eq([rangeOf('mean', 'median', 3), rangeOf('mean', 'mean', 1)], ['mean to median', 'mean'], 'a range, or one name');
+    eq([rangeOf('mean', 'median', 3), rangeOf('mean', 'mean', 1), rangeOf('point', 'point', 2)], ['mean to median', 'mean',
+      'point'], 'a range, or one name: for one entity, or for entities that share their name (type and interface point)');
     const long = `${'word '.repeat(40)}end`;
     eq([clipText('a  short\n summary'), Array.from(clipText(long)).length <= 160, clipText(long).endsWith('word…'),
       clipText('x'.repeat(170)), clipText('é'.repeat(161)).length], ['a short summary', true, true, `${'x'.repeat(159)}…`, 160],
@@ -237,6 +238,30 @@ export default async function ({ ok, eq, here, out }) {
     ok(firstPacking.length < parts.length, `packed again into more parts: ${firstPacking.length} at first, ${parts.length} now`);
     eq(dangling(r.pages), [], 'and every link lands');
     eq(rowsOf(page(r, 'm/index.mdx')).length, 40, 'the index keeps all 40');
+  }
+
+  // ---- packed again, the parts' new names lengthen the links once more: the packing keeps room for it, and a part
+  // that the renames still take over the budget is packed again (SF-8). Procedures of (k * a) % 60 + 1 letters, each
+  // calling `links` others and with (k * b) % 90 words more. Packed again with the measured room alone, both left a
+  // part over the budget.
+  {
+    const unit = async (tag, { n, a, links, b }) => {
+      const names = Array.from({ length: n }, (_, k) => `p${String(k).padStart(2, '0')}_${'a'.repeat(((k * a) % 60) + 1)}`);
+      const src = ['module m', 'contains'];
+      names.forEach((name, k) => {
+        const calls = Array.from({ length: links }, (_, j) => `[[${names[(k + 1 + j * 3) % n]}]]`).join(', ');
+        src.push(`  !> Calls on ${calls}. ${'word '.repeat((k * b) % 90)}`, `  subroutine ${name}()`, `  end subroutine ${name}`);
+      });
+      src.push('end module m', '');
+      return extract({ root: write(path.join(out, `split-renames-${tag}`), { 'm.f90': src.join('\n') }) });
+    };
+    const within = (r, budget) => r.pages.filter((p) => /^m\//.test(p.path)).every((p) => bytes(p.mdx) <= budget)
+      && !r.diagnostics.length && !dangling(r.pages).length;
+    const room = buildPages(await unit('room', { n: 24, a: 23, links: 12, b: 11 }), { baseUrl: '/docs/m', split: { maxBytes: 25000 } });
+    eq([room.split.passes, within(room, 25000)], [3, true], 'packed again with room for the renames: three passes, every part within');
+    const again = buildPages(await unit('again', { n: 30, a: 13, links: 8, b: 29 }), { baseUrl: '/docs/m', split: { maxBytes: 27000 } });
+    eq([again.split.passes, within(again, 27000)], [4, true],
+      'a part that pass 3\'s renames take over the budget is packed again: four passes, every part within');
   }
 
   // ---- an entity over the budget has a part of its own, and page-over-budget says so; the slugs of parts

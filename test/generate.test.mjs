@@ -1,7 +1,7 @@
 // buildOutputs and the writer (src/emit/generate.js, SPEC §2.1): the files buildOutputs builds are those generate()
 // writes, by their path relative to the root; the manifest records the generator's version and the banners do not;
-// stale files go; clean deletes what an earlier run wrote, with and without a manifest; the no-sources warnings;
-// FORD's {!file!} includes read from includeRoot; a folder that cannot be written.
+// stale files go, but not a page renamed in case only; clean deletes what an earlier run wrote, with and without a
+// manifest; the no-sources warnings; FORD's {!file!} includes read from includeRoot; a folder that cannot be written.
 import fs from 'node:fs';
 import path from 'node:path';
 import { buildOutputs, generate, writePages, buildPages, parseSource } from '../src/index.js';
@@ -128,6 +128,25 @@ export default async function ({ ok, eq, here, out }) {
     [`b/${MANIFEST}`, manifestText([])]]), { root: p7 });
   eq([w.written, w.changed, w.removed, fs.existsSync(path.join(p7, 'b/y.mdx'))], [['a/x.mdx'], [], ['b/y.mdx'], false],
     'writeOutputs: two folders, two manifests; the file only the old manifest of b lists goes');
+
+  // ---- a rename in case only, doc/Tutorial.md to doc/tutorial.md: the page is there after the run, by its new name.
+  // On a disk that ignores case (APFS, NTFS, and a folder bind-mounted from macOS into Docker), the new name writes
+  // into the old file, which is then no stale file to delete; on one that does not, the old file goes as any other.
+  {
+    const p8 = tree({ Probe: '' });
+    const folds = fs.existsSync(path.join(p8, 'probe'));
+    const run = (name, text) => writeOutputs(new Map([[`g/${name}`, text], [`g/${MANIFEST}`, manifestText([name])]]),
+      { root: p8 });
+    run('Tutorial.mdx', 'one');
+    const same = run('tutorial.mdx', 'one');
+    const listed = () => fs.readdirSync(path.join(p8, 'g')).filter((f) => f !== MANIFEST);
+    eq([same.removed, listed(), fs.readFileSync(path.join(p8, 'g/tutorial.mdx'), 'utf8')],
+      [folds ? [] : ['g/Tutorial.mdx'], ['tutorial.mdx'], 'one'],
+      `a rename in case only, the page unchanged, keeps the page by its new name (this disk ${folds ? 'ignores' : 'keeps'} case)`);
+    const edited = run('TUTORIAL.mdx', 'two');
+    eq([edited.removed, listed(), fs.readFileSync(path.join(p8, 'g/TUTORIAL.mdx'), 'utf8')],
+      [folds ? [] : ['g/tutorial.mdx'], ['TUTORIAL.mdx'], 'two'], 'and with the page changed');
+  }
 
   // ---- no-sources: a path that does not exist, a folder no file was read from
   const p3 = tree({ 'src/one.f90': TWO, 'empty/notes.txt': 'not Fortran' });

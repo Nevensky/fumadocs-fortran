@@ -393,6 +393,23 @@ export function searchLevel(pages, search = 'auto', budget = SEARCH_BUDGET) {
   return { level: chooseLevel(projection, 'auto', budget), projection };
 }
 
+/** A number of bytes in MB (1,000,000 bytes), to two significant digits: 9.8, 12, 0.031. */
+const megabytes = (bytes) => String(Number((bytes / 1e6).toPrecision(2)));
+
+/**
+ * generate's line about the search level that `auto` chose: `search: arguments (9.8 MB of index projected)`. When the
+ * leanest level's projected index is over `budget`, as auto takes it when no level is within, it says so: `search:
+ * entities (24 MB of index projected; no level is within 8 MB)`. Without the projected bytes, the level alone.
+ * @param {{ level: string, bytes?: number | null }} search
+ * @param {number} [budget]
+ * @returns {string}
+ */
+export function searchLine({ level, bytes }, budget = SEARCH_BUDGET) {
+  if (typeof bytes !== 'number') return `search: ${level}`;
+  const over = level === SEARCH_LEVELS.at(-1) && bytes > budget ? `; no level is within ${megabytes(budget)} MB` : '';
+  return `search: ${level} (${megabytes(bytes)} MB of index projected${over})`;
+}
+
 function checkLevel(search) {
   if (search !== 'auto' && !SEARCH_LEVELS.includes(search)) {
     throw new TypeError(`search takes auto, full, arguments or entities, not ${JSON.stringify(search)}`);
