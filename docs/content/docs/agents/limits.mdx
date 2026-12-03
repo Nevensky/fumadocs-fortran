@@ -27,7 +27,7 @@ Complete rules for the versions fumadocs-fortran is tested with and the sizes it
 | Pele | 1.13.0 | this site |
 | Node.js, for the package | 18, 20, 22, 24 and 26 | CI's unit tests |
 | Node.js, for a site | 22, 24 and 26 | Get started: 24 before each deploy of this documentation, 22 and 26 weekly |
-| npm | 11 and 12 | Get started, weekly, with its install line as written, while the repository is public |
+| npm | 11 and 12 | Get started, weekly, with its install line as written, once npm has the version in `package.json` |
 
 ## Installing with npm [#npm]
 
@@ -47,7 +47,6 @@ From GitHub, `package-lock.json` records the commit npm fetched, and `npm ci` in
 | npm error code EALLOWGIT, Fetching non-root packages of type "git" have been disabled | npm 11.12.1, from GitHub, with or without the flag | another npm 11, such as the 11.19.1 of Node.js 24.22; or npm 10 or 12 |
 | npm error code ENOENT, spawn git | no Git, as in Docker's Node.js images whose name ends in `-slim` | install Git, or use an image such as `node:24-bookworm` |
 | npm error code 128, Could not read from remote repository | a mistyped name, or Git cannot reach GitHub; Git's SSH error follows, such as Permission denied (publickey) | `git ls-remote https://github.com/Nevensky/fumadocs-fortran.git` lists the tags, or prints Git's own error |
-| install scripts not yet covered by allowScripts | npm 11 warns of esbuild's install script, which `fumadocs-mdx` uses; npm 12 blocks it | none: the site builds either way |
 
 ## Thresholds [#thresholds]
 
@@ -74,4 +73,5 @@ From GitHub, `package-lock.json` records the commit npm fetched, and `npm ci` in
 | --- | --- |
 | The hpc page over the page budget | it never splits, and is not reported: thousands of callers of one routine make one long line |
 | A library function referenced but not called | the hpc page counts it as a call; the entity's Calls line does not list it |
+| The table of contents' column ([Large references](/docs/guides/large-references#toc-column)) | the hidden element takes the class that `fumadocs-ui` 16.19 gives its table of contents, `#nd-toc`; a version that changes the class leaves the column late again |
 | A group page's strip of variants (`FortranVariants`) | it lists the page's own routines only, not those of other group pages, such as `gesv_mixed`'s beside `gesv`'s |

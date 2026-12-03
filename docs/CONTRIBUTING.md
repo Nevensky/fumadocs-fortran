@@ -92,9 +92,9 @@ docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/work \
 | --- | --- | --- | --- |
 | [Nightly](https://github.com/Nevensky/fumadocs-fortran/blob/main/.github/workflows/nightly.yml), corpus jobs | each night | `scripts/nightly/run.mjs <corpus>` for each pinned corpus: the model against the IR's schema, `generate`, `check --render`, the labelled doc blocks, and the counts against `scripts/nightly/baseline.json` | a lost file or unit, a failed check, or fewer than 38 of the 40 labelled doc blocks attached as labelled |
 | Nightly, scale jobs | Saturdays, or by hand with "weekly" | the site with all of stdlib or all of LAPACK, built with Large references' settings, trimmed, and reported by `scripts/scale/export-report.mjs` | over 1,000,000,000 bytes in all, 8,000,000 a page or 80,000 elements a page; for LAPACK, a registry routine without a heading or a sidebar over 80,000 bytes |
-| [Fumadocs canary](https://github.com/Nevensky/fumadocs-fortran/blob/main/.github/workflows/canary.yml) | Tuesdays | the site and the Fumadocs tests on the oldest Fumadocs the package supports, and on the latest | a failure is filed as an issue, with its cause |
+| [Fumadocs canary](https://github.com/Nevensky/fumadocs-fortran/blob/main/.github/workflows/canary.yml) | Tuesdays | the site and the Fumadocs tests on the oldest Fumadocs the package supports, and on the latest | the run fails, and a maintainer files an issue with its cause |
 | [External links](https://github.com/Nevensky/fumadocs-fortran/blob/main/.github/workflows/links.yml) | Wednesdays | every external URL of the showcases and the registry, through `scripts/links/check-external.mjs` | a 404, a 410 or a host that does not resolve; fix the link in `scripts/registry/` or in the generator |
-| [Docs site](https://github.com/Nevensky/fumadocs-fortran/blob/main/.github/workflows/docs.yml), weekly | Mondays, or by hand with "weekly" | Get started with the latest `create-fumadocs-app`, with Node.js 22 and 26, and with its install line as written, under npm 11 and 12 | the page's commands fail on one of them |
+| [Docs site](https://github.com/Nevensky/fumadocs-fortran/blob/main/.github/workflows/docs.yml), weekly | Mondays, or by hand with "weekly" | Get started with the latest `create-fumadocs-app`, with Node.js 22 and 26, and with its install line as written, under npm 11 and 12 (the legs "npm install" and "npm install, npm 12", which skip with a notice until npm's latest is `package.json`'s version) | the page's commands fail on one of them |
 | [CI](https://github.com/Nevensky/fumadocs-fortran/blob/main/.github/workflows/ci.yml) | Mondays, besides each push and pull request | every CI job, so that the pinned corpora and the oldest Node.js keep being run | a job fails |
 
 `node scripts/nightly/run.mjs <corpus> --update` writes a corpus's baseline, which is committed by hand.
@@ -316,8 +316,9 @@ the package's Settings on npmjs.com. npm tokens then cannot publish, and the tru
 4. Reword the status sentence, `statusSentence` in `docs/lib/shared.ts`, which the home page and every page's footer
    show, and its copy in the README, which check-readme compares.
 5. Keep the install line of the README and Get started, `npm install fumadocs-fortran`. The Get started test puts the
-   packed commit in its place. docs.yml's weekly GitHub-install legs run it as written, so they install npm's latest
-   version, and pass with this one only once a maintainer has approved it on npmjs.com.
+   packed commit in its place. docs.yml's weekly legs "npm install" and "npm install, npm 12" run it as written, once
+   npm's latest is `package.json`'s version: until a maintainer approves this one on npmjs.com, they skip with a
+   notice.
 6. Generate the Showcase and the examples again, and commit what changed: `scripts/dev.sh npm run --prefix docs gen`.
 7. Check the release commit: CI passes on it, and so does docs.yml, run by hand from the Actions tab once as it is and
    once with "weekly".
