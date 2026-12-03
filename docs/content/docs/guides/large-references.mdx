@@ -157,7 +157,8 @@ Start it without the source maps:
 
 A page of 31 KB of Fortran then holds about 200 MB rather than 1.2 GB, though each page opened still adds to it.
 Restart the server after many, or generate with `--source link`, as [Make the pages smaller](#smaller-pages) shows.
-`next build` keeps no such stacks.
+Turbopack also runs a loader worker for each CPU, each 120 to 270 MB outside the server's heap, so the container needs
+room for them too. `next build` keeps no such stacks.
 
 ## Keep the export under 1 GB [#export-size]
 
