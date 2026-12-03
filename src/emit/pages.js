@@ -1674,14 +1674,15 @@ export function buildPages(ir, opts = {}) {
         separateBodies.get(k).push(x);
       }
     }
-    // the body in the submodule's ancestor module: of several modules of that name, the nearest
+    // the body in the submodule's ancestor module: of several modules of that name, the nearest; in a module, the body
+    // in that module itself (a module several files define has an ID of its own in each)
     const ancestor = E[e.parent]?.ancestor?.toLowerCase();
-    const list = (separateBodies.get(String(e.name ?? '').toLowerCase()) ?? []).filter((x) => {
-      if (!ancestor) return true;
+    const bodies = separateBodies.get(String(e.name ?? '').toLowerCase()) ?? [];
+    if (!ancestor) return bodies.find((x) => E[E[x.parent]?.parent] === E[e.parent]) ?? null;
+    return nearest(bodies.filter((x) => {
       const m = E[x.parent]?.parent ? E[E[x.parent].parent] : null;
       return m?.kind === 'module' && lc(m.name) === ancestor;
-    });
-    return ancestor ? nearest(list, e.file) : list[0];
+    }), e.file);
   }
 
   /**

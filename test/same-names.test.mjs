@@ -76,4 +76,24 @@ export default function ({ ok, eq, out }) {
   const text = doctorText(report).split('\n');
   ok(text.includes('Names defined in several files: 3') && text.includes(`  a/shared.f90:1: ${dup[2]?.message}`),
     `doctor's text lists them: ${text.join('\n')}`);
+
+  // ---- a separate module procedure of a module takes the interface body of that module, not the first of its name:
+  // module m in two folders, and m1 and m2 that each implement their own s (m2's body has no doc comment)
+  const mod = (name, type, doc) => [`module ${name}`, '  interface', ...(doc ? [`    !> ${doc}`] : []),
+    '    module subroutine s(x)', `      ${type}, intent(in) :: x`, '    end subroutine', '  end interface', 'contains',
+    '  module procedure s', '  end procedure', 'end module'];
+  const sep = { 'a/m.f90': mod('m', 'real', 'The real one.'), 'b/m.f90': mod('m', 'integer', 'The integer one.'),
+    'c/m1.f90': mod('m1', 'real', 'Starts m1.'), 'c/m2.f90': mod('m2', 'complex', '') };
+  const sepIr = extractFiles(Object.keys(sep), { root: out },
+    (abs) => sep[path.relative(out, abs).split(path.sep).join('/')].join('\n'));
+  const sepPages = buildPages(sepIr, {}).pages;
+  const rows = (file) => [...(sepPages.find((p) => p.mdx.includes(`from ${file}.`))?.mdx ?? '')
+    .matchAll(/<FortranArg name="x" type="(\w+)"/g)].map((m) => m[1]);
+  eq(['a/m.f90', 'b/m.f90', 'c/m1.f90', 'c/m2.f90'].map(rows),
+    [['real', 'real'], ['integer', 'integer'], ['real', 'real'], ['complex', 'complex']],
+    "each separate procedure's argument rows are its own module's interface body's, as the call graphs take them");
+  const m2 = sepPages.find((p) => p.mdx.includes('from c/m2.f90.'))?.mdx ?? 'none';
+  ok(!/The real one|The integer one|Starts m1/.test(m2), `m2's s shows no other module's doc comment: ${m2}`);
+  const undocumented = doctorReport(sepIr).undocumented.filter((u) => u.name === 's').map((u) => u.ref);
+  eq(undocumented, ['m2::s', 'm2::s'], "doctor: m2's s and its body are undocumented, as m1's doc is not theirs");
 }

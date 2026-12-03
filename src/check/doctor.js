@@ -69,11 +69,13 @@ export function doctorReport(ir, diagnostics = ir.diagnostics, { display = ['pub
         separate.get(k).push(x);
       }
     }
-    // the body in the submodule's ancestor module (a module several files define has an ID of its own in each)
+    // the body in the submodule's ancestor module, or in a module, in that module itself (a module several files
+    // define has an ID of its own in each)
     const ancestor = E[e.parent]?.ancestor?.toLowerCase();
     const unit = (x) => E[E[x.parent]?.parent];
     return (separate.get(String(e.name ?? '').toLowerCase()) ?? [])
-      .find((x) => !ancestor || (unit(x)?.kind === 'module' && unit(x).name.toLowerCase() === ancestor)) ?? null;
+      .find((x) => (ancestor ? unit(x)?.kind === 'module' && unit(x).name.toLowerCase() === ancestor
+        : unit(x) === E[e.parent])) ?? null;
   };
   const accessOf = (e) => e.access ?? (e.scope === 'separate' ? interfaceOf(e)?.access : undefined);
   // an entity's own access against display; an internal procedure is shown where its host is
