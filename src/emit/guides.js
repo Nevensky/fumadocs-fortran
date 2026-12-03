@@ -575,9 +575,9 @@ export function buildGuides(pages, options = {}) {
           const url = typeof hit === 'string' ? hit : hit && !hit.unresolved ? hit.url : null;
           if (url) return url + suffix;
           // a source file of the project has no page without repo.url
-          report(line, hit && typeof hit === 'object' && !hit.unresolved
-            ? `${written} links to nothing: source files have no page without repo.url`
-            : `${written} links to nothing: no ${kind} ${api[2]} in the project`);
+          if (hit && typeof hit === 'object' && !hit.unresolved) {
+            report(line, `${written} links to nothing: source files have no page without repo.url`);
+          } else report(line, `${written} links to nothing: no ${kind} ${api[2]} in the project`);
           return null;
         }
         if (!r.startsWith('page/') && r !== 'page') {
