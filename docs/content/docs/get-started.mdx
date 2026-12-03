@@ -16,7 +16,7 @@ node --version
 ```
 
 The paths take the Fortran in `src/`, as fpm and FORD lay it out, and the site in `docs/`, both in your project's top
-folder. The guides' commands run in the top folder; from the site's folder, `cd ..` goes back to it.
+folder. The guides' commands run in the top folder.
 
 - A project without a Fumadocs site, or with one that FORD or Doxygen writes, starts at
   [Create the site](#create-the-site).
@@ -151,8 +151,8 @@ Give the docs collection the package's page schema and MDX options, and the load
 ```
 
 If the site has MDX options of its own, pass them to `withFortran`:
-`applyMdxPreset(withFortran({ remarkPlugins: [myPlugin] }))`. A site that defines its collections in
-`source.config.ts` gives them the schema and the MDX options there, as `init` prints.
+`applyMdxPreset(withFortran({ remarkPlugins: [myPlugin] }))`, or in `source.config.ts`
+([JavaScript API](/docs/reference/javascript#withfortran)) when the site defines its collections there.
 
 <Accordions>
 <Accordion title="Deep dive: what these lines do">
@@ -251,8 +251,8 @@ cd ..
   site.
 - The `reference` script. Run it again after a change to your Fortran
   ([Run it again](/docs/guides/generate#run-again)).
-- `docs/content/docs/api/`, which belongs to the generator. Commit it, or have the site generate it before each build
-  with `init --mode prebuild`, as [Generate the reference](/docs/guides/generate) shows.
+- `docs/content/docs/api/`. Commit it, or have the site generate it before each build with `init --mode prebuild`,
+  as [Generate the reference](/docs/guides/generate#workflow) shows.
 
 ## Next steps [#next-steps]
 

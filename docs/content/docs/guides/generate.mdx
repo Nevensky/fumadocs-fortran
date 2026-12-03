@@ -12,6 +12,7 @@ The site's `reference` script runs `generate` from the top folder, which holds t
 command that adds it:
 
 ```bash
+# in the top folder
 npm pkg set --prefix docs scripts.reference="cd .. && fumadocs-fortran generate"
 ```
 
@@ -91,9 +92,9 @@ folder's path under the content folder:
 `output.title` names the overview and the folder in the sidebar, API reference by default. When the parent folder's
 `meta.json` lists its pages, add the folder's name to the list, or the reference is missing from the sidebar.
 
-The folder belongs to the generator: a run rewrites its `meta.json` and its pages, and a page written there by hand
-stays out of the sidebar ([Generated files](/docs/reference/generated-files)). Keep your own pages beside it, and link
-to the entries by name ([Use entries in your pages](/docs/guides/embed)).
+Keep your own pages beside the folder, which belongs to the generator
+([Generated files](/docs/reference/generated-files)), and link to the entries by name
+([Use entries in your pages](/docs/guides/embed)).
 
 Two references, such as a library and its tools, or a serial and an MPI build, go into two folders, each with a config
 file of its own, given with `--config`. Each folder has its own manifest, so neither run deletes the other's pages.
@@ -130,12 +131,13 @@ An update of fumadocs-fortran can change the pages too: generate them again, and
 
 Prebuild mode keeps the reference out of Git instead: the site generates it before each build and dev run. In a new
 project, `init --mode prebuild` sets it up. In a project that has its config file, make init's three changes by hand,
-then stop tracking the folder with `git rm -r --cached docs/content/docs/api`:
+then stop tracking the folder with `git rm -r --cached docs/content/docs/api`, and FORD's page folder with it:
 
 | File | Change |
 | --- | --- |
 | `fumadocs-fortran.config.mjs` | `mode: 'prebuild'` in `output` |
 | `docs/.gitignore` | the line `/content/docs/api/` |
+| `docs/.gitignore` | with a FORD file's `page_dir`, the folder its pages go to, `pages.out` |
 | `docs/package.json` | the scripts `prebuild` and `predev`, each `cd .. && fumadocs-fortran generate` |
 
 `check` then compares nothing, and `check --render` still renders every page.
