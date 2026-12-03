@@ -1,9 +1,10 @@
 // Large references (guides/large-references.mdx) on the site Add maths and graphs left: first the search route renamed
 // with the types of Get started's development server left in .next/dev, a build that stops with the error that
-// Troubleshooting's entry, which the page links, quotes; then the guide, and a build whose search index is out/api/search.json alone, with a client chunk that fetches
-// /api/search.json, which npm start sends as application/json, gzipped, and whose pages hold the hidden element that
-// gives the table of contents its column, ahead of the article. The phase then gives the site back the template's
-// search route and dialog, as the GitHub Pages guide starts from them; the sidebar's prefetch and the column stay.
+// Troubleshooting's entry, which the page links, quotes; then the guide, and a build whose search index is
+// out/api/search.json alone, with a client chunk that fetches /api/search.json, which npm start sends as
+// application/json, gzipped, and whose pages hold the hidden element that gives the table of contents its column, ahead
+// of the article. The phase then gives the site back the template's search route and dialog, as the GitHub Pages guide
+// starts from them; the sidebar's prefetch and the column stay.
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';

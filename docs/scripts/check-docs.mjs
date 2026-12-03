@@ -1260,8 +1260,8 @@ export function checkDocs(root = ROOT) {
 }
 
 /**
- * Whether a folder makes a sidebar entry: it holds a page (a .md or .mdx file, at any depth) or a meta file. A folder of
- * images alone, such as the media a FORD project's pages use, makes none.
+ * Whether a folder makes a sidebar entry: it holds a page (a .md or .mdx file, at any depth) or a meta file. A folder
+ * of images alone, such as the media a FORD project's pages use, makes none.
  */
 function hasPages(dir) {
   return fs.readdirSync(dir, { withFileTypes: true }).some((d) => (d.isDirectory()
