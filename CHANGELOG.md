@@ -32,28 +32,28 @@ carry a version. What else an upgrade meets:
   one for the search level. The count line counts the manifest among the files, and ends with the configuration's
   warnings, as in `; 2 diagnostics and 1 configuration warning`. A path that does not exist, or a folder with no
   Fortran, gives a `no-sources` warning, and `--strict` makes a warning exit 1. See
-  [Command line](https://nevensky.github.io/fumadocs-fortran/docs/reference/cli#exit-codes-and-messages).
+  [Command line](https://nevensky.github.io/fumadocs-fortran/docs/reference/cli/#exit-codes-and-messages).
 - **fpm.toml and config files.** An `fpm.toml` in the root is read: with no paths, `generate` reads its library's
   `source-dir`, else `src`, rather than the whole folder, and takes the title, description, cpp macros and badges from
   it. A `fumadocs-fortran.config.mjs` is found from the working folder up to the repository's root. Give paths, or
   `sources.dirs`, to read other folders. See
-  [Configuration](https://nevensky.github.io/fumadocs-fortran/docs/reference/configuration#layers).
+  [Configuration](https://nevensky.github.io/fumadocs-fortran/docs/reference/configuration/#layers).
 - **Split pages.** A page over 256 KiB of MDX becomes a folder: its index page keeps the page's URL and lists every
   entity, and the entities move to parts, at `…/<page>/<part>#<anchor>`. An old link to `…/<page>#<anchor>` lands on
   the entity's row of the index. `--split none`, or `output.split: false`, keeps every page whole. See
-  [Split pages](https://nevensky.github.io/fumadocs-fortran/docs/reference/generated-files#split-pages).
+  [Split pages](https://nevensky.github.io/fumadocs-fortran/docs/reference/generated-files/#split-pages).
 - **Cards and tables.** In each table, a kind or type has its hover card in its first row only; later rows link it.
   The interface bodies of a generic that differ only in types and shapes are written once, as one table whose rows
   list the types and shapes. See
-  [Entries](https://nevensky.github.io/fumadocs-fortran/docs/reference/generated-files#entries).
+  [Entries](https://nevensky.github.io/fumadocs-fortran/docs/reference/generated-files/#entries).
 - **The hpc page.** Where the code uses OpenMP, OpenACC, CUDA Fortran, MPI, BLAS, LAPACK, ScaLAPACK or coarrays,
   `hpc.mdx` follows the overview. A module named `hpc` moves to `module-hpc`, as one named `index` moves to
   `module-index`. `output.hpcPage: false` leaves the page out. See
-  [Page names](https://nevensky.github.io/fumadocs-fortran/docs/reference/generated-files#page-names).
+  [Page names](https://nevensky.github.io/fumadocs-fortran/docs/reference/generated-files/#page-names).
 - **Search and sidebar.** `output.search` is `auto`: a reference whose full index would pass 8 MB is indexed with
   fewer records; `--search full` keeps every record. `fortranPlugin` groups a run of more than 60 generated pages
   into range folders; `fortranPlugin({ sidebar: { group: 0 } })` keeps the run whole. See
-  [Large references](https://nevensky.github.io/fumadocs-fortran/docs/guides/large-references#defaults).
+  [Large references](https://nevensky.github.io/fumadocs-fortran/docs/guides/large-references/#defaults).
 - **Components.** The pages use three new components, `FortranIndex`, `FortranVariants` and `FortranVariant`. A
   site that spreads `fortranComponents` has them; one that lists the components by hand must add them, or the build
   stops with MDX's "Expected component `FortranIndex` to be defined".
@@ -62,7 +62,7 @@ carry a version. What else an upgrade meets:
   (`ERESOLVE`), and `init` warns below it.
 - **The model.** `dump` writes `irVersion` `1.0`, not `1.0-draft`, with `generator` and the cpp `options`; a type
   parameter is a `TypeParam`. `readIR` and `generate --from-ir` read 0.1's models too. See
-  [The model as JSON](https://nevensky.github.io/fumadocs-fortran/docs/agents/api#ir-versions).
+  [The model as JSON](https://nevensky.github.io/fumadocs-fortran/docs/agents/api/#ir-versions).
 - **Documentation.** The pages were reorganised; the old addresses redirect to the new ones.
 
 ### Added and changed

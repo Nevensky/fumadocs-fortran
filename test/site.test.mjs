@@ -96,6 +96,30 @@ export default async function ({ ok, eq, here, out }) {
       'docs/content/docs/guides/site-setup.mdx'].join()),
   `report-repeats exits 0 and lists the passage planted on Set up your site and Generate: ${repeats.stderr}`);
 
+  // ---- check-readme on CHANGELOG.md's links to the site, which the Changelog page includes: on a copy of the
+  // repository whose CHANGELOG links a page without its trailing slash, before an anchor and alone, and an anchor the
+  // page lacks, each is a problem; a link with its slash, and a link off the site, are not
+  {
+    const { checkReadme } = await import(pathToFileURL(path.join(docs, 'scripts', 'check-readme.mjs')).href);
+    const root = path.join(out, 'site-changelog-copy');
+    fs.rmSync(root, { recursive: true, force: true });
+    fs.mkdirSync(root, { recursive: true });
+    for (const name of fs.readdirSync(repo)) {
+      if (name !== 'CHANGELOG.md' && name !== '.git') fs.symlinkSync(path.join(repo, name), path.join(root, name));
+    }
+    const site = 'https://nevensky.github.io/fumadocs-fortran/docs';
+    fs.writeFileSync(path.join(root, 'CHANGELOG.md'), ['# Changelog', '',
+      `See [a](${site}/reference/cli#exit-codes-and-messages), [b](${site}/reference/cli),`,
+      `[c](${site}/reference/cli/#nowhere), [d](${site}/reference/cli/#exit-codes-and-messages) and`,
+      '[e](https://semver.org/).', ''].join('\n'));
+    const found = checkReadme(root).filter((p) => p.startsWith('CHANGELOG.md'));
+    const wanted = [/^CHANGELOG\.md:3: .*cli#exit-codes-and-messages lacks the trailing slash/,
+      /^CHANGELOG\.md:3: .*cli lacks the trailing slash/, /^CHANGELOG\.md:4: .*#nowhere$/];
+    ok(found.length === wanted.length && wanted.every((w) => found.some((p) => w.test(p))),
+      'check-readme finds the CHANGELOG\'s two links without their trailing slash and its link to no anchor, and '
+      + `passes the link with its slash and the one off the site: ${found.join('\n')}`);
+  }
+
   // a section of a page: its heading's line (an explicit [#id] after it, and a step's number before it, are left out
   // of the match) and what follows, up to the next heading as deep or deeper
   const sectionOf = (text, heading) => {

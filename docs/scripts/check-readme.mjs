@@ -11,7 +11,9 @@
 //   docs/lib/shared.ts), which the site's home page and every page's footer show, so that a reader gets the same
 //   install and the same status on GitHub and on the site;
 // - the guide's map of the code to its pages (the section "The code and its pages") names every top folder of the
-//   package (package.json's files).
+//   package (package.json's files);
+// - CHANGELOG.md's links to this site follow the same rule as theirs: the Changelog page includes the file, and its
+//   llms copies keep the links as they are, so check-links fails the build on one without its trailing slash.
 //
 //   node docs/scripts/check-readme.mjs
 //
@@ -25,6 +27,8 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 
 /** The README and the guide, as the repository has them. */
 export const FILES = ['README.md', 'docs/CONTRIBUTING.md'];
+/** The files of which only the links to this site are checked: the Changelog page includes CHANGELOG.md. */
+export const SITE_LINKS = ['CHANGELOG.md'];
 /** The page whose install line the README repeats. */
 export const GET_STARTED = 'docs/content/docs/get-started.mdx';
 /** The heading of the guide's map of the code to its pages. */
@@ -286,6 +290,21 @@ export function checkReadme(root = ROOT) {
     });
   }
 
+  // ---- the links to this site of the files the site includes, as the README's
+  for (const rel of SITE_LINKS) {
+    const file = path.join(root, rel);
+    if (!fs.existsSync(file)) {
+      problems.push(`${rel}: missing`);
+      continue;
+    }
+    const own = idsOf(file);
+    for (const { href, line } of linksOf(scan(fs.readFileSync(file, 'utf8')))) {
+      if (!where.site || !href.startsWith(where.site)) continue;
+      const problem = checkLink(root, file, href, where, own);
+      if (problem) problems.push(`${rel}:${line}: ${problem}`);
+    }
+  }
+
   // ---- the README against Get started's install line, and the site's status sentence
   const gsFile = path.join(root, GET_STARTED);
   const readme = texts['README.md'];
@@ -335,6 +354,7 @@ export function checkReadme(root = ROOT) {
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   const problems = checkReadme();
   for (const p of problems) console.log(p);
-  console.log(`check-readme: ${FILES.join(' and ')} against ${GET_STARTED}; ${problems.length} problems`);
+  console.log(`check-readme: ${FILES.join(' and ')} against ${GET_STARTED}, and ${SITE_LINKS.join(' and ')}'s links `
+    + `to the site; ${problems.length} problems`);
   process.exit(problems.length ? 1 : 0);
 }
