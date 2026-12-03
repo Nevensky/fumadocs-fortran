@@ -160,7 +160,7 @@ export function anchorOf(e) {
 /**
  * Builds the page model. `diagnostics` holds, once each, a `link-unresolved` warning for each [[link]] that names
  * nothing (or a child its parent lacks), and an `alias-unknown` note (info) for each |name| that is no alias, at the
- * line of the doc block that holds it, a `duplicate-name` warning for each name several files define, at its first
+ * line of the doc block that holds it, a `duplicate-name` note (info) for each name several files define, at its first
  * copy, then a `page-over-budget` note (info) for each page still over the page budget;
  * `split` how many pages were split, into how many parts, and how many times the pages were rendered; `search` the
  * search level every page's front matter gives and, for `auto`, the bytes of search index projected at that level
@@ -547,8 +547,8 @@ export function buildPages(ir, opts = {}) {
     if (!found.has(key)) found.set(key, { code: d.code, severity: d.severity, file: d.file, line: d.line, message: d.message });
   };
   // a name several files define (a module in three folders, programs of one name, copies of an external procedure):
-  // a warning at its first copy, with the files; links, the Calls, Uses and Used by lines and the graphs take the copy
-  // nearest the file that names it
+  // a note (info) at its first copy, with the files, which --strict does not fail on; links, the Calls, Uses and Used
+  // by lines and the graphs take the copy nearest the file that names it
   const definedIn = new Map();
   for (const e of all) {
     if (e.parent || !e.name) continue;
@@ -561,7 +561,7 @@ export function buildPages(ir, opts = {}) {
     if (files.length < 2) continue;
     const what = first.kind === 'procedure' ? (first.proc === 'function' ? 'function' : 'subroutine')
       : first.kind === 'blockdata' ? 'block data' : first.kind;
-    note({ code: 'duplicate-name', severity: 'warning', file: first.file, line: first.line ?? 0,
+    note({ code: 'duplicate-name', severity: 'info', file: first.file, line: first.line ?? 0,
       message: `${what} ${first.name} is defined in ${files.length} files (${files.join(', ')}): links and graphs take `
         + 'the copy nearest the file that names it' });
   }

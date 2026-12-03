@@ -1,9 +1,10 @@
 // Units of one name in several files (a module each folder ships, programs of one name, copies of an external
 // procedure): the Calls line, the call graph, the Uses and Used by lines and [[links]] all take the copy nearest the
-// file that names it, and agree; a duplicate-name warning names the files once per name, and doctor lists them.
+// file that names it, and agree; a duplicate-name note (info) names the files once per name, and doctor lists them.
 import path from 'node:path';
 import { buildPages, extractFiles } from '../src/index.js';
 import { doctorReport, doctorText } from '../src/check/doctor.js';
+import { failed } from '../src/cli/report.js';
 
 export default function ({ ok, eq, out }) {
   const files = {
@@ -63,10 +64,11 @@ export default function ({ ok, eq, out }) {
     }
   }
 
-  // ---- the warning, once per name, and doctor's section
+  // ---- the note, once per name, which --strict does not fail on, and doctor's section
   const dup = r.diagnostics.filter((d) => d.code === 'duplicate-name');
-  eq(dup.map((d) => [d.severity, d.file, d.line]), [['warning', 'a/helper.f90', 1], ['warning', 'a/main.f90', 1],
-    ['warning', 'a/shared.f90', 1]], 'one warning per name several files define, at its first copy');
+  eq(dup.map((d) => [d.severity, d.file, d.line]), [['info', 'a/helper.f90', 1], ['info', 'a/main.f90', 1],
+    ['info', 'a/shared.f90', 1]], 'one note (info) per name several files define, at its first copy');
+  eq(failed(dup, { strict: true }), false, '--strict does not fail on copies a project means to have');
   eq(dup[0]?.message, 'subroutine helper is defined in 3 files (a/helper.f90, b/helper.f90, c/deep/helper.f90): links '
     + 'and graphs take the copy nearest the file that names it', 'it lists the files and says which copy links take');
   const report = doctorReport(ir, [...ir.diagnostics, ...r.diagnostics]);
