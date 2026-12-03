@@ -123,11 +123,14 @@ export default async function ({ ok, eq, here, out }) {
     [['generate', '--from-ir', 'missing.json'], 'IR file not found: missing.json'],
     [['generate', '--from-ir', 'x.json', '--watch'], '--from-ir reads no sources, so --watch has nothing to watch'],
     [['generate', '--from-ir', 'x.json', 'src'], '--from-ir takes no paths, not src: the model comes from x.json'],
+    // --summary prints counts, so -o has nothing to write
+    [['dump', '--summary', '-o', 'counts.txt', 'one.f90'], '--summary prints counts, not the model: it takes no --out'],
   ];
   for (const [argv, message] of messages) {
     const r = await run(base, ...argv);
     eq([r.code, said(r), r.stdout], [2, message, ''], `fumadocs-fortran ${argv.join(' ')}`);
   }
+  ok(!fs.existsSync(path.join(base, 'counts.txt')), 'dump --summary -o: nothing written');
   // a mistake wins over --help, as it always did; --help with an unknown command prints the help
   eq([(await run(base, '--frob', '--help')).code, said(await run(base, '--help', '--frob'))], [2, 'unknown option --frob'],
     'a mistake in the options wins over --help');

@@ -58,6 +58,18 @@ export function commandArgs(command) {
   return String(command).trim().split(/\s+/).filter(Boolean);
 }
 
+/** Whether a command's arguments define _OPENMP: `-D_OPENMP`, `-D _OPENMP` or `-D_OPENMP=…`. */
+export function definesOpenMP(argv) {
+  return argv.some((a, i) => /^-D_OPENMP(=.*)?$/.test(a) || (a === '-D' && /^_OPENMP(=.*)?$/.test(argv[i + 1] ?? '')));
+}
+
+/** Whether a command's output has a line marker for the file it ran on (an empty output needs none). */
+export function marksFile(text, file, root) {
+  if (!text.trim()) return true;
+  for (const m of text.matchAll(MARKER)) if (path.resolve(root, m[1]) === file) return true;
+  return false;
+}
+
 /** fypp's arguments with `--line-numbering` added unless they have it (or `-n`), so that its output has markers. */
 export function fyppArgs(argv) {
   return argv.some((a) => a === '--line-numbering' || a === '-n') ? argv : [...argv, '--line-numbering'];
@@ -67,7 +79,8 @@ export function fyppArgs(argv) {
  * The preprocessor commands the options set, null when they set none (an empty command sets none):
  * - `fypp` (fypp.command, with `--line-numbering`): on the fypp sources, the files with fypp.extensions (default
  *   `fypp`) and the others in fypp's syntax; the model names them `'fypp'`;
- * - `cpp` (cpp.command): on the other files with preprocessor directives; the model names them `'command'`.
+ * - `cpp` (cpp.command): on the other files with preprocessor directives; the model names them `'command'`. `omp`
+ *   when its arguments define _OPENMP (definesOpenMP): OpenMP's `!$` lines are then code in its output.
  * @param {{ fypp?: { command?: string[] | string, extensions?: string[] }, cpp?: { command?: string[] | string } }}
  *   [options]
  */
@@ -78,7 +91,8 @@ export function preprocessors(options = {}) {
     kind: 'fypp', setting: 'fypp.command', argv: fyppArgs(fyppArgv),
     extensions: new Set((options.fypp.extensions ?? ['fypp']).map((e) => String(e).replace(/^\./, ''))),
   } : null;
-  const cpp = cppArgv.length ? { kind: 'command', setting: 'cpp.command', argv: cppArgv } : null;
+  const cpp = cppArgv.length
+    ? { kind: 'command', setting: 'cpp.command', argv: cppArgv, omp: definesOpenMP(cppArgv) } : null;
   return fypp || cpp ? { fypp, cpp } : null;
 }
 
@@ -107,8 +121,10 @@ export const parallelism = () => Math.max(1, typeof os.availableParallelism === 
  * Runs the preprocessor commands the options set on the files that need them, at most `limit` at a time, each from the
  * root with the file appended, relative to the root. Resolves to a Map from each such file (absolute) to what
  * extractFiles reads in its place:
- * - `{ preprocessor, text, lines, includes }`: the command's output, the number of lines of the file itself, and the
- *   files the output's line markers name besides it (includedFiles);
+ * - `{ preprocessor, text, lines, includes, omp?, diagnostic? }`: the command's output, the number of lines of the
+ *   file itself, and the files the output's line markers name besides it (includedFiles); `omp` when the command
+ *   defines _OPENMP; the diagnostic `preprocessor-markers`, a warning, when the output has no line marker for the
+ *   file, whose lines are then counted in the output;
  * - `{ preprocessor, skipped, diagnostic? }`: the command exited with a status other than 0 (`skipped` is
  *   `fypp-failed` or `cpp-failed`, and the diagnostic a warning with the first line of its standard error), or could
  *   not be started (`preprocessor-missing`, an error on the first such file only: the command is not tried again).
@@ -148,7 +164,14 @@ export async function runPreprocessors(files, options = {}, { limit = parallelis
     const preprocessor = hook.kind;
     if (result?.status === 0) {
       const text = decodeText(result.stdout);
-      outputs.set(file, { preprocessor, text, lines, includes: includedFiles(text, file, root) });
+      const entry = { preprocessor, text, lines, includes: includedFiles(text, file, root) };
+      if (hook.omp) entry.omp = true;
+      if (!marksFile(text, file, root)) {
+        const name = path.basename(hook.argv[0]);
+        entry.diagnostic = { code: 'preprocessor-markers', severity: 'warning', line: 0,
+          message: `${name} wrote no line marker for this file: its lines are counted in the output, not in the file` };
+      }
+      outputs.set(file, entry);
     } else if (result) {
       const said = result.stderr.split('\n').map((s) => s.trim()).find(Boolean) ?? '';
       const first = said.length > 300 ? `${said.slice(0, 299)}…` : said;

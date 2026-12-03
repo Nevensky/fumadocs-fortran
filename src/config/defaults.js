@@ -259,8 +259,8 @@ export const KEYS = [
   },
   {
     key: 'output.hpcPage', type: 'boolean', default: true,
-    summary: 'the hpc page after the overview, listing where the code uses OpenMP, OpenACC, MPI, BLAS, LAPACK, '
-      + 'ScaLAPACK and coarrays; false leaves it out',
+    summary: 'the hpc page after the overview, listing where the code uses OpenMP, OpenACC, CUDA Fortran, MPI, '
+      + 'BLAS, LAPACK, ScaLAPACK and coarrays; false leaves it out',
   },
   {
     key: 'output.project',

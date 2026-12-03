@@ -2,8 +2,8 @@
 // (fpm.toml and its [extra.ford], a FORD project file, the sources, their forms and the cpp names they test) and in the
 // Fumadocs site (its folder, packages and MDX configuration), and adds the cache folder to the top folder's
 // .gitignore. It prints the edits Get started makes to the site, and edits none of the site's TypeScript. In prebuild
-// mode it also git-ignores the output folder in the site, and adds prebuild and predev scripts that generate the
-// reference to the site's package.json (or prints them, when it cannot).
+// mode it also git-ignores the output folder in the site (and the folder of FORD's page_dir pages), and adds prebuild
+// and predev scripts that generate the reference to the site's package.json (or prints them, when it cannot).
 //
 // Exit 0: the config written; 2: a config file is there (without --force), no site is found, a usage or setup error.
 
@@ -16,8 +16,8 @@ import { OutputError } from '../emit/generate.js';
 import { toPosix } from '../source/files.js';
 import { FUMADOCS_CORE_MIN, LARGE_LINES, compareVersions, findSite, readProject } from '../init/detect.js';
 import {
-  CACHE_ENTRY, CONFIG_FILE, addIgnore, addScripts, configText, dirsText, fordReport, makePlan, number, shownPath,
-  summaryLines, writeFile,
+  CACHE_ENTRY, CONFIG_FILE, addIgnore, addScripts, configText, dirsText, fordReport, makePlan, number, shellWord,
+  shownPath, summaryLines, writeFile,
 } from '../init/write.js';
 import { siteEdits } from '../init/edits.js';
 
@@ -58,9 +58,6 @@ const isFile = (p) => {
     return false;
   }
 };
-
-/** A word for a shell command, quoted when it holds a blank or a quote. */
-const shellWord = (s) => (/^[\w./@:=+-]+$/.test(s) ? s : JSON.stringify(s));
 
 /** The command a site's script runs to generate the reference: from the top folder, where the config file is. */
 function generateCommand(siteDir, root) {
@@ -147,16 +144,22 @@ const init = {
       "fumadocs-fortran's cache: the modules.json of external projects");
     let prebuild = null;
     if (mode === 'prebuild') {
-      const inSite = path.relative(site.dir, plan.output.abs);
-      const under = inSite && !inSite.startsWith('..') && !path.isAbsolute(inSite);
-      const ignoreFile = path.join(under ? site.dir : root, '.gitignore');
-      const entry = `/${toPosix(under ? inSite : path.relative(root, plan.output.abs))}/`;
-      const ignored = addIgnore(ignoreFile, entry, 'the API reference, which the site generates before each build '
-        + '(fumadocs-fortran, prebuild mode)');
+      // the generated folders, which the site writes before each build: the reference, and FORD's page_dir pages
+      const ignore = (abs, what) => {
+        const inSite = path.relative(site.dir, abs);
+        const under = inSite && !inSite.startsWith('..') && !path.isAbsolute(inSite);
+        const ignoreFile = path.join(under ? site.dir : root, '.gitignore');
+        const entry = `/${toPosix(under ? inSite : path.relative(root, abs))}/`;
+        const ignored = addIgnore(ignoreFile, entry, `${what}, which the site generates before each build `
+          + '(fumadocs-fortran, prebuild mode)');
+        return { abs, ignoreFile, entry, ignored };
+      };
+      const ignores = [ignore(plan.output.abs, 'the API reference')];
+      if (plan.pages) ignores.push(ignore(plan.pages.abs, "FORD's pages"));
       const command = generateCommand(site.dir, root);
       const pkg = path.join(site.dir, 'package.json');
       const scripts = addScripts(pkg, { prebuild: command, predev: command });
-      prebuild = { ignoreFile, entry, ignored, command, pkg, scripts };
+      prebuild = { ignores, command, pkg, scripts };
     }
 
     // what init wrote
@@ -171,7 +174,7 @@ const init = {
     }
     out(cache === 'added' ? `added ${CACHE_ENTRY} to ${shown(path.join(root, '.gitignore'))}`
       : `${shown(path.join(root, '.gitignore'))} ignores ${CACHE_ENTRY} already`);
-    if (prebuild) printPrebuild(out, prebuild, plan, shown);
+    if (prebuild) printPrebuild(out, prebuild, shown);
     if (!project.sources.length) {
       const top = root === path.resolve(cwd) ? 'the working folder' : shown(root);
       say(io, `warning: no Fortran source found in ${dirsText(plan.sources.dirs)}; if ${top} is not the project's top `
@@ -241,9 +244,11 @@ const init = {
 export default init;
 
 /** What prebuild mode changed in the site, or what to change by hand. */
-function printPrebuild(out, p, plan, shown) {
-  const ignoreFile = shown(p.ignoreFile);
-  out(p.ignored === 'added' ? `added ${p.entry} to ${ignoreFile}` : `${ignoreFile} ignores ${p.entry} already`);
+function printPrebuild(out, p, shown) {
+  for (const x of p.ignores) {
+    const ignoreFile = shown(x.ignoreFile);
+    out(x.ignored === 'added' ? `added ${x.entry} to ${ignoreFile}` : `${ignoreFile} ignores ${x.entry} already`);
+  }
   const pkg = shown(p.pkg);
   const s = p.scripts;
   // a command stays on a line of its own, whole, to be copied
@@ -264,9 +269,11 @@ function printPrebuild(out, p, plan, shown) {
       '  '));
     out(`  ${p.command}`);
   }
-  if (fs.existsSync(plan.output.abs)) {
-    out(`${shown(plan.output.abs)} is there; if git tracks it, stop tracking it:`);
-    out(`  git rm -r --cached ${shellWord(shown(plan.output.abs))}`);
+  const there = p.ignores.map((x) => x.abs).filter((d) => fs.existsSync(d)).map(shown);
+  if (there.length) {
+    out(there.length === 1 ? `${there[0]} is there; if git tracks it, stop tracking it:`
+      : `${and(there)} are there; if git tracks them, stop tracking them:`);
+    for (const d of there) out(`  git rm -r --cached ${shellWord(d)}`);
   }
 }
 
@@ -310,7 +317,7 @@ function printNext(out, { site, root, cwd, mode, prebuild, shown }) {
     out('next, run the site, which generates the reference first (predev):');
   } else {
     if (site.scripts.reference !== command) {
-      steps.push(`npm pkg set${prefix} scripts.reference=${JSON.stringify(command)}`);
+      steps.push(`npm pkg set${prefix} scripts.reference=${shellWord(command)}`);
     }
     steps.push(`npm run${prefix} reference`);
     out(mode === 'prebuild' ? 'next, generate the reference:'

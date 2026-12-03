@@ -10,6 +10,7 @@ import { spawnSync } from 'node:child_process';
 import { extract, extractFiles, parseSource, discover } from '../src/index.js';
 import {
   commandArgs, fyppArgs, preprocessors, preprocessorFor, includedFiles, runPreprocessors, pool, parallelism,
+  definesOpenMP, marksFile,
 } from '../src/source/command.js';
 
 export default async function ({ ok, eq, here, out }) {
@@ -139,6 +140,41 @@ export default async function ({ ok, eq, here, out }) {
       'without a command, extract() gives what extractFiles gives');
   }
 
+  // ---- cpp.command's own -D_OPENMP: OpenMP's `!$` lines are code in its output, as with cpp.macros
+  {
+    eq([['cpp', '-D_OPENMP'], ['cpp', '-D', '_OPENMP'], ['cpp', '-D_OPENMP=201511'], ['cpp', '-D', '_OPENMP=1'],
+      ['cpp', '-D_OPENMPX'], ['cpp', '-DX', '_OPENMP'], ['cpp']].map(definesOpenMP),
+    [true, true, true, true, false, false, false], 'definesOpenMP: -D_OPENMP, -D _OPENMP and -D_OPENMP=…');
+    eq([preprocessors({ cpp: { command: 'cpp -E -D_OPENMP' } }).cpp.omp,
+      preprocessors({ cpp: { command: 'cpp -E' } }).cpp.omp], [true, false], 'cpp.command\'s hook says so');
+    const root = project({ 'src/omp.F90': 'module omp_m\n!$ use omp_lib\n  implicit none\n#ifdef X\n#endif\n'
+      + 'end module omp_m\n' });
+    const uses = async (...flags) => {
+      const ir = await extract({ root, sources: ['src/omp.F90'], cpp: { command: cppCommand(path.join(root, 'omp.log'),
+        ...flags) } });
+      return (entity(ir, 'module:omp_m').uses ?? []).map((u) => u.module);
+    };
+    eq([await uses('-D_OPENMP'), await uses('-D', '_OPENMP'), await uses('-D_OPENMP=201511'), await uses()],
+      [['omp_lib'], ['omp_lib'], ['omp_lib'], []],
+      'cpp.command with -D_OPENMP: the !$ use is read; without it, it is a comment');
+  }
+
+  // ---- an output without a line marker for its file: a warning, preprocessor-markers; the file is still read
+  {
+    const root = project();
+    const legacy = path.join(root, 'src/legacy.F90');
+    eq([marksFile('# 1 "src/legacy.F90"\nx\n', legacy, root), marksFile('# 1 "./src/legacy.F90" 1\n', legacy, root),
+      marksFile('# 1 "src/plain.f90"\nx\n', legacy, root), marksFile('x\n', legacy, root), marksFile('\n', legacy, root)],
+    [true, true, false, false, true], 'marksFile: a marker that names the file, wherever it was run from; an empty '
+      + 'output needs none');
+    const cat = [node, '-e', "process.stdout.write(require('fs').readFileSync(process.argv[1], 'utf8'))"];
+    const ir = await extract({ root, sources: ['src/legacy.F90'], cpp: { command: cat } });
+    eq([ir.diagnostics, ir.files[0].form, !!ir.entities['module:legacy_m']], [[{ code: 'preprocessor-markers',
+      severity: 'warning', file: 'src/legacy.F90', line: 0, message: `${nodeName} wrote no line marker for this `
+        + 'file: its lines are counted in the output, not in the file' }], 'free', true],
+    'a status-0 output that names no marker for its file: a warning, and the file is read');
+  }
+
   // ---- a command that fails: the file skipped with a warning, the first line of standard error, the others read
   {
     const root = project({
@@ -196,6 +232,20 @@ export default async function ({ ok, eq, here, out }) {
     const plain = await extract({ root, sources: ['src'] });
     eq(plain.files.map((f) => f.path), ['src/legacy.F90', 'src/plain.f90'],
       'extract() finds no .fypp file without fypp');
+  }
+
+  // ---- sources.exclude: `./src/x/**`, `src/x/` and `src/x/**` written at the root exclude the same files
+  {
+    const root = project({ 'src/x/a.f90': 'end\n', 'src/x/sub/b.f90': 'end\n', 'src/xy.f90': 'end\n' });
+    const rel = (files) => files.map((f) => path.relative(root, f).split(path.sep).join('/'));
+    const kept = ['src/legacy.F90', 'src/plain.f90', 'src/xy.f90'];
+    const forms = ['./src/x/**', 'src/x/', 'src/x/**', './src/x/', 'src/x'];
+    eq(forms.map((g) => rel(discover(['.'], { root, exclude: [g] }))), forms.map(() => kept),
+      'exclude: a leading ./ is dropped, and a trailing / stands for the folder\'s files');
+    eq(rel(discover(['.'], { root, exclude: ['./plain.f90', 'plain.f90'] })).filter((f) => f.endsWith('plain.f90')),
+      [], 'exclude: a name without a slash matches at any depth');
+    eq(rel(discover(['.'], { root, exclude: ['./plain.f90'] })).filter((f) => f.endsWith('plain.f90')),
+      ['src/plain.f90'], 'exclude: ./NAME matches from the root only');
   }
 
   // ---- extractFiles and parseSource run no command

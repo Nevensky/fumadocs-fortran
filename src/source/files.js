@@ -51,8 +51,16 @@ export function discover(paths, opts = {}) {
   return [...out];
 }
 
-/** `**` matches across folders, `*` within one; a pattern without a slash matches a name at any depth. */
-export function globToRegExp(glob) {
+/**
+ * `**` matches across folders, `*` within one; a pattern without a slash matches a name at any depth, one with a slash
+ * from the root. A leading `./` is dropped, and a trailing `/` stands for the folder's files (`/**`), so that
+ * `./src/x/**`, `src/x/` and `src/x/**` match the same paths.
+ */
+export function globToRegExp(pattern) {
+  const posix = toPosix(String(pattern));
+  const anchored = posix.includes('/');
+  let glob = posix.replace(/^(\.\/)+/, '');
+  if (glob.endsWith('/')) glob += '**';
   let re = '';
   for (let i = 0; i < glob.length; i++) {
     const c = glob[i];
@@ -65,7 +73,7 @@ export function globToRegExp(glob) {
     } else if (c === '?') re += '[^/]';
     else re += c.replace(/[.+^${}()|[\]\\]/g, '\\$&');
   }
-  return new RegExp(glob.includes('/') ? `^${re}(/.*)?$` : `(^|/)${re}(/.*)?$`);
+  return new RegExp(anchored ? `^${re}(/.*)?$` : `(^|/)${re}(/.*)?$`);
 }
 
 export const toPosix = (p) => p.split(path.sep).join('/');

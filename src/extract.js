@@ -64,8 +64,8 @@ export function sourceFiles(options = {}) {
 /**
  * Reads the given files (absolute or relative to `root`) and returns the IR. It runs no command: `read` gives each
  * file's text, or, for a file a preprocessor command ran on (as extract() serves them), `{ preprocessor, text, lines }`
- * with the command's output and the file's own number of lines, or `{ preprocessor, skipped, diagnostic? }` when the
- * command failed or could not be started.
+ * with the command's output and the file's own number of lines (and `omp`, `diagnostic`, as runPreprocessors gives
+ * them), or `{ preprocessor, skipped, diagnostic? }` when the command failed or could not be started.
  */
 export function extractFiles(files, options = {}, read = readText) {
   const ctx = createContext(options, read);
@@ -153,10 +153,10 @@ function parseOne(abs, ctx) {
   const conds = new CondTable();
   if (pre) {
     info.preprocessor = pre.preprocessor;
+    const d = pre.diagnostic;
+    if (d) ctx.diagnostics.push({ code: d.code, severity: d.severity, file: idx, line: d.line, message: d.message });
     if (pre.skipped) {
       info.skipped = pre.skipped;
-      const d = pre.diagnostic;
-      if (d) ctx.diagnostics.push({ code: d.code, severity: d.severity, file: idx, line: d.line, message: d.message });
       return { info, roots: [], conds };
     }
   } else if (/\.fypp$/i.test(abs) || IS_FYPP.test(text)) {
@@ -194,7 +194,8 @@ function parseOne(abs, ctx) {
   if (lines.length && lines[lines.length - 1].s === '' && lines[lines.length - 1].f === idx) lines.pop();
   info.lines = pre ? pre.lines : lineCount(text);
   if (HAS_INCLUDE.test(text) || includes.size) lines = expandIncludes(lines, env);
-  const omp = ctx.keepAll || ctx.macros.has('_OPENMP');
+  // OpenMP's `!$` lines are code when _OPENMP is defined: in cpp.macros, or by the command's own -D flags
+  const omp = ctx.keepAll || ctx.macros.has('_OPENMP') || !!pre?.omp;
   const events = readEvents(lines, { form, fixedLength: ctx.fixedLength, omp });
   const pctx = { file: idx, diagnostics: ctx.diagnostics, marks: ctx.marks, explain: ctx.explain };
   const roots = parseEvents(events, pctx);
