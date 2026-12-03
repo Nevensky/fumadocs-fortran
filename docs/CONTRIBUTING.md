@@ -131,10 +131,9 @@ Docs job fails when the committed pages differ from what the generator writes. T
 [docs/scripts/gen-examples.mjs](https://github.com/Nevensky/fumadocs-fortran/blob/main/docs/scripts/gen-examples.mjs)
 writes the partials the pages include from the code. Each example of
 [Write doc comments](https://nevensky.github.io/fumadocs-fortran/docs/reference/doc-comments/) comes from a Fortran
-file in `docs/snippets/doc-comments/`, through `generate()`. The seven tables of `docs/snippets/generated/` list the
-configuration keys, the FORD settings, the flags, the doc-comment keywords, the directives, the diagnostics and the
-exit codes. After a change to an example or to the code a partial comes from, write them again and commit what
-changed:
+file in `docs/snippets/doc-comments/`, through `generate()`. The five tables of `docs/snippets/generated/` list the
+configuration keys, the FORD settings, the doc-comment keywords, the directives and the diagnostics. After a change to
+an example or to the code a partial comes from, write them again and commit what changed:
 
 ```bash
 scripts/dev.sh node docs/scripts/gen-examples.mjs
@@ -148,11 +147,10 @@ scripts/dev.sh node docs/scripts/check-cli.mjs --write
 
 ## Edit the documentation
 
-The pages are MDX in `docs/content/docs/`, and each folder's `meta.json` orders the sidebar. The site builds with
-Fumadocs as `docs/package.json` pins it (`fumadocs-core` 16.19.4, `fumadocs-ui` 16.19.4 as `@fumadocs/base-ui`,
-`fumadocs-mdx` 15.6.3, Next.js 16.4.6). When a pin changes, the table of tested versions on
-[Limits](https://nevensky.github.io/fumadocs-fortran/docs/agents/limits/#versions) and the sentence above change with
-it. A page uses only the components that `docs/components/mdx.tsx` registers.
+The pages are MDX in `docs/content/docs/`, and each folder's `meta.json` orders the sidebar. The site builds with the
+Fumadocs and Next.js versions that `docs/package.json` pins. When a pin changes, the table of tested versions on
+[Limits](https://nevensky.github.io/fumadocs-fortran/docs/agents/limits/#versions) changes with it. A page uses only the
+components that `docs/components/mdx.tsx` registers.
 
 Write in the [house style](#house-style), and keep to [what the checks hold](#what-the-checks-hold-the-pages-to). A
 change that moves something a check reads changes the check in the same commit. The checks need no packages:
@@ -221,10 +219,10 @@ runs them in `test/site.test.mjs`.
 | [check-docs.mjs](https://github.com/Nevensky/fumadocs-fortran/blob/main/docs/scripts/check-docs.mjs) | Every hand-written page's title, description, headings, step ids, shell blocks and fumadocs-fortran commands; each `<Accordion>` inside `<Accordions>`, without which the build fails; no link to a page that moved (`movedPages` in `docs/lib/shared.ts`); every page listed by a `meta.json`. |
 | check-docs.mjs | Components against `types/react.d.ts`, `types/mermaid.d.ts` and `style.css`: the Props of tables, every badge kind drawn, every `--fdf-*` property named. |
 | check-docs.mjs | Doc-comment syntax's keyword lists against `src/docs/index.js`; Reading and preprocessing's `#directives` against `src/source/reader.js`; Low-level API and model's `#ir` against `schema/ir-1.json`, through `check-ir.mjs`. |
-| check-docs.mjs | Limits' `#versions` table, and the sentence of this file on the site's packages, against `docs/package.json`, ci.yml's Shiki job and Get started's `create-fumadocs-app`. |
+| check-docs.mjs | Limits' `#versions` table against `docs/package.json`, ci.yml's Shiki job and Get started's `create-fumadocs-app`. |
 | check-docs.mjs | The pages of Complete rules: their version line, `package.json`'s version or a later one with "(unreleased)", their plain Markdown and an id on every heading. The brief's Failures and fixes links every `###` entry of Troubleshooting, and only ids it has. |
 | check-docs.mjs | The house style: budgets, dropped words, paragraph and sentence lengths, callouts. Each finding fails the check, but those `STYLE_EXCEPTIONS` excuses with its reason. |
-| [gen-examples.mjs](https://github.com/Nevensky/fumadocs-fortran/blob/main/docs/scripts/gen-examples.mjs) `--check` | The examples of Write doc comments and the seven tables of `docs/snippets/generated/` against the code. |
+| [gen-examples.mjs](https://github.com/Nevensky/fumadocs-fortran/blob/main/docs/scripts/gen-examples.mjs) `--check` | The examples of Write doc comments and the five tables of `docs/snippets/generated/` against the code. |
 | [check-cli.mjs](https://github.com/Nevensky/fumadocs-fortran/blob/main/docs/scripts/check-cli.mjs) | Command line against the help, the messages of `src/cli/`, the diagnostic codes, the exit codes and the environment variables. Each option has a section whose line is `COMMANDS · default: VALUE · config: KEY`. |
 | [check-api.mjs](https://github.com/Nevensky/fumadocs-fortran/blob/main/docs/scripts/check-api.mjs) | JavaScript API, Low-level API and model and Configuration, read as one, against the entry points' exports and `types/`; Configuration's key table against `Config`. |
 | [check-readme.mjs](https://github.com/Nevensky/fumadocs-fortran/blob/main/docs/scripts/check-readme.mjs) | The README and this file: line width, shell blocks, and absolute links to pages, anchors and files that exist. The README's install line is Get started's, it holds `statusSentence`, and the map below names every top folder of the package. |

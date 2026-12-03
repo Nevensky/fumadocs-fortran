@@ -16,8 +16,8 @@
 //   which the generate phase shares);
 // - the model's schema against the IR section of Low-level API and model (check-ir.mjs's checkIR);
 // - the versions: the table of tested versions on Limits (agents/limits.mdx, #versions) gives docs/package.json's for
-//   this site, those of ci.yml's Shiki job for the grammars' tests and Get started's for create-fumadocs-app, and so
-//   does the contributor guide's sentence; every create-fumadocs-app version is the one Get started runs;
+//   this site, those of ci.yml's Shiki job for the grammars' tests and Get started's for create-fumadocs-app (the
+//   contributor guide links that table); every create-fumadocs-app version is the one Get started runs;
 // - the pages of Complete rules (agents/) say the version they describe: package.json's, or a later one marked
 //   (unreleased); they are plain Markdown, with no component but the partials they include, and an explicit id on
 //   every heading;
@@ -239,30 +239,8 @@ function cdDepth(text) {
   return depth;
 }
 
-/** The package/version pairs of a sentence: `fumadocs-core` and `fumadocs-ui` 16.19.4 gives both 16.19.4. */
-function versionsIn(sentence) {
-  const out = new Map();
-  let pending = [];
-  const re = /`?(fumadocs-core|fumadocs-ui|fumadocs-mdx|create-fumadocs-app|Next\.js|Shiki)`?|\b(\d+\.\d+\.\d+)\b/g;
-  for (const m of sentence.matchAll(re)) {
-    if (m[1]) pending.push(m[1]);
-    else {
-      for (const p of pending) out.set(p, m[2]);
-      pending = [];
-    }
-  }
-  return out;
-}
-
 /** A dependency's exact version as package.json gives it: ^1.2.3, 1.2.3 and npm:@scope/name@1.2.3 give 1.2.3. */
 const pinOf = (spec) => /(\d+\.\d+\.\d+)\s*$/.exec(String(spec ?? ''))?.[1] ?? null;
-
-// The sentences that give versions, each found by the words it starts with (white space collapsed), read up to its
-// end, and compared with docs/package.json (site) or ci.yml's Shiki job (ci). The pages give theirs in the table of
-// Limits (VERSIONS); the contributor guide keeps its sentence.
-const PINNED = [
-  { file: 'docs/CONTRIBUTING.md', starts: 'as `docs/package.json` pins it', against: 'site' },
-];
 
 /**
  * The table of tested versions: the first table of Limits' section #versions, a row a package and the version it is
@@ -1070,30 +1048,6 @@ export function checkDocs(root = ROOT) {
           say(versionsRel, `the versions table has no row for ${p} at ${v}, as ${named[against]} it (Tested by: `
             + `${against === 'site' ? 'this site' : against === 'ci' ? "CI's grammar tests" : 'Get started'})`);
         }
-      }
-    }
-  }
-  for (const { file, starts, until, against } of PINNED) {
-    const text = read(file) ?? '';
-    // the sentence's start, at any line break
-    const found = new RegExp(starts.split(' ').map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s+'))
-      .exec(text);
-    if (!found) {
-      say(file, `no sentence starting "${starts}", whose versions this checks: change PINNED in check-docs.mjs with it`);
-      continue;
-    }
-    const where = `${file}:${lineAt(text, found.index)}`;
-    const tail = text.slice(found.index).replace(/\s+/g, ' ');
-    // a sentence ends at a full stop before a space: a version's dots come before digits
-    const end = until ? tail.indexOf(until) : tail.search(/\.(?=\s|$)/);
-    const versions = versionsIn(end < 0 ? tail : tail.slice(0, end));
-    const want = against === 'site' ? site : ci;
-    if (![...versions.keys()].some((p) => p in want)) say(where, `"${starts} …" gives no version`);
-    for (const [p, v] of versions) {
-      if (p in want) counts.versions++;
-      if (p in want && want[p] !== v) {
-        say(where, `"${starts} …" gives ${p} ${v}, where `
-          + `${against === 'site' ? 'docs/package.json pins' : "ci.yml's Shiki job installs"} ${want[p] ?? 'none'}`);
       }
     }
   }
