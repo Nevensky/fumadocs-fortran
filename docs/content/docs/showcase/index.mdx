@@ -7,9 +7,6 @@ Each showcase is a reference that fumadocs-fortran generated, with nothing edite
 
 <include>../../../snippets/showcase/list.mdx</include>
 
-examples/modern's pages are committed. The others are generated each time the site is built, from their projects'
-sources at pinned commits.
-
 ## The example [#example]
 
 examples/modern is three files of 540 lines, written to use what the generator reads:
@@ -45,14 +42,4 @@ From the repository's top folder, this command writes the same pages:
 node bin/fumadocs-fortran.js generate --config docs/showcase.config.mjs
 ```
 
-The other showcases need their sources. Fetch them into `.corpus`, then run the script, from the same folder:
-
-```bash
-scripts/fetch-corpus.sh lapack json-fortran
-```
-
-```bash
-node docs/scripts/gen-showcase.mjs
-```
-
-Without a showcase's sources, the script skips it with one line.
+[Contributing](/docs/contributing#change-the-showcase) generates the other showcases.

@@ -115,7 +115,8 @@ scripts/dev.sh node docs/scripts/gen-showcase.mjs
 ```
 
 Commit the two lists only as a run without the corpora writes them, since Git has none of the other showcases. To see
-them, fetch their corpora first:
+them, fetch their sources into `.corpus` at their pinned commits first, then run the script again. Without a
+showcase's sources, it skips that one with one line.
 
 ```bash
 scripts/fetch-corpus.sh lapack json-fortran
@@ -252,7 +253,7 @@ A change to the code updates its page in the same pull request.
 | `src/emit/` (`pages.js`, `generate.js`, `split.js`, `search.js`, `variants.js`, `hpc-page.js`, `guides.js`) | [Generated files](https://nevensky.github.io/fumadocs-fortran/docs/reference/generated-files/), and [Large references](https://nevensky.github.io/fumadocs-fortran/docs/guides/large-references/) for the split and the search levels |
 | `src/emit/inventory.js` and `src/model/external.js` | [Generated files](https://nevensky.github.io/fumadocs-fortran/docs/reference/generated-files/), and [Move from FORD or Doxygen](https://nevensky.github.io/fumadocs-fortran/docs/guides/from-ford-doxygen/) for `external` and `extra_mods` |
 | `src/emit/graphs.js` and `src/emit/fortran-names.js` | [Graphs](https://nevensky.github.io/fumadocs-fortran/docs/how-it-works/#graphs) on How it works, and FortranGraph on [Components](https://nevensky.github.io/fumadocs-fortran/docs/reference/components/) |
-| `registry/`, `src/emit/library.js` and `src/emit/kinds.js` | [Library names](https://nevensky.github.io/fumadocs-fortran/docs/how-it-works/#library-names) on How it works, and FortranRef on [Components](https://nevensky.github.io/fumadocs-fortran/docs/reference/components/) |
+| `registry/`, `src/emit/library.js` and `src/emit/kinds.js` | [Library names](https://nevensky.github.io/fumadocs-fortran/docs/reference/components/#library-names) and FortranRef on Components |
 | `src/site/` | `trim-export` on [Command line](https://nevensky.github.io/fumadocs-fortran/docs/reference/cli/), and [Large references](https://nevensky.github.io/fumadocs-fortran/docs/guides/large-references/) |
 | `react/` and `style.css` | [Components](https://nevensky.github.io/fumadocs-fortran/docs/reference/components/) |
 | `fumadocs/` (`withFortran`, `fortranPageSchema` and `fortranPlugin`) | [Get started](https://nevensky.github.io/fumadocs-fortran/docs/get-started/), [Add maths and graphs](https://nevensky.github.io/fumadocs-fortran/docs/guides/site-setup/), and [JavaScript API](https://nevensky.github.io/fumadocs-fortran/docs/reference/javascript/) |
