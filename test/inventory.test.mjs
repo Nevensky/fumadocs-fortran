@@ -297,6 +297,10 @@ export default async function ({ ok, eq, here, out }) {
       `${J}module/json_kinds.html#variable-rk`], 'modules, types, bindings, procedures, abstract and generic interfaces, '
       + 'variables, at their pages');
     ok(entities.length > 1000 && entities.every((x) => x.url.startsWith(J)), `${entities.length} entities, every one at a page`);
+    // FORD lists the modules in the order it parsed the files, another on each run: read by name, they give the same
+    const data = JSON.parse(text);
+    eq(readModules({ ...data, modules: [...data.modules].reverse() }, J, 'json-fortran'), entities,
+      'the same entities, in the same order, whatever the order of the modules');
 
     const dir = tree(path.join(out, 'inv-jf'), {
       'site/jf/modules.json': text,

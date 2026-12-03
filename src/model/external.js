@@ -79,7 +79,8 @@ function membersOf(m) {
 
 /**
  * The entities of a modules.json: each module, its members (from its lists and its pub_ dictionaries, once each), and
- * each type's components and bindings, with their addresses against `base`.
+ * each type's components and bindings, with their addresses against `base`. The modules are read in the order of their
+ * names: FORD 7.0.13 lists them in the order it parsed its files, which differs from run to run (it walks a set).
  * @param {unknown} data the parsed modules.json
  * @param {string} base the address of its folder, ending in `/`
  * @param {string} [project] the external project's name
@@ -98,8 +99,9 @@ export function readModules(data, base, project = '') {
     seen.add(key);
     out.push(e);
   };
-  for (const m of modules) {
-    if (!m || typeof m !== 'object' || typeof m.name !== 'string') continue;
+  const named = modules.filter((m) => m && typeof m === 'object' && typeof m.name === 'string')
+    .sort((a, b) => (lc(a.name) < lc(b.name) ? -1 : lc(a.name) > lc(b.name) ? 1 : 0));
+  for (const m of named) {
     add({ name: m.name, kinds: ['module'], url: externalUrl(m.external_url, base), module: m.name, project });
     for (const [list, d] of membersOf(m)) {
       const kinds = kindsOf(d, list);
