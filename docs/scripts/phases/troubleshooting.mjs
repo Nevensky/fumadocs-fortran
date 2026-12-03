@@ -195,7 +195,7 @@ export default {
 
     // ---- installing from Git: a repository of the packed package, fetched by the page's command and by npm 12,
     // 11.12.1, 10 and this one
-    if (!ctx.tarball) ctx.note('  the Git installs are not checked: with --github, no tarball to make a repository of');
+    if (!ctx.tarball) ctx.note('  the Git installs are not checked: with --npm, no tarball to make a repository of');
     else {
       const repoDir = ctx.scratch('git-repo');
       ctx.run(`tar -xzf "${ctx.tarball}" -C "${repoDir}" --strip-components=1`, { label: 'the package as a repo' });
