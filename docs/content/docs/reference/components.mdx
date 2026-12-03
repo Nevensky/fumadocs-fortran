@@ -91,8 +91,8 @@ A label of its own, a condition, a title, and a kind this site gives a meaning
 </Tab>
 </Tabs>
 
-Generated pages use every kind but `blas`, `lapack`, `scalapack`, `deferred`, `public` and `deprecated`, which are for
-hand-written pages.
+Generated pages use every kind but `deferred`, `public` and `deprecated`; `blas`, `lapack` and `scalapack` only
+through [`hpc.wrappers`](/docs/reference/configuration#hpc-wrappers).
 
 ### What the HPC badges show
 
@@ -797,9 +797,6 @@ Leave a blank line around the table, so that it is read as Markdown.
 It holds a `FortranVariant` for each, its precision letters before its name, and a card says what the letters mean
 ([Meanings](#meanings)). Hover over these, which link to Netlib:
 
-<Tabs items={['Preview', 'MDX']}>
-<Tab value="Preview">
-
 <FortranVariants>
 <FortranVariant name="sgesv" href="https://netlib.org/lapack/explore-html/d8/da6/group__gesv_ga5ac9906b2a7bca68858dfe016552afde.html#ga5ac9906b2a7bca68858dfe016552afde" precision="s" />
 <FortranVariant name="dgesv" href="https://netlib.org/lapack/explore-html/d8/da6/group__gesv_ga831ce6a40e7fd16295752d18aed2d541.html#ga831ce6a40e7fd16295752d18aed2d541" precision="d" current />
@@ -809,9 +806,6 @@ It holds a `FortranVariant` for each, its precision letters before its name, and
 <FortranVariant name="zcgesv" href="https://netlib.org/lapack/explore-html/d8/dc6/group__gesv__mixed_ga9b946b51174bbfe8754786f779fab3d4.html#ga9b946b51174bbfe8754786f779fab3d4" precision="zc" />
 </FortranVariants>
 
-</Tab>
-<Tab value="MDX">
-
 ```mdx
 <FortranVariants>
 <FortranVariant name="sgesv" href="#sgesv" precision="s" />
@@ -819,9 +813,6 @@ It holds a `FortranVariant` for each, its precision letters before its name, and
 <FortranVariant name="zcgesv" href="#zcgesv" precision="zc" />
 </FortranVariants>
 ```
-
-</Tab>
-</Tabs>
 
 The generator writes a strip for a page of two or more procedures, in the order s, d, c, z, ds, zc, then the others.
 Each variant links to its entry, or to its part once the page is split; a strip lists only its own page's procedures.
@@ -945,12 +936,11 @@ adds the base path to the nodes' links, and `narrow={320}`.
   }}
 />
 
-## fortranToc
+## fortranToc and fortranComponents
 
-`fortranToc(toc, kinds)` returns Fumadocs' table of contents with a letter before each entry whose anchor `kinds`
-maps to a kind, as a page's `fortran.toc` does. [`fortranPlugin`](/docs/reference/javascript#fortranplugin) calls it
-for each generated page, and gives the page a letter in the sidebar from `fortran.kind`. The table of contents' letters
-are:
+[`fortranToc`](/docs/reference/javascript#fortrantoc) draws the letters of a generated page's table of contents, and
+[`createFortranComponents`](/docs/reference/javascript#createfortrancomponents) gives the site these components. The
+table of contents' letters are:
 
 <div className="not-prose flex flex-wrap gap-x-5 gap-y-2 text-sm">
   <span className="fdf-toc"><span className="fdf-toc-kind fdf-toc-module">mod</span><span className="fdf-toc-name">module</span></span>
@@ -976,39 +966,6 @@ and those of the sidebar, for a module, a submodule, a program, block data and a
 </div>
 
 A part of a split page has no letter in the sidebar; its folder takes the letter of its index page.
-
-## fortranComponents
-
-`fortranComponents` holds the ten components, to spread into `getMDXComponents()`:
-`{ ...defaultMdxComponents, ...fortranComponents, ...components }`. Each is also a named export, with its props' type,
-for use in TSX: this site's home page draws a procedure with them.
-
-```tsx
-import {
-  FortranArg,
-  FortranArgs,
-  FortranBadge,
-  FortranBadges,
-  FortranGraph,
-  FortranIndex,
-  FortranRef,
-  FortranSource,
-  FortranVariant,
-  FortranVariants,
-  type FortranRefTarget,
-} from 'fumadocs-fortran/react';
-```
-
-`createFortranComponents({ href })` returns the ten with each link to the site's own pages, a path that starts with
-one `/`, passed through `href`. These are the links of `FortranRef`, of a row's `refs`, of source headers and of
-variants; anchors such as `#dgesv` and other sites' links stay as they are. A site under a base path spreads these
-in the place of `fortranComponents`. This site's `siteHref` adds the base path and the export's trailing slash:
-
-```tsx title="components/mdx.tsx"
-const fortranMdxComponents = createFortranComponents({ href: siteHref });
-```
-
-Without `href`, it returns the ten as `fortranComponents` has them, in an object of its own.
 
 ## Styling
 

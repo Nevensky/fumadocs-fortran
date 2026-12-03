@@ -116,6 +116,10 @@ export default async function ({ ok, eq, here, out }) {
   ok(refSection && !refSection.includes('<Tabs') && examples.length === 3
     && examples.reduce((n, e) => n + refsIn(e), 0) === refsIn(live),
   'the live FortranRef examples stand outside Tabs, whose box clips a card, as expressions, which search leaves out');
+  // so does the live strip of FortranVariants, whose cards Tabs clip where the browser lacks anchor positioning
+  const variantsSection = section('## FortranVariants and FortranVariant');
+  ok(variantsSection && !variantsSection.includes('<Tabs') && /<FortranVariants>/.test(unfenced(variantsSection)),
+    'the live FortranVariants strip stands outside Tabs, whose box clips its cards');
   // the Mermaid component that Add maths and graphs registers is the package's, which shows a diagram Pele cannot parse
   // as its code (test/fumadocs.test.mjs)
   const setUp = sectionOf(read('docs/content/docs/guides/site-setup.mdx'), '## Draw the graphs');
