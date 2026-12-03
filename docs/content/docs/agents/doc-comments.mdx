@@ -3,9 +3,9 @@ title: Doc-comment syntax
 description: The complete rules for doc comments in FORD, Doxygen and LAPACK style, with every keyword read.
 ---
 
-Complete rules for doc comments. The guide is [Write doc comments](/docs/reference/doc-comments).
-
 Describes fumadocs-fortran 0.9.0 (unreleased).
+
+Complete rules for doc comments. The guide is [Write doc comments](/docs/reference/doc-comments).
 
 ## Styles [#styles]
 
@@ -165,17 +165,7 @@ enumerator, binding. At equal rank, the one on the same page wins, then the firs
 | `[[name:child]]`, a child `name` lacks | `name%child`, linked to `name`, with a `link-unresolved` warning |
 | one that finds nothing, or names no kind of the table | the name in code, with a `link-unresolved` warning at the line of the doc that holds it |
 
-| Alias | Text |
-| --- | --- |
-| a name of [`docs.aliases`](/docs/reference/configuration#docs-aliases) | its value |
-| the name of an `external` project with an address | the address |
-| `\|url\|` | the reference's address, `output.baseUrl` |
-| `\|page\|`, with `pages.dir` | `pages.baseUrl`; FORD's `\|page\|/a/b.html` becomes `<pages.baseUrl>/a/b` |
-| `\|media\|`, with `pages.media` | the path from the page to the media copied into `<output.dir>/media` |
-| any other `\|name\|` | as written, with `alias-unknown` (info) when it reads as a name outside a table row |
-
-A later row of the alias table wins over an earlier one. Aliases are read outside code, in FORD comments, and
-`\|name\|` is never replaced.
+A `|name|` alias in a FORD comment is replaced outside code, as [Aliases](/docs/agents/ford-doxygen#aliases) lists.
 
 | Include, `{!file!}` | Rule |
 | --- | --- |

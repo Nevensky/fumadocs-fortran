@@ -3,11 +3,11 @@ title: Reading and preprocessing
 description: The complete rules for what the generator reads, from paths and source forms to cpp and directives.
 ---
 
+Describes fumadocs-fortran 0.9.0 (unreleased).
+
 Complete rules for how `dump`, `generate`, `check` and `doctor` read the sources. The guide is
 [Choose the build](/docs/guides/preprocessing), and the options are on
 [Command line](/docs/reference/cli#reading-the-sources).
-
-Describes fumadocs-fortran 0.9.0 (unreleased).
 
 ## Paths and extensions [#paths]
 
@@ -27,7 +27,7 @@ Describes fumadocs-fortran 0.9.0 (unreleased).
 | --- | --- |
 | `sources.form` (`--form`) | Every file in that form. |
 | `sources.fixedExtensions`, `sources.freeExtensions` | Extensions, without dots, read as fixed or as free form, before the defaults. |
-| By extension | Fixed: `.f`, `.for`, `.f77`, `.ftn` and their capitals. Free: `.f90`, `.f95`, `.f03`, `.f08`, `.f18`, `.f23` and their capitals. |
+| By extension | Fixed: `.f`, `.for`, `.f77`, `.ftn`, `.FOR`, `.F77` and `.FTN`. Free: `.f90`, `.f95`, `.f03`, `.f08`, `.f18`, `.f23` and their capitals. |
 | From the text | `.F`, `.fpp`, `.FPP` and any other extension: the first 4,000 lines that are not blank vote, as below, and a tie is fixed form, as gfortran reads `.F`. |
 
 | A line | Votes for |
@@ -136,19 +136,8 @@ Only `extract()`, `buildOutputs()` and `generate()` run the commands, and so `du
 
 ## What the model leaves out [#left-out]
 
-What the model leaves out, or keeps and the pages do not show, and what follows from it:
-
-| Left out | What follows |
-| --- | --- |
-| The variables a procedure or a program declares for itself | The model keeps arguments, results, components and module variables. A call through a local variable's type-bound procedure is not drawn, and one through a local procedure pointer gets no card and no edge. |
-| Function references in Calls lines | Calls lines list `CALL` statements; function references show in the call graphs and on the hpc page. |
-| Intrinsic procedures in graphs | The graphs draw none but the coarray collectives; an intrinsic subroutine in a Calls line has its card. |
-| `protected` as an access | The model has `public` and `private`; `protected` is a variable's attribute, shown as its pill. |
-| COMMON blocks and NAMELIST groups | Kept in the model, with their members and lines, and shown on no page. |
-| ENTRY, DATA and EQUIVALENCE statements | Skipped: an ENTRY point has no entry, and DATA's values are not shown, though a declaration's initial value is. |
-| Vendor directives | Kept in the model, and shown on no page. |
-| Branches switched off | Not read; counted as `inactiveLines`. |
-| fypp sources without `fypp.command` | Skipped. |
+[How it works](/docs/how-it-works#what-the-model-leaves-out) lists what the model leaves out, or keeps and the pages
+do not show.
 
 ## Diagnostics [#diagnostics]
 

@@ -13,7 +13,7 @@
 // On the site Get started leaves, with no maths or graphs (Add maths and graphs' phase did not run), the runs add the
 // guide's own flags for such a site, `-- --math code --graphs none`, and the quoted lines that hold only after Add
 // maths and graphs are not checked. The phase leaves the pages as it found them, and the reference script in
-// docs/package.json, which the GitHub Pages phase runs.
+// docs/package.json.
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -27,7 +27,9 @@ const UNCHANGED = /\b8 files \(0 changed, 0 removed\) from 3 sources\b/;
 /** The page's blocks that one test picks, as a page for ctx.follow. */
 const pick = (page, test) => ({ ...page, blocks: page.blocks.filter(test) });
 const under = (id) => (b) => b.sections.includes(id);
-const bashStarting = (start) => (b) => b.lang === 'bash' && b.body.trim().startsWith(start);
+// a bash block whose first command (after a comment such as `# in the top folder`) starts with start
+const bashStarting = (start) => (b) => b.lang === 'bash'
+  && b.body.split('\n').filter((l) => !/^\s*#/.test(l)).join('\n').trim().startsWith(start);
 
 export default {
   name: 'generate',

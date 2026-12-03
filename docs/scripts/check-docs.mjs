@@ -16,8 +16,8 @@
 //   which the generate phase shares);
 // - the model's schema against the IR section of Low-level API and model (check-ir.mjs's checkIR);
 // - the versions: the table of tested versions on Limits (agents/limits.mdx, #versions) gives docs/package.json's for
-//   this site, those of ci.yml's Shiki job for the grammars' tests and Get started's for create-fumadocs-app, and so
-//   does the contributor guide's sentence; every create-fumadocs-app version is the one Get started runs;
+//   this site, those of ci.yml's Shiki job for the grammars' tests and Get started's for create-fumadocs-app (the
+//   contributor guide links that table); every create-fumadocs-app version is the one Get started runs;
 // - the pages of Complete rules (agents/) say the version they describe: package.json's, or a later one marked
 //   (unreleased); they are plain Markdown, with no component but the partials they include, and an explicit id on
 //   every heading;
@@ -32,7 +32,8 @@
 //   contributor guide, no fumadocs-fortran command that the help lacks;
 // - the meta files: each entry names a page or a folder (a path such as ../reference/doc-comments lists a page of
 //   another folder), each separator has a page under it, and each page and folder is listed by some meta file (or
-//   taken by "..."), so that none goes missing from the sidebar, but a page that moved, whose file goes;
+//   taken by "..."), so that none goes missing from the sidebar, but a page that moved, whose file goes; a folder
+//   counts when it holds a page or a meta file, so a folder of images (a FORD project's media) needs no entry;
 // - the pages that moved (movedPages): each moves to a heading of a page that exists, and its own file is gone;
 // - the table of contents' column: the docs pages' component (app/docs/[[...slug]]/page.tsx) renders, before
 //   DocsPage, a hidden element with the class that gives fumadocs-ui's layout its TOC column, on the pages where
@@ -238,30 +239,8 @@ function cdDepth(text) {
   return depth;
 }
 
-/** The package/version pairs of a sentence: `fumadocs-core` and `fumadocs-ui` 16.19.4 gives both 16.19.4. */
-function versionsIn(sentence) {
-  const out = new Map();
-  let pending = [];
-  const re = /`?(fumadocs-core|fumadocs-ui|fumadocs-mdx|create-fumadocs-app|Next\.js|Shiki)`?|\b(\d+\.\d+\.\d+)\b/g;
-  for (const m of sentence.matchAll(re)) {
-    if (m[1]) pending.push(m[1]);
-    else {
-      for (const p of pending) out.set(p, m[2]);
-      pending = [];
-    }
-  }
-  return out;
-}
-
 /** A dependency's exact version as package.json gives it: ^1.2.3, 1.2.3 and npm:@scope/name@1.2.3 give 1.2.3. */
 const pinOf = (spec) => /(\d+\.\d+\.\d+)\s*$/.exec(String(spec ?? ''))?.[1] ?? null;
-
-// The sentences that give versions, each found by the words it starts with (white space collapsed), read up to its
-// end, and compared with docs/package.json (site) or ci.yml's Shiki job (ci). The pages give theirs in the table of
-// Limits (VERSIONS); the contributor guide keeps its sentence.
-const PINNED = [
-  { file: 'docs/CONTRIBUTING.md', starts: 'as `docs/package.json` pins it', against: 'site' },
-];
 
 /**
  * The table of tested versions: the first table of Limits' section #versions, a row a package and the version it is
@@ -940,7 +919,8 @@ export function checkDocs(root = ROOT) {
   for (const { dir } of parsed) {
     if (rest.has(dir)) continue;
     const names = fs.readdirSync(dir, { withFileTypes: true })
-      .filter((d) => (d.isDirectory() ? !d.name.startsWith('.') : /\.mdx?$/.test(d.name)))
+      .filter((d) => (d.isDirectory() ? !d.name.startsWith('.') && hasPages(path.join(dir, d.name))
+        : /\.mdx?$/.test(d.name)))
       .map((d) => (d.isDirectory() ? d.name : d.name.replace(/\.mdx?$/, '')));
     for (const name of names) {
       const under = path.relative(content, path.join(dir, name)).split(path.sep).join('/');
@@ -1068,30 +1048,6 @@ export function checkDocs(root = ROOT) {
           say(versionsRel, `the versions table has no row for ${p} at ${v}, as ${named[against]} it (Tested by: `
             + `${against === 'site' ? 'this site' : against === 'ci' ? "CI's grammar tests" : 'Get started'})`);
         }
-      }
-    }
-  }
-  for (const { file, starts, until, against } of PINNED) {
-    const text = read(file) ?? '';
-    // the sentence's start, at any line break
-    const found = new RegExp(starts.split(' ').map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s+'))
-      .exec(text);
-    if (!found) {
-      say(file, `no sentence starting "${starts}", whose versions this checks: change PINNED in check-docs.mjs with it`);
-      continue;
-    }
-    const where = `${file}:${lineAt(text, found.index)}`;
-    const tail = text.slice(found.index).replace(/\s+/g, ' ');
-    // a sentence ends at a full stop before a space: a version's dots come before digits
-    const end = until ? tail.indexOf(until) : tail.search(/\.(?=\s|$)/);
-    const versions = versionsIn(end < 0 ? tail : tail.slice(0, end));
-    const want = against === 'site' ? site : ci;
-    if (![...versions.keys()].some((p) => p in want)) say(where, `"${starts} …" gives no version`);
-    for (const [p, v] of versions) {
-      if (p in want) counts.versions++;
-      if (p in want && want[p] !== v) {
-        say(where, `"${starts} …" gives ${p} ${v}, where `
-          + `${against === 'site' ? 'docs/package.json pins' : "ci.yml's Shiki job installs"} ${want[p] ?? 'none'}`);
       }
     }
   }
@@ -1301,6 +1257,16 @@ export function checkDocs(root = ROOT) {
   counts.warnings = warnings.length;
   if (STYLE_FAILS) problems.push(...warnings);
   return Object.assign(problems, { counts, warnings: STYLE_FAILS ? [] : warnings });
+}
+
+/**
+ * Whether a folder makes a sidebar entry: it holds a page (a .md or .mdx file, at any depth) or a meta file. A folder
+ * of images alone, such as the media a FORD project's pages use, makes none.
+ */
+function hasPages(dir) {
+  return fs.readdirSync(dir, { withFileTypes: true }).some((d) => (d.isDirectory()
+    ? !d.name.startsWith('.') && hasPages(path.join(dir, d.name))
+    : /\.mdx?$/.test(d.name) || d.name === 'meta.json'));
 }
 
 /** The meta.json files under the content folder, as paths from it. */

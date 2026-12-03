@@ -7,10 +7,9 @@
 //   include reads, are read from there, since the folder is the project root of every run;
 // - the tables of snippets/generated/, each from what the code lists (TABLES below): the configuration keys of KEYS
 //   for Configuration, each row with the id a link to it uses (check-cli.mjs's keyId); every FORD setting and what it
-//   becomes, for FORD and Doxygen settings; every option of the commands' helps with its commands, default and key,
-//   for Command line's option lines; src/docs/index.js's keyword lists for Doc-comment syntax; the directives
-//   src/source/reader.js reads, the diagnostic codes src/ writes and the exit codes of check-cli's runs (RUNS), for
-//   the pages of Complete rules.
+//   becomes, for FORD and Doxygen settings; src/docs/index.js's keyword lists for Doc-comment syntax; the directives
+//   src/source/reader.js reads and the diagnostic codes src/ writes, for the pages of Complete rules. Command line's
+//   options and exit codes are written by hand, and check-cli.mjs holds them to the code.
 //
 //   node docs/scripts/gen-examples.mjs           writes the partials, and deletes those whose source is gone
 //   node docs/scripts/gen-examples.mjs --check   writes nothing, and exits 1 when a partial is missing, differs from
@@ -24,7 +23,7 @@ import { fileURLToPath } from 'node:url';
 import { EXTENSIONS, generate } from '../../src/index.js';
 import { KEYS } from '../../src/config/defaults.js';
 import { FORD_FIELDS, FORD_IGNORED } from '../../src/config/ford.js';
-import { CONFIG_ROUTE, RUNS, diagnosticCodes, keyId, messagesIn, readHelp, scratchFolder } from './check-cli.mjs';
+import { CONFIG_ROUTE, diagnosticCodes, keyId } from './check-cli.mjs';
 import { DOXYGEN_MATHS, docKeywords, readerSentinels } from './check-docs.mjs';
 
 const repo = fileURLToPath(new URL('../../', import.meta.url));
@@ -247,16 +246,6 @@ const TABLES = {
         throw new Error(`FORD's setting ${f} gives no key of KEYS and has no reason in FORD_IGNORED`);
       }));
   },
-  // Command line: every option of the commands' helps, with the line each option's section starts with
-  'flags.mdx': async () => {
-    const help = await readHelp();
-    return partial("the commands' helps (fumadocs-fortran <command> --help) and src/cli",
-      ['Option', 'Commands', 'Default', 'Config key'], help.options.map((o) => [
-        code(o.spec),
-        o.commands[0] === 'any' ? 'any command' : `${o.commands.map(code).join(', ')}${o.repeatable ? ', repeatable' : ''}`,
-        o.default === null ? '' : code(o.default), o.key ? keyLink(o.key) : 'none',
-      ]));
-  },
   // Doc-comment syntax: the keywords src/docs/index.js reads, list by list
   'doc-keywords.mdx': () => {
     const { lists, problems } = docKeywords(fs.readFileSync(path.join(repo, 'src/docs/index.js'), 'utf8'));
@@ -283,16 +272,6 @@ const TABLES = {
     [...diagnosticCodes(repo).values()].sort((a, b) => a.code.localeCompare(b.code)).map((d) => [
       code(d.code), [...d.severities].sort().join(', '), d.messages.map((m) => code(m.replace(/\$\{\}/g, '…'))).join(', '),
     ])),
-  // For AI agents: what the command lines of check-cli's runs exit with, and the message each prints first
-  'exit-codes.mdx': () => {
-    const { run } = scratchFolder();
-    return partial("docs/scripts/check-cli.mjs's RUNS, run in a folder with tiny/one.f90 and open.f90",
-      ['Command', 'Exit code', 'First message'], RUNS.map(([args]) => {
-        const r = run(args);
-        const said = messagesIn(r.stderr)[0] ?? r.stderr.split('\n')[0].trim();
-        return [code(['fumadocs-fortran', ...args].join(' ')), code(r.status), said ? code(said) : ''];
-      }));
-  },
 };
 
 const wantTables = new Map();

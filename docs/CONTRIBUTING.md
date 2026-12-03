@@ -92,9 +92,9 @@ docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/work \
 | --- | --- | --- | --- |
 | [Nightly](https://github.com/Nevensky/fumadocs-fortran/blob/main/.github/workflows/nightly.yml), corpus jobs | each night | `scripts/nightly/run.mjs <corpus>` for each pinned corpus: the model against the IR's schema, `generate`, `check --render`, the labelled doc blocks, and the counts against `scripts/nightly/baseline.json` | a lost file or unit, a failed check, or fewer than 38 of the 40 labelled doc blocks attached as labelled |
 | Nightly, scale jobs | Saturdays, or by hand with "weekly" | the site with all of stdlib or all of LAPACK, built with Large references' settings, trimmed, and reported by `scripts/scale/export-report.mjs` | over 1,000,000,000 bytes in all, 8,000,000 a page or 80,000 elements a page; for LAPACK, a registry routine without a heading or a sidebar over 80,000 bytes |
-| [Fumadocs canary](https://github.com/Nevensky/fumadocs-fortran/blob/main/.github/workflows/canary.yml) | Tuesdays | the site and the Fumadocs tests on the oldest Fumadocs the package supports, and on the latest | a failure is filed as an issue, with its cause |
+| [Fumadocs canary](https://github.com/Nevensky/fumadocs-fortran/blob/main/.github/workflows/canary.yml) | Tuesdays | the site and the Fumadocs tests on the oldest Fumadocs the package supports, and on the latest | the run fails, and a maintainer files an issue with its cause |
 | [External links](https://github.com/Nevensky/fumadocs-fortran/blob/main/.github/workflows/links.yml) | Wednesdays | every external URL of the showcases and the registry, through `scripts/links/check-external.mjs` | a 404, a 410 or a host that does not resolve; fix the link in `scripts/registry/` or in the generator |
-| [Docs site](https://github.com/Nevensky/fumadocs-fortran/blob/main/.github/workflows/docs.yml), weekly | Mondays, or by hand with "weekly" | Get started with the latest `create-fumadocs-app`, with Node.js 22 and 26, and with its install line as written, under npm 11 and 12 | the page's commands fail on one of them |
+| [Docs site](https://github.com/Nevensky/fumadocs-fortran/blob/main/.github/workflows/docs.yml), weekly | Mondays, or by hand with "weekly" | Get started with the latest `create-fumadocs-app`, with Node.js 22 and 26, and with its install line as written, under npm 11 and 12 (the legs "npm install" and "npm install, npm 12", which skip with a notice until npm's latest is `package.json`'s version) | the page's commands fail on one of them |
 | [CI](https://github.com/Nevensky/fumadocs-fortran/blob/main/.github/workflows/ci.yml) | Mondays, besides each push and pull request | every CI job, so that the pinned corpora and the oldest Node.js keep being run | a job fails |
 
 `node scripts/nightly/run.mjs <corpus> --update` writes a corpus's baseline, which is committed by hand.
@@ -115,7 +115,8 @@ scripts/dev.sh node docs/scripts/gen-showcase.mjs
 ```
 
 Commit the two lists only as a run without the corpora writes them, since Git has none of the other showcases. To see
-them, fetch their corpora first:
+them, fetch their sources into `.corpus` at their pinned commits first, then run the script again. Without a
+showcase's sources, it skips that one with one line.
 
 ```bash
 scripts/fetch-corpus.sh lapack json-fortran
@@ -131,10 +132,9 @@ Docs job fails when the committed pages differ from what the generator writes. T
 [docs/scripts/gen-examples.mjs](https://github.com/Nevensky/fumadocs-fortran/blob/main/docs/scripts/gen-examples.mjs)
 writes the partials the pages include from the code. Each example of
 [Write doc comments](https://nevensky.github.io/fumadocs-fortran/docs/reference/doc-comments/) comes from a Fortran
-file in `docs/snippets/doc-comments/`, through `generate()`. The seven tables of `docs/snippets/generated/` list the
-configuration keys, the FORD settings, the flags, the doc-comment keywords, the directives, the diagnostics and the
-exit codes. After a change to an example or to the code a partial comes from, write them again and commit what
-changed:
+file in `docs/snippets/doc-comments/`, through `generate()`. The five tables of `docs/snippets/generated/` list the
+configuration keys, the FORD settings, the doc-comment keywords, the directives and the diagnostics. After a change to
+an example or to the code a partial comes from, write them again and commit what changed:
 
 ```bash
 scripts/dev.sh node docs/scripts/gen-examples.mjs
@@ -148,11 +148,10 @@ scripts/dev.sh node docs/scripts/check-cli.mjs --write
 
 ## Edit the documentation
 
-The pages are MDX in `docs/content/docs/`, and each folder's `meta.json` orders the sidebar. The site builds with
-Fumadocs as `docs/package.json` pins it (`fumadocs-core` 16.19.4, `fumadocs-ui` 16.19.4 as `@fumadocs/base-ui`,
-`fumadocs-mdx` 15.6.3, Next.js 16.4.6). When a pin changes, the table of tested versions on
-[Limits](https://nevensky.github.io/fumadocs-fortran/docs/agents/limits/#versions) and the sentence above change with
-it. A page uses only the components that `docs/components/mdx.tsx` registers.
+The pages are MDX in `docs/content/docs/`, and each folder's `meta.json` orders the sidebar. The site builds with the
+Fumadocs and Next.js versions that `docs/package.json` pins. When a pin changes, the table of tested versions on
+[Limits](https://nevensky.github.io/fumadocs-fortran/docs/agents/limits/#versions) changes with it. A page uses only the
+components that `docs/components/mdx.tsx` registers.
 
 Write in the [house style](#house-style), and keep to [what the checks hold](#what-the-checks-hold-the-pages-to). A
 change that moves something a check reads changes the check in the same commit. The checks need no packages:
@@ -221,10 +220,10 @@ runs them in `test/site.test.mjs`.
 | [check-docs.mjs](https://github.com/Nevensky/fumadocs-fortran/blob/main/docs/scripts/check-docs.mjs) | Every hand-written page's title, description, headings, step ids, shell blocks and fumadocs-fortran commands; each `<Accordion>` inside `<Accordions>`, without which the build fails; no link to a page that moved (`movedPages` in `docs/lib/shared.ts`); every page listed by a `meta.json`. |
 | check-docs.mjs | Components against `types/react.d.ts`, `types/mermaid.d.ts` and `style.css`: the Props of tables, every badge kind drawn, every `--fdf-*` property named. |
 | check-docs.mjs | Doc-comment syntax's keyword lists against `src/docs/index.js`; Reading and preprocessing's `#directives` against `src/source/reader.js`; Low-level API and model's `#ir` against `schema/ir-1.json`, through `check-ir.mjs`. |
-| check-docs.mjs | Limits' `#versions` table, and the sentence of this file on the site's packages, against `docs/package.json`, ci.yml's Shiki job and Get started's `create-fumadocs-app`. |
+| check-docs.mjs | Limits' `#versions` table against `docs/package.json`, ci.yml's Shiki job and Get started's `create-fumadocs-app`. |
 | check-docs.mjs | The pages of Complete rules: their version line, `package.json`'s version or a later one with "(unreleased)", their plain Markdown and an id on every heading. The brief's Failures and fixes links every `###` entry of Troubleshooting, and only ids it has. |
 | check-docs.mjs | The house style: budgets, dropped words, paragraph and sentence lengths, callouts. Each finding fails the check, but those `STYLE_EXCEPTIONS` excuses with its reason. |
-| [gen-examples.mjs](https://github.com/Nevensky/fumadocs-fortran/blob/main/docs/scripts/gen-examples.mjs) `--check` | The examples of Write doc comments and the seven tables of `docs/snippets/generated/` against the code. |
+| [gen-examples.mjs](https://github.com/Nevensky/fumadocs-fortran/blob/main/docs/scripts/gen-examples.mjs) `--check` | The examples of Write doc comments and the five tables of `docs/snippets/generated/` against the code. |
 | [check-cli.mjs](https://github.com/Nevensky/fumadocs-fortran/blob/main/docs/scripts/check-cli.mjs) | Command line against the help, the messages of `src/cli/`, the diagnostic codes, the exit codes and the environment variables. Each option has a section whose line is `COMMANDS · default: VALUE · config: KEY`. |
 | [check-api.mjs](https://github.com/Nevensky/fumadocs-fortran/blob/main/docs/scripts/check-api.mjs) | JavaScript API, Low-level API and model and Configuration, read as one, against the entry points' exports and `types/`; Configuration's key table against `Config`. |
 | [check-readme.mjs](https://github.com/Nevensky/fumadocs-fortran/blob/main/docs/scripts/check-readme.mjs) | The README and this file: line width, shell blocks, and absolute links to pages, anchors and files that exist. The README's install line is Get started's, it holds `statusSentence`, and the map below names every top folder of the package. |
@@ -254,7 +253,7 @@ A change to the code updates its page in the same pull request.
 | `src/emit/` (`pages.js`, `generate.js`, `split.js`, `search.js`, `variants.js`, `hpc-page.js`, `guides.js`) | [Generated files](https://nevensky.github.io/fumadocs-fortran/docs/reference/generated-files/), and [Large references](https://nevensky.github.io/fumadocs-fortran/docs/guides/large-references/) for the split and the search levels |
 | `src/emit/inventory.js` and `src/model/external.js` | [Generated files](https://nevensky.github.io/fumadocs-fortran/docs/reference/generated-files/), and [Move from FORD or Doxygen](https://nevensky.github.io/fumadocs-fortran/docs/guides/from-ford-doxygen/) for `external` and `extra_mods` |
 | `src/emit/graphs.js` and `src/emit/fortran-names.js` | [Graphs](https://nevensky.github.io/fumadocs-fortran/docs/how-it-works/#graphs) on How it works, and FortranGraph on [Components](https://nevensky.github.io/fumadocs-fortran/docs/reference/components/) |
-| `registry/`, `src/emit/library.js` and `src/emit/kinds.js` | [Library names](https://nevensky.github.io/fumadocs-fortran/docs/how-it-works/#library-names) on How it works, and FortranRef on [Components](https://nevensky.github.io/fumadocs-fortran/docs/reference/components/) |
+| `registry/`, `src/emit/library.js` and `src/emit/kinds.js` | [Library names](https://nevensky.github.io/fumadocs-fortran/docs/reference/components/#library-names) and FortranRef on Components |
 | `src/site/` | `trim-export` on [Command line](https://nevensky.github.io/fumadocs-fortran/docs/reference/cli/), and [Large references](https://nevensky.github.io/fumadocs-fortran/docs/guides/large-references/) |
 | `react/` and `style.css` | [Components](https://nevensky.github.io/fumadocs-fortran/docs/reference/components/) |
 | `fumadocs/` (`withFortran`, `fortranPageSchema` and `fortranPlugin`) | [Get started](https://nevensky.github.io/fumadocs-fortran/docs/get-started/), [Add maths and graphs](https://nevensky.github.io/fumadocs-fortran/docs/guides/site-setup/), and [JavaScript API](https://nevensky.github.io/fumadocs-fortran/docs/reference/javascript/) |
@@ -318,8 +317,9 @@ the package's Settings on npmjs.com. npm tokens then cannot publish, and the tru
 4. Reword the status sentence, `statusSentence` in `docs/lib/shared.ts`, which the home page and every page's footer
    show, and its copy in the README, which check-readme compares.
 5. Keep the install line of the README and Get started, `npm install fumadocs-fortran`. The Get started test puts the
-   packed commit in its place. docs.yml's weekly GitHub-install legs run it as written, so they install npm's latest
-   version, and pass with this one only once a maintainer has approved it on npmjs.com.
+   packed commit in its place. docs.yml's weekly legs "npm install" and "npm install, npm 12" run it as written, once
+   npm's latest is `package.json`'s version: until a maintainer approves this one on npmjs.com, they skip with a
+   notice.
 6. Generate the Showcase and the examples again, and commit what changed: `scripts/dev.sh npm run --prefix docs gen`.
 7. Check the release commit: CI passes on it, and so does docs.yml, run by hand from the Actions tab once as it is and
    once with "weekly".

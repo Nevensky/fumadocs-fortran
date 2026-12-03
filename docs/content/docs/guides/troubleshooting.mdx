@@ -101,7 +101,7 @@ printed with it gives the cause:
 | Warning | Cause and fix |
 | --- | --- |
 | `no such file or folder` | The path is mistyped, or the command ran in another folder, such as `docs/`. Paths on the command line are read from the folder it runs in. |
-| `no Fortran file in this folder` | No file has a Fortran extension, which [Paths](/docs/reference/cli#paths) lists. Name a file to read it whatever its extension. |
+| `no Fortran file in this folder` | No file has a Fortran extension, which [Paths](/docs/reference/cli#paths) lists, or `sources.exclude` matches them all. Name a file to read it whatever its extension. |
 
 ### fypp source skipped: run fypp first [#fypp]
 
@@ -161,7 +161,7 @@ output folder. Its default, `/docs/api`, fits `docs/content/docs/api` only: for 
 
 ### PAGE is N bytes of MDX, over the page budget [#page-over-budget]
 
-A note, not an error: the page holds one entity, which is never split, or it is the index of a split page.
+A note, not an error: the page or part holds one entity, which is never split, or it is the index of a split page.
 [Large references](/docs/guides/large-references) shows how to make pages smaller.
 
 ### files differ from what generate would write [#drift]

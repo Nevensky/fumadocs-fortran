@@ -33,8 +33,6 @@ flowchart TD
   click site href "/docs/get-started"
 ```
 
-Each box links to its page.
-
 No compiler runs: the parser is plain JavaScript, so the pages show what the sources say. A preprocessor such as
 fypp runs only when you name its command ([Choose the build](/docs/guides/preprocessing)). The network is read only
 for the [`external`](/docs/reference/configuration#external) projects you name.
@@ -44,35 +42,18 @@ for the [`external`](/docs/reference/configuration#external) projects you name.
 and draws the graphs. With `--from-ir`, it writes the pages from a model that `dump` saved: the IR (intermediate
 representation) of [Low-level API and model](/docs/agents/api#ir).
 
-Each night, a workflow runs the parser on public codes such as LAPACK, stdlib and Quantum ESPRESSO, and compares its
-counts with a committed baseline ([Contributing](/docs/contributing#scheduled-runs)).
-
 ## One build at a time [#one-build-at-a-time]
 
-A reference shows one build of your code: the one that the macros of the C preprocessor (cpp) select. A branch whose
-condition does not hold is not read, so nothing in it reaches the pages, and what the others declare shows its
-condition. The pages do not record the macros: say on a page of your own which build the reference shows.
-[Choose the build](/docs/guides/preprocessing) sets the macros, shows how a condition looks, and reads every branch at
-once.
+A reference shows one build of your code, the one that the macros of the C preprocessor (cpp) select
+([Choose the build](/docs/guides/preprocessing)).
 
 ## Library names [#library-names]
 
-The package ships a registry of high-performance computing (HPC) library names in `registry/`: BLAS, LAPACK,
-ScaLAPACK, MPI, OpenMP, OpenACC and the Fortran intrinsics. The generator looks a name up there only when the project
-does not declare it.
-
-| Where | What a library name gets |
-| --- | --- |
-| A Calls line | a card with the routine's summary and a link to its documentation |
-| A row's type or kind | a card, for the derived types of `mpi_f08` and the kinds of `omp_lib` |
-| A graph | its library's colour ([Graphs](#graphs)) |
-| The HPC page | a line under its library, with a card and the entities that use it |
-| A code block of your own pages | a link to its documentation, with [code-block links](/docs/reference/highlighting) |
-
-[`hpc.links`](/docs/reference/configuration#hpc-links) chooses where the cards link, and
-[`hpc.cards`](/docs/reference/configuration#hpc-cards) turns them off.
-[Components](/docs/reference/components#fortranref) shows a card. A site that publishes the cards publishes the
-summaries they quote: [Publish on GitHub Pages](/docs/guides/github-pages#registry) says what to credit.
+A name the project does not declare is looked up in the package's registry of high-performance computing (HPC)
+library names, `registry/`, which gives it a card ([Library names](/docs/reference/components#library-names)).
+[Generate the reference](/docs/guides/generate#library-cards) chooses where the cards link. A site that publishes the
+cards publishes the summaries they quote: [Publish on GitHub Pages](/docs/guides/github-pages#registry) says what to
+credit.
 
 ## Graphs [#graphs]
 
@@ -134,20 +115,19 @@ the colours follow the site's light and dark themes ([Styling](/docs/reference/c
 
 ## What the model leaves out [#what-the-model-leaves-out]
 
-The parser reads statements, not a compiler's semantics, and keeps what the pages need. The complete rules are in
-[Reading and preprocessing](/docs/agents/reading#left-out).
+The parser reads statements, not a compiler's semantics, and keeps what the pages need.
 
 | Construct | On the pages | Where instead |
 | --- | --- | --- |
 | Variables a procedure or program declares for itself | not shown; a type-bound call through one is not drawn | the source block |
 | Calls through a procedure pointer the caller declares | no card and no edge | the source block |
-| Function references | not in Calls lines, which list `CALL` statements | the call graph |
+| Function references | not in Calls lines, which list `CALL` statements | the call graph and the hpc page |
 | Intrinsic procedures | no node in graphs, except the coarray collectives | a card in a Calls line |
 | `protected` | a pill, not an access level, so `protected` in [`output.display`](/docs/reference/configuration#output-display) matches nothing | the pill |
 | COMMON blocks and NAMELIST groups, and the common blocks a block data unit sets | not shown | `dump`'s JSON, with their members and lines |
 | ENTRY, DATA and EQUIVALENCE statements | skipped | the source block; an initial value in a declaration is shown |
 | Vendor directives such as `!dir$`, `!dec$` and `!gcc$` | not shown | `dump`'s JSON |
-| Branches that cpp switches off | not read | [another build](/docs/guides/preprocessing) |
+| Branches that cpp switches off | not read, and counted as the model's `inactiveLines` | [another build](/docs/guides/preprocessing) |
 | fypp sources | skipped, unless you name a fypp command | [fypp](/docs/guides/preprocessing#fypp) |
 
 ## Glossary [#glossary]
@@ -158,7 +138,7 @@ them.
 | Term | What it is | Component or file |
 | --- | --- | --- |
 | Badge | A label beside an entry's heading: its kind, an attribute such as `pure`, an HPC feature or a cpp condition. | `FortranBadge` |
-| Card | What a name opens on hover or keyboard focus: a kind or type with its definition, or a library routine with its summary and a link. | `FortranRef` |
+| Card | What a name or a label opens on hover or keyboard focus: a kind or type with its definition, a library routine with its summary and a link, or what a badge, a pill or precision letters mean. | `FortranRef`, `FortranBadge` |
 | Entry | An entity's part of a page: its `###` heading, signature, badges, documentation, tables, graphs and source block. | a section of a generated page |
 | Index page | A split unit's page, at the unit's address: its head, then a table of its entities, each linked to its part. | `FortranIndex` |
 | Inventory | The list of a reference's entities in its manifest, where links, embedded entries and code-block links look names up. | `.fumadocs-fortran.json` |
