@@ -151,6 +151,31 @@ function rename(from, to) {
 }
 
 /**
+ * Gives the folders of a file written below `top` (its manifest's folder) the case its path gives them. On a disk that
+ * ignores case (APFS, NTFS, a folder bind-mounted from macOS), a folder renamed in case only, doc/Tutorials to
+ * doc/tutorials, would keep its old name: mkdir finds it there, and the file is written into it. `done` holds the
+ * folders already seen, by their path in lower case, so that each is looked at once.
+ */
+function folderCase(top, file, done) {
+  let d = top;
+  for (const name of path.relative(top, path.dirname(file)).split(path.sep).filter(Boolean)) {
+    const key = path.join(d, name).toLowerCase();
+    if (!done.has(key)) {
+      done.add(key);
+      let names = [];
+      try {
+        names = fs.readdirSync(d);
+      } catch {
+        // nothing to rename
+      }
+      const old = names.includes(name) ? null : names.find((n) => n.toLowerCase() === name.toLowerCase());
+      if (old) rename(path.join(d, old), path.join(d, name));
+    }
+    d = path.join(d, name);
+  }
+}
+
+/**
  * Removes the folders a deleted file leaves empty, from its own up to, not including, `top` (its manifest's folder):
  * a split page's folder, when the page is whole again. A folder that holds anything stays.
  */
@@ -238,6 +263,14 @@ export function writeOutputs(files, { root = '.', clean = false } = {}) {
       deleted.set(f, keyOf(f));
       tops.set(f, dir);
     }
+  }
+  // a folder renamed in case only takes its new name, below each manifest's folder
+  const homes = [...files.keys()].filter(isManifest).map((rel) => path.dirname(at(rel)))
+    .sort((a, b) => b.length - a.length);
+  const seen = new Set();
+  for (const f of kept) {
+    const top = homes.find((d) => f.startsWith(d + path.sep));
+    if (top) folderCase(top, f, seen);
   }
   for (const [f, dir] of tops) if (!kept.has(f)) prune(f, dir);
   for (const [rel, text] of files) if (isManifest(rel)) put(rel, text);

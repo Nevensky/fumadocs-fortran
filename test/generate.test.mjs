@@ -146,6 +146,12 @@ export default async function ({ ok, eq, here, out }) {
     const edited = run('TUTORIAL.mdx', 'two');
     eq([edited.removed, listed(), fs.readFileSync(path.join(p8, 'g/TUTORIAL.mdx'), 'utf8')],
       [folds ? [] : ['g/tutorial.mdx'], ['TUTORIAL.mdx'], 'two'], 'and with the page changed');
+    // a folder renamed in case only, doc/Tutorials/x.md to doc/tutorials/x.md: the folder takes its new name too
+    run('Tutorials/x.mdx', 'three');
+    const moved = run('tutorials/x.mdx', 'three');
+    eq([moved.removed, listed(), fs.readdirSync(path.join(p8, 'g/tutorials'))],
+      [folds ? [] : ['g/Tutorials/x.mdx'], ['tutorials'], ['x.mdx']],
+      `a folder renamed in case only keeps its pages, under its new name (this disk ${folds ? 'ignores' : 'keeps'} case)`);
   }
 
   // ---- no-sources: a path that does not exist, a folder no file was read from
