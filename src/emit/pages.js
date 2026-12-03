@@ -141,6 +141,10 @@ const LIFTED = /(\d+)/g;
 // a Markdown image: its alt text, its destination and its title (as guides.js reads one)
 const IMAGE = /!\[((?:[^\[\]\\]|\\.)*)\]\([ \t]*(<[^<>\n]*>|(?:[^\s()\\]|\\.|\([^\s()]*\))+)([ \t]+(?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'))?[ \t]*\)/g;
 
+/** A unit's or entity's name, or for one without a name, what it is: `main program`, `block data`. */
+const nameOf = (e) => e.name
+  || (e.kind === 'program' ? 'main program' : e.kind === 'blockdata' ? 'block data' : e.kind);
+
 /** The anchor of an entity on its page: lower-case name; operators get fixed slugs. */
 export function anchorOf(e) {
   const n = (e.name || '').toLowerCase();
@@ -965,7 +969,7 @@ export function buildPages(ir, opts = {}) {
     // |media| from this page: a split page's index and parts are one folder down
     if (aliases.media !== undefined) aliases.media = parts.has(p) ? `.${MEDIA}` : MEDIA;
     const { head, sections } = p.unit ? unitPage(p.unit) : groupPage(p);
-    const title = p.unit ? p.unit.name || 'main program' : p.group;
+    const title = p.unit ? nameOf(p.unit) : p.group;
     const desc = p.unit ? plainText(docOf(p.unit, p.unit.name).summary)
       : p.procs.length === 1 ? plainText(docOf(p.procs[0], p.procs[0].name).summary) || `The external procedure ${p.procs[0].name}`
         : `External procedures: ${p.procs.map((e) => e.name).join(', ')}`;
@@ -1195,7 +1199,7 @@ export function buildPages(ir, opts = {}) {
   function userOf(x) {
     for (let y = x; y; y = y.parent ? E[y.parent] : null) {
       const url = urlOf(y);
-      if (url) return { name: y.name || (y.kind === 'program' ? 'main program' : y.kind), url };
+      if (url) return { name: nameOf(y), url };
     }
     return null;
   }
@@ -1407,7 +1411,7 @@ export function buildPages(ir, opts = {}) {
   function overviewPage() {
     const card = (p) => {
       const summary = p.unit ? plainText(docOf(p.unit, p.unit.name).summary) : `${p.procs.length} external procedure${p.procs.length > 1 ? 's' : ''}: ${p.procs.map((e) => e.name).join(', ')}`;
-      const title = p.unit ? p.unit.name || 'main program' : p.group;
+      const title = p.unit ? nameOf(p.unit) : p.group;
       // the card is a link: its text is a JS string, not Markdown, so that no autolink nests in it
       return `<Card${attr('title', title)}${attr('href', p.url)}>\n{${JSON.stringify(summary || p.unit?.kind || '')}}\n</Card>`;
     };
@@ -2074,7 +2078,7 @@ export function buildPages(ir, opts = {}) {
     for (const { t, conds } of usersOf(lc(u.name))) {
       if (t === u || !shown(t)) continue;
       const url = urlOf(t);
-      const name = t.name || (t.kind === 'program' ? 'main program' : t.kind);
+      const name = nameOf(t);
       const cond = conds.size === 1 && !conds.has('') ? ` when ${escapeText([...conds][0])}` : '';
       items.push(`${url ? `[${inlineCode(name)}](${url})` : inlineCode(name)}${cond}`);
     }

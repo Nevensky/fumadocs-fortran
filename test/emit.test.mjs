@@ -1485,6 +1485,10 @@ export default async function ({ ok, eq, here, out }) {
     ok(['a', 'b', 'c'].every((d, i) => kinds.pages[i + 1].mdx.includes(`from ${d}/index.f90.`)
       && kinds.pages[i + 4].mdx.includes(`from ${d}/bd.f.`)) && !dangling(kinds.pages).length,
     'each its own unit\'s, and every link lands');
+    // an unnamed block data is titled block data, on its page and its card on the overview, not main program (O-12)
+    const card = /<Card title="([^"]*)" href="\/docs\/m\/blockdata"/;
+    eq([kinds.pages[4].mdx.match(/^title: (.*)$/m)?.[1], kinds.pages[0].mdx.match(card)?.[1]], ['"block data"', 'block data'],
+      'an unnamed block data\'s title is block data');
     // a group of external procedures whose name ends in -<number>, such as a file's, takes its kind (a file fft-2.f90
     // beside a module fft)
     const grp = path.join(out, 'numbered-group');
