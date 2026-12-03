@@ -68,9 +68,9 @@ export interface RenderDocOptions {
    */
   aliases?: Record<string, string>;
   /**
-   * Markdown headings stay headings, each with a unique id written `[#id]` (lower case, punctuation dropped, a hyphen
-   * for each space; `-1`, `-2` after a repeated one), instead of bold paragraphs. `ids` holds the ids taken already on
-   * the page, and gets the doc's.
+   * Markdown headings stay headings, each with a unique id written `[#id]` as FORD's toc makes it (lower case,
+   * punctuation dropped, a hyphen for each space; `_1`, `_2` after a repeated one), instead of bold paragraphs. `ids`
+   * holds the ids taken already on the page, and gets the doc's.
    */
   headings?: boolean | { ids?: Set<string> };
   /** Called for each `[[link]]` that names nothing (`link-unresolved`) and each `|name|` that is no alias (`alias-unknown`). */

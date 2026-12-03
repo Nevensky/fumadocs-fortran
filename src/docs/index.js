@@ -457,12 +457,16 @@ function headingSlug(text) {
 }
 
 /**
- * `base`, or `base-1`, `base-2`, … the first not in `ids`; for an empty base `_1`, `_2`, …, as FORD's toc numbers them
- * (`Привет мир` is `_1`). It joins them.
+ * `base` when it is not in `ids`, else numbered as Python-Markdown's toc numbers a repeat (its unique()), so that FORD's
+ * links to a repeated heading hold: an id ending in `_N` takes `_N+1`, any other `_1` (`example`, `example_1`,
+ * `example_2`; `x_1` repeated is `x_2`; an empty base `_1`, `_2`, as `Привет мир` gives). It joins them.
  */
 function uniqueId(base, ids) {
   let id = base;
-  for (let k = 1; !id || ids.has(id); k++) id = base ? `${base}-${k}` : `_${k}`;
+  while (!id || ids.has(id)) {
+    const m = /^(.*)_([0-9]+)$/.exec(id);
+    id = m ? `${m[1]}_${Number(m[2]) + 1}` : `${id}_1`;
+  }
   ids.add(id);
   return id;
 }

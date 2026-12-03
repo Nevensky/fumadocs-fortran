@@ -86,7 +86,7 @@ export default async function ({ ok, eq, out }) {
 
   // ---- headings with ids, unique on the page; [TOC] dropped
   const index = page('index.mdx');
-  ok(index.includes('\n# Welcome [#welcome]\n') && index.includes('\n## Welcome [#welcome-1]\n') && !index.includes('[TOC]'),
+  ok(index.includes('\n# Welcome [#welcome]\n') && index.includes('\n## Welcome [#welcome_1]\n') && !index.includes('[TOC]'),
     'headings stay headings, with ids unique on the page');
   ok(page('install.mdx').includes('\n## Setup [#setup]\n'), 'each page its own ids');
 
@@ -230,15 +230,18 @@ export default async function ({ ok, eq, out }) {
     'The [modules](../lists/modules.html) and [procedures](../lists/procedures.html#p).', '',
     'Up two: [x](../../x.html). Media: [m](../media/x.png). Other: [o](../search.html).', '',
     'Source: [file](../sourcefile/m.f90.html). Missing: [g](../module/gone.html).', '',
-    '## Привет мир', '', '## 你好 世界', '', '## Ünïcödé - Straße', ''].join('\n'));
+    '## Привет мир', '', '## 你好 世界', '', '## Ünïcödé - Straße', '', '## Example', '', '## Example', '', '## Example', '',
+    '## x_1', '', '## x_1', '', 'Repeats: [two](#example_1), [three](#example_2) and [x](#x_2).', ''].join('\n'));
   const fb = await buildOutputs({ root: fl, sources: ['src'], out: 'api', baseUrl: '/docs/api',
     pages: { dir: 'doc', out: 'guide', baseUrl: '/docs/guide' } });
   const notes = fb.files.get('guide/index.mdx') ?? '';
   const anchors = [...notes.matchAll(/ \[#([^\]]+)\]$/gm)].map((m) => m[1]);
-  // FORD 7.0.13 with markdown.extensions.toc gave _1, _2 and unicode-strae for the last three
+  // FORD 7.0.13 with markdown.extensions.toc gave _1, _2 and unicode-strae for the non-ASCII three, and example,
+  // example_1, example_2, x_1, x_2 for the repeats
   eq(anchors, ['a-b', 'add_log_file-open-a-file-and-add-its-unit-to-self-log_units', 'cafe-naive', '_1', '_2',
-    'unicode-strae'], 'heading ids as FORD makes them (Python-Markdown\'s toc): a run of - and spaces one -, an accent '
-    + 'dropped, letters outside ASCII dropped, a heading with none left numbered');
+    'unicode-strae', 'example', 'example_1', 'example_2', 'x_1', 'x_2'], 'heading ids as FORD makes them '
+    + '(Python-Markdown\'s toc): a run of - and spaces one -, an accent dropped, letters outside ASCII dropped, a heading '
+    + 'with none left numbered, a repeat numbered _1, _2 (and x_1 repeated x_2)');
   ok(notes.includes('See [a](#a-b) and [log](#add_log_file-open-a-file-and-add-its-unit-to-self-log_units).')
     && [...notes.matchAll(/\]\(#([^)]+)\)/g)].every((m) => anchors.includes(m[1])), 'so the page\'s links to them resolve');
   ok(notes.includes('The [modules](/docs/api) and [procedures](/docs/api#p).'), 'FORD\'s lists lead to the overview');
