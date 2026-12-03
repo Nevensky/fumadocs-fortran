@@ -485,13 +485,19 @@ export interface FortranFrontmatter {
  * file; an argument's, a result's, a type parameter's or an enumerator's: its procedure's, type's or enum's), then in
  * the project, then in FORD's `extraMods` and the external projects. Between entities of one name in one place, FORD's
  * order decides (a module before a submodule, a type, a procedure or generic interface, an abstract interface, a
- * program, block data), then the page being written. A kind narrows the search: `[[point(interface)]]` is the generic
+ * program, block data), then the page being written, then, of a name several files define, the copy nearest the doc's
+ * file (the same file, the same folder, then the fewest folders apart). A kind narrows the search: `[[point(interface)]]` is the generic
  * of the type `point`'s name. `[[file.f90]]` and `[[name(sourcefile)]]` link to a source file's page in `repo`, or show
  * its path as code; `[[name(page)]]` to a page of `pageFiles`. An entity without a heading of its own links to the
  * heading that shows it (a component or a binding to its type's). A link that names nothing is code, with a
  * `link-unresolved` warning; `[[name:child]]` whose child its parent lacks links to the parent, with the warning.
  * `diagnostics` holds these, and the `alias-unknown` notes (info), once each, at the doc block's file and line (the
  * overview's introduction's at `output.intro`), before the `page-over-budget` notes.
+ *
+ * A Calls line resolves each name as the call graphs do: the caller's scopes and their use statements, then the
+ * project's external procedures of the name, the nearest copy. Uses and Used by lines, and a submodule's parent, take
+ * the module of the name nearest the user's file. A name several files define (a module, a program, an external
+ * procedure) gives one `duplicate-name` warning, at its first copy, listing the files.
  *
  * `inventory` lists every entity a link or an embed can name, at its final URL (SPEC §2.6), and `modules` the modules
  * as FORD's modules.json lists them (each entity's `external_url` relative to the output folder's URL). `resolve` is
@@ -527,7 +533,7 @@ export declare function writePages(result: { pages: GeneratedPage[]; metas: Arra
  * `[[name(page)]]` links to the pages of `pages.dir`. `diagnostics` holds a `no-sources` warning (line 0) for each path
  * of `sources` that does not exist or is a folder no file was read from, then the model's diagnostics, then the
  * external projects' (`external-unreachable`, `external-cached`; at `external.<name>`), then the pages'
- * (`link-unresolved`, `alias-unknown`, `page-over-budget`), then FORD's pages' and media's (`pages-folder`,
+ * (`link-unresolved`, `alias-unknown`, `duplicate-name`, `page-over-budget`), then FORD's pages' and media's (`pages-folder`,
  * `copy-skipped`, then the converted pages' `link-unresolved`, `alias-unknown`, `subpage-missing` and
  * `copy-skipped`), then a `modules-json` note (info) when `siteUrl` or `public` is set but modules.json is not written;
  * `pages` are the pages as `buildPages` gives them; `log` the lines to print about the pages besides the diagnostics:

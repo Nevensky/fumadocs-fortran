@@ -160,7 +160,8 @@ export function anchorOf(e) {
 /**
  * Builds the page model. `diagnostics` holds, once each, a `link-unresolved` warning for each [[link]] that names
  * nothing (or a child its parent lacks), and an `alias-unknown` note (info) for each |name| that is no alias, at the
- * line of the doc block that holds it, then a `page-over-budget` note (info) for each page still over the page budget;
+ * line of the doc block that holds it, a `duplicate-name` warning for each name several files define, at its first
+ * copy, then a `page-over-budget` note (info) for each page still over the page budget;
  * `split` how many pages were split, into how many parts, and how many times the pages were rendered; `search` the
  * search level every page's front matter gives and, for `auto`, the bytes of search index projected at that level
  * (null for a level asked for, which needs no projection); `inventory` every entity a link or an embed can name (SPEC
