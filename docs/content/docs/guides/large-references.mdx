@@ -17,6 +17,10 @@ can pass GitHub Pages' 1 GB. For sources over 200,000 lines, `init` points here.
 After its count line, `generate` prints `split N pages into M parts` when a page splits, and the level it chose:
 `search: LEVEL (N MB of index projected)`.
 
+A reference of stdlib's size stays over 8 MB at every level: stdlib's index is 21.41 MB at `entities`, and all of
+LAPACK's 17.10 MB. `generate` then says so:
+`search: entities (24 MB of index projected; no level is within 8 MB)`.
+
 ### Split pages [#split]
 
 A unit's page, or a page of external procedures, over the budget becomes a folder: an index page at the page's URL,
@@ -50,10 +54,13 @@ A split unit is a folder too, its parts named `first to last`.
 
 Links to the source lines, in place of source blocks, cut the HTML of stdlib's pages by about a third. For a reference
 of stdlib's size, leave out the call graphs of procedures and generics too. `init` writes both lines into the config
-file, commented out; the flags are `--source link` and `--graphs units`.
+file, commented out: uncomment them. The flags are `--source link` and `--graphs units`.
 
 ```diff title="fumadocs-fortran.config.mjs"
    output: {
+@@
+-    // source: 'link',
+-    // graphs: 'units',
 +    source: 'link',
 +    graphs: 'units',
 ```
@@ -65,11 +72,12 @@ extension, so they send the template's `api/search` uncompressed; GitHub Pages c
 development server if it runs, and rename the route's folder:
 
 ```bash
+# in the top folder
 mv docs/app/api/search docs/app/api/search.json
 ```
 
-Delete the development server's types, which name the old folder. Otherwise the build stops with
-Cannot find module '../../../app/api/search/route.js'.
+Delete the development server's types, which name the old folder, or the build
+[stops on them](/docs/guides/troubleshooting#route-types):
 
 ```bash
 rm -rf docs/.next/dev
@@ -113,8 +121,7 @@ it loads. A hidden element with the table's class, ahead of the page, gives the 
    );
 ```
 
-The class is the one fumadocs-ui 16.19 gives its table of contents, `#nd-toc`; below the `xl` breakpoint it does
-nothing.
+Below the `xl` breakpoint the element does nothing.
 
 ## 5. Build and check [#check]
 
@@ -152,7 +159,7 @@ Past 1 GB, lighten the reference's pages, the first change saving the most:
 | --- | --- |
 | [Trim their payload files](#trim-export) | the site's `postbuild` script, and its MDX links and cards |
 | Draw each graph once | the page template: no `narrow` layout for `Mermaid` where `page.data.fortran` is set |
-| Leave them out of `llms-full.txt` | its route: `source.getPages().filter((page) => !page.data.fortran?.kind)` |
+| Leave them out of `llms-full.txt` | its route: `source.getPages().filter((page) => !page.data.fortran?.kind)`, which leaves out the unit pages; the overview and the hpc page stay |
 | Share one Open Graph image | the og route's `generateStaticParams`: leave out the pages whose `fortran.kind` is set. The page template's `generateMetadata` gives them the overview's image |
 
 ### Trim the payload files [#trim-export]
@@ -166,7 +173,8 @@ sets; without them it warns and trims nothing. Run it after each build:
 npm pkg set --prefix docs scripts.postbuild="fumadocs-fortran trim-export out"
 ```
 
-A prefetch into a trimmed page asks for files that are gone. Turn it off for the MDX links and cards into the route:
+A prefetch into a trimmed page asks for files that are gone. Turn it off for the MDX links and cards into the route,
+and leave out the breadcrumb on its pages, which prefetches the pages it links:
 
 ```diff title="docs/components/mdx.tsx"
 +import type { ComponentProps } from 'react';
@@ -174,7 +182,7 @@ A prefetch into a trimmed page asks for files that are gone. Turn it off for the
 +import { Card } from 'fumadocs-ui/components/card';
 @@
 +// the route trim-export trims: its pages lack the files a prefetch fetches
-+const trimmed = (href?: string) => /^\/docs\/api(?:[/?#]|$)/.test(href ?? '');
++export const trimmed = (href?: string) => /^\/docs\/api(?:[/?#]|$)/.test(href ?? '');
 +
 +export function SiteLink(props: ComponentProps<'a'>) {
 +  return <Link {...props} prefetch={trimmed(props.href) ? false : undefined} />;
@@ -192,7 +200,10 @@ A prefetch into a trimmed page asks for files that are gone. Turn it off for the
 
 ```diff title="docs/app/docs/[[...slug]]/page.tsx"
 -import { getMDXComponents } from '@/components/mdx';
-+import { getMDXComponents, SiteLink } from '@/components/mdx';
++import { getMDXComponents, SiteLink, trimmed } from '@/components/mdx';
+@@
+-    <DocsPage toc={page.data.toc} full={page.data.full}>
++    <DocsPage toc={page.data.toc} full={page.data.full} breadcrumb={{ enabled: !trimmed(page.url) }}>
 @@
 -            a: createRelativeLink(source, page),
 +            a: createRelativeLink(source, page, SiteLink),
