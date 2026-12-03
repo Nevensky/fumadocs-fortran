@@ -28,20 +28,23 @@ const isUrl = (s) => /^https?:\/\//i.test(String(s));
 
 /**
  * An entity's address from its `external_url`, as FORD's reader makes it: an absolute URL as it is; else what follows
- * the first `/` (`./type/x.html` gives `type/x.html`), joined to `base`, the folder of the modules.json. Null when
- * there is none.
+ * the first `/` (`./type/x.html` gives `type/x.html`), joined to `base`, the folder of the modules.json. Only http and
+ * https addresses are kept, with what would end a Markdown link or open an MDX expression (whitespace, `( ) < > { }`
+ * and `\`) percent-encoded: a fetched modules.json is not trusted. Null when there is none.
  * @param {unknown} url
  * @param {string} base an absolute URL that ends in `/`
  */
 export function externalUrl(url, base) {
   if (typeof url !== 'string' || !url) return null;
-  if (/^[a-z][a-z0-9+.-]*:/i.test(url)) return url;
-  const rest = url.includes('/') ? url.slice(url.indexOf('/') + 1) : url;
+  let href = url;
   try {
-    return new URL(rest, base).href;
+    if (!/^[a-z][a-z0-9+.-]*:/i.test(url)) href = new URL(url.includes('/') ? url.slice(url.indexOf('/') + 1) : url, base).href;
+    else new URL(url);
   } catch {
     return null;
   }
+  if (!/^https?:\/\//i.test(href)) return null;
+  return href.replace(/[\s()<>{}\\]/g, (c) => (c === '(' ? '%28' : c === ')' ? '%29' : encodeURIComponent(c)));
 }
 
 /** The kinds of entity a FORD entity is, in the words of LINK_KINDS (src/docs/index.js). */
