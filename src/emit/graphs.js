@@ -479,7 +479,7 @@ export function buildGraphs(ir, options = {}) {
     const body = e.scope === 'separate' ? bodyOf(e) : null;
     const n = {
       key: body?.id ?? e.id,
-      label: e.name || (e.kind === 'program' ? 'main program' : e.kind),
+      label: e.name || ({ program: 'main program', blockdata: 'block data' }[e.kind] ?? e.kind),
       shape: KIND_SHAPE[e.kind] ?? 'rect',
       classes: [KIND_CLASS[e.kind] ?? 'fdfExternal'],
       url: urlOf(e) ?? urlOf(body),
