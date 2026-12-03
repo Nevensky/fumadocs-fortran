@@ -28,8 +28,10 @@
 //   includes); no code font in a heading; a step heading (## 1. Create the site) with its explicit [#id], which
 //   remarkSteps needs; shell blocks of one command each, with no $ prompt; a deep dive (<Accordion>) inside
 //   <Accordions>, as fumadocs-ui's Accordion throws at render outside one, which fails the build; no link to a page
-//   that moved (movedPages in docs/lib/shared.ts), but to its new address; and, on the pages, the README and the
-//   contributor guide, no fumadocs-fortran command that the help lacks;
+//   that moved (movedPages in docs/lib/shared.ts), but to its new address; each link to a heading, [text](#id) or
+//   (/docs/page#id) and href="…" alike, names an id its hand-written page has (headingIds: github-slugger's slugs, as
+//   Fumadocs makes them, and explicit [#id] ids; a generated page's links are check-links'); and, on the pages, the
+//   README and the contributor guide, no fumadocs-fortran command that the help lacks;
 // - the meta files: each entry names a page or a folder (a path such as ../reference/doc-comments lists a page of
 //   another folder), each separator has a page under it, and each page and folder is listed by some meta file (or
 //   taken by "..."), so that none goes missing from the sidebar, but a page that moved, whose file goes; a folder
@@ -41,7 +43,7 @@
 //   than from its TOC, which comes after the article; the class is fumadocs-ui's own, when the site's packages are
 //   installed;
 // - the brief (agents/index.mdx) against Troubleshooting: its Failures and fixes (#failures) links every entry of
-//   guides/troubleshooting.mdx (each ### heading's id), and each of its links to that page names an id the page has;
+//   guides/troubleshooting.mdx (each ### heading's id);
 // - the house style (DOCS-PLAN §4.6), which fails the check (STYLE_FAILS; warnings while it was false): each page's
 //   prose words within its budget (failing at 10% over) and its deep dives' within a quarter of it; none of the words
 //   the style drops; no paragraph over 80 words and at most 5% of sentences over 30, outside tables, code and Complete
@@ -263,14 +265,52 @@ function sectionById(text, id) {
   return { text: lines.slice(at, end).join('\n'), line: at + 1 };
 }
 
-/** The ids of a page's headings outside its code: each explicit [#id], or the heading's text as a slug. */
-function headingIds(text) {
-  return new Set(scan(text).filter((l) => !l.fence).flatMap(({ line }) => {
+/**
+ * github-slugger's slugs, which Fumadocs' remarkHeading gives a page's headings: lower case, without the characters
+ * that are not letters, marks, digits, connectors, hyphens or spaces, each space a hyphen; a repeat takes -1, -2.
+ */
+export function slugger() {
+  const seen = new Map();
+  return (text) => {
+    const base = text.toLowerCase().replace(/[^\p{L}\p{M}\p{N}\p{Pc}\- ]/gu, '').replace(/ /g, '-');
+    let slug = base;
+    while (seen.has(slug)) {
+      seen.set(base, seen.get(base) + 1);
+      slug = `${base}-${seen.get(base)}`;
+    }
+    seen.set(slug, 0);
+    return slug;
+  };
+}
+
+/** A heading's text as remarkHeading reads it: links, code and emphasis reduced to their words, tags dropped. */
+const headingText = (s) => s
+  .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+  .replace(/`([^`]*)`/g, '$1')
+  .replace(/(\*\*|__|\*|_)(?=\S)([^*_]*?\S)\1/g, '$2')
+  .replace(/<[^>]+>/g, '')
+  .trim();
+
+/**
+ * The ids of a page's headings outside its code, as Fumadocs gives them: each explicit [#id], or the heading's text as
+ * github-slugger's slug, counted in the page's order so that a repeat takes -1; and each id="…" attribute.
+ */
+export function headingIds(text) {
+  const slug = slugger();
+  const ids = new Set();
+  for (const { line, fence } of scan(text)) {
+    if (fence) continue;
     const h = /^#{1,6}\s+(.*?)\s*$/.exec(line);
-    if (!h) return [];
-    const id = /\[#([^\]\s]+)\]$/.exec(h[1]);
-    return [id ? id[1] : h[1].toLowerCase().replace(/`/g, '').replace(/[^\p{L}\p{N}\s_-]/gu, '').trim().replace(/\s/g, '-')];
-  }));
+    if (h) {
+      const id = /\s*\[#([^\]\s]+)\]$/.exec(h[1]);
+      if (id) {
+        slug(id[1]);
+        ids.add(id[1]);
+      } else ids.add(slug(headingText(h[1])));
+    }
+    for (const m of line.matchAll(/\bid=["']([^"']+)["']/g)) ids.add(m[1]);
+  }
+  return ids;
 }
 
 /**
@@ -669,7 +709,7 @@ export function checkDocs(root = ROOT) {
   const warnings = [];
   // what was checked, for the summary line
   const counts = { pages: 0, meta: 0, props: 0, kinds: 0, properties: 0, keywords: 0, sentinels: 0, versions: 0,
-    irObjects: 0, tocColumn: null, warnings: 0 };
+    irObjects: 0, anchors: 0, tocColumn: null, warnings: 0 };
   const say = (where, message) => problems.push(`${where}: ${message}`);
   const read = (rel) => {
     try {
@@ -730,6 +770,36 @@ export function checkDocs(root = ROOT) {
     for (const m of prose.matchAll(/(?:\]\(|\bhref=["'])\/docs\/([^)\s"'#?]*?)\/?(?=[)\s"'#?])/g)) {
       if (moved.has(m[1])) {
         say(`${rel}:${lineAt(prose, m.index)}`, `/docs/${m[1]} moved to ${moved.get(m[1])}: link to its new address`);
+      }
+    }
+  };
+  // a link to a heading of a hand-written page, in the prose: [text](#id), [text](/docs/page#id), href="…#id"; one to a
+  // generated page, or to a page that is not there or moved, is check-links' or movedLinks'
+  const pageIds = new Map();
+  const idsOfPage = (q) => {
+    if (!pageIds.has(q)) pageIds.set(q, headingIds(withIncludes(path.join(content, q), { base: root }).text));
+    return pageIds.get(q);
+  };
+  const anchorLinks = (p, text) => {
+    const prose = scan(text).map(({ line, fence }) => (fence ? '' : line)).join('\n')
+      .replace(CODE_SPAN, (m) => m.replace(/[^\n]/g, ' '));
+    for (const m of prose.matchAll(/(?:\]\(|\bhref=["'])(\/docs(?:\/[^)\s"'#?]*)?)?#([^)\s"'?]+)/g)) {
+      let target = p;
+      if (m[1] !== undefined) {
+        const slug = m[1].replace(/^\/docs\/?/, '').replace(/\/$/, '');
+        if (moved.has(slug)) continue;
+        target = [`${slug}.mdx`, `${slug}.md`, `${slug}${slug ? '/' : ''}index.mdx`].find((q) => texts.has(q));
+        if (!target || generated(target)) continue;
+      }
+      let id = m[2];
+      try {
+        id = decodeURIComponent(id);
+      } catch {
+        // kept as written
+      }
+      counts.anchors++;
+      if (!idsOfPage(target).has(id)) {
+        say(`${CONTENT}/${p}:${lineAt(prose, m.index)}`, `#${id} is no heading of ${CONTENT}/${target}`);
       }
     }
   };
@@ -798,7 +868,10 @@ export function checkDocs(root = ROOT) {
       }
     }
     commands(rel, text);
-    if (!movedFile(p)) movedLinks(rel, text);
+    if (!movedFile(p)) {
+      movedLinks(rel, text);
+      anchorLinks(p, text);
+    }
     // a deep dive inside <Accordions>: fumadocs-ui's Accordion (Base UI's Accordion.Item) throws 'AccordionRootContext
     // is missing' at render outside one, which fails the build, and a check that only compiles the page passes it
     const unfenced = lines.map(({ line, fence }) => (fence ? '' : line)).join('\n')
@@ -976,13 +1049,8 @@ export function checkDocs(root = ROOT) {
     const brief = texts.get(BRIEF.page);
     const trouble = texts.get(BRIEF.troubleshooting);
     const failures = sectionById(brief, BRIEF.section);
+    // each link's id is checked with every page's links (anchorLinks)
     const linkRe = /\/docs\/guides\/troubleshooting\/?#([\w-]+)/g;
-    const ids = headingIds(trouble);
-    for (const m of scan(brief).map(({ line, fence }) => (fence ? '' : line)).join('\n').matchAll(linkRe)) {
-      if (!ids.has(m[1])) {
-        say(`${briefRel}:${lineAt(brief, m.index)}`, `#${m[1]} is no heading of ${troubleRel}: link the entry's id`);
-      }
-    }
     if (!failures) say(briefRel, `no section ## … [#${BRIEF.section}], whose table links Troubleshooting's entries`);
     else {
       const linked = new Set([...failures.text.matchAll(linkRe)].map((m) => m[1]));
@@ -1287,7 +1355,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process
   for (const w of problems.warnings) console.log(`warning: ${w}`);
   for (const p of problems) console.log(p);
   const c = problems.counts;
-  console.log(`check-docs: ${c.pages} hand-written pages and ${c.meta} meta files; Components: ${c.props} props, `
+  console.log(`check-docs: ${c.pages} hand-written pages and ${c.meta} meta files; ${c.anchors} links to headings; Components: ${c.props} props, `
     + `${c.kinds} badge kinds, ${c.properties} custom properties; Doc-comment syntax: ${c.keywords} keywords; `
     + `directives: ${c.sentinels} sentinels; IR: ${c.irObjects} objects; ${c.versions} versions; TOC column: `
     + `${c.tocColumn ?? 'none'}; ${problems.length} problems, ${STYLE_FAILS ? 'style included' : `${c.warnings} style `
