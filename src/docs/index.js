@@ -438,9 +438,14 @@ function liftHeadings(md) {
   return { text: out.join('\n'), heads };
 }
 
-/** A heading's id, as github-slugger makes it: lower case, punctuation dropped, each space a hyphen. */
+/**
+ * A heading's id, as FORD makes it (Python-Markdown's toc slugify), so that FORD's own links to it hold: NFKD, what is
+ * not a word character, a space or `-` dropped (an accent among them), lower case, and each run of `-` and spaces one
+ * `-` (`a - b` gives `a-b`).
+ */
 function headingSlug(text) {
-  return text.trim().toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, '').replace(/\s/g, '-') || 'section';
+  return text.normalize('NFKD').replace(/[^\p{L}\p{N}_\s-]/gu, '').trim().toLowerCase().replace(/[-\s]+/g, '-')
+    || 'section';
 }
 
 /** `base`, or `base-1`, `base-2`, … the first not in `ids`; it joins them. */
