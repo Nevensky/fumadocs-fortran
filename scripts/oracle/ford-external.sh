@@ -6,9 +6,9 @@
 #                                              points at the modules.json fumadocs-fortran writes for examples/modern,
 #                                              served over HTTP, and its pages link into the reference
 #   scripts/oracle/ford-external.sh --fixture  writes test/fixtures/external/json-fortran.modules.json.gz again: the
-#                                              modules.json FORD writes for .corpus/json-fortran/src
-#                                              (scripts/fetch-corpus.sh json-fortran), with json-fortran's docmarks and
-#                                              display, gzipped
+#                                              modules.json FORD writes for json-fortran/src in the corpora's folder
+#                                              ($FDF_CORPUS, or .corpus; scripts/fetch-corpus.sh json-fortran), with
+#                                              json-fortran's docmarks and display, gzipped
 #
 # Exit 0 when every link checked is there (or the fixture is written), 1 when one is missing, 2 on a setup error.
 set -eu
@@ -23,7 +23,7 @@ WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
 if [ "${1:-}" = "--fixture" ]; then
-  SRC="$ROOT/.corpus/json-fortran"
+  SRC="${FDF_CORPUS:-$ROOT/.corpus}/json-fortran"
   if [ ! -d "$SRC/src" ]; then
     echo "ford-external: no $SRC/src: run scripts/fetch-corpus.sh json-fortran first" >&2
     exit 2
@@ -52,7 +52,7 @@ extra_filetypes: .inc !
 
 JSON-Fortran.
 EOF
-  docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$SRC":/src:ro -v "$WORK/out":/out "$IMAGE" ford /out/project.md >/dev/null
+  docker run --rm --memory 2g -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$SRC":/src:ro -v "$WORK/out":/out "$IMAGE" ford /out/project.md >/dev/null
   mkdir -p "$ROOT/test/fixtures/external"
   gzip -9 -n -c "$WORK/out/doc/modules.json" > "$ROOT/test/fixtures/external/json-fortran.modules.json.gz"
   echo "wrote test/fixtures/external/json-fortran.modules.json.gz"
@@ -62,7 +62,7 @@ fi
 # ---- the reference: examples/modern, with its modules.json in a public folder, as a site at http://127.0.0.1:8000
 PORT=8000
 mkdir -p "$WORK/public" "$WORK/content"
-docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$ROOT":/work:ro -v "$WORK":/out -w /work "$NODE_IMAGE" \
+docker run --rm --memory 2g -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$ROOT":/work:ro -v "$WORK":/out -w /work "$NODE_IMAGE" \
   node --input-type=module -e "
     import { generate } from '/work/src/index.js';
     const r = await generate({ root: '/work', sources: ['examples/modern/src'], cpp: { macros: { USE_MPI: 1 } },
@@ -104,7 +104,7 @@ search: false
 
 Two modules that link into the fumadocs-fortran reference of examples/modern.
 EOF
-docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$WORK":/out "$IMAGE" sh -c "
+docker run --rm --memory 2g -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$WORK":/out "$IMAGE" sh -c "
   python -m http.server $PORT --bind 127.0.0.1 --directory /out/public >/dev/null 2>&1 &
   sleep 1
   ford /out/project/project.md

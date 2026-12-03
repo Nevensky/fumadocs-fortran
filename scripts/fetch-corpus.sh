@@ -10,6 +10,8 @@
 #   scripts/fetch-corpus.sh            every corpus
 #   scripts/fetch-corpus.sh lapack qe  some of them
 #
+# A name that is no pin's stops it before anything is fetched, with exit 2.
+#
 # stdlib is stdlib's fpm deployment (the stdlib-fpm branch: fypp already run); stdlib-fypp is its master branch at the
 # commit that deployment was made from, with its fypp sources. The fypp flags of the deployment at that commit are
 # written to .corpus/stdlib-fypp/fypp-flags.txt; in that folder, the root, the fypp command runs from there:
@@ -65,6 +67,14 @@ missing_dirs() {
     [ -d "$_in/$_d" ] || echo "$_d"
   done
 }
+
+# the names asked for, each a pin's, before anything is fetched
+for want in "$@"; do
+  if ! echo "$PINS" | cut -d'|' -f1 | grep -qxF -- "$want"; then
+    echo "fetch-corpus: no pin named $want" >&2
+    exit 2
+  fi
+done
 
 mkdir -p "$DEST"
 echo "$PINS" | while IFS='|' read -r name url ref commit dirs; do

@@ -7,8 +7,8 @@
 # Each leg installs the site's packages (npm ci), then its Fumadocs over them (npm install --no-save), generates the
 # showcases from their pinned sources, builds the static export under a base path, whose postbuild checks every link
 # (docs/scripts/check-links.mjs), and runs `node test/run.mjs fumadocs remark` against those versions (the repository's
-# node_modules is the site's, linked by the site's postinstall). The versions go into the job summary. A failure is
-# filed as an issue with its cause.
+# node_modules is the site's, linked by the site's postinstall). The versions go into the job summary. A failure fails
+# the run, and a maintainer files it as an issue with its cause.
 name: Fumadocs canary
 
 on:

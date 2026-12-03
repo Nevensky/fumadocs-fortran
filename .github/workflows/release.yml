@@ -95,9 +95,9 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: ${{ matrix.node }}
-      # as ci.yml's test job: the package has no dependencies; React and MDX are installed only so that the rendering
-      # and MDX checks run
-      - run: npm install --no-save --no-package-lock react@19 react-dom@19 @mdx-js/mdx@3
+      # as ci.yml's test job: the package has no dependencies; React, MDX and its remark plugins are installed only so
+      # that the rendering and MDX checks run
+      - run: npm install --no-save --no-package-lock react@19 react-dom@19 @mdx-js/mdx@3 remark-gfm@4 remark-math@6
       - run: npm test
       # the committed HPC registry: counts, size, known entries, links, sources and notices (no network)
       - run: npm run test:registry

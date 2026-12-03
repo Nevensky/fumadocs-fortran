@@ -4,14 +4,14 @@
 // #name-the-site), then the rest of the page, which adds the reference to it; and then the guides' phases
 // (docs/scripts/phases/*.mjs) on the site they made. Get started's install line, `npm install fumadocs-fortran`, and
 // the guides' (`npm install --prefix docs fumadocs-fortran`) install a tarball packed from this repository instead
-// (npm pack), unless --github.
+// (npm pack), unless --npm.
 //
 //   node docs/scripts/test-get-started.mjs [options]
 //
 //   --work DIR       the folder to work in, absent or empty (default: a new one in the system's temporary folder)
 //   --tarball FILE   the packed package to install in place of the install line (default: npm pack of this repository)
-//   --github         run the page's install line as it is written, which installs the package npm has released (the
-//                    option's name is 0.1.0's, whose line installed from GitHub)
+//   --npm            run the page's install line as it is written, which installs the package npm has released
+//   --github         the same as --npm: 0.1.0's name for it, whose line installed from GitHub
 //   --scaffold VER   run create-fumadocs-app@VER in place of the page's version, such as latest (the weekly run)
 //   --page FILE      the Get started page to follow (default: docs/content/docs/get-started.mdx)
 //   --phases LIST    the phases to run after Get started: all (default), none, or names, comma-separated
@@ -28,10 +28,11 @@
 // - drift: a titled file block whose lines, without those marked [!code ++], differ from the file already there
 //   (the template's), or a diff block whose context lines are not in the file;
 // - a server that never listens; a reference page (the overview and each page of the generated meta.json) that is
-//   not 200, holds "Expected component", lacks "API reference" in its sidebar, or (but for the overview) lacks badges
-//   and source blocks; no argument table on any page; the same checks on the pages of the static export, where the
-//   reference also needs the letters of fortranPlugin (in its tables of contents and in the sidebar) and the marked
-//   directive lines of withFortran, and the navigation bar the site's name (#name-the-site);
+//   not 200, holds "Expected component", lacks "API reference" in its sidebar, or (but for the overview and the HPC
+//   page, which have none) lacks badges and source blocks; no argument table on any page; the same checks on the
+//   pages of the static export, where the reference also needs the letters of fortranPlugin (in its tables of contents
+//   and in the sidebar) and the marked directive lines of withFortran, and the navigation bar the site's name
+//   (#name-the-site);
 // - a quoted output the run does not print: each ```text block against the output of the bash block before it, and
 //   each EXPECT entry below, which the page must also quote; times (12 ms, 3.4 s) are masked on both sides.
 //
@@ -40,7 +41,7 @@
 // that fails stops the ones after it, unless --keep-going. A phase leaves the site working (the files its guide
 // writes stay; ctx.seed edits are undone when it ends). What run(ctx) gets:
 //   ctx.repo, ctx.project, ctx.site   this repository; the reader's folder (src/, docs/); the site (project/docs)
-//   ctx.tarball                       the packed package's path, or null with --github
+//   ctx.tarball                       the packed package's path, or null with --npm
 //   ctx.logDir, ctx.logs              the phase's own log folder; the run's, which holds every phase's
 //   ctx.scratch(name)                 a new empty folder of the work folder, outside the project
 //   ctx.page(rel)                     a page of docs/content/docs, parsed: { file, text, prose, blocks, headings };
@@ -101,7 +102,7 @@ const opt = { phases: 'all' };
     const val = () => (i + 1 < argv.length ? argv[++i] : usage(`${a} needs a value`));
     if (a === '--work') opt.work = path.resolve(val());
     else if (a === '--tarball') opt.tarball = path.resolve(val());
-    else if (a === '--github') opt.github = true;
+    else if (a === '--npm' || a === '--github') opt.npm = true;
     else if (a === '--scaffold') opt.scaffold = val();
     else if (a === '--page') opt.page = path.resolve(val());
     else if (a === '--phases') opt.phases = val();
@@ -109,7 +110,7 @@ const opt = { phases: 'all' };
     else if (a === '--keep') opt.keep = true;
     else usage(`unknown option ${a}`);
   }
-  if (opt.github && opt.tarball) usage('--github and --tarball exclude each other');
+  if (opt.npm && opt.tarball) usage('--npm and --tarball exclude each other');
 }
 
 const stop = (msg) => {
@@ -358,7 +359,9 @@ function checkPage(where, url, status, html) {
   if (status !== 200) fail(`${where} ${url} answered ${status}`);
   if (c('expected')) fail(`${where} ${url} has "Expected component"`);
   if (!c('apiReference')) fail(`${where} ${url} has no "API reference" in its sidebar`);
-  if (!/\/docs\/api$/.test(url) && !(c('badge') && c('source'))) fail(`${where} ${url} lacks badges or source blocks`);
+  if (!/\/docs\/api(\/hpc)?$/.test(url) && !(c('badge') && c('source'))) {
+    fail(`${where} ${url} lacks badges or source blocks`);
+  }
   argTables[where] = (argTables[where] ?? 0) + c('args');
   return `${where} ${url}: ${status}, ${html.length} bytes, fdf-args ${c('args')}, fdf-badge ${c('badge')}, `
     + `fdf-source ${c('source')}, "API reference" ${c('apiReference')}, "Expected component" ${c('expected')}`;
@@ -512,7 +515,7 @@ async function getStarted() {
   const installs = (c) => /^npm install\b/.test(c) && c.split(/\s+/).includes(INSTALL);
   const install = page.blocks.filter((b) => b.lang === 'bash' && commands(b.body).some(installs));
   if (install.length !== 1) fail(`${page.rel} has ${install.length} bash blocks with npm install ${INSTALL}, not one`);
-  const version = opt.github
+  const version = opt.npm
     ? JSON.parse(fs.readFileSync(path.join(repo, 'package.json'), 'utf8')).version
     : JSON.parse(spawnSync('tar', ['-xOzf', tarball, 'package/package.json'], { encoding: 'utf8' }).stdout).version;
   // quoted outputs: the start of the command, and what its output must hold (also quoted on the page); the warning
@@ -640,7 +643,7 @@ if (!(await portFree(PORT))) stop(`port ${PORT} is in use: the page's servers ne
 for (const cmd of ['git', 'npm', 'tar']) if (!has(cmd)) stop(`${cmd} is not on PATH`);
 note(`node ${process.version}, npm ${run('npm --version', { cwd: repo, label: 'npm-version' }).out.trim()}, `
   + `${run('git --version', { cwd: repo, label: 'git-version' }).out.trim()}; work folder ${work}`);
-if (!opt.github) {
+if (!opt.npm) {
   if (opt.tarball) tarball = opt.tarball;
   else {
     const dest = path.join(work, 'pkg');

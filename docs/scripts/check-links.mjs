@@ -8,9 +8,9 @@
 // - the absolute URLs of the metadata (canonical links, og:url, og:image and twitter:image), of sitemap.xml's <loc>
 //   and of the llms files are on the site's origin, and lead to a page or file of the export as its links must. A site
 //   with app/sitemap.ts must have exported sitemap.xml;
-// - each page that moved (movedPages in docs/lib/shared.ts) is a redirect in the export: a page whose meta refresh
-//   leads, at once, to its new address with the base path and the trailing slash, whose page and anchor exist; and no
-//   link leads to a moved page's old address;
+// - on this site's own export (out/), each page that moved (movedPages in docs/lib/shared.ts) is a redirect: a page
+//   whose meta refresh leads, at once, to its new address with the base path and the trailing slash, whose page and
+//   anchor exist; and no link leads to a moved page's old address;
 // - the search index, the JSON of Fumadocs' static search route, is a .json file, such as api/search.json, and a
 //   client chunk names its path under the base path, which the search dialog fetches. A server gives a file the type
 //   of its extension, and one that compresses by type sends a file without one (api/search, the route's path in
@@ -103,8 +103,10 @@ const idsOf = (file) => {
   return idsMemo.get(file);
 };
 
-// the pages that moved, by their old path on the site (/docs/new-site/), each with its new address
-const moved = new Map([...movedPages(path.dirname(site))].map(([slug, to]) => [`/docs/${slug}/`, to]));
+// the pages that moved, by their old path on the site (/docs/new-site/), each with its new address: this site's own,
+// on its own export (out/) only, as another export, such as a reader's site, has moved none of them
+const own = path.resolve(out) === path.join(site, 'out');
+const moved = new Map([...(own ? movedPages(path.dirname(site)) : [])].map(([slug, to]) => [`/docs/${slug}/`, to]));
 
 const problems = new Map();
 const problem = (kind, where, href) => {
@@ -249,8 +251,8 @@ for (const f of files) {
     }
   }
 }
-// the pages that moved: each old address a page of its own whose meta refresh (Next's permanentRedirect() in a static
-// export) leads at once to the new address, under the base path and with the page's trailing slash
+// the pages that moved: each old address a page of its own whose meta refresh (the docs route's, app/docs/[[...slug]])
+// leads at once to the new address, under the base path and with the page's trailing slash
 let redirects = 0;
 for (const [old, to] of moved) {
   const where = path.join(out, old.slice(1), 'index.html');
@@ -270,7 +272,7 @@ for (const [old, to] of moved) {
   if (!refresh) problem('moved page without a meta refresh to its new address', file, `${base}${old}`);
   else if (refresh[2] !== want) problem(`moved page whose meta refresh leads to ${refresh[2]}, not ${want}`, file, `${base}${old}`);
   else {
-    if (refresh[1] !== '0') problem(`moved page whose meta refresh waits ${refresh[1]} s (redirect(), not permanentRedirect())`, file, `${base}${old}`);
+    if (refresh[1] !== '0') problem(`moved page whose meta refresh waits ${refresh[1]} s, not 0`, file, `${base}${old}`);
     check(refresh[2], file, "moved page's redirect");
   }
 }
