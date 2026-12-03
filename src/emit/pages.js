@@ -281,23 +281,27 @@ export function buildPages(ir, opts = {}) {
   // of one name, the copies in source order (so that the first keeps the plain slug), else by name
   const byName = (a, b) => (lc(nameOf(a)) === lc(nameOf(b)) ? order.get(a.id) - order.get(b.id)
     : a.name.localeCompare(b.name));
-  const plainSlug = new Map(); // a shared name's key -> its first copy's slug
-  const slugOf = (e, name, kind) => {
-    const k = copyKey(e);
-    if (!qualifierOf.has(e.id) || copiesOf.get(k)[0] === e || !plainSlug.has(k)) {
-      const s = slug(name, kind);
-      if (qualifierOf.has(e.id) && !plainSlug.has(k)) plainSlug.set(k, s);
-      return s;
-    }
+  // the slugs are given in two passes, so that a copy's never takes one a unit or a group would have had without it:
+  // first the plain ones, in plan order (every unit but a shared name's later copies, then the groups), then the
+  // later copies' (the first copy's slug, a hyphen and the qualifier's tail); the plan keeps the sidebar's order
+  const later = (e) => qualifierOf.has(e.id) && copiesOf.get(copyKey(e))[0] !== e;
+  const copySlug = (e, plain, kind) => {
     // a slug that would end in -<number> takes its kind, as the slugger's rule has it; a taken one a number after _
-    let s = copyName(plainSlug.get(k), e);
+    let s = copyName(plain, e);
     if (/-\d+$/.test(s)) s = `${s}-${kind}`;
     return unitSlug(s, s);
   };
   const units = all.filter((e) => !e.parent && e.kind !== 'procedure');
   const RANK = { module: 0, submodule: 1, program: 2, blockdata: 3 };
   units.sort((a, b) => (RANK[a.kind] ?? 9) - (RANK[b.kind] ?? 9) || byName(a, b));
-  for (const u of units) plan.push({ unit: u, slug: slugOf(u, u.name || (u.kind === 'program' ? 'main' : u.kind), u.kind) });
+  const unitName = (u) => u.name || (u.kind === 'program' ? 'main' : u.kind);
+  const slugFor = new Map(); // a unit's id -> its slug
+  const plainSlug = new Map(); // a shared name's key -> its first copy's slug
+  for (const u of units) {
+    if (later(u)) continue;
+    slugFor.set(u.id, slug(unitName(u), u.kind));
+    if (qualifierOf.has(u.id)) plainSlug.set(copyKey(u), slugFor.get(u.id));
+  }
   // external procedures: by \ingroup, else by file
   const groups = new Map();
   for (const e of all) {
@@ -306,10 +310,13 @@ export function buildPages(ir, opts = {}) {
     if (!groups.has(group)) groups.set(group, []);
     groups.get(group).push(e);
   }
+  const groupPlan = [];
   for (const [group, list] of [...groups].sort((a, b) => a[0].localeCompare(b[0]))) {
     list.sort(byName);
-    plan.push({ group, procs: list, slug: slug(group, 'procedures') });
+    groupPlan.push({ group, procs: list, slug: slug(group, 'procedures') });
   }
+  for (const u of units) if (later(u)) slugFor.set(u.id, copySlug(u, plainSlug.get(copyKey(u)), u.kind));
+  plan.push(...units.map((u) => ({ unit: u, slug: slugFor.get(u.id) })), ...groupPlan);
 
   // ---- the resolver: every entity that gets a heading, by lower-case name (hidden ones are not linked to)
   const where = new Map(); // id -> url
@@ -344,12 +351,15 @@ export function buildPages(ir, opts = {}) {
   };
   for (const p of plan) {
     const taken = new Map(SECTION_SLUGS.map((s) => [s, 'section']));
+    const firstAnchor = new Map(); // a shared name's key -> the anchor its first copy on this page took
     for (const e of headed(p)) {
       const b = anchorOf(e);
       let a = b;
-      if (!p.unit && qualifierOf.has(e.id) && taken.get(a) === e.kind) {
-        // a copy of a shared name after the first on a page of external procedures: the plain anchor and its qualifier
-        const q = copyName(b, e);
+      const key = !p.unit && qualifierOf.has(e.id) ? copyKey(e) : null;
+      if (key && firstAnchor.has(key)) {
+        // a copy of a shared name after the first on a page of external procedures: the first's anchor and its
+        // qualifier (#helper-b; #variables-procedure-b where the first took its kind after a section's slug)
+        const q = copyName(firstAnchor.get(key), e);
         a = q;
         for (let k = 2; taken.has(a); k++) a = `${q}_${k}`;
       }
@@ -357,6 +367,7 @@ export function buildPages(ir, opts = {}) {
       for (let k = 2; taken.has(a); k++) a = `${b}-${k}`;
       taken.set(a, e.kind);
       anchorFor.set(e.id, a);
+      if (key && !firstAnchor.has(key)) firstAnchor.set(key, a);
     }
   }
   const anchor = (e) => anchorFor.get(e.id) ?? anchorOf(e);
@@ -1056,6 +1067,11 @@ export function buildPages(ir, opts = {}) {
     const url = resolve(name);
     return url ? `[${inlineCode(name)}](${url})` : inlineCode(name);
   };
+  // a module (or submodule) itself, a copy of a shared name with its qualifier
+  const modLink = (m) => {
+    const url = qualifierOf.has(m.id) ? urlOf(m) : null;
+    return url ? `[${qualified(m, inlineCode(m.name))}](${url})` : link(m.name);
+  };
   // subroutine or function; a separate module procedure written `module procedure` is what its interface says
   const procKind = (e) => {
     const proc = e.proc === 'procedure' ? findInterface(e)?.proc : e.proc;
@@ -1303,9 +1319,13 @@ export function buildPages(ir, opts = {}) {
    * interface body at its host's), else, for one the pages hide, its nearest host that is shown, up to its unit's page.
    */
   function userOf(x) {
+    // a copy of a shared name, or an entity inside one, takes the copy's qualifier (`refine` · solvers)
+    let top = x;
+    while (top.parent && E[top.parent]) top = E[top.parent];
+    const q = qualifierOf.get(top.id)?.text;
     for (let y = x; y; y = y.parent ? E[y.parent] : null) {
       const url = urlOf(y);
-      if (url) return { name: nameOf(y), url, ...(qualifierOf.has(y.id) ? { qualifier: qualifierOf.get(y.id).text } : {}) };
+      if (url) return { name: nameOf(y), url, ...(q ? { qualifier: q } : {}) };
     }
     return null;
   }
@@ -1434,7 +1454,9 @@ export function buildPages(ir, opts = {}) {
    */
   function indexTable(items, summaries) {
     const rows = items.map(({ e }) => {
-      const cells = [`<span id="${anchor(e)}" />[${inlineCode(titleOf(e))}](${where.get(e.id)})`, kindWord(e)];
+      // a copy of a shared name: the qualifier after the code, as the lists have it
+      const text = qualified(e, inlineCode(qualifierOf.has(e.id) ? nameOf(e) : titleOf(e)));
+      const cells = [`<span id="${anchor(e)}" />[${text}](${where.get(e.id)})`, kindWord(e)];
       if (summaries) cells.push(escapeText(clipText(indexSummary(e)), { links: false }));
       return `| ${cells.join(' | ')} |`;
     });
@@ -1452,7 +1474,8 @@ export function buildPages(ir, opts = {}) {
       const entities = items.map((x) => x.e);
       const range = rangeOf(titleOf(entities[0]), titleOf(entities[entities.length - 1]), entities.length);
       const title = `${r.title}: ${range}`;
-      const blocks = [`Part of [${inlineCode(r.title)}](${p.url}): ${escapeText(range, { links: false })}.`];
+      const unit = p.unit ? qualified(p.unit, inlineCode(nameOf(p.unit))) : inlineCode(r.title);
+      const blocks = [`Part of [${unit}](${p.url}): ${escapeText(range, { links: false })}.`];
       let section = null;
       for (const x of items) {
         if (x.section && x.section !== section) blocks.push(`## ${x.section}`);
@@ -1630,7 +1653,7 @@ export function buildPages(ir, opts = {}) {
       // its module and parent submodule as the graphs find them: of several of a name, the nearest
       const to = (name, x) => {
         const url = x ? urlOf(x) : resolve(name);
-        return url ? `[${inlineCode(name)}](${url})` : inlineCode(name);
+        return url ? `[${qualified(x, inlineCode(name))}](${url})` : inlineCode(name);
       };
       const parent = u.parentSubmodule ? names.parent(u) : null;
       head.push(`Submodule of ${to(u.ancestor, names.module(u.ancestor, u.file))}`
@@ -1718,7 +1741,8 @@ export function buildPages(ir, opts = {}) {
     if (iface) {
       const block = E[iface.parent];
       const mod = E[block?.parent];
-      out.push(`Implements ${inlineCode(iface.name)}, declared in ${block?.name ? `the interface ${link(block.name)} of ` : ''}${mod ? link(mod.name) : 'its module'}.`);
+      const of = block?.name ? `the interface ${link(block.name)} of ` : '';
+      out.push(`Implements ${inlineCode(iface.name)}, declared in ${of}${mod ? modLink(mod) : 'its module'}.`);
     }
     // argument docs: the procedure's own, else its interface's (by name), else \param
     const inherited = {};
@@ -2268,7 +2292,9 @@ export function buildPages(ir, opts = {}) {
   function callee(e, name, local = false) {
     // a call through a procedure pointer the caller declares goes where the pointer points, which the IR does not know
     const url = local ? null : callUrl(e, name);
-    if (url) return `[${inlineCode(name)}](${url})`;
+    // an external procedure of a shared name with the qualifier of the copy the call finds
+    const copy = url ? (copiesOf.get(`procedures:${lc(name)}`) ?? []).find((x) => urlOf(x) === url) : null;
+    if (url) return `[${qualified(copy, inlineCode(name))}](${url})`;
     const hit = local || !cards ? null : libraryCall(e, name)?.hit;
     const card = hit ? cardOf(hit, { mkl: usesMkl(), links }) : null;
     if (!card) return inlineCode(name);

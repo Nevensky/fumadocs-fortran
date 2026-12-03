@@ -33,7 +33,8 @@ const KINDS = ['directive', 'routine', 'wrapper', 'module', 'include', 'user'];
  * @property {string} [family] a BLAS or LAPACK routine's family line (`?gesv: s [d] c z; ds zc`)
  * @property {string} [aside] a few words after the item: `wrapper`, `deprecated: use mpi_f08`
  * @property {{ name: string, url: string, qualifier?: string }} user the entity that uses it, at its heading or page;
- *   `qualifier` tells the copies of a name several units of one kind share apart (its folder: `name · folder`)
+ *   `qualifier` tells the copies of a name several units of one kind share apart (its folder: `name · folder`), and
+ *   the entities inside them (`refine` · solvers)
  * @property {string} [cond] the cpp condition the use stands under, as the pages write one (USE_MPI), or ''
  */
 

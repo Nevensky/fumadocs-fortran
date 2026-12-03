@@ -39,15 +39,15 @@ export default function ({ ok, eq, out }) {
   // ---- Uses, Calls and [[links]] from each copy: the copy in its own folder
   eq(line(mainA, 'Uses'), `**Uses:** [\`shared\` · a](${sharedA})`, "a's program uses a's module");
   eq(line(mainB, 'Uses'), `**Uses:** [\`shared\` · b](${sharedB})`, "b's program uses b's module, not the first one read");
-  eq(line(mainB, 'Calls'), `**Calls:** [\`work\`](${sharedB}#work), [\`helper\`](${helper('b/helper.f90')})`,
+  eq(line(mainB, 'Calls'), `**Calls:** [\`work\`](${sharedB}#work), [\`helper\` · b](${helper('b/helper.f90')})`,
     "b's program calls the procedure of the module it uses, and the external procedure beside it");
-  eq(line(mainA, 'Calls'), `**Calls:** [\`work\`](${sharedA}#work), [\`helper\`](${helper('a/helper.f90')})`,
+  eq(line(mainA, 'Calls'), `**Calls:** [\`work\`](${sharedA}#work), [\`helper\` · a](${helper('a/helper.f90')})`,
     "and a's program a's");
   ok(page(mainB).includes(`Runs [\`shared\`](${sharedB}).`),
     `a [[link]] takes the copy nearest the doc's file: ${page(mainB)}`);
   // a procedure of a module the caller does not use is no link; the nearest copy by folders is c/deep's
   eq(line(sharedA.replace(/\/[^/]+$/, '/other'), 'Calls'),
-    `**Calls:** \`work\`, [\`helper\`](${helper('c/deep/helper.f90')})`,
+    `**Calls:** \`work\`, [\`helper\` · c/deep](${helper('c/deep/helper.f90')})`,
     'a call of a name the caller cannot see is not linked into a module it does not use; an external procedure goes to '
       + 'the copy fewest folders away');
 

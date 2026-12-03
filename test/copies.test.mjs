@@ -2,10 +2,11 @@
 // of them nested; a program in two files of one folder, free and fixed form, and in two other folders; external
 // procedures of one name in several folders, two of them in one file) are labelled `name · qualifier` wherever units
 // are listed or titled: the page's title and the sidebar, the search records, the overview's cards and dependency
-// graph, the hpc page, the group pages' headings, the Uses and Used by lines and the call graphs. The qualifier is the
-// folder, the folder and the file when two copies share the folder, then a counter. The first copy in the sources
-// keeps its plain slug or anchor; the others take the qualifier's. A unique name, and a name two kinds share, are as
-// before; the model is not changed.
+// graph, the hpc page (procedures inside a copy take its qualifier), the group pages' headings and split index rows,
+// the Uses, Used by, Calls and Submodule of lines and the call graphs. The qualifier is the folder, the folder and the
+// file when two copies share the folder, then a counter. The first copy in the sources keeps its plain slug or anchor;
+// the others take the qualifier's, after every other unit and group has its slug. A unique name, and a name two kinds
+// share, are as before; the model is not changed.
 import path from 'node:path';
 import { buildPages, extractFiles } from '../src/index.js';
 import { pageRecords } from '../src/emit/search.js';
@@ -137,11 +138,12 @@ export default function ({ ok, eq, out }) {
     + '(/docs/api/driver), [`driver` · apps/driver.f90](/docs/api/driver-apps-driver-f90)', 'Used by: the users, labelled');
   eq(line('engine-program', 'Uses'), '**Uses:** [`engine`](/docs/api/engine)', 'a name of two kinds has no label');
 
-  // ---- call graphs: the nodes of copies carry their labels; Calls links go to the nearest copy, as before
+  // ---- call graphs: the nodes of copies carry their labels; Calls links go to the nearest copy, labelled
   eq(nodes(graphs('smooth')[0]), ['smooth · core', 'driver · apps/driver.f', 'driver · apps/driver.f90', 'driver · bench',
     'DRIVER · legacy'], 'the call graph of the first smooth: its callers');
   eq(nodes(graphs('driver-bench').at(-1)), ['driver · bench', 'smooth · core'], 'a program\'s call graph');
-  eq(line('solve_mod', 'Calls'), '**Calls:** [`smooth`](/docs/api/smooth#smooth-solvers)', 'Calls: the copy in the folder');
+  eq(line('solve_mod', 'Calls'), '**Calls:** [`smooth` · solvers](/docs/api/smooth#smooth-solvers)',
+    'Calls: the copy in the folder, labelled');
 
   // ---- the hpc page lists its users with their labels
   ok(mdx('hpc').includes(': [`driver` · bench](/docs/api/driver-bench)\n'), `the hpc page's users: ${mdx('hpc')}`);
@@ -153,6 +155,59 @@ export default function ({ ok, eq, out }) {
     'a split copy\'s folder and index page are titled by its label');
   ok(split.pages.some((p) => p.path.startsWith('grids-core/') && p.title.startsWith('grids · core: ')),
     'and its parts');
+  ok(split.pages.filter((p) => p.path.startsWith('grids-core/') && p.path !== 'grids-core/index.mdx')
+    .every((p) => p.mdx.includes('Part of [`grids` · core](/docs/api/grids-core): ')),
+  'its parts\' Part of line, the qualifier after the code, as in the lists');
 
   eq(dangling(r.pages), [], 'every link and graph node lands on a page and heading that exist');
+
+  // ---- the slugs of copies come after every other: a copy's folder slug never takes a unit's or a group's, which
+  // keep the slugs they would have without it; the copies' Submodule of, Implements and the hpc page's procedures
+  // inside them carry the qualifier; on a page of external procedures, a copy whose name is a section's slug takes
+  // the first copy's anchor and its folder
+  const more = {
+    'a/x.f90': ['module x', 'end module'],
+    'a/vars.f90': ['subroutine variables()', 'end subroutine'],
+    'b/m.f90': ['module m', '  interface', '    module subroutine go()', '    end subroutine', '  end interface',
+      'end module'],
+    'b/s.f90': ['submodule (m) s', 'contains', '  module procedure go', '  end procedure', 'end submodule'],
+    'b/vars.f90': ['subroutine variables()', 'end subroutine'],
+    'core/grids.f90': ['module grids', 'contains', '  subroutine refine()', '    integer :: i', '    !$omp parallel do',
+      '    do i = 1, 2', '    end do', '    !$omp end parallel do', '  end subroutine', 'end module'],
+    'io-src.f90': ['subroutine reset()', 'end subroutine'],
+    'legacy/io.f90': ['module io', 'end module'],
+    'main/xp.f90': ['program x', 'end program'],
+    'program/x.f90': ['module x', 'end module'],
+    'solvers/grids.f90': ['module grids', 'contains', '  subroutine refine()', '    integer :: i',
+      '    !$omp parallel do', '    do i = 1, 2', '    end do', '    !$omp end parallel do', '  end subroutine',
+      'end module'],
+    'src/io.f90': ['module io', 'end module'],
+    'z/m.f90': ['module m', 'end module'],
+  };
+  const r2 = buildPages(extractFiles(Object.keys(more), { root: out },
+    (abs) => more[path.relative(out, abs).split(path.sep).join('/')].join('\n')), {});
+  const urls = r2.pages.map((p) => p.url);
+  const mdx2 = (slug) => r2.pages.find((p) => p.url === `/docs/api/${slug}`)?.mdx ?? '';
+  const title2 = (slug) => r2.pages.find((p) => p.url === `/docs/api/${slug}`)?.title;
+  eq(['io', 'io-src', 'io-src_2', 'x', 'x-program', 'x-program_2'].map(title2),
+    ['io · legacy', 'io-src', 'io · src', 'x · a', 'x', 'x · program'],
+    `the group io-src and the unique program x keep their slugs, and the copies number theirs: ${urls.join(' ')}`);
+  ok(mdx2('s').includes('Submodule of [`m` · b](/docs/api/m)'), `Submodule of, labelled: ${mdx2('s')}`);
+  ok(/Implements `go`, declared in \[`m` · b\]\(\/docs\/api\/m\)/.test(mdx2('s')), 'Implements, labelled');
+  ok(mdx2('hpc').includes('[`refine` · core](/docs/api/grids#refine), '
+    + '[`refine` · solvers](/docs/api/grids-solvers#refine)'),
+    `the hpc page's procedures inside copies: ${mdx2('hpc')}`);
+  ok(['### variables · a [#variables-procedure]', '### variables · b [#variables-procedure-b]']
+    .every((h) => mdx2('vars').includes(h)), `a copy named as a section: ${mdx2('vars')}`);
+  eq(dangling(r2.pages), [], 'and every link lands');
+
+  // ---- a split page of external procedures: its index rows put the qualifier after the code, as the lists do
+  const smooth = { 'core/smooth.f90': ['subroutine smooth()', 'end subroutine'],
+    'solvers/smooth.f90': [`!> ${'long '.repeat(300)}`, 'subroutine smooth()', 'end subroutine'] };
+  const r3 = buildPages(extractFiles(Object.keys(smooth), { root: out },
+    (abs) => smooth[path.relative(out, abs).split(path.sep).join('/')].join('\n')), { split: { maxBytes: 600 } });
+  const rows = (r3.pages.find((p) => p.path === 'smooth/index.mdx')?.mdx ?? '').split('\n')
+    .filter((l) => l.startsWith('| <span'));
+  eq(rows.map((l) => /\/>(\[.*?\]\([^)]*\))/.exec(l)?.[1]), ['[`smooth` · core](/docs/api/smooth/smooth#smooth)',
+    '[`smooth` · solvers](/docs/api/smooth/smooth-solvers#smooth-solvers)'], 'a split group\'s index rows');
 }
