@@ -7,9 +7,11 @@ import {
   MarkdownCopyButton,
   ViewOptionsPopover,
 } from 'fumadocs-ui/layouts/docs/page';
+import { findNeighbour } from 'fumadocs-core/page-tree';
 import { notFound } from 'next/navigation';
 import { getMDXComponents, SiteLink } from '@/components/mdx';
 import { PageFooter } from '@/components/page-footer';
+import { TrimmedFooter } from '@/components/trimmed-footer';
 import type { Metadata } from 'next';
 import { createRelativeLink } from 'fumadocs-ui/mdx';
 import {
@@ -43,6 +45,8 @@ export default async function Page(props: PageProps<'/docs/[[...slug]]'>) {
   const generated = isGenerated(page);
   // Large references' settings: a generated page's Mermaid graphs have one layout, without the narrow one for phones
   const narrow = !(largeReferences && generated);
+  // a page of a trimmed route (lib/source.ts's trimmedRoutes), whose neighbours have no payload files left
+  const trimmed = isTrimmed(page.url);
 
   // the table of contents' column from the first paint: fumadocs-ui gives the layout that column (from xl) by a class
   // of its TOC, which a :has() rule on #nd-docs-layout keys on, and DocsPage renders the TOC after the article, 350 to
@@ -59,9 +63,12 @@ export default async function Page(props: PageProps<'/docs/[[...slug]]'>) {
         toc={page.data.toc}
         full={page.data.full}
         // fumadocs-ui's breadcrumb prefetches the pages it links, and a trimmed route's have no payload files left
-        // (lib/source.ts's trimmedRoutes), so a page under one has none
-        breadcrumb={{ enabled: !isTrimmed(page.url) }}
+        // (lib/source.ts's trimmedRoutes), so a page under one has none; its footer's Previous and Next, which
+        // fumadocs-ui's footer prefetches too, are TrimmedFooter's links, which do not
+        breadcrumb={{ enabled: !trimmed }}
+        slots={trimmed ? { footer: TrimmedFooter } : undefined}
         footer={{
+          items: trimmed ? findNeighbour(source.getPageTree(), page.url) : undefined,
           children: (
             <PageFooter
               edit={generated ? undefined : editUrl(page.path)}
