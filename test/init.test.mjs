@@ -426,33 +426,59 @@ export default async function ({ ok, eq, here, out }) {
     && textG.includes('  cpp: {\n    // __GFORTRAN__ (2): set by doc.md\n') && textG.includes('    //   OTHER: 1\n')
     && !/__GFORTRAN__: 2/.test(textG),
   `__GFORTRAN__, which the import defines, is set by doc.md, not a name to define: ${rg.stdout}\n${textG}`);
-  // repo.rev: the branch git gives, origin's default first, then the one checked out; else main, and a comment
+  // repo.rev: a rev the settings give is kept, and init writes none; else origin's default branch
+  // (refs/remotes/origin/HEAD), never the branch checked out, which may be a feature branch a merge deletes; else
+  // main, and a comment says rev may need setting: with a feature branch checked out and no origin/HEAD, with no
+  // repository, and with no git at all
   const fordRepo = { 'doc.md': 'project: P\nproject_github: https://github.com/o/r\n\nIntro.\n',
     'src/p.f90': 'module p\nend module p\n' };
+  const fpmRepo = (rev) => ({ 'fpm.toml': `name = "p"\n\n[extra.fumadocs-fortran]\nrepo = { url = `
+    + `"https://github.com/o/r", rev = "${rev}" }\n`, 'src/p.f90': 'module p\nend module p\n' });
   const gitIn = (dir, ...args) => spawnSync('git', ['-C', dir, ...args], { encoding: 'utf8' }).status;
-  const repoOf = async (setUp) => {
-    const dir = tree({ docs: site }, fordRepo);
+  const withOrigin = (branch, head) => (dir) => gitIn(dir, 'init', '-q', '-b', branch)
+    + (head ? gitIn(dir, 'symbolic-ref', 'refs/remotes/origin/HEAD', `refs/remotes/origin/${head}`) : 0);
+  const repoOf = async (setUp, files = fordRepo, { noPath = false } = {}) => {
+    const dir = tree({ docs: site }, files);
     if (setUp) {
       fs.rmSync(path.join(dir, '.git'), { recursive: true });
       setUp(dir);
     }
-    const r = await run(dir, 'init', '--from-ford', 'doc.md');
+    const args = files === fordRepo ? ['init', '--from-ford', 'doc.md'] : ['init'];
+    const keep = process.env.PATH;
+    if (noPath) process.env.PATH = path.join(out, 'init', 'no-such-folder');
+    let r;
+    try {
+      r = await run(dir, ...args);
+    } finally {
+      process.env.PATH = keep;
+    }
     const repoText = (read(dir, CONFIG) ?? '').split('\n').filter((l) => /^ {2}(\/\/ )?repo:|source links/.test(l));
     return [r.code, repoText, (await loadConfig({ cwd: dir })).generate.repo];
   };
-  const current = await repoOf((dir) => gitIn(dir, 'init', '-q', '-b', 'trunk'));
-  const origin = await repoOf((dir) => gitIn(dir, 'init', '-q', '-b', 'trunk')
-    + gitIn(dir, 'symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/master'));
-  const noGit = await repoOf();
-  eq([current, origin, noGit], [
-    [0, ['  // source links lead to the files on trunk, the branch git has checked out', "  repo: { rev: 'trunk' },"],
-      { url: 'https://github.com/o/r', rev: 'trunk' }],
-    [0, ["  // source links lead to the files on master, the default branch of git's remote origin",
+  const mainComment = ["  // source links lead to the files on main (repo.rev); set rev when the repository's default branch is another:",
+    "  // repo: { rev: 'master' },"];
+  const mainRepo = { url: 'https://github.com/o/r', rev: 'main' };
+  const cases = {
+    origin: await repoOf(withOrigin('docs-setup', 'master')),
+    feature: await repoOf(withOrigin('docs-setup')),
+    noRepository: await repoOf(),
+    noGit: await repoOf(withOrigin('docs-setup', 'master'), fordRepo, { noPath: true }),
+    given: await repoOf(withOrigin('docs-setup', 'master'), fpmRepo('stable')),
+    givenMain: await repoOf(withOrigin('docs-setup', 'master'), fpmRepo('main')),
+  };
+  eq(cases, {
+    origin: [0, ["  // source links lead to the files on master, the default branch of git's remote origin",
       "  repo: { rev: 'master' },"], { url: 'https://github.com/o/r', rev: 'master' }],
-    [0, ["  // source links lead to the files on main (repo.rev); set rev when the repository's default branch is another:",
-      "  // repo: { rev: 'master' },"], { url: 'https://github.com/o/r', rev: 'main' }],
-  ], "with the repository's address, init sets repo.rev from git's branch, origin's default before the current one; "
-    + 'without one git gives, main stays, and a comment says rev may need setting');
+    feature: [0, mainComment, mainRepo],
+    noRepository: [0, mainComment, mainRepo],
+    noGit: [0, mainComment, mainRepo],
+    given: [0, ['  // source links lead to the files on stable, as fpm.toml [extra.fumadocs-fortran] sets repo.rev'],
+      { url: 'https://github.com/o/r', rev: 'stable' }],
+    givenMain: [0, ['  // source links lead to the files on main, as fpm.toml [extra.fumadocs-fortran] sets repo.rev'],
+      mainRepo],
+  }, "with the repository's address, init keeps a repo.rev the settings give, else sets it from origin's default "
+    + 'branch, never from the branch checked out; without origin/HEAD, a repository or git, main stays, and a comment '
+    + 'says rev may need setting');
   // media_dir and no page_dir: no pages entry, as the media go into the reference's folder, as FORD's do
   ok(!read(t10, CONFIG).includes('pages:')
     && read(t10, CONFIG).includes("\n  // FORD's media_dir (media): copied into the reference's folder, "

@@ -93,8 +93,9 @@ below, and the manifest `.fumadocs-fortran.json` now records the version that wr
   - `init` writes `fumadocs-fortran.config.mjs` for a project and its Fumadocs site from what it finds (fpm.toml, a
     FORD file with `--from-ford`, the sources, their cpp macros), and prints the edits the site needs; `--mode
     prebuild` has the site generate the pages before each build instead of committing them. When the settings give
-    the repository's address, `init` sets `repo.rev` to origin's default branch, else the branch checked out; when git
-    cannot tell, the links use `main`, and a comment in the config says `rev` may need setting;
+    the repository's address and no `repo.rev`, `init` sets `repo.rev` to the default branch of git's remote origin,
+    never the branch checked out; without one, the links use `main`, and a comment in the config says `rev` may need
+    setting;
   - `trim-export OUT [--route PATH]… [--dry-run]`.
 
   `dump`, `generate`, `check` and `doctor` read `--config`, `--ford`, `--root`, `--cpp`, `--fypp` and `--strict` (exit

@@ -256,11 +256,14 @@ export function configText(plan) {
     if (o.graphs) out.push(`${II}// graphs: 'units',`);
   }
   out.push(`${I}},`);
-  // the repository's address comes from the settings below; its branch from git, else main (repo.rev's default)
+  // the repository's address comes from the settings below; its branch from them too when they give one, else from
+  // origin's default branch, else main (repo.rev's default)
   const b = plan.repo?.branch;
-  if (b) {
-    out.push(...comment(I, `source links lead to the files on ${b.rev}, ${b.from === 'origin'
-      ? "the default branch of git's remote origin" : 'the branch git has checked out'}`));
+  if (plan.repo?.given) {
+    const { rev, where } = plan.repo.given;
+    out.push(...comment(I, `source links lead to the files on ${rev}, as ${where} sets repo.rev`));
+  } else if (b) {
+    out.push(...comment(I, `source links lead to the files on ${b.rev}, the default branch of git's remote origin`));
     out.push(`${I}repo: { rev: ${str(b.rev)} },`);
   } else if (plan.repo) {
     out.push(...comment(I, 'source links lead to the files on main (repo.rev); set rev when the repository\'s default '

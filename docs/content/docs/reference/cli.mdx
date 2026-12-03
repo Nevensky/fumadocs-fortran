@@ -344,7 +344,7 @@ npm exec --prefix docs -- fumadocs-fortran init
 | The names that the sources' `#if`, `#ifdef`, `#ifndef` and `#elif` test | The HPC guards among them (`_OPENMP`, `_OPENACC`, `USE_MPI`, `MPI`, `__MPI`, `HAVE_MPI`, `__CUDA`, `USE_CUDA`, `_CUDA`, `USE_GPU`) as `1` in `cpp.macros`; the others in a comment, with their counts |
 | The site's content folder and its packages | `output.dir` and `output.baseUrl`; `math: 'code'` without remark-math and rehype-katex, `graphs: 'none'` without pele |
 | fypp sources | A comment that shows `fypp.command` |
-| The repository's address in FORD's settings | `repo.rev`: origin's default branch, else the one checked out; else a comment, since `main` is the default |
+| The repository's address in the settings (FORD's `project_github`, or `repo.url` in fpm.toml's `[extra.fumadocs-fortran]`) | Nothing when the settings give `repo.rev` too; else `repo.rev`: the default branch of git's remote origin (`origin/HEAD`), never the branch checked out; without one, a comment, since `main` is the default |
 | Over 200,000 lines of sources | The settings of [Large references](/docs/guides/large-references), as comments |
 
 It exits with 2 when a config file is there, or no site is found. [`--root`](#root) names the top folder.

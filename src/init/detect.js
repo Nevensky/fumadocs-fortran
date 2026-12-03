@@ -8,7 +8,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadConfig } from '../config/index.js';
+import { KEYS, loadConfig } from '../config/index.js';
 import { parseToml } from '../config/toml.js';
 import { isPlain } from '../config/merge.js';
 import { FORD_DEFAULTS, fordSettings, readFordFile } from '../config/ford.js';
@@ -168,7 +168,8 @@ function fordOf(config, manifest) {
  *   (absolute); `sources`: a `{ path, form, lines, cpp }` per file (`path` against the root, `cpp` whether it has
  *   preprocessor directives); `lines`, `forms` ({ free, fixed }), `names` (cpp name → directives that test it),
  *   `ompLines`, `fypp`, the fypp sources that are not read (no fypp.command), and `repo`, when the settings give the
- *   repository's address (FORD's project_github): `{ url, branch }`, branch as gitBranch gives it
+ *   repository's address (FORD's project_github): `{ url, given }` when they give repo.rev too (revGiven), else
+ *   `{ url, branch }`, branch as gitBranch gives it
  */
 export async function readProject({ cwd, root, ford }) {
   const config = await loadConfig({ cwd, config: EMPTY_CONFIG, ford, cli: { root } });
@@ -204,28 +205,44 @@ export async function readProject({ cwd, root, ford }) {
   const fypp = g.fypp ? 0 : discover(dirs, { root, exclude: g.exclude, extensions: ['fypp'] })
     .filter((f) => /\.fypp$/i.test(f)).length;
   const url = g.repo?.url;
-  const repo = url ? { url, branch: gitBranch(root) } : null;
+  const given = url ? revGiven(manifest, g.repo?.rev) : null;
+  const repo = url ? { url, ...(given ? { given } : { branch: gitBranch(root) }) } : null;
   return { config, manifest, ford: fordInfo, origin, dirs, sources, lines, forms, names, ompLines, fypp, repo };
+}
+
+/** repo.rev's default, which the defaults layer gives. */
+const REV_DEFAULT = KEYS.find((k) => k.key === 'repo.rev').default;
+
+/**
+ * The repo.rev that the settings init reads already give, with where: `{ rev, where }`, or null when only the defaults
+ * give one. fpm.toml's [extra.fumadocs-fortran] is asked by name, since it may give the default's own value; any other
+ * layer shows by a rev other than the default.
+ * @param {object | null} manifest fpm.toml parsed
+ * @param {string | undefined} rev the merged configuration's repo.rev
+ * @returns {{ rev: string, where: string } | null}
+ */
+function revGiven(manifest, rev) {
+  const own = isPlain(manifest?.extra) ? manifest.extra['fumadocs-fortran'] : undefined;
+  if (isPlain(own) && isPlain(own.repo) && typeof own.repo.rev === 'string') {
+    return { rev: own.repo.rev, where: 'fpm.toml [extra.fumadocs-fortran]' };
+  }
+  return typeof rev === 'string' && rev !== REV_DEFAULT ? { rev, where: 'the settings' } : null;
 }
 
 /**
  * The branch source links lead to, as git gives it in the repository whose root is `root` (no folder above it is
- * asked): `{ rev, from: 'origin' }`, the default branch of the remote origin (refs/remotes/origin/HEAD), else
- * `{ rev, from: 'current' }`, the branch checked out; null when git cannot tell (no git, no repository, a detached
- * HEAD).
+ * asked): `{ rev, from: 'origin' }`, the default branch of the remote origin (refs/remotes/origin/HEAD); null when git
+ * cannot tell (no git, no repository, no origin/HEAD). The branch checked out is never taken: it may be a feature
+ * branch, which a merge deletes, and every source link would then lead nowhere.
  * @param {string} root absolute
- * @returns {{ rev: string, from: 'origin' | 'current' } | null}
+ * @returns {{ rev: string, from: 'origin' } | null}
  */
 export function gitBranch(root) {
-  const git = (...args) => {
-    const r = spawnSync('git', ['-C', root, ...args], { encoding: 'utf8', timeout: 5000,
-      stdio: ['ignore', 'pipe', 'ignore'], env: { ...process.env, GIT_CEILING_DIRECTORIES: path.dirname(root) } });
-    return r.status === 0 ? String(r.stdout).trim() : '';
-  };
-  const origin = git('symbolic-ref', '--quiet', 'refs/remotes/origin/HEAD').replace(/^refs\/remotes\/origin\//, '');
-  if (origin && !origin.startsWith('refs/')) return { rev: origin, from: 'origin' };
-  const current = git('symbolic-ref', '--quiet', '--short', 'HEAD');
-  return current ? { rev: current, from: 'current' } : null;
+  const r = spawnSync('git', ['-C', root, 'symbolic-ref', '--quiet', 'refs/remotes/origin/HEAD'], { encoding: 'utf8',
+    timeout: 5000, stdio: ['ignore', 'pipe', 'ignore'],
+    env: { ...process.env, GIT_CEILING_DIRECTORIES: path.dirname(root) } });
+  const origin = r.status === 0 ? String(r.stdout).trim().replace(/^refs\/remotes\/origin\//, '') : '';
+  return origin && !origin.startsWith('refs/') ? { rev: origin, from: 'origin' } : null;
 }
 
 /** FORD's preprocessing as it would run: `preprocess`, its `preprocessor` command and its `fpp_extensions`. */
