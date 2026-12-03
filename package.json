@@ -100,7 +100,7 @@
     "prepublishOnly": "node test/run.mjs && node test/registry/check.mjs"
   },
   "peerDependencies": {
-    "fumadocs-core": ">=16",
+    "fumadocs-core": ">=16.18.4",
     "pele": ">=1.13",
     "react": ">=18"
   },

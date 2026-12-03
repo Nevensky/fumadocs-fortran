@@ -266,6 +266,40 @@ export default async function ({ ok, eq, here, out }) {
     }
   }
 
+  // ---- an included file's relative links, images and definitions, relative to its folder, made relative to the page
+  // that includes it, as an embedded section's are, and what it includes from its own; a site path, an anchor and an
+  // address with an alias stay as they were
+  {
+    const root = path.join(out, 'remark-rebase');
+    const deep = path.join(root, 'content/snippets/deep');
+    fs.mkdirSync(path.join(deep, 'more'), { recursive: true });
+    fs.copyFileSync(path.join(API, 'media/logo.png'), path.join(deep, 'logo.png'));
+    fs.writeFileSync(path.join(deep, 'part.md'), [
+      'See [the data](./data.csv#L2), [the notes](../notes.txt), [a site page](/docs/x), [here](#top), '
+        + '[the media](|media|/x.png) and [the defs][d].', '',
+      '![The logo](./logo.png)', '',
+      '[d]: defs.txt', '',
+      '{!more/inner.md!}', '',
+    ].join('\n'));
+    fs.writeFileSync(path.join(deep, 'more/inner.md'), 'Inner [data](inner.csv).\n');
+    const options = real.withFortran({ remarkPlugins: [[remarkFortran, { api: API, root }]] });
+    const included = async (page, line) => {
+      const file = String(await compile(options, `${line}\n`, { page }));
+      return [hrefs(file), file.match(/src: "([^"]*)"/)?.[1], file.includes('width: "3"') && file.includes('height: "2"')];
+    };
+    // |media|, the path from the page to the manifest's media folder
+    const media = (dir) => `${path.relative(dir, path.join(API, 'media')).split(path.sep).join('/')}/x.png`;
+    const page = (p) => path.relative(SITE, path.join(root, p));
+    eq([await included(page('content/guide.mdx'), '{!snippets/deep/part.md!}'),
+      await included(page('content/deep/page.mdx'), '{!../snippets/deep/part.md!}')], [
+      [['./snippets/deep/data.csv#L2', './snippets/notes.txt', '/docs/x', '#top', media(path.join(root, 'content')),
+        './snippets/deep/defs.txt', './snippets/deep/more/inner.csv'], './snippets/deep/logo.png', true],
+      [['../snippets/deep/data.csv#L2', '../snippets/notes.txt', '/docs/x', '#top', media(path.join(root, 'content/deep')),
+        '../snippets/deep/defs.txt', '../snippets/deep/more/inner.csv'], '../snippets/deep/logo.png', true],
+    ], "{!file!}: its relative links, image and definition made relative to the page, so remark-image reads the image "
+      + 'beside the file; a nested include rebased from its own folder; a site path, an anchor and |media| as they were');
+  }
+
   // ---- <auto-fortran entity="…" />
   {
     const deps = [];
@@ -424,6 +458,22 @@ export default async function ({ ok, eq, here, out }) {
     const source = '## A [#a]\n\nText with `code`, a [link](/x) and a | b.\n\n{1 + 1}\n\n<Callout>Hi</Callout>\n';
     const without = String(await compile(real.withFortran({ graphs: true }), source));
     eq(String(await compile(own(), source)), without, 'a page with nothing for the plugin compiles as without it');
+  }
+
+  // ---- a generated page, whose front matter has a `fortran` object: left as it is, as generate resolved its links and
+  // aliases, and what reads as one there was escaped in a doc comment
+  {
+    const source = '## A [#a]\n\nEscaped \\[\\[solve]] and \\|media\\| text.\n';
+    const generated = { frontmatter: { title: 'linalg', fortran: { kind: 'module', search: 'full' } } };
+    const page = 'content/api/linalg.mdx';
+    const file = String(await compile(own(), source, { page, data: generated }));
+    eq([hrefs(file), file.includes('Escaped [[solve]] and |media| text.')], [[], true],
+      'a generated page: escaped [[solve]] and |media| stay as text');
+    eq(file, String(await compile(real.withFortran({ graphs: true }), source, { page, data: generated })),
+      'and it compiles as without the plugin');
+    const site = String(await compile(own(), source, { page }));
+    eq([hrefs(site), site.includes(' and ./media text.')], [['/docs/api/linalg#solve'], true],
+      'a page of the site, without the object: the same text is a link and an alias');
   }
 
   // ---- the processed Markdown (llms.txt), from fumadocs-core's stringifier
