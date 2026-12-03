@@ -522,7 +522,7 @@ async function getStarted() {
   // that metadataBase is not set is Troubleshooting's, whose phase finds it in these runs' logs
   const EXPECT = [
     ['npx fumadocs-fortran --version', version],
-    ['npm run reference', '8 files (8 changed, 0 removed) from 3 sources in 70 ms'],
+    ['npm run reference', '9 files (9 changed, 0 removed) from 3 sources in 70 ms'],
     ['npm run dev', `http://localhost:${PORT}`],
     ['npm start', `http://localhost:${PORT}`],
   ];

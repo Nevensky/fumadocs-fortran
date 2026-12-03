@@ -22,7 +22,7 @@ import { pathToFileURL } from 'node:url';
 const PAGES = ['guides/generate.mdx', 'guides/preprocessing.mdx'];
 const API = 'docs/content/docs/api';
 const RUN = 'npm run --prefix docs reference';
-const UNCHANGED = /\b8 files \(0 changed, 0 removed\) from 3 sources\b/;
+const UNCHANGED = /\b9 files \(0 changed, 0 removed\) from 3 sources\b/;
 
 /** The page's blocks that one test picks, as a page for ctx.follow. */
 const pick = (page, test) => ({ ...page, blocks: page.blocks.filter(test) });
@@ -60,7 +60,7 @@ export default {
       const r = await ctx.follow(pick(page, (b) => b === set));
       if (!r.ok) return;
       const one = await ctx.follow(pick(home('one-run'), under('one-run')),
-        { expect: [[RUN, '8 files (0 changed, 0 removed) from 3 sources']] });
+        { expect: [[RUN, '9 files (0 changed, 0 removed) from 3 sources']] });
       if (!one.ok) return;
     }
     const held = JSON.parse(ctx.read('docs/package.json')).scripts?.reference;
@@ -108,16 +108,16 @@ export default {
     fs.renameSync(path.join(ctx.project, 'src/tridiag.f'), away);
     try {
       const r = restore('without src/tridiag.f');
-      ctx.expect(/\b7 files \(3 changed, 1 removed\) from 2 sources\b/.test(r.out),
-        'without src/tridiag.f, the run did not delete its page (7 files, 3 changed, 1 removed)');
+      ctx.expect(/\b8 files \(4 changed, 1 removed\) from 2 sources\b/.test(r.out),
+        'without src/tridiag.f, the run did not delete its page (8 files, 4 changed, 1 removed)');
       ctx.expect(!ctx.exists(`${API}/gtsv.mdx`), 'gtsv.mdx is still there');
     } finally {
       fs.renameSync(away, path.join(ctx.project, 'src/tridiag.f'));
     }
-    // gtsv.mdx, written again, counts as changed, with the overview, the hpc page and meta.json
+    // gtsv.mdx, written again, counts as changed, with the overview, the hpc page, meta.json and the manifest
     const back = restore('with src/tridiag.f again');
-    ctx.expect(/\b8 files \(4 changed, 0 removed\) from 3 sources\b/.test(back.out) && ctx.exists(`${API}/gtsv.mdx`),
-      'with src/tridiag.f again, its page did not come back (8 files, 4 changed)');
+    ctx.expect(/\b9 files \(5 changed, 0 removed\) from 3 sources\b/.test(back.out) && ctx.exists(`${API}/gtsv.mdx`),
+      'with src/tridiag.f again, its page did not come back (9 files, 5 changed)');
     const last = restore('the pages as the phase found them');
     ctx.expect(UNCHANGED.test(last.out), 'the pages are not as they were before the phase');
 

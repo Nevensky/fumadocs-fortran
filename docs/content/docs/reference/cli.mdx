@@ -93,13 +93,14 @@ npm exec --prefix docs -- fumadocs-fortran generate src -o docs/content/docs/api
 ```
 
 ```text
-8 files (8 changed, 0 removed) from 3 sources in 53 ms
+9 files (9 changed, 0 removed) from 3 sources in 53 ms
 search: full (0.13 MB of index projected)
 ```
 
-The first line counts the files written, changed and removed, the sources read and any diagnostics, the first 20 of
-which follow on standard error. Then come `split N pages into M parts` when pages were [split](#split), and the level
-that [`--search auto`](#search) chose: `entities`, with `no level is within 8 MB`, when none fits.
+The first line counts the files written (the manifest among them), changed and removed, the sources read, any
+diagnostics, the first 20 of which follow on standard error, and the configuration's warnings. Then come
+`split N pages into M parts` when pages were [split](#split), and the level that [`--search auto`](#search) chose:
+`entities`, with `no level is within 8 MB`, when none fits.
 [Generated files](/docs/reference/generated-files) lists the files.
 
 ### -o, --out DIR [#out]

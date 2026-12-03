@@ -60,8 +60,8 @@ export default {
     const page = ctx.page('guides/site-setup.mdx');
     ctx.write(MATHS_PAGE, MATHS);
     try {
-      // every page but meta.json and the hpc page changes once the reference has maths and graphs
-      const generated = '8 files (6 changed, 0 removed) from 3 sources';
+      // every page but meta.json and the hpc page changes once the reference has maths and graphs, and the manifest
+      const generated = '9 files (7 changed, 0 removed) from 3 sources';
       const r = await ctx.follow(page, {
         sections: ['install', 'packages', 'mdx-options', 'graphs', 'stylesheets', 'generate'],
         expect: [['npm run --prefix docs reference', generated]],
