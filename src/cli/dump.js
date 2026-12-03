@@ -39,8 +39,8 @@ const dump = {
   notes: ['With --explain, the paths given are read; without them, FILE alone when it is one of the sources, else the '
     + 'sources (FILE may be a file they include). It exits 1 when no doc comment covers the line, and names the nearest.'],
   /**
-   * Exit 0: the model printed; 1: an error diagnostic, and with --strict a warning; 2: a setup error. With --explain:
-   * 0 when a doc comment covers the line, 1 when none does, 2 on a usage or setup error.
+   * Exit 0: the model printed; 1: with --strict, a warning; 2: a setup error (the only error diagnostic). With
+   * --explain: 0 when a doc comment covers the line, 1 when none does, 2 on a usage or setup error.
    * @param {Record<string, unknown> & { _: string[] }} flags
    * @param {{ cwd: string, stdout: { write(s: string): unknown }, stderr: { write(s: string): unknown } }} [io]
    */
@@ -50,6 +50,7 @@ const dump = {
       throw new UsageError(`--explain prints one doc comment, not the model: it takes no ${flags.summary ? '--summary'
         : '--out'}`);
     }
+    if (flags.summary && flags.out) throw new UsageError('--summary prints counts, not the model: it takes no --out');
     const config = await resolveOptions(dump, flags, io);
     printWarnings(io, config);
     if (flags.explain) return explainLine(/** @type {{ file: string, line: number }} */ (flags.explain), flags, config, io);
