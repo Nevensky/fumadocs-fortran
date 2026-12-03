@@ -9,8 +9,8 @@ Each entry point is an ES module with its types in `types/`. The low-level funct
 | Entry point | What it holds | Where it runs |
 | --- | --- | --- |
 | `fumadocs-fortran` | The generator: [`generate`](#generate), [`buildOutputs`](#buildoutputs), [`loadConfig`](/docs/reference/configuration#loadconfig) and the [low-level functions](/docs/agents/api). | Node.js 18 or later |
-| `fumadocs-fortran/mdx` | The MDX options and the page schema of a Fumadocs site's docs collection. | A Fumadocs site's `lib/source.ts` or `source.config.ts`, with `fumadocs-core` 16 or later |
-| `fumadocs-fortran/source` | A plugin for Fumadocs' `loader()`: kind letters, part names and range folders. | A Fumadocs site's `loader()`, with `fumadocs-core` 16 or later and React 18 or later |
+| `fumadocs-fortran/mdx` | The MDX options and the page schema of a Fumadocs site's docs collection. | A Fumadocs site's `lib/source.ts` or `source.config.ts`, with `fumadocs-core` 16.18.4 or later |
+| `fumadocs-fortran/source` | A plugin for Fumadocs' `loader()`: kind letters, part names and range folders. | A Fumadocs site's `loader()`, with `fumadocs-core` 16.18.4 or later and React 18 or later |
 | `fumadocs-fortran/remark` | A remark plugin: `[[links]]`, aliases, includes and `<auto-fortran>` in a site's own pages. | A Fumadocs site's MDX, compiled in Node.js |
 | `fumadocs-fortran/react` | The components the generated pages use. | React 18 or later, on the server and in the browser |
 | `fumadocs-fortran/mermaid` | A component that draws ` ```mermaid ` blocks as SVG. | React 18 or later and Pele 1.13 or later, where the pages render |
@@ -226,18 +226,6 @@ Of the site's options, it sets these:
 
 `rehypeCodeOptions: false` and `remarkStructureOptions: false` stay `false`. A `TypeError` names an option of the
 wrong type, and `codeLinks` without Fumadocs' code blocks.
-
-<Accordions>
-<Accordion title="Deep dive: how withFortran adds its plugins">
-
-A plugin the site's list has already is not added again. A function form of `remarkPlugins` or `rehypePlugins` gets
-Fumadocs' list with withFortran's plugins in it. With `api`, or a `remarkFortran` in the site's own list, a list of
-`remarkPlugins` becomes a function form, which places the site's plugins where `applyMdxPreset` places a list. With
-`preset: 'minimal'`, which leaves Fumadocs' plugins out, only `math`, `graphs` and `api` apply, and their plugins go
-into lists: a function form then throws.
-
-</Accordion>
-</Accordions>
 
 ### fortranPageSchema [#fortranpageschema]
 
