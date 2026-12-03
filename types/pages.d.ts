@@ -101,6 +101,8 @@ export interface ExternalProject {
   /** The address of the folder of its modules.json, ending in `/`. */
   url: string;
   entities: ExternalEntity[];
+  /** The names left out of `entities` because their address is not http or https: a link to one says so. */
+  refused?: string[];
 }
 
 /** An entity of the inventory, in the manifest. */

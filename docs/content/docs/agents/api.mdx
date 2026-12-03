@@ -239,6 +239,7 @@ interface ExternalProject {
   name: string;
   url: string; // the folder of its modules.json, ending in /
   entities: ExternalEntity[];
+  refused?: string[]; // names left out: their address is not http or https
 }
 
 interface ExternalEntity {

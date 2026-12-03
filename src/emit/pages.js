@@ -42,7 +42,8 @@ import { groupBodies, mergeArgs, orderVariants, precisionOf } from './variants.j
  * @property {Record<string, string>} [external] FORD's external projects: a name → the address its modules.json is at
  *   (buildOutputs loads them into `externalProjects`); here only its addresses' aliases
  * @property {Array<{ name: string, url: string, entities: Array<{ name: string, kinds: string[], url: string,
- *   module: string, parent?: string, project: string }> }>} [externalProjects] the external projects' entities, as
+ *   module: string, parent?: string, project: string }>, refused?: string[] }>} [externalProjects] the external
+ *   projects' entities (and the names left out, their address not http or https), as
  *   buildOutputs loads them (src/model/external.js): links, Uses, Calls and the cards of the names a use of their
  *   modules gives link to them, after the project's own entities and before the HPC registry
  * @property {Record<string, string>} [extraMods] FORD's extra_mods: a module outside the project → the URL its uses
@@ -495,7 +496,12 @@ export function buildPages(ir, opts = {}) {
     if (!hits.length && kind && Object.hasOwn(LINK_FALLBACK, kind)) {
       hits = candidates(name, LINK_KINDS[LINK_FALLBACK[kind]], ctx);
     }
-    if (!hits.length) return { unresolved: `${written} links to nothing: no ${kind ? `${kind} ` : ''}${name} in the project${beyond}` };
+    if (!hits.length) {
+      // a name an external project has, whose address was refused (not http or https)
+      const refused = ext.refused(name);
+      if (refused !== null) return { unresolved: `${written} links to nothing: ${name} in ${refused} has no http(s) address` };
+      return { unresolved: `${written} links to nothing: no ${kind ? `${kind} ` : ''}${name} in the project${beyond}` };
+    }
     if (!child) return hits[0].url;
     const want = childKind && LINK_KINDS[childKind];
     for (const c of hits) {

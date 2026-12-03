@@ -84,16 +84,21 @@ function membersOf(m) {
  * @param {unknown} data the parsed modules.json
  * @param {string} base the address of its folder, ending in `/`
  * @param {string} [project] the external project's name
+ * @param {string[]} [refused] gets the names of the entities left out because their address is not http or https
  * @returns {Array<{ name: string, kinds: string[], url: string, module: string, parent?: string, project: string }>}
  */
-export function readModules(data, base, project = '') {
+export function readModules(data, base, project = '', refused = []) {
   const modules = Array.isArray(data) ? data
     : data && typeof data === 'object' && Array.isArray(/** @type {any} */ (data).modules) ? /** @type {any} */ (data).modules
       : [];
   const out = [];
   const seen = new Set();
-  const add = (e) => {
-    if (!e.url || !e.kinds.length || !e.name) return;
+  const add = (e, raw) => {
+    if (!e.kinds.length || !e.name) return;
+    if (!e.url) {
+      if (typeof raw === 'string' && raw) refused.push(e.name);
+      return;
+    }
     const key = [e.kinds[0], lc(e.module), lc(e.parent), lc(e.name), e.url].join('\0');
     if (seen.has(key)) return;
     seen.add(key);
@@ -102,15 +107,17 @@ export function readModules(data, base, project = '') {
   const named = modules.filter((m) => m && typeof m === 'object' && typeof m.name === 'string')
     .sort((a, b) => (lc(a.name) < lc(b.name) ? -1 : lc(a.name) > lc(b.name) ? 1 : 0));
   for (const m of named) {
-    add({ name: m.name, kinds: ['module'], url: externalUrl(m.external_url, base), module: m.name, project });
+    add({ name: m.name, kinds: ['module'], url: externalUrl(m.external_url, base), module: m.name, project },
+      m.external_url);
     for (const [list, d] of membersOf(m)) {
       const kinds = kindsOf(d, list);
-      add({ name: d.name, kinds, url: externalUrl(d.external_url, base), module: m.name, project });
+      add({ name: d.name, kinds, url: externalUrl(d.external_url, base), module: m.name, project }, d.external_url);
       if (!kinds.includes('type')) continue;
       for (const c of [...(Array.isArray(d.variables) ? d.variables : []), ...(Array.isArray(d.boundprocs) ? d.boundprocs : [])]) {
         if (!c || typeof c !== 'object' || typeof c.name !== 'string') continue;
         const ck = lc(c.obj) === 'variable' ? ['component', 'variable'] : ['binding'];
-        add({ name: c.name, kinds: ck, url: externalUrl(c.external_url, base), module: m.name, parent: d.name, project });
+        add({ name: c.name, kinds: ck, url: externalUrl(c.external_url, base), module: m.name, parent: d.name, project },
+          c.external_url);
       }
     }
   }
@@ -138,7 +145,8 @@ const cacheName = (name) => `${String(name).replace(/[^\w.-]/g, '_') || '_'}.jso
  * writes none) is left out with `external-unreachable`. The diagnostics are at `external.<name>`, line 0.
  * @param {Record<string, string> | undefined} external
  * @param {{ root?: string, fetch?: typeof globalThis.fetch }} [options]
- * @returns {Promise<{ projects: Array<{ name: string, url: string, entities: ReturnType<typeof readModules> }>,
+ * @returns {Promise<{ projects: Array<{ name: string, url: string, entities: ReturnType<typeof readModules>,
+ *   refused: string[] }>,
  *   diagnostics: Array<{ code: string, severity: 'warning', file: string, line: number, message: string }> }>}
  */
 export async function loadExternal(external, { root = '.', fetch: get = globalThis.fetch } = {}) {
@@ -191,7 +199,8 @@ export async function loadExternal(external, { root = '.', fetch: get = globalTh
           continue;
         }
       }
-      projects.push({ name, url: base, entities: readModules(data, base, name) });
+      const refused = [];
+      projects.push({ name, url: base, entities: readModules(data, base, name, refused), refused });
       continue;
     }
     const dir = path.resolve(root, where);
@@ -210,7 +219,8 @@ export async function loadExternal(external, { root = '.', fetch: get = globalTh
       continue;
     }
     const base = site.endsWith('/') ? site : `${site}/`;
-    projects.push({ name, url: base, entities: readModules(data, base, name) });
+    const refused = [];
+    projects.push({ name, url: base, entities: readModules(data, base, name, refused), refused });
   }
   return { projects, diagnostics };
 }
@@ -218,15 +228,18 @@ export async function loadExternal(external, { root = '.', fetch: get = globalTh
 /**
  * The external projects' entities by name, for the link resolver: `find` gives those of a lower-case name, in the
  * projects' order; `module` the first module of a name; `members` an entity's children by lower-case name (a module's
- * members, a type's components and bindings).
- * @param {Array<{ entities: ReturnType<typeof readModules> }>} [projects]
+ * members, a type's components and bindings); `refused` the first project that has a name whose address was not http
+ * or https, or null.
+ * @param {Array<{ name?: string, entities: ReturnType<typeof readModules>, refused?: string[] }>} [projects]
  */
 export function externalIndex(projects = []) {
   const byName = new Map();
   const kids = new Map();
+  const refusedIn = new Map();
   const owner = (project, module, parent = '') => `${project}\0${lc(module)}\0${lc(parent)}`;
   let size = 0;
   for (const p of projects) {
+    for (const n of p.refused ?? []) if (!refusedIn.has(lc(n))) refusedIn.set(lc(n), p.name ?? '');
     for (const e of p.entities ?? []) {
       size++;
       const k = lc(e.name);
@@ -245,6 +258,7 @@ export function externalIndex(projects = []) {
     size,
     find: (key) => byName.get(lc(key)) ?? [],
     module: (name) => (byName.get(lc(name)) ?? []).find((e) => e.kinds.includes('module')) ?? null,
+    refused: (key) => refusedIn.get(lc(key)) ?? null,
     members: (e) => {
       if (e.kinds.includes('module')) return kids.get(owner(e.project, e.name)) ?? none;
       if (e.kinds.includes('type')) return kids.get(owner(e.project, e.module, e.name)) ?? none;

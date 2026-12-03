@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import { buildOutputs, generate, loadConfig } from '../src/index.js';
+import { buildOutputs, buildPages, extractFiles, generate, loadConfig } from '../src/index.js';
 import { CACHE_DIR, externalUrl, loadExternal, readModules } from '../src/model/external.js';
 import { MANIFEST } from '../src/emit/generate.js';
 
@@ -200,9 +200,18 @@ export default async function ({ ok, eq, here, out }) {
       externalUrl('./a?)x{y}', 'https://h/p/'), externalUrl('https://h/a b<c>\\d', 'https://h/p/')],
     ['https://h/x%29%7BglobalThis.fetch%281%29%7D', null, null, null, 'https://h/p/a?%29x%7By%7D', 'https://h/a%20b%3Cc%3E%5Cd'],
     'hostile external_url values: encoded, or dropped when not http or https');
-    eq(readModules({ modules: [{ name: 'm', external_url: 'javascript:alert(1)', obj: 'module',
-      functions: [{ name: 'f', obj: 'proc', proctype: 'Function', external_url: './m#f){x}' }] }] }, 'https://h/p/', 'h')
-      .map((e) => [e.name, e.url]), [['f', 'https://h/p/m#f%29%7Bx%7D']], 'an entity with no http or https address is dropped');
+    const refused = [];
+    const hostile = { modules: [{ name: 'm', external_url: 'javascript:alert(1)', obj: 'module',
+      functions: [{ name: 'f', obj: 'proc', proctype: 'Function', external_url: './m#f){x}' }] }] };
+    eq(readModules(hostile, 'https://h/p/', 'h', refused).map((e) => [e.name, e.url]),
+      [['f', 'https://h/p/m#f%29%7Bx%7D']], 'an entity with no http or https address is dropped');
+    eq(refused, ['m'], 'and its name kept apart');
+    const user = extractFiles(['u.f90'], { root: out }, () => '!> See [[m]] and [[nope]].\nmodule u\nend module');
+    const hostileDiags = buildPages(user, { externalProjects: [{ name: 'h', url: 'https://h/p/',
+      entities: readModules(hostile, 'https://h/p/', 'h'), refused }] }).diagnostics.map((d) => d.message);
+    eq(hostileDiags, ['[[m]] links to nothing: m in h has no http(s) address',
+      '[[nope]] links to nothing: no nope in the project or its external projects'],
+    'a link to it says that it has no http(s) address, not that the name is unknown');
 
     // ---- read back: the external project's names in links, Uses, Calls and cards; the project's own first
     const b = await buildOutputs(bOptions);
