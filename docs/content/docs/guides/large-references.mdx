@@ -54,7 +54,8 @@ A split unit is a folder too, its parts named `first to last`.
 
 Links to the source lines, in place of source blocks, cut the HTML of stdlib's pages by about a third. For a reference
 of stdlib's size, leave out the call graphs of procedures and generics too. `init` writes both lines into the config
-file, commented out: uncomment them. The flags are `--source link` and `--graphs units`.
+file, commented out: uncomment them. On a site without Pele it writes the source line alone, as `graphs: 'none'`
+already leaves out every graph. The flags are `--source link` and `--graphs units`.
 
 ```diff title="fumadocs-fortran.config.mjs"
    output: {
