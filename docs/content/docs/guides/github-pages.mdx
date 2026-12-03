@@ -164,13 +164,13 @@ Open http://localhost:3000/REPOSITORY/docs/api/ and follow a node of a graph and
 
 ## 6. Add the workflow [#workflow]
 
-The workflow generates the reference, so Git leaves the generated folder out:
+The workflow builds the site with its reference in prebuild mode, which keeps the reference out of Git. Switch to it
+as [Generate the reference](/docs/guides/generate#workflow) shows: `init --mode prebuild`, or its three changes and
+`git rm -r --cached docs/content/docs/api`. Then link each entity to its lines at the commit the workflow builds:
 
-```diff title="docs/.gitignore"
- .env*.local
- .vercel
- next-env.d.ts
-+/content/docs/api/
+```diff title="fumadocs-fortran.config.mjs"
+ export default {
++  repo: { url: 'https://github.com/OWNER/REPOSITORY', rev: process.env.GITHUB_SHA ?? 'main' },
 ```
 
 Commit the site, and add the workflow:
@@ -207,9 +207,7 @@ jobs:
         uses: actions/configure-pages@v6
       - run: npm ci
         working-directory: docs
-      # --repo and --rev: each entity links to its lines at the commit the site is built from
-      - run: npm run reference -- --repo "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" --rev "$GITHUB_SHA"
-        working-directory: docs
+      # its prebuild script generates the reference first
       - run: npm run build
         working-directory: docs
         env:
@@ -230,10 +228,8 @@ jobs:
         uses: actions/deploy-pages@v5
 ```
 
-In [prebuild mode](/docs/reference/configuration#output-mode), `npm run build` generates the reference itself: leave
-out the reference step, and set `repo.url` and `repo.rev` in the config file, such as
-`rev: process.env.GITHUB_SHA ?? 'main'`. To commit the reference instead, leave out the `.gitignore` line and the
-reference step, and keep the folder current as [Generate the reference](/docs/guides/generate#workflow) shows.
+To keep the reference committed instead, run it again in a step before the build, in `docs`:
+`npm run reference -- --repo "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" --rev "$GITHUB_SHA"`.
 
 ## 7. Turn on GitHub Pages [#turn-on]
 
@@ -284,5 +280,4 @@ the notices is one way to credit them:
 
 A site from another template needs a static export first, as Fumadocs'
 [guide to static builds](https://www.fumadocs.dev/docs/next/deploying/static) shows. A site at the root of its own
-domain needs no base path, and any web server can serve `docs/out/`. Links to a file's lines take GitHub's form,
-`/blob/REV/FILE#L1-L9`, whatever host `--repo` names.
+domain needs no base path, and any web server can serve `docs/out/`.

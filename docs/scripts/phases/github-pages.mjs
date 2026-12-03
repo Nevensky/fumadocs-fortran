@@ -1,12 +1,14 @@
 // Publish on GitHub Pages (guides/github-pages.mdx) on the site Add maths and graphs made, with the template's search
-// route, which Large references gives back: the guide's files, then its workflow's build job run here as GitHub would
-// run it for https://owner.github.io/my-docs/ (its run steps, with configure-pages' outputs and GitHub's variables
-// given), and the export checked with docs/scripts/check-links.mjs under /my-docs, as GitHub Pages serves it: every
-// link, asset, same-page anchor, the page actions' Markdown URL and the search index. Then what else the guide says:
-// row cards, source links, Open Graph images, the Open in GitHub links, the search index (at api/search, fetched under
-// the base path), the old pages in public/, the development server under the base path (its links on it, and 404 off
-// it) and the generated folder out of Git; and the three GitHub Pages entries of Troubleshooting, each seeded, with
-// the problem check-links reports.
+// route, which Large references gives back: the guide's files, then prebuild mode as Generate the reference's #workflow
+// gives its three changes (seeded, so that the phases after this one find commit mode again), then the guide's
+// workflow's build job run here as GitHub would run it for https://owner.github.io/my-docs/ (its run steps, with
+// configure-pages' outputs and GitHub's variables given; the build's prebuild script generates the reference, linked at
+// GITHUB_SHA by the guide's repo line), and the export checked with docs/scripts/check-links.mjs under /my-docs, as
+// GitHub Pages serves it: every link, asset, same-page anchor, the page actions' Markdown URL and the search index.
+// Then what else the guide says: row cards, source links, Open Graph images, the Open in GitHub links, the search index
+// (at api/search, fetched under the base path), the old pages in public/, the development server under the base path
+// (its links on it, and 404 off it) and the generated folder out of Git; and the three GitHub Pages entries of
+// Troubleshooting, each seeded, with the problem check-links reports.
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
@@ -137,6 +139,23 @@ export default {
 
     const r = await ctx.follow(page, { sections: ['base-path', 'links', 'search', 'address', 'workflow'] });
     if (!r.ok) return;
+    ctx.expect(page.text.includes('/docs/guides/generate#workflow') && page.text.includes('init --mode prebuild'),
+      `${page.rel}: Add the workflow does not send the reader to prebuild mode (Generate the reference's #workflow)`);
+
+    // ---- prebuild mode, by the three changes of Generate the reference's table, which init --mode prebuild makes
+    const generate = 'cd .. && fumadocs-fortran generate';
+    const changes = ctx.page('guides/generate.mdx').text;
+    const rows = ["| `fumadocs-fortran.config.mjs` | `mode: 'prebuild'` in `output` |",
+      '| `docs/.gitignore` | the line `/content/docs/api/` |',
+      `| \`docs/package.json\` | the scripts \`prebuild\` and \`predev\`, each \`${generate}\` |`];
+    for (const row of rows) ctx.expect(changes.includes(row), `guides/generate.mdx's prebuild table lacks ${row}`);
+    ctx.seed('fumadocs-fortran.config.mjs', (t) => t.replace(/^([ \t]*)output: \{\n/m, "$&$1  mode: 'prebuild',\n"));
+    ctx.seed('docs/.gitignore', (t) => `${t.replace(/\n?$/, '\n')}/content/docs/api/\n`);
+    ctx.seed('docs/package.json', (t) => {
+      const pkg = JSON.parse(t);
+      Object.assign(pkg.scripts, { prebuild: generate, predev: generate });
+      return `${JSON.stringify(pkg, null, 2)}\n`;
+    });
 
     // ---- the workflow, its build job run here
     const jobs = parseWorkflow(ctx.read('.github/workflows/docs.yml'));
@@ -155,10 +174,8 @@ export default {
       'the last step uploads docs/out');
     ctx.expect(jobs.deploy?.keys.needs === 'build' && jobs.deploy?.steps[0]?.uses?.startsWith('actions/deploy-pages'),
       'the deploy job needs build and deploys');
-    const reference = JSON.parse(ctx.read('docs/package.json')).scripts?.reference;
-    if (!ctx.expect(reference, 'docs/package.json has no reference script: Generate the reference adds it '
-      + '(phases/generate.mjs)')) return;
-    ctx.note(`  the reference script: ${reference}`);
+    ctx.expect(!build.some((x) => /\bnpm run reference\b/.test(x.run ?? '')),
+      'the build job runs the reference script, which prebuild mode leaves to the build');
     for (const s of build.filter((x) => x.run)) {
       const cmd = expressions(s.run);
       const env = { ...GITHUB, ...Object.fromEntries(Object.entries(s.env).map(([k, v]) => [k, expressions(v)])) };
@@ -176,7 +193,7 @@ export default {
       + `${(/check-links: [^\n]*/.exec(links.out) ?? ['no summary'])[0]}`);
     let sources = 0;
     for (const { url } of ctx.refPages()) {
-      sources += (ctx.outHtml(url) ?? '').split(`https://github.com/owner/my-docs/blob/${SHA}/src/`).length - 1;
+      sources += (ctx.outHtml(url) ?? '').split(`https://github.com/OWNER/REPOSITORY/blob/${SHA}/src/`).length - 1;
     }
     const cards = [...(ctx.outHtml('/docs/check-cards') ?? '').matchAll(/<a\b[^>]*class="fdf-ref-name[^"]*"[^>]*>/g)]
       .filter((m) => m[0].includes(`href="${BASE}/docs/api/solver_kernels/#dense_matrix"`)).length;
