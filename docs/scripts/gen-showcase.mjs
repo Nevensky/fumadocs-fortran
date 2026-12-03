@@ -395,8 +395,9 @@ for (const { s, corpora, missing } of planned) {
       + `ignored: ${keys.join(', ')}`);
   }
   const r = await generate(config.generate);
-  console.log(`${s.name}: ${r.written.length} files (${r.changed.length} changed, ${r.removed.length} removed), `
-    + `${r.diagnostics.length} diagnostics`);
+  // generate() lists no manifest, which the command line's count includes: say so, so that the two agree
+  console.log(`${s.name}: ${r.written.length} files, manifests aside (${r.changed.length} changed, `
+    + `${r.removed.length} removed), ${r.diagnostics.length} diagnostics`);
   // what generate() logs about the pages, such as `split 48 pages into 130 parts`
   for (const line of r.log ?? []) console.log(`${s.name}: ${line}`);
   for (const d of r.diagnostics.slice(0, SHOWN)) console.log(`  ${d.file}:${d.line}: ${d.message}`);
