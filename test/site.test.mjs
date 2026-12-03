@@ -36,7 +36,9 @@ export default async function ({ ok, eq, here, out }) {
   // ---- check-docs' rules for the sidebar, the deep dives and the brief, and report-repeats, on a scratch copy of the
   // pages (the rest of the repository linked): a folder of images alone (a FORD project's media) needs no meta entry,
   // where a folder with a page does; a bare <Accordion> fails, as fumadocs-ui's throws at render; a Troubleshooting
-  // entry the brief's Failures and fixes lacks fails, and so does a brief's link to an id Troubleshooting lacks;
+  // entry the brief's Failures and fixes lacks fails, and so does a brief's link to an id Troubleshooting lacks; a link
+  // to a heading fails when its page has no such id, as github-slugger makes them (a repeat's -1, punctuation dropped)
+  // or as an explicit [#id] gives it, on the same page, on another (with a trailing slash) or in an href;
   // report-repeats lists a passage two pages share, and exits 0
   const copy = path.join(out, 'site-docs-copy');
   fs.rmSync(copy, { recursive: true, force: true });
@@ -52,7 +54,10 @@ export default async function ({ ok, eq, here, out }) {
   fs.mkdirSync(page('guides/media'));
   fs.writeFileSync(page('guides/media/plot.png'), '');
   fs.mkdirSync(page('guides/extra'));
-  fs.writeFileSync(page('guides/extra/page.mdx'), '---\ntitle: Extra\n---\n\nA page.\n');
+  fs.writeFileSync(page('guides/extra/page.mdx'), ['---\ntitle: Extra\n---\n\nA page.\n', '## Same name\n',
+    '## Same name\n', "## What's in v1.2?\n", '[a](#same-name-1), [b](#whats-in-v12), [c](#missing-here),',
+    '[d](/docs/reference/components#fortrancomponents), [e](/docs/reference/components/#nowhere) and',
+    '<a href="/docs/get-started#nowhere-too">f</a>; not `[g](#in-code)`.\n'].join('\n'));
   append('guides/embed.mdx', '\n<Accordion title="x">\n\nHidden.\n\n</Accordion>\n');
   append('guides/troubleshooting.mdx', '\n### A planted entry [#planted]\n\nIts cause. Its fix.\n');
   const brief = fs.readFileSync(page('agents/index.mdx'), 'utf8');
@@ -70,10 +75,14 @@ export default async function ({ ok, eq, here, out }) {
     /^docs\/content\/docs\/guides\/embed\.mdx:\d+: <Accordion> outside <Accordions>/,
     /^docs\/content\/docs\/guides\/troubleshooting\.mdx:\d+: the entry #planted has no row in the brief's Failures/,
     /^docs\/content\/docs\/agents\/index\.mdx:\d+: #nothing is no heading of docs\/content\/docs\/guides\/troubleshoot/,
+    /^docs\/content\/docs\/guides\/extra\/page\.mdx:13: #missing-here is no heading of docs\/content\/docs\/guides\//,
+    /^docs\/content\/docs\/guides\/extra\/page\.mdx:14: #nowhere is no heading of docs\/content\/docs\/reference\/co/,
+    /^docs\/content\/docs\/guides\/extra\/page\.mdx:15: #nowhere-too is no heading of docs\/content\/docs\/get-st/,
   ];
   ok(checked.status === 1 && problems.length === wanted.length && wanted.every((w) => problems.some((p) => w.test(p))),
     "check-docs on a copy finds the unlisted folder with a page, the bare Accordion, the brief's missing row and its "
-    + `link to no entry, and passes the folder of images: ${problems.join('\n')}`);
+    + 'link to no entry, and three links to no heading, and passes the folder of images and the links to a repeated, '
+    + `a punctuated and an explicit id: ${problems.join('\n')}`);
   const repeats = run('report-repeats.mjs', '--json');
   let passages = [];
   try {
