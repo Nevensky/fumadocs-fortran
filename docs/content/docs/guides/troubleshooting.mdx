@@ -221,11 +221,10 @@ The template's layout fetches the Inter font from `fonts.googleapis.com` when th
 internet access, such as on a cluster's login node, stops. Build where the machine reaches that address, set
 `HTTPS_PROXY` behind a proxy, or load a font of the site's own with `next/font/local`.
 
-### Killed, exit code 137 [#killed]
+### Killed, exit code 137, or JavaScript heap out of memory [#killed]
 
-The build ran out of memory, and the system stopped it: on Linux, as in Docker and in continuous integration, Next.js
-prints no error. Make the pages smaller and the build's workers fewer, as
-[Large references](/docs/guides/large-references) shows.
+The build or `next dev` ran out of memory; on Linux, as in Docker and in continuous integration, Next.js may print no
+error. [Large references](/docs/guides/large-references#memory) shows how to build and develop with less.
 
 ### An error in a generated page [#generated-page]
 
