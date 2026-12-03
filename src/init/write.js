@@ -90,8 +90,9 @@ function sourcesText(project) {
 
 /**
  * The cpp part of the plan: the HPC guards the sources test (OpenMP's `!$` lines count for _OPENMP), those defined as
- * 1 (`define`), those the layers below the config set already (`set`, with the file), and the other names with their
- * counts, most first. With every branch kept (cpp.keepAllBranches) no name is defined.
+ * 1 (`define`), the names the layers below the config set already (`set`, with the file: the guards, then the
+ * others), and the other names with their counts, most first. With every branch kept (cpp.keepAllBranches) no name is
+ * defined, and every other name is listed.
  */
 function cppPlan(project) {
   const below = project.config.generate.cpp?.macros ?? {};
@@ -102,11 +103,14 @@ function cppPlan(project) {
   const fpmMacros = strings(isPlain(fpmTable) ? fpmTable.macros : undefined).map((s) => s.split('=')[0].trim());
   const fordName = project.ford ? (project.ford.extra ? "fpm.toml's [extra.ford]" : path.basename(project.ford.file))
     : null;
-  const set = guards.filter((n) => Object.hasOwn(below, n))
-    .map((n) => ({ name: n, by: fpmMacros.includes(n) || !fordName ? 'fpm.toml' : fordName }));
+  const by = (n) => (fpmMacros.includes(n) || !fordName ? 'fpm.toml' : fordName);
+  const set = guards.filter((n) => Object.hasOwn(below, n)).map((n) => ({ name: n, by: by(n) }));
   const define = keepAll ? [] : guards.filter((n) => !Object.hasOwn(below, n));
-  const others = [...project.names].filter(([n]) => !HPC_GUARDS.includes(n))
+  // the other names: those the layers define already (FORD's gfortran -E defines __GFORTRAN__) are set, not to define
+  const sorted = [...project.names].filter(([n]) => !HPC_GUARDS.includes(n))
     .sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+  const others = keepAll ? sorted : sorted.filter(([n]) => !Object.hasOwn(below, n));
+  if (!keepAll) for (const [n] of sorted) if (Object.hasOwn(below, n)) set.push({ name: n, by: by(n) });
   const count = (n) => (n !== '_OPENMP' || !project.ompLines ? number(uses(n))
     : uses(n) ? `${number(uses(n))} and ${plural(project.ompLines, '!$ line')}` : plural(project.ompLines, '!$ line'));
   return { guards, define, set, keepAll, others, count };
@@ -147,7 +151,7 @@ export function makePlan({ project, site, root, mode = 'commit', ford }) {
       math,
       graphs,
     },
-    pages: pages ? { out: rel(pages.dir), baseUrl: pages.baseUrl } : null,
+    pages: pages ? { out: rel(pages.dir), abs: pages.dir, baseUrl: pages.baseUrl } : null,
     media: media ? { dir: rel(media), to: `${rel(output.dir)}/media` } : null,
     large: project.lines > LARGE_LINES ? project.lines : 0,
   };
@@ -196,7 +200,7 @@ export function configText(plan) {
 
   // cpp: the HPC guards defined, the other names in a comment
   const c = plan.cpp;
-  if (c.guards.length || c.others.length) {
+  if (c.guards.length || c.others.length || c.set.length) {
     out.push(`${I}cpp: {`);
     const counts = (names) => names.map((n) => `${n}: ${c.count(n)}`);
     if (c.keepAll) {
@@ -345,6 +349,13 @@ export function fordReport(project, cwd) {
   return { label, keys: ford.keys.length, ignored, differences };
 }
 
+/**
+ * A word for a shell command, quoted when it holds a blank or a quote: in double quotes, which sh and cmd.exe (npm's
+ * shell on Windows) both read, when nothing in it expands there in sh; else in single quotes, which sh reads as is.
+ */
+export const shellWord = (s) => (/^[\w./@:=+-]+$/.test(s) ? s : !/[$`"\\!]/.test(s) ? `"${s}"`
+  : `'${s.replace(/'/g, "'\\''")}'`);
+
 /** A path for init's output: relative to the working folder when it is under it. */
 export function shownPath(file, cwd) {
   const r = path.relative(cwd, file);
@@ -390,8 +401,10 @@ export function addIgnore(file, entry, note) {
 
 /**
  * A package.json's text with scripts added, each right before the script it runs before (`prebuild` before `build`),
- * keeping the file's indentation. A script of that name already there is left as it is: `present` when it runs
- * fumadocs-fortran, else in `kept`, with what it runs.
+ * else after the last. Each goes in as a line of its own, the rest of the text kept as it is (its line ends and one-line
+ * arrays included), when each script of the object is on a line of its own; else the file is written out again, with
+ * its indentation. A script of that name already there is left as it is: `present` when it runs fumadocs-fortran, else
+ * in `kept`, with what it runs.
  * @param {string|null} text the file's text
  * @param {Record<string, string>} scripts name → command
  * @returns {{ text?: string, added: string[], present: string[], kept: Array<{ name: string, current: string }>,
@@ -430,8 +443,82 @@ export function scriptsText(text, scripts) {
   }
   for (const [name, command] of pending) next[name] = command;
   pkg.scripts = next;
+  const inserted = insertScripts(text, scripts, result.added);
+  if (inserted !== null && JSON.stringify(JSON.parse(inserted)) === JSON.stringify(pkg)) return { ...result, text: inserted };
   const indent = /\n([ \t]+)"/.exec(text)?.[1] ?? '  ';
   return { ...result, text: `${JSON.stringify(pkg, null, indent)}${text.endsWith('\n') ? '\n' : ''}` };
+}
+
+/** Where a JSON string that starts at `i` ends (the index after its closing quote). */
+function stringEnd(text, i) {
+  let j = i + 1;
+  while (j < text.length && text[j] !== '"') j += text[j] === '\\' ? 2 : 1;
+  return j + 1;
+}
+
+/**
+ * The entries of the JSON object whose `{` is at `open`: each key's name and where it starts, and where the object's
+ * `}` is.
+ */
+function objectEntries(text, open) {
+  const entries = [];
+  let depth = 0;
+  let expectKey = true;
+  for (let i = open; i < text.length; i++) {
+    const c = text[i];
+    if (c === '"') {
+      const end = stringEnd(text, i);
+      if (depth === 1 && expectKey) {
+        entries.push({ name: JSON.parse(text.slice(i, end)), at: i });
+        expectKey = false;
+      }
+      i = end - 1;
+    } else if (c === '{' || c === '[') depth++;
+    else if (c === '}' || c === ']') {
+      depth--;
+      if (depth === 0) return { entries, close: i };
+    } else if (c === ',' && depth === 1) expectKey = true;
+  }
+  return null;
+}
+
+/**
+ * package.json's text with the scripts `names` inserted as lines of their own, as scriptsText orders them; null when
+ * the scripts object is not one script to a line.
+ */
+function insertScripts(text, scripts, names) {
+  const top = text.indexOf('{');
+  const root = top < 0 ? null : objectEntries(text, top);
+  const key = root?.entries.find((e) => e.name === 'scripts');
+  if (!key) return null;
+  const open = text.indexOf('{', stringEnd(text, key.at));
+  if (open < 0 || text.slice(stringEnd(text, key.at), open).replace(/[\s:]/g, '')) return null;
+  const obj = objectEntries(text, open);
+  if (!obj?.entries.length) return null;
+  const lineStart = (i) => text.lastIndexOf('\n', i - 1) + 1;
+  // one script to a line: only blanks before each key on its line, and the } on a line of its own
+  if (obj.entries.some((e) => text.slice(lineStart(e.at), e.at).trim())) return null;
+  if (text.slice(lineStart(obj.close), obj.close).trim()) return null;
+  const eol = text.includes('\r\n') ? '\r\n' : '\n';
+  const first = obj.entries[0];
+  const indent = text.slice(lineStart(first.at), first.at);
+  const line = (name) => `${indent}${JSON.stringify(name)}: ${JSON.stringify(scripts[name])}`;
+  const inserts = [];
+  const last = [];
+  for (const name of names) {
+    const base = obj.entries.find((e) => `pre${e.name}` === name);
+    if (base) inserts.push({ at: lineStart(base.at), text: `${line(name)},${eol}` });
+    else last.push(name);
+  }
+  if (last.length) {
+    // after the last script's value: back from the } over blanks
+    let end = obj.close;
+    while (end > open && /\s/.test(text[end - 1])) end--;
+    inserts.push({ at: end, text: last.map((n) => `,${eol}${line(n)}`).join('') });
+  }
+  let out = text;
+  for (const x of inserts.sort((a, b) => b.at - a.at)) out = `${out.slice(0, x.at)}${x.text}${out.slice(x.at)}`;
+  return out;
 }
 
 /** Adds scripts to a package.json as scriptsText says, and writes it when one was added. */

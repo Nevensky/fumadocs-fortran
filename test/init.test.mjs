@@ -13,7 +13,7 @@ import { loadConfig } from '../src/config/index.js';
 import {
   HPC_GUARDS, LARGE_LINES, compareVersions, findSite, readProject, readSite, scanCpp, versionOf,
 } from '../src/init/detect.js';
-import { configText, ignoreText, makePlan, scriptsText } from '../src/init/write.js';
+import { configText, ignoreText, makePlan, scriptsText, shellWord } from '../src/init/write.js';
 import { siteEdits } from '../src/init/edits.js';
 
 export default async function ({ ok, eq, here, out }) {
@@ -313,6 +313,47 @@ export default async function ({ ok, eq, here, out }) {
   eq([scriptsText('{', { a: 'b' }).error?.startsWith('it is no JSON'), scriptsText(null, { a: 'b' }).error,
     scriptsText('{"name":"x"}', { predev: 'g' }).text], [true, 'there is no package.json',
     '{\n  "name": "x",\n  "scripts": {\n    "predev": "g"\n  }\n}'], 'scriptsText: no JSON, no file, no scripts yet');
+  // the scripts go in as lines of their own: CRLF line ends and one-line arrays kept; one with no script to run
+  // before goes after the last; a scripts object on one line is written out again
+  const crlf = '{\r\n  "name": "s",\r\n  "files": ["a", "b"],\r\n  "scripts": {\r\n    "dev": "next dev",\r\n'
+    + '    "build": "next build"\r\n  },\r\n  "keywords": [ "x" ]\r\n}\r\n';
+  eq(scriptsText(crlf, { prebuild: 'cd .. && gen', predev: 'cd .. && gen' }).text, '{\r\n  "name": "s",\r\n  "files": '
+    + '["a", "b"],\r\n  "scripts": {\r\n    "predev": "cd .. && gen",\r\n    "dev": "next dev",\r\n    "prebuild": '
+    + '"cd .. && gen",\r\n    "build": "next build"\r\n  },\r\n  "keywords": [ "x" ]\r\n}\r\n',
+  'scriptsText: each script a line of its own before the one it runs before; CRLF and one-line arrays kept');
+  eq([scriptsText('{\n  "files": ["a"],\n  "scripts": {\n    "start": "x"\n  }\n}', { prebuild: 'g', predev: 'g' }).text,
+    scriptsText('{ "files": ["a"], "scripts": { "build": "b" } }\n', { prebuild: 'g' }).text],
+  ['{\n  "files": ["a"],\n  "scripts": {\n    "start": "x",\n    "prebuild": "g",\n    "predev": "g"\n  }\n}',
+    '{\n  "files": [\n    "a"\n  ],\n  "scripts": {\n    "prebuild": "g",\n    "build": "b"\n  }\n}\n'],
+  'scriptsText: after the last script when none runs after it; a one-line scripts object: the file written out again');
+
+  // ---- shell words: double quotes where sh expands nothing in them (cmd.exe reads them too), else single quotes
+  eq(['docs/a-b', 'my docs', 'a$b', "it's $x", 'a`b`', 'say "x"'].map(shellWord),
+    ['docs/a-b', '"my docs"', "'a$b'", "'it'\\''s $x'", "'a`b`'", '\'say "x"\''],
+    'shellWord: bare, in double quotes, or in single quotes when $, ` or " is in it');
+  const tq = tree({ 'top $HOME/src': modern, 'top $HOME/docs': site });
+  const rq = await run(tq, 'init', '--root', 'top $HOME', '--mode', 'prebuild');
+  ok(rq.code === 0 && rq.stdout.includes("\n  npm install --prefix 'top $HOME/docs' fumadocs-fortran\n"),
+    `a folder with $ in its name: in single quotes, where sh expands nothing: ${rq.stdout}`);
+
+  // ---- prebuild mode with FORD's page_dir: the pages' folder git-ignored too, and named in the hint
+  const tp = tree({ docs: site }, {
+    'doc.md': 'project: P\npage_dir: pages\n\nIntro.\n',
+    'pages/index.md': 'title: Guide\n\nThe guide.\n',
+    'src/p.f90': 'module p\nend module p\n',
+  });
+  const rp = await run(tp, 'init', '--from-ford', 'doc.md', '--mode', 'prebuild');
+  ok(rp.code === 0 && read(tp, 'docs/.gitignore').endsWith('\n\n# the API reference, which the site generates before each '
+    + 'build (fumadocs-fortran, prebuild mode)\n/content/docs/api/\n\n# FORD\'s pages, which the site generates before '
+    + 'each build (fumadocs-fortran, prebuild mode)\n/content/docs/guide/\n')
+    && rp.stdout.includes('\nadded /content/docs/api/ to docs/.gitignore\nadded /content/docs/guide/ to docs/.gitignore\n'),
+  `page_dir in prebuild mode: both folders git-ignored in the site: ${rp.stdout}`);
+  for (const d of ['api', 'guide']) fs.mkdirSync(path.join(tp, 'docs/content/docs', d), { recursive: true });
+  const rp2 = await run(tp, 'init', '--from-ford', 'doc.md', '--mode', 'prebuild', '--force');
+  ok(rp2.code === 0 && rp2.stdout.includes('\ndocs/.gitignore ignores /content/docs/guide/ already\n')
+    && rp2.stdout.includes('\ndocs/content/docs/api and docs/content/docs/guide are there; if git tracks them, stop '
+      + 'tracking them:\n  git rm -r --cached docs/content/docs/api\n  git rm -r --cached docs/content/docs/guide\n'),
+  `and the hint names both folders: ${rp2.stdout}`);
 
   // ---- fpm.toml: [library] source-dir, its cpp macros; [extra.ford]
   const t8 = tree({ docs: site }, {
@@ -372,6 +413,17 @@ export default async function ({ ok, eq, here, out }) {
   ok(read(t10, CONFIG).startsWith("/** @type {import('fumadocs-fortran').Config} */\nexport default {\n  ford: 'ford.md',\n"
     + '  // the sources: src, from src_dir of ford.md: 2 files, 9 lines: all in free form\n'),
   'the config: ford first, the sources left to its src_dir');
+  // a name FORD's settings define (gfortran -E: __GFORTRAN__) is set by them, not among the names to define
+  const tg = tree({ docs: site }, {
+    'doc.md': 'project: P\npreprocessor: gfortran -E\n\nIntro.\n',
+    'src/g.F90': '#ifdef __GFORTRAN__\nmodule g\nend module g\n#endif\n#ifdef __GFORTRAN__\n#endif\n#if OTHER\n#endif\n',
+  });
+  const rg = await run(tg, 'init', '--from-ford', 'doc.md');
+  const textG = read(tg, CONFIG) ?? '';
+  ok(rg.code === 0 && rg.stdout.includes('\n  cpp: __GFORTRAN__ set by doc.md\n  other cpp names, in a comment: OTHER (1)\n')
+    && textG.includes('  cpp: {\n    // __GFORTRAN__ (2): set by doc.md\n') && textG.includes('    //   OTHER: 1\n')
+    && !/__GFORTRAN__: 2/.test(textG),
+  `__GFORTRAN__, which the import defines, is set by doc.md, not a name to define: ${rg.stdout}\n${textG}`);
   // media_dir and no page_dir: no pages entry, as the media go into the reference's folder, as FORD's do
   ok(!read(t10, CONFIG).includes('pages:')
     && read(t10, CONFIG).includes("\n  // FORD's media_dir (media): copied into the reference's folder, "
