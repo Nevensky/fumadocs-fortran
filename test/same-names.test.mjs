@@ -1,6 +1,7 @@
 // Units of one name in several files (a module each folder ships, programs of one name, copies of an external
 // procedure): the Calls line, the call graph, the Uses and Used by lines and [[links]] all take the copy nearest the
 // file that names it, and agree; a duplicate-name note (info) names the files once per name, and doctor lists them.
+// Each copy is labelled by its folder (copies.test.mjs has the labels in full).
 import path from 'node:path';
 import { buildPages, extractFiles } from '../src/index.js';
 import { doctorReport, doctorText } from '../src/check/doctor.js';
@@ -29,14 +30,15 @@ export default function ({ ok, eq, out }) {
   const [sharedA, sharedB, mainA, mainB] = ['a/shared.f90', 'b/shared.f90', 'a/main.f90', 'b/main.f90'].map(of);
   ok(sharedA && sharedB && mainA && mainB && sharedA !== sharedB && mainA !== mainB,
     `each copy of a module and of a program has a page: ${[sharedA, sharedB, mainA, mainB]}`);
-  // the copies of helper share a page, one heading each, in the order of their files
-  const helper = (file) => `/docs/api/helper#${['helper', 'helper-2', 'helper-3'][['a', 'b', 'c'].indexOf(file[0])]}`;
-  ok(['#helper]', '#helper-2]', '#helper-3]'].every((a) => page('/docs/api/helper').includes(a)),
-    'the copies of helper');
+  // the copies of helper share a page, one heading each, in the order of their files: the first keeps the plain
+  // anchor, the others take their folder's
+  const helper = (file) => `/docs/api/helper#${['helper', 'helper-b', 'helper-c-deep'][['a', 'b', 'c'].indexOf(file[0])]}`;
+  ok(['helper · a [#helper]', 'helper · b [#helper-b]', 'helper · c/deep [#helper-c-deep]']
+    .every((a) => page('/docs/api/helper').includes(`### ${a}`)), 'the copies of helper');
 
   // ---- Uses, Calls and [[links]] from each copy: the copy in its own folder
-  eq(line(mainA, 'Uses'), `**Uses:** [\`shared\`](${sharedA})`, "a's program uses a's module");
-  eq(line(mainB, 'Uses'), `**Uses:** [\`shared\`](${sharedB})`, "b's program uses b's module, not the first one read");
+  eq(line(mainA, 'Uses'), `**Uses:** [\`shared\` · a](${sharedA})`, "a's program uses a's module");
+  eq(line(mainB, 'Uses'), `**Uses:** [\`shared\` · b](${sharedB})`, "b's program uses b's module, not the first one read");
   eq(line(mainB, 'Calls'), `**Calls:** [\`work\`](${sharedB}#work), [\`helper\`](${helper('b/helper.f90')})`,
     "b's program calls the procedure of the module it uses, and the external procedure beside it");
   eq(line(mainA, 'Calls'), `**Calls:** [\`work\`](${sharedA}#work), [\`helper\`](${helper('a/helper.f90')})`,
@@ -51,7 +53,7 @@ export default function ({ ok, eq, out }) {
 
   // ---- Used by: each copy lists the units that use it
   eq([line(sharedA, 'Used by'), line(sharedB, 'Used by')],
-    [`**Used by:** [\`main\`](${mainA})`, `**Used by:** [\`main\`](${mainB})`],
+    [`**Used by:** [\`main\` · a](${mainA})`, `**Used by:** [\`main\` · b](${mainB})`],
     'each copy of the module is used by its own program');
 
   // ---- every Calls link is a node of the page's call graphs
@@ -69,8 +71,9 @@ export default function ({ ok, eq, out }) {
   eq(dup.map((d) => [d.severity, d.file, d.line]), [['info', 'a/helper.f90', 1], ['info', 'a/main.f90', 1],
     ['info', 'a/shared.f90', 1]], 'one note (info) per name several files define, at its first copy');
   eq(failed(dup, { strict: true }), false, '--strict does not fail on copies a project means to have');
-  eq(dup[0]?.message, 'subroutine helper is defined in 3 files (a/helper.f90, b/helper.f90, c/deep/helper.f90): links '
-    + 'and graphs take the copy nearest the file that names it', 'it lists the files and says which copy links take');
+  eq(dup[0]?.message, 'subroutine helper is defined in 3 files (a/helper.f90, b/helper.f90, c/deep/helper.f90): each '
+    + 'copy is labelled by its folder, and links and graphs take the copy nearest the file that names it',
+  'it lists the files, says that the copies are labelled and which copy links take');
   const report = doctorReport(ir, [...ir.diagnostics, ...r.diagnostics]);
   eq([report.duplicateNames, report.otherDiagnostics], [dup, []], 'doctor: a section of their own');
   const text = doctorText(report).split('\n');

@@ -633,7 +633,7 @@ writes.
 | `cpp-include`, `include-missing`, `include-depth` | Add the include folder with [`-I`](#include). |
 | `link-unresolved` | Fix the link's name, or add the project that declares it to [`external`](/docs/reference/configuration#external). |
 | `alias-unknown` | Define the alias in [`docs.aliases`](/docs/reference/configuration#docs-aliases), or leave the text as it is. |
-| `duplicate-name` | Nothing when the copies are meant (a variant, a program per folder): links, Calls, Uses and graphs take the copy nearest the file that names it. Otherwise rename one, or leave it out of the sources. |
+| `duplicate-name` | Nothing when the copies are meant (a variant, a program per folder): each is labelled by its folder, and links, Calls, Uses and graphs take the copy nearest the file that names it. Otherwise rename one, or leave it out of the sources. |
 | `external-unreachable`, `external-cached` | Check the project's address in [`external`](/docs/reference/configuration#external). |
 | `modules-json` | Set both [`output.siteUrl`](/docs/reference/configuration#output-siteurl), an `https` address, and `output.public`, a folder that exists; or neither. |
 | `pages-folder`, `subpage-missing`, `copy-skipped` | Fix the folder or the page that FORD's `page_dir` names: [Move from FORD or Doxygen](/docs/guides/from-ford-doxygen). |

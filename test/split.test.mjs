@@ -293,7 +293,8 @@ export default async function ({ ok, eq, here, out }) {
     ok(built.log.length === 2 && /^search: full \(\d+(\.\d+)? MB of index projected\)$/.test(built.log[1]),
       `buildOutputs: the search level auto chose, after the split line: ${built.log.join(' | ')}`);
 
-    // part slugs: an entity named index, an anchor that ends in -<digits> (a name twice in one group), unique ones
+    // part slugs: an entity named index, a name twice in one group (from two folders: the second's anchor takes its
+    // folder, dup-b, as same-named copies do), unique ones; an anchor that ends in -<digits> takes its kind (slugger)
     const slugs = write(path.join(out, 'split-slugs'), {
       'u.f90': 'module u\ncontains\n  subroutine index()\n  end subroutine index\n  subroutine other()\n  end subroutine other\nend module u\n',
       'a/x.f90': 'subroutine dup()\nend subroutine dup\n',
@@ -301,15 +302,15 @@ export default async function ({ ok, eq, here, out }) {
     });
     const s = buildPages(await extract({ root: slugs }), { baseUrl: '/docs/m', split: { maxBytes: 600 } });
     eq(s.pages.map((p) => p.path), ['index.mdx', 'u/index.mdx', 'u/subroutine-index.mdx', 'u/other.mdx', 'x/index.mdx',
-      'x/dup.mdx', 'x/dup-2-subroutine.mdx'], 'part slugs: index takes its kind, dup-2 takes its kind, never -<digits>');
+      'x/dup.mdx', 'x/dup-b.mdx'], 'part slugs: index takes its kind, the second dup its folder, never -<digits>');
     eq(s.pages.filter((p) => /\/(?!index\.mdx)[^/]+$/.test(p.path)).map((p) => p.url).filter((u) => /-\d+$/.test(u)), [],
       'no part URL ends in -<number>');
     eq(rowsOf(page(s, 'x/index.mdx')).map((row) => [row.id, row.href]), [['dup', '/docs/m/x/dup#dup'],
-      ['dup-2', '/docs/m/x/dup-2-subroutine#dup-2']], 'the group\'s index: its rows under Procedures');
+      ['dup-b', '/docs/m/x/dup-b#dup-b']], 'the group\'s index: its rows under Procedures');
     ok(page(s, 'x/index.mdx').includes('\n## Procedures\n\n<FortranIndex>\n'), 'a group\'s table is under a Procedures heading');
     ok(!page(s, 'x/dup.mdx').includes('\n## '), 'a group\'s part has no section heading, as the group\'s page has none');
-    eq(frontOf(page(s, 'x/dup-2-subroutine.mdx')).slice(0, 2), ['title: "x: dup"', 'description: "The external procedure dup"'],
-      'a part of a group is described by its procedures');
+    eq(frontOf(page(s, 'x/dup-b.mdx')).slice(0, 2), ['title: "x: dup · b"', 'description: "The external procedure dup · b"'],
+      'a part of a group is described by its procedures, a copy of a shared name with its folder');
     eq(dangling(s.pages), [], 'every link lands');
   }
 

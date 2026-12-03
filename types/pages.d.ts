@@ -374,6 +374,11 @@ export interface GraphOptions {
   maxNodes?: number;
   /** How far uses and callees are followed (default 2). */
   depth?: number;
+  /**
+   * A project entity's node text; null or '' for its name. `buildPages` gives the units and external procedures of a
+   * name that several of one kind share their labels, `name · folder`.
+   */
+  label?: (entity: Entity) => string | null;
 }
 
 /** Mermaid flowchart source (without a fence) for one IR's graphs; each method returns null when there is no graph. */
@@ -499,7 +504,9 @@ export interface FortranFrontmatter {
  * A Calls line resolves each name as the call graphs do: the caller's scopes and their use statements, then the
  * project's external procedures of the name, the nearest copy. Uses and Used by lines, and a submodule's parent, take
  * the module of the name nearest the user's file. A name several files define (a module, a program, an external
- * procedure) gives one `duplicate-name` note (info), at its first copy, listing the files.
+ * procedure) gives one `duplicate-name` note (info), at its first copy, listing the files. Units of one kind that share
+ * a name are titled and listed as `name · folder` (with the file where two share a folder); the first in the sources
+ * keeps the plain slug, the others take their folder's (`driver-bench`). The model is not changed.
  *
  * `inventory` lists every entity a link or an embed can name, at its final URL (SPEC §2.6), and `modules` the modules
  * as FORD's modules.json lists them (each entity's `external_url` relative to the output folder's URL). `resolve` is

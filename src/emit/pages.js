@@ -224,22 +224,80 @@ export function buildPages(ir, opts = {}) {
 
   // ---- pages and where each entity lives
   const plan = [];
-  // a unit's slug: its name; the second of a name takes its kind (miniweather-program), and the later ones a number
-  // after that, behind an underscore (miniweather-program_2, miniweather-program_3), never one number after another.
-  // A slug that has its kind already takes only the number: a unit named index takes its kind first, as index is the
-  // folder's own page (module-index, module-index_2), and an unnamed block data is named by its kind (blockdata,
-  // blockdata_2). No slug ends in -<number>, which a group's name can (a file fft-2.f90): fumadocs' search gives a
-  // page's records the ids <url>-0, <url>-1, …, so such a page could share its id with another page's record, and the
-  // site's build would stop. Such a name takes its kind too (fft-2-procedures). The parts of a split page are named by
-  // the same rule, in their folder (split.js). `hpc` is the hpc page's, so it is reserved as index is: a unit named hpc
-  // takes its kind first (module-hpc), whether or not the page is written.
+  // a unit's slug: its name; a name another kind has taken takes its kind (a module and a program solver: solver,
+  // solver-program), and a slug still taken a number after that, behind an underscore (solver-program_2), never one
+  // number after another. Copies of one kind take their folder instead (below). A slug that has its kind already takes
+  // only the number: a unit named index takes its kind first, as index is the folder's own page (module-index), and an
+  // unnamed block data is named by its kind (blockdata). No slug ends in -<number>, which a group's name can (a file
+  // fft-2.f90): fumadocs' search gives a page's records the ids <url>-0, <url>-1, …, so such a page could share its id
+  // with another page's record, and the site's build would stop. Such a name takes its kind too (fft-2-procedures). The
+  // parts of a split page are named by the same rule, in their folder (split.js). `hpc` is the hpc page's, so it is
+  // reserved as index is: a unit named hpc takes its kind first (module-hpc), whether or not the page is written.
   const unitSlug = slugger();
   const slug = (name, kind) => unitSlug(
     lc(name || kind).replace(/[^a-z0-9_]+/g, '-') === HPC_SLUG && kind !== HPC_SLUG ? `${kind}-${HPC_SLUG}` : name, kind);
+  // ---- same-named units: a name that two or more units of one kind share (modules, submodules, programs, block data,
+  // or external procedures: one group of the sidebar), whatever its case, an unnamed program's or block data's shown
+  // name included. Each copy is labelled `name · qualifier` wherever units are listed or titled: the qualifier is the
+  // folder of its file as the source line shows it (a file at the top: its name); copies that share a folder take the
+  // folder and the file, and copies that share that a counter, ` (2)`. The first copy in the sources keeps the plain
+  // slug (or, on a page of external procedures, the plain anchor), and the others take the plain one, a hyphen and
+  // the qualifier's (driver-bench), numbered after an underscore if that is taken. A name shared across kinds
+  // only (a module and a program) keeps the kind's suffix and has no label. The model is not changed.
+  const order = new Map(all.map((e, i) => [e.id, i]));
+  const copyKey = (e) => `${e.kind === 'procedure' ? 'procedures' : e.kind}:${lc(nameOf(e))}`;
+  const copiesOf = new Map();
+  for (const e of all) {
+    if (e.parent) continue;
+    const k = copyKey(e);
+    if (!copiesOf.has(k)) copiesOf.set(k, []);
+    copiesOf.get(k).push(e);
+  }
+  const qualifierOf = new Map(); // id -> { text, base }: the label's qualifier, and the slug's (without the counter)
+  for (const list of copiesOf.values()) {
+    if (list.length < 2) continue;
+    const shownFile = list.map((x) => shownPath(x.file));
+    const folder = shownFile.map((f) => (path.posix.dirname(f) === '.' ? path.posix.basename(f) : path.posix.dirname(f)));
+    const base = folder.map((q, i) => (folder.filter((x) => x === q).length > 1 ? shownFile[i] : q));
+    const seen = new Map();
+    list.forEach((x, i) => {
+      const n = (seen.get(base[i]) ?? 0) + 1;
+      seen.set(base[i], n);
+      qualifierOf.set(x.id, { text: n > 1 ? `${base[i]} (${n})` : base[i], base: base[i] });
+    });
+  }
+  /** A unit's or an external procedure's name as listed: `name · qualifier` for a copy of a shared name. */
+  const labelOf = (e) => (qualifierOf.has(e.id) ? `${nameOf(e)} · ${qualifierOf.get(e.id).text}` : nameOf(e));
+  /** The same in Markdown, after `code` (the name as code, as written where it is named): `` `name` · qualifier``. */
+  const qualified = (e, code) => (e && qualifierOf.has(e.id)
+    ? `${code} · ${escapeText(qualifierOf.get(e.id).text, { links: false })}` : code);
+  // the qualifier as a slug's tail: lower case, a hyphen for each run of other characters than letters, digits and _
+  const tail = (q) => lc(q).replace(/[^a-z0-9_]+/g, '-').replace(/^-+|-+$/g, '');
+  // a copy's slug or anchor after the first's: the plain one, a hyphen and the qualifier's tail, if not taken already
+  const copyName = (plain, e) => {
+    const t = tail(qualifierOf.get(e.id).base);
+    return t ? `${plain}-${t}` : plain;
+  };
+  // of one name, the copies in source order (so that the first keeps the plain slug), else by name
+  const byName = (a, b) => (lc(nameOf(a)) === lc(nameOf(b)) ? order.get(a.id) - order.get(b.id)
+    : a.name.localeCompare(b.name));
+  const plainSlug = new Map(); // a shared name's key -> its first copy's slug
+  const slugOf = (e, name, kind) => {
+    const k = copyKey(e);
+    if (!qualifierOf.has(e.id) || copiesOf.get(k)[0] === e || !plainSlug.has(k)) {
+      const s = slug(name, kind);
+      if (qualifierOf.has(e.id) && !plainSlug.has(k)) plainSlug.set(k, s);
+      return s;
+    }
+    // a slug that would end in -<number> takes its kind, as the slugger's rule has it; a taken one a number after _
+    let s = copyName(plainSlug.get(k), e);
+    if (/-\d+$/.test(s)) s = `${s}-${kind}`;
+    return unitSlug(s, s);
+  };
   const units = all.filter((e) => !e.parent && e.kind !== 'procedure');
   const RANK = { module: 0, submodule: 1, program: 2, blockdata: 3 };
-  units.sort((a, b) => (RANK[a.kind] ?? 9) - (RANK[b.kind] ?? 9) || a.name.localeCompare(b.name));
-  for (const u of units) plan.push({ unit: u, slug: slug(u.name || (u.kind === 'program' ? 'main' : u.kind), u.kind) });
+  units.sort((a, b) => (RANK[a.kind] ?? 9) - (RANK[b.kind] ?? 9) || byName(a, b));
+  for (const u of units) plan.push({ unit: u, slug: slugOf(u, u.name || (u.kind === 'program' ? 'main' : u.kind), u.kind) });
   // external procedures: by \ingroup, else by file
   const groups = new Map();
   for (const e of all) {
@@ -249,7 +307,7 @@ export function buildPages(ir, opts = {}) {
     groups.get(group).push(e);
   }
   for (const [group, list] of [...groups].sort((a, b) => a[0].localeCompare(b[0]))) {
-    list.sort((a, b) => a.name.localeCompare(b.name));
+    list.sort(byName);
     plan.push({ group, procs: list, slug: slug(group, 'procedures') });
   }
 
@@ -289,6 +347,12 @@ export function buildPages(ir, opts = {}) {
     for (const e of headed(p)) {
       const b = anchorOf(e);
       let a = b;
+      if (!p.unit && qualifierOf.has(e.id) && taken.get(a) === e.kind) {
+        // a copy of a shared name after the first on a page of external procedures: the plain anchor and its qualifier
+        const q = copyName(b, e);
+        a = q;
+        for (let k = 2; taken.has(a); k++) a = `${q}_${k}`;
+      }
       if (taken.has(a) && taken.get(a) !== e.kind) a = `${b}-${e.kind}`;
       for (let k = 2; taken.has(a); k++) a = `${b}-${k}`;
       taken.set(a, e.kind);
@@ -568,8 +632,8 @@ export function buildPages(ir, opts = {}) {
     const what = first.kind === 'procedure' ? (first.proc === 'function' ? 'function' : 'subroutine')
       : first.kind === 'blockdata' ? 'block data' : first.kind;
     note({ code: 'duplicate-name', severity: 'info', file: first.file, line: first.line ?? 0,
-      message: `${what} ${first.name} is defined in ${files.length} files (${files.join(', ')}): links and graphs take `
-        + 'the copy nearest the file that names it' });
+      message: `${what} ${first.name} is defined in ${files.length} files (${files.join(', ')}): each copy is labelled by `
+        + 'its folder, and links and graphs take the copy nearest the file that names it' });
   }
   // FORD's aliases: the site's own, the external projects' addresses, then the built-in url, page and media
   const aliases = { ...(opts.aliases ?? {}) };
@@ -680,7 +744,8 @@ export function buildPages(ir, opts = {}) {
   let names = null;
   // drawn anew for each pass of the split, as the graphs keep the URLs of the nodes they have drawn
   const drawGraphs = () => {
-    const model = graphModel(ir, { url: graphUrl, shown, classify, depth: graphOpts.depth, maxNodes: graphOpts.maxNodes });
+    const model = graphModel(ir, { url: graphUrl, shown, classify, depth: graphOpts.depth, maxNodes: graphOpts.maxNodes,
+      label: (e) => (qualifierOf.has(e.id) ? labelOf(e) : null) });
     names = model.names;
     graphs = opts.graphs === false ? null : model.graphs;
     callGraphs = graphs && graphOpts.calls !== false ? graphs : null;
@@ -1010,10 +1075,10 @@ export function buildPages(ir, opts = {}) {
     // |media| from this page: a split page's index and parts are one folder down
     if (aliases.media !== undefined) aliases.media = parts.has(p) ? `.${MEDIA}` : MEDIA;
     const { head, sections } = p.unit ? unitPage(p.unit) : groupPage(p);
-    const title = p.unit ? nameOf(p.unit) : p.group;
+    const title = p.unit ? labelOf(p.unit) : p.group;
     const desc = p.unit ? plainText(docOf(p.unit, p.unit.name).summary)
-      : p.procs.length === 1 ? plainText(docOf(p.procs[0], p.procs[0].name).summary) || `The external procedure ${p.procs[0].name}`
-        : `External procedures: ${p.procs.map((e) => e.name).join(', ')}`;
+      : p.procs.length === 1 ? plainText(docOf(p.procs[0], p.procs[0].name).summary) || `The external procedure ${labelOf(p.procs[0])}`
+        : `External procedures: ${p.procs.map(labelOf).join(', ')}`;
     // the entities in page order, each with its section's title ('' on a page of external procedures)
     const items = sections.flatMap((s) => s.items.map((x) => ({ ...x, section: s.title })));
     return { head, sections, items, title, desc };
@@ -1240,7 +1305,7 @@ export function buildPages(ir, opts = {}) {
   function userOf(x) {
     for (let y = x; y; y = y.parent ? E[y.parent] : null) {
       const url = urlOf(y);
-      if (url) return { name: nameOf(y), url };
+      if (url) return { name: nameOf(y), url, ...(qualifierOf.has(y.id) ? { qualifier: qualifierOf.get(y.id).text } : {}) };
     }
     return null;
   }
@@ -1422,10 +1487,13 @@ export function buildPages(ir, opts = {}) {
     return p.unit ? p.unit.kind : 'procedures';
   }
 
-  /** An entity's heading as written: its name; an unnamed enum is titled by its enumerators. */
+  /**
+   * An entity's heading as written: its name, an external procedure of a shared name's with its qualifier; an unnamed
+   * enum is titled by its enumerators.
+   */
   function titleOf(e) {
     if (e.kind === 'enum' && !e.name) return e.enumerators.map((x) => x.name).join(', ') || 'enumeration';
-    return e.name;
+    return qualifierOf.has(e.id) ? labelOf(e) : e.name;
   }
 
   /** An entity's line in the front matter's toc, as frontMatter writes it, with its line break. */
@@ -1443,16 +1511,16 @@ export function buildPages(ir, opts = {}) {
 
   /** The description of a page of external procedures, as the group's page has it, for these procedures. */
   function groupSummary(procs) {
-    if (procs.length === 1) return plainSummary(procs[0]) || `The external procedure ${procs[0].name}`;
-    return `External procedures: ${procs.map((e) => e.name).join(', ')}`;
+    if (procs.length === 1) return plainSummary(procs[0]) || `The external procedure ${labelOf(procs[0])}`;
+    return `External procedures: ${procs.map(labelOf).join(', ')}`;
   }
 
   // ------------------------------------------------------------ page bodies
 
   function overviewPage() {
     const card = (p) => {
-      const summary = p.unit ? plainText(docOf(p.unit, p.unit.name).summary) : `${p.procs.length} external procedure${p.procs.length > 1 ? 's' : ''}: ${p.procs.map((e) => e.name).join(', ')}`;
-      const title = p.unit ? nameOf(p.unit) : p.group;
+      const summary = p.unit ? plainText(docOf(p.unit, p.unit.name).summary) : `${p.procs.length} external procedure${p.procs.length > 1 ? 's' : ''}: ${p.procs.map(labelOf).join(', ')}`;
+      const title = p.unit ? labelOf(p.unit) : p.group;
       // the card is a link: its text is a JS string, not Markdown, so that no autolink nests in it
       return `<Card${attr('title', title)}${attr('href', p.url)}>\n{${JSON.stringify(summary || p.unit?.kind || '')}}\n</Card>`;
     };
@@ -1619,7 +1687,7 @@ export function buildPages(ir, opts = {}) {
     const names = procs.map((e) => e.name);
     const pool = [...procs];
     const ordered = orderVariants(names).map((n) => pool.splice(pool.findIndex((e) => e.name === n), 1)[0]);
-    const line = (e) => `<FortranVariant${attr('name', e.name)}`
+    const line = (e) => `<FortranVariant${attr('name', titleOf(e))}`
       + `${attr('href', partOf.has(e.id) ? where.get(e.id) : `#${anchor(e)}`)}`
       + `${attr('precision', precisionOf(e.name, names))} />`;
     return `<FortranVariants>\n${ordered.map(line).join('\n')}\n</FortranVariants>`;
@@ -1627,7 +1695,7 @@ export function buildPages(ir, opts = {}) {
 
   // ------------------------------------------------------------ sections
 
-  function heading(e, text = e.name) {
+  function heading(e, text = titleOf(e)) {
     return `### ${escapeHeading(text)} [#${anchor(e)}]`;
   }
 
@@ -2117,7 +2185,9 @@ export function buildPages(ir, opts = {}) {
     const items = e.uses.map((u) => {
       const only = u.only?.map((x) => inlineCode(x.local ? `${x.local} => ${x.name}` : x.name)).join(', ');
       const url = moduleUrl(u.module, e.file);
-      const target = url ? `[${inlineCode(u.module)}](${url})` : inlineCode(u.module);
+      // a module of a shared name with its qualifier: the copy the name finds
+      const text = qualified(names.module(u.module, e.file), inlineCode(u.module));
+      const target = url ? `[${text}](${url})` : text;
       return `${target}${only ? ` (${only})` : ''}${u.cond ? ` when ${escapeText(prettyCond(u.cond))}` : ''}`;
     });
     return `**Uses:** ${items.join('; ')}`;
@@ -2135,9 +2205,9 @@ export function buildPages(ir, opts = {}) {
       // a user of the name whose use statements find another module of it (nearer its file) is that one's
       if (t === u || !shown(t) || names.module(u.name, t.file) !== u) continue;
       const url = urlOf(t);
-      const name = nameOf(t);
+      const name = qualified(t, inlineCode(nameOf(t)));
       const cond = conds.size === 1 && !conds.has('') ? ` when ${escapeText([...conds][0])}` : '';
-      items.push(`${url ? `[${inlineCode(name)}](${url})` : inlineCode(name)}${cond}`);
+      items.push(`${url ? `[${name}](${url})` : name}${cond}`);
     }
     return items.length ? `**Used by:** ${items.join(', ')}` : '';
   }

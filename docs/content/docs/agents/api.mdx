@@ -317,6 +317,7 @@ id and returns the chart without a fence, or `null` for its subject alone. `call
 | `classify?` | `(name: string, how: { subroutine: boolean }) => string \| null` | MPI, OpenMP, OpenACC, CUDA, the coarray collectives and BLAS, by their names | The library of a routine called by name that the project does not define: a family such as `lapack` or `mpi`, or a class such as `fdfLapack`; `null` when unknown. `buildPages` passes the HPC registry's, which knows LAPACK and ScaLAPACK too. |
 | `maxNodes?` | `number` | `40` | The most nodes a graph draws, its "… N more" node included; below 2 counts as 2, and [Limits](/docs/agents/limits#thresholds) says which go past it. For the overview, the most units: `80` by default. |
 | `depth?` | `number` | `2` | How far uses and callees are followed. |
+| `label?` | `(entity: Entity) => string \| null` | its name | A project entity's node text. `buildPages` gives the copies of a name several units of one kind share their labels, `name · folder`. |
 
 ### renderDoc [#renderdoc]
 

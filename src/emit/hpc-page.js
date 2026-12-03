@@ -32,7 +32,8 @@ const KINDS = ['directive', 'routine', 'wrapper', 'module', 'include', 'user'];
  * @property {string} [href] where the item links, without a card (a wrapper's heading)
  * @property {string} [family] a BLAS or LAPACK routine's family line (`?gesv: s [d] c z; ds zc`)
  * @property {string} [aside] a few words after the item: `wrapper`, `deprecated: use mpi_f08`
- * @property {{ name: string, url: string }} user the entity that uses it, at its heading or page
+ * @property {{ name: string, url: string, qualifier?: string }} user the entity that uses it, at its heading or page;
+ *   `qualifier` tells the copies of a name several units of one kind share apart (its folder: `name · folder`)
  * @property {string} [cond] the cpp condition the use stands under, as the pages write one (USE_MPI), or ''
  */
 
@@ -43,7 +44,8 @@ const KINDS = ['directive', 'routine', 'wrapper', 'module', 'include', 'user'];
  * differ or one has none).
  * @param {HpcUse[]} uses
  * @returns {Array<{ key: string, title: string, items: Array<{ kind: string, label: string, card: object | null,
- *   href?: string, family?: string, aside?: string, users: Array<{ name: string, url: string, cond: string }> }> }>}
+ *   href?: string, family?: string, aside?: string, users: Array<{ name: string, url: string, qualifier?: string,
+ *   cond: string }> }> }>}
  */
 export function hpcSections(uses) {
   const sections = new Map();
@@ -58,7 +60,9 @@ export function hpcSections(uses) {
     }
     const item = items.get(key);
     const ukey = `${u.user.url}\0${u.user.name}`;
-    if (!item.users.has(ukey)) item.users.set(ukey, { name: u.user.name, url: u.user.url, conds: new Set() });
+    if (!item.users.has(ukey)) {
+      item.users.set(ukey, { name: u.user.name, url: u.user.url, qualifier: u.user.qualifier, conds: new Set() });
+    }
     item.users.get(ukey).conds.add(u.cond ?? '');
   }
   const out = [];
@@ -69,8 +73,8 @@ export function hpcSections(uses) {
       || a.label.toLowerCase().localeCompare(b.label.toLowerCase()) || a.label.localeCompare(b.label))
       .map((item) => ({
         ...item,
-        users: [...item.users.values()].map(({ name, url, conds }) => ({
-          name, url, cond: conds.size === 1 && !conds.has('') ? [...conds][0] : '',
+        users: [...item.users.values()].map(({ name, url, qualifier, conds }) => ({
+          name, url, ...(qualifier ? { qualifier } : {}), cond: conds.size === 1 && !conds.has('') ? [...conds][0] : '',
         })),
       }));
     out.push({ key, title, items: list });
@@ -85,8 +89,12 @@ function refOf(card, code) {
     + `${attr('note', card.note)}>${code}</FortranRef>`;
 }
 
-/** A user's link, and its condition: [`norm2_parallel`](…#norm2_parallel) when USE_MPI. */
-const userText = (u) => `[${inlineCode(u.name)}](${u.url})${u.cond ? ` when ${escapeText(u.cond)}` : ''}`;
+/**
+ * A user's link, and its condition: [`norm2_parallel`](…#norm2_parallel) when USE_MPI; a copy of a shared name with its
+ * qualifier, [`driver` · tests](…).
+ */
+const userText = (u) => `[${inlineCode(u.name)}${u.qualifier ? ` · ${escapeText(u.qualifier, { links: false })}` : ''}]`
+  + `(${u.url})${u.cond ? ` when ${escapeText(u.cond)}` : ''}`;
 
 /** An item's line in its section's list. */
 function itemLine(item) {

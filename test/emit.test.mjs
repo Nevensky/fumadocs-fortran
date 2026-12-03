@@ -1447,10 +1447,11 @@ export default async function ({ ok, eq, here, out }) {
     ok(!/\\ud835"/.test(long) && /description: ".*…"/.test(long), 'the description is cut by code points');
   }
 
-  // ---- page slugs: the second unit of a name is name-kind, and the ones after it are numbered from that after an
-  // underscore, with no suffix piling up (miniWeather has eight `program miniweather`, one per file). No URL ends in
-  // -<number>: fumadocs' search gives a page's records the ids <url>-0, <url>-1, …, so such a page could share its id
-  // with another page's record, and the site's build would stop ("A document with id … already exists")
+  // ---- page slugs: of units of one kind that share a name, the first keeps the plain slug, and the others take the
+  // qualifier of their label, their folder or, at the top, their file (miniWeather has eight `program miniweather`, one
+  // per file). No URL ends in -<number>: fumadocs' search gives a page's records the ids <url>-0, <url>-1, …, so such a
+  // page could share its id with another page's record, and the site's build would stop ("A document with id …
+  // already exists")
   {
     const numbered = (list) => list.map((p) => p.url).filter((u) => /-\d+$/.test(u));
     const dir = path.join(out, 'eight');
@@ -1460,17 +1461,18 @@ export default async function ({ ok, eq, here, out }) {
       fs.writeFileSync(path.join(dir, `mw${i}.f90`), `program miniweather\n  call step${i}()\nend program miniweather\n`);
     }
     const eight = buildPages(await extract({ root: dir }), { baseUrl: '/docs/m' });
-    const slugs = ['miniweather', 'miniweather-program', ...[2, 3, 4, 5, 6, 7].map((k) => `miniweather-program_${k}`)];
+    const slugs = ['miniweather', ...[2, 3, 4, 5, 6, 7, 8].map((k) => `miniweather-mw${k}-f90`)];
     eq(eight.pages.map((p) => p.path), ['index.mdx', ...slugs.map((s) => `${s}.mdx`)],
-      'eight programs of one name: miniweather, miniweather-program, then miniweather-program_2 to _7');
+      'eight programs of one name, each file at the top: miniweather, then miniweather-mw2-f90 to miniweather-mw8-f90');
+    eq(eight.pages.slice(1).map((p) => p.title), [1, 2, 3, 4, 5, 6, 7, 8].map((k) => `miniweather · mw${k}.f90`),
+      'each titled by its name and its file, the first too');
     eq(numbered(eight.pages), [], 'no URL of theirs ends in -<number>, the form of the ids of fumadocs\' search records');
     eq(eight.metas[0].data.pages, ['index', '---Programs---', ...slugs], 'and the sidebar lists them so');
     ok(slugs.every((s, i) => eight.pages.find((p) => p.path === `${s}.mdx`)?.mdx.includes(`\`step${i + 1}\``)),
       'each page is its own program\'s');
     eq(dangling(eight.pages), [], 'and every link lands');
-    // a slug that has its kind already is only numbered, and does not take the kind a second time: a unit named index
-    // takes its kind first, as index is the folder's own page (module-index), and an unnamed block data is named by
-    // its kind (blockdata)
+    // a unit named index takes its kind first, as index is the folder's own page (module-index), and an unnamed block
+    // data is named by its kind (blockdata); their copies in other folders take the folder after that
     const idx = path.join(out, 'kind-units');
     fs.rmSync(idx, { recursive: true, force: true });
     for (const d of ['a', 'b', 'c']) {
@@ -1479,15 +1481,16 @@ export default async function ({ ok, eq, here, out }) {
       fs.writeFileSync(path.join(idx, d, 'bd.f'), `      BLOCK DATA\n      COMMON /C${d}/ X${d}\n      END\n`);
     }
     const kinds = buildPages(await extract({ root: idx }), { baseUrl: '/docs/m' });
-    eq(kinds.pages.map((p) => p.path), ['index.mdx', 'module-index.mdx', 'module-index_2.mdx', 'module-index_3.mdx',
-      'blockdata.mdx', 'blockdata_2.mdx', 'blockdata_3.mdx'],
-    'three modules named index and three unnamed block data: module-index and blockdata, then _2 and _3');
+    eq(kinds.pages.map((p) => p.path), ['index.mdx', 'module-index.mdx', 'module-index-b.mdx', 'module-index-c.mdx',
+      'blockdata.mdx', 'blockdata-b.mdx', 'blockdata-c.mdx'],
+    'three modules named index and three unnamed block data: module-index and blockdata, then -b and -c');
     ok(['a', 'b', 'c'].every((d, i) => kinds.pages[i + 1].mdx.includes(`from ${d}/index.f90.`)
       && kinds.pages[i + 4].mdx.includes(`from ${d}/bd.f.`)) && !dangling(kinds.pages).length,
     'each its own unit\'s, and every link lands');
-    // an unnamed block data is titled block data, on its page and its card on the overview, not main program (O-12)
+    // an unnamed block data is titled block data, on its page and its card on the overview, not main program (O-12);
+    // these three, with their folders
     const card = /<Card title="([^"]*)" href="\/docs\/m\/blockdata"/;
-    eq([kinds.pages[4].mdx.match(/^title: (.*)$/m)?.[1], kinds.pages[0].mdx.match(card)?.[1]], ['"block data"', 'block data'],
+    eq([kinds.pages[4].mdx.match(/^title: (.*)$/m)?.[1], kinds.pages[0].mdx.match(card)?.[1]], ['"block data · a"', 'block data · a'],
       'an unnamed block data\'s title is block data');
     // a group of external procedures whose name ends in -<number>, such as a file's, takes its kind (a file fft-2.f90
     // beside a module fft)

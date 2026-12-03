@@ -229,6 +229,8 @@ function arrow(e) {
  * @param {number} [options.maxNodes] nodes drawn at most, the "… N more" node included (default 40); below 2 it counts
  *   as 2, the subject and "… N more". Also the overview's limit on units (default 80), taken as given
  * @param {number} [options.depth] how far uses and callees are followed (default 2)
+ * @param {(entity: object) => string|null} [options.label] a project entity's node text; null or '' for its name
+ *   (buildPages gives the copies of a shared name their labels, `name · folder`)
  */
 export function buildGraphs(ir, options = {}) {
   return graphModel(ir, options).graphs;
@@ -508,7 +510,7 @@ export function graphModel(ir, options = {}) {
     const body = e.scope === 'separate' ? bodyOf(e) : null;
     const n = {
       key: body?.id ?? e.id,
-      label: e.name || ({ program: 'main program', blockdata: 'block data' }[e.kind] ?? e.kind),
+      label: options.label?.(e) || e.name || ({ program: 'main program', blockdata: 'block data' }[e.kind] ?? e.kind),
       shape: KIND_SHAPE[e.kind] ?? 'rect',
       classes: [KIND_CLASS[e.kind] ?? 'fdfExternal'],
       url: urlOf(e) ?? urlOf(body),
