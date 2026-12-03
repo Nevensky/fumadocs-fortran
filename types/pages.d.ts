@@ -218,9 +218,10 @@ export interface PageOptions {
   /**
    * The search level written into the front matter of every generated page, the overview's too (`fortran.search`),
    * which `withFortran` follows: `full` records the components' text (the arguments' docs), `arguments` one record per
-   * argument (its name and the first sentence of its doc), `entities` only the headings and the doc text. `auto` (the
-   * default) takes the richest level whose search index, projected from the pages' text as Fumadocs' static index
-   * would hold it, is at most 8,000,000 bytes, else `entities`; `full`, `arguments` or `entities` sets one.
+   * documented argument (its name and the first sentence of its doc), `entities` only the headings and the doc text.
+   * `auto` (the default) takes the richest level whose search index, projected from the pages' text as Fumadocs'
+   * static index would hold it, is at most 8,000,000 bytes, else `entities`; `full`, `arguments` or `entities` sets
+   * one.
    */
   search?: 'auto' | 'full' | 'arguments' | 'entities';
   /**
@@ -294,7 +295,7 @@ export interface PageOptions {
    * `buildOutputs` and `generate` default `out` to `content/docs/guide` (relative to the root) and `baseUrl` to
    * `/docs/guide`.
    */
-  pages?: { dir?: string; out: string; baseUrl?: string; media?: string };
+  pages?: { dir?: string; out?: string; baseUrl?: string; media?: string };
   /**
    * First deletes the files the output folder's manifest lists, and every `.mdx` file under the folder whose banner
    * says fumadocs-fortran generated it (for a folder whose manifest was lost).
