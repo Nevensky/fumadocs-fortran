@@ -35,6 +35,11 @@ scripts/dev.sh npm test
 scripts/docs.sh dev
 ```
 
+It runs the site's `npm run dev`, which starts `next dev` without source maps, so that the Showcase's large pages fit
+in memory, as
+[Develop with less memory](https://nevensky.github.io/fumadocs-fortran/docs/guides/large-references/#dev-memory)
+explains.
+
 With Node.js on the machine, the commands run without the scripts. The package needs Node.js 18 or later, and the
 site the versions of [Before you begin](https://nevensky.github.io/fumadocs-fortran/docs/get-started/#before-you-begin).
 

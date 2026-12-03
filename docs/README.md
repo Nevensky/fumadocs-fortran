@@ -15,6 +15,9 @@ the lock file has changed. The development server reloads as you edit, at http:/
 scripts/docs.sh dev
 ```
 
+It runs the dev script of `package.json`, `next dev --disable-source-maps`, as `npm run dev` does: with source maps,
+the server runs out of memory on the Showcase's large pages.
+
 `scripts/docs.sh build` writes the static export into `docs/out`, and `scripts/docs.sh stop` ends a server it started.
 With Node.js at a version that
 [Get started](https://nevensky.github.io/fumadocs-fortran/docs/get-started/#before-you-begin) gives, `npm install`

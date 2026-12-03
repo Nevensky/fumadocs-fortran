@@ -33,6 +33,14 @@ export default async function ({ ok, eq, here, out }) {
     ok(r.status === 0, `docs/${[script, ...args].join(' ')} passes: ${said.slice(-15).join('\n')}`);
   }
 
+  // ---- the dev server: docs/package.json's dev script starts next dev without source maps, which the Showcase's
+  // large pages need, and scripts/docs.sh dev runs that script rather than a next dev of its own
+  ok(/\bnext dev\b.*--disable-source-maps/.test(JSON.parse(read('docs/package.json')).scripts?.dev ?? ''),
+    "docs/package.json's dev script runs next dev --disable-source-maps");
+  const devCase = /\n {2}dev\)\n([\s\S]*?)\n {4};;/.exec(read('scripts/docs.sh'))?.[1] ?? '';
+  ok(/"\$IMAGE" npm run dev -- /.test(devCase) && !/\bnext dev\b/.test(devCase.replace(/^\s*#.*$/gm, '')),
+    `scripts/docs.sh dev runs the site's npm run dev, not next dev itself: ${devCase}`);
+
   // ---- check-docs' rules for the sidebar, the deep dives and the brief, and report-repeats, on a scratch copy of the
   // pages (the rest of the repository linked): a folder of images alone (a FORD project's media) needs no meta entry,
   // where a folder with a page does; a bare <Accordion> fails, as fumadocs-ui's throws at render; a Troubleshooting

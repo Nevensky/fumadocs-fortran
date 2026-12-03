@@ -1,7 +1,8 @@
 #!/bin/sh
 # Runs the documentation site (docs/) in a Node container, for machines without Node.
 #
-#   scripts/docs.sh dev      the dev server, at http://localhost:3000/docs (Ctrl-C ends it)
+#   scripts/docs.sh dev      the dev server, at http://localhost:3000/docs (Ctrl-C ends it): docs/package.json's dev
+#                            script, so it starts next dev as npm run dev does, without source maps
 #   scripts/docs.sh build    a static export of the site, into docs/out, with the checks npm run build runs before
 #                            and after it (docs/package.json: the pages against the code, then the export's links)
 #   scripts/docs.sh stop     stops the dev server, or a build, that this script started
@@ -81,12 +82,14 @@ case "$cmd" in
     # (chokidar) through CHOKIDAR_*. Turbopack's polling prints a few harmless "watch error ... NotFound" lines, for
     # paths the module resolver looked for.
     # The install runs before this container, so the port opens only when the server is about to answer.
+    # npm run dev runs package.json's dev script, next dev --disable-source-maps, so that the two cannot drift apart:
+    # with source maps, the Showcase's large pages run the server out of memory (Large references, #dev-memory).
     case "$POLL" in
       '' | *[!0-9]* | 0) set -- "$@" -e DOCS_POLL=0 -e CHOKIDAR_USEPOLLING=0 ;;
       *) set -- "$@" -e DOCS_POLL="$POLL" -e CHOKIDAR_USEPOLLING=1 -e CHOKIDAR_INTERVAL="$POLL" ;;
     esac
     exec "$@" --name "$NAME" -p "127.0.0.1:$PORT:3000" \
-      "$IMAGE" node_modules/.bin/next dev --hostname 0.0.0.0 --port 3000
+      "$IMAGE" npm run dev -- --hostname 0.0.0.0 --port 3000
     ;;
   build)
     docker rm -f "$NAME-build" >/dev/null 2>&1 || true
