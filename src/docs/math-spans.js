@@ -235,12 +235,23 @@ function inlineDollar(text, i, end) {
 export function restoreMath(text, spans, mode = 'katex') {
   if (!spans.length) return text;
   const blocks = [];
-  const out = asWrittenInCode(text, spans).replace(PLACEHOLDER, (m, a, b) => {
+  const written = asWrittenInCode(text, spans);
+  const rows = tableRows(written);
+  const out = written.split('\n').map((l, n) => l.replace(PLACEHOLDER, (m, a, b) => {
     const s = spans[Number(a ?? b)];
     if (!s) return '';
     if (a !== undefined) {
-      const line = normaliseTex(s.tex, { inline: true }).replace(/\s*\n\s*/g, ' ').trim();
+      let line = normaliseTex(s.tex, { inline: true }).replace(/\s*\n\s*/g, ' ').trim();
       if (mode === 'code') return codeSpan(line);
+      // on a table row, GFM splits the cell at a `|` before remark-math reads the maths: bars become \vert and \Vert,
+      // which KaTeX renders the same (a `\\` before a bar is a line break, kept)
+      if (rows.has(n)) {
+        line = line.replace(/\\\\|\\\||\|/g, (bar, at, tex) => {
+          if (bar === '\\\\') return bar;
+          const cmd = bar === '|' ? '\\vert' : '\\Vert';
+          return /[A-Za-z]/.test(tex[at + bar.length] ?? '') ? `${cmd} ` : cmd;
+        });
+      }
       // remark-math reads no escapes inside maths: a $ in the TeX (\$) needs a longer run of dollars around it
       let d = '$';
       while (line.includes(d)) d += '$';
@@ -248,7 +259,7 @@ export function restoreMath(text, spans, mode = 'katex') {
     }
     blocks.push(normaliseTex(s.tex).split('\n').map((l) => l.trimEnd()).join('\n').trim());
     return `\uE010${blocks.length - 1}\uE011`;
-  });
+  })).join('\n');
   if (!blocks.length) return out;
   // the text around a display block is broken off, as LaTeX does (an optional group cannot match the empty start of
   // the string in JavaScript, so the ends are tested by position)
@@ -272,6 +283,26 @@ export function restoreMath(text, spans, mode = 'katex') {
     const tex = block.split('\n').map((l, i) => (i === 0 || l.length - l.trimStart().length < indent.length ? indent + l.trimStart() : l));
     return `${start}${indent}${open}\n${tex.join('\n')}\n${indent}${close}${end}`;
   });
+}
+
+// a GFM table's delimiter row (`| --- | :-: |`, `---|---`): it holds a `|`, which a thematic break or a setext
+// underline does not
+const DELIMITER_ROW = /^[ \t]*\|?[ \t]*:?-+:?[ \t]*(\|[ \t]*:?-+:?[ \t]*)*\|?[ \t]*$/;
+
+/**
+ * The numbers of the lines that are table rows, as GFM reads them: a delimiter row, the line above it and the lines
+ * below it up to a blank line; and any line that starts with `|`.
+ */
+function tableRows(text) {
+  const lines = text.split('\n');
+  const rows = new Set();
+  for (let i = 0; i < lines.length; i++) {
+    if (/^[ \t]*\|/.test(lines[i])) rows.add(i);
+    if (i === 0 || !lines[i].includes('|') || !DELIMITER_ROW.test(lines[i]) || !lines[i - 1].trim()) continue;
+    rows.add(i - 1);
+    for (let j = i; j < lines.length && lines[j].trim(); j++) rows.add(j);
+  }
+  return rows;
 }
 
 // inside fenced code (indented code that safeMarkdown fenced, as Markdown reads it), a span is the text as written

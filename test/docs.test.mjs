@@ -298,6 +298,13 @@ export default async function ({ ok, eq, out }) {
     'ATX and setext headings keep their depth and get ids, repeated ids a number; code, list items and #text stay');
     eq(d.summary, 'Read this \\{first\\}.', 'the summary is the first paragraph, not a heading');
     eq(renderDoc(block('# Title\ntext', 'before')).body, '**Title**\ntext', 'without the option, a heading is a bold paragraph');
+    eq([renderDoc(block('# The *fast* path\n\nRuns fast.', 'before')).summary,
+      renderDoc(block('# Title\ntext on the next line', 'before')).summary,
+      renderDoc(block('# The `a*b` op\n\nMultiplies.', 'before')).summary,
+      renderDoc(block('**Bold** start and **bold** end.\n\nMore.', 'before')).summary],
+    ['Runs fast.', 'text on the next line', 'Multiplies.', '**Bold** start and **bold** end.'],
+    'without the option, a heading is passed over too: with emphasis or code in it, or with text on its next line; a '
+      + 'paragraph that only starts and ends in bold is no heading');
     const ids = new Set(['modules']);
     eq([renderDoc(block('## Modules', 'before'), { headings: { ids } }).body,
       renderDoc(block('## Modules', 'before'), { headings: { ids } }).body, [...ids]],

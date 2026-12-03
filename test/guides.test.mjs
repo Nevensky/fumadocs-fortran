@@ -218,6 +218,36 @@ export default async function ({ ok, eq, out }) {
   'a pages.dir that is not there: the reference\'s links to its pages name nothing');
   ok(![...gone.files.keys()].some((k) => k.startsWith(`${G}/`)), 'and no page');
 
+  // ---- heading ids as FORD makes them, so that FORD's own anchors hold; FORD's links one folder up that lead nowhere
+  const fl = path.join(out, 'guides-ford-links');
+  fs.rmSync(fl, { recursive: true, force: true });
+  fs.mkdirSync(path.join(fl, 'src'), { recursive: true });
+  fs.mkdirSync(path.join(fl, 'doc'), { recursive: true });
+  fs.writeFileSync(path.join(fl, 'src/m.f90'), 'module m\nend module m\n');
+  fs.writeFileSync(path.join(fl, 'doc/index.md'), ['title: Notes', '', '# a - b', '',
+    '## add_log_file - open a file and add its unit to `self % log_units`', '', '## Café, naïve', '',
+    'See [a](#a-b) and [log](#add_log_file-open-a-file-and-add-its-unit-to-self-log_units).', '',
+    'The [modules](../lists/modules.html) and [procedures](../lists/procedures.html#p).', '',
+    'Up two: [x](../../x.html). Media: [m](../media/x.png). Other: [o](../search.html).', '',
+    'Source: [file](../sourcefile/m.f90.html). Missing: [g](../module/gone.html).', ''].join('\n'));
+  const fb = await buildOutputs({ root: fl, sources: ['src'], out: 'api', baseUrl: '/docs/api',
+    pages: { dir: 'doc', out: 'guide', baseUrl: '/docs/guide' } });
+  const notes = fb.files.get('guide/index.mdx') ?? '';
+  const anchors = [...notes.matchAll(/ \[#([^\]]+)\]$/gm)].map((m) => m[1]);
+  eq(anchors, ['a-b', 'add_log_file-open-a-file-and-add-its-unit-to-self-log_units', 'cafe-naive'],
+    'heading ids as FORD makes them (Python-Markdown\'s toc): a run of - and spaces one -, an accent dropped');
+  ok(notes.includes('See [a](#a-b) and [log](#add_log_file-open-a-file-and-add-its-unit-to-self-log_units).')
+    && [...notes.matchAll(/\]\(#([^)]+)\)/g)].every((m) => anchors.includes(m[1])), 'so the page\'s links to them resolve');
+  ok(notes.includes('The [modules](/docs/api) and [procedures](/docs/api#p).'), 'FORD\'s lists lead to the overview');
+  eq(fb.diagnostics.map(lines), [
+    'doc/index.md:13 warning link-unresolved: ../../x.html links to nothing: it leads out of FORD\'s output folder',
+    'doc/index.md:13 warning link-unresolved: ../media/x.png links to nothing: pages.media is not set',
+    'doc/index.md:13 warning link-unresolved: ../search.html links to nothing: no page of the reference at search.html',
+    'doc/index.md:15 warning link-unresolved: ../sourcefile/m.f90.html links to nothing: source files have no page '
+      + 'without repo.url',
+    'doc/index.md:15 warning link-unresolved: ../module/gone.html links to nothing: no module gone in the project',
+  ], 'a link one folder up to nothing: link-unresolved at its line, a source file without repo.url told apart');
+
   // ---- media without pages (json-fortran: media_dir, no page_dir): copied into the reference's folder all the same
   const jf = path.join(out, 'guides-media');
   fs.rmSync(jf, { recursive: true, force: true });

@@ -482,8 +482,9 @@ const isFile = (p) => {
  * with its metadata's title, author and date, the banner that names its file, a quiet line with the author and date,
  * and its body: includes read as FORD reads them (on every line, code included, from md_base_dir, else from the
  * page's folder, only from under the root), relative links to other pages (FORD's `other.html`, `other.md`, a folder)
- * at their URLs, FORD's links one folder up (`../index.html`, `../media/x`, `../module/name.html`) where the reference
- * has them, then rendered as a FORD doc (renderDoc) whose headings stay headings with ids unique on the page.
+ * at their URLs, FORD's links one folder up (`../index.html`, `../lists/x.html`, `../media/x`, `../module/name.html`)
+ * where the reference has them, then rendered as a FORD doc (renderDoc) whose headings stay headings with ids unique
+ * on the page, made as FORD makes them.
  * `metas` holds each folder's meta.json: the index page's title, and the pages and folders in ordered_subpage's order,
  * then by title. `copies` holds the files to copy to the same relative place (the files a page links to among them).
  * `diagnostics`: link-unresolved (a [[link]], or a relative link to no page or file) and alias-unknown, at the page's
@@ -556,19 +557,33 @@ export function buildGuides(pages, options = {}) {
       // FORD's page_dir is <output_dir>/page: one folder up is the reference
       if (t === '..' || t.startsWith('../')) {
         const r = t === '..' ? '' : t.slice(3);
-        if (r === '..' || r.startsWith('../')) return null;
-        if (r === '' || r === 'index.html') return apiBase + suffix;
-        if (r.startsWith('media/') && media) return mediaUrl(r.slice(6), suffix, line, written);
+        if (r === '..' || r.startsWith('../')) {
+          report(line, `${written} links to nothing: it leads out of FORD's output folder`);
+          return null;
+        }
+        // FORD's lists (lists/modules.html, lists/procedures.html, …): the overview lists them
+        if (r === '' || r === 'index.html' || /^lists\/[^/]+\.html$/.test(r)) return apiBase + suffix;
+        if (r.startsWith('media/')) {
+          if (media) return mediaUrl(r.slice(6), suffix, line, written);
+          report(line, `${written} links to nothing: pages.media is not set`);
+          return null;
+        }
         const api = /^([a-z]+)\/(.+)\.html$/.exec(r);
         if (api && FORD_FOLDERS[api[1]]) {
           const kind = FORD_FOLDERS[api[1]];
           const hit = resolve?.(api[2], undefined, { kind });
           const url = typeof hit === 'string' ? hit : hit && !hit.unresolved ? hit.url : null;
           if (url) return url + suffix;
-          report(line, `${written} links to nothing: no ${kind} ${api[2]} in the project`);
+          // a source file of the project has no page without repo.url
+          if (hit && typeof hit === 'object' && !hit.unresolved) {
+            report(line, `${written} links to nothing: source files have no page without repo.url`);
+          } else report(line, `${written} links to nothing: no ${kind} ${api[2]} in the project`);
           return null;
         }
-        if (!r.startsWith('page/') && r !== 'page') return null;
+        if (!r.startsWith('page/') && r !== 'page') {
+          report(line, `${written} links to nothing: no page of the reference at ${r}`);
+          return null;
+        }
         t = r.slice(5);
       }
       t = t.replace(/\/+$/, '');

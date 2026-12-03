@@ -194,6 +194,15 @@ export default async function ({ ok, eq, here, out }) {
     ['./shapes#circle', [['radius', 'variable', 'real', './shapes#circle']], [['scaled', 'boundprocedure', 'False', 'False']]],
     'a type with its components and bindings, at its heading; FORD\'s booleans as strings');
     eq(externalUrl(sh.pub_types.circle.external_url, `${S}/`), `${S}/shapes#circle`, 'FORD\'s reader gives the page');
+    // a fetched modules.json is not trusted: only http and https, and nothing that ends the link or opens an expression
+    eq([externalUrl('https://h/x){globalThis.fetch(1)}', 'https://h/p/'), externalUrl('javascript:alert(1)', 'https://h/p/'),
+      externalUrl(' javascript:alert(1)', 'https://h/p/'), externalUrl('data:text/html,x', 'https://h/p/'),
+      externalUrl('./a?)x{y}', 'https://h/p/'), externalUrl('https://h/a b<c>\\d', 'https://h/p/')],
+    ['https://h/x%29%7BglobalThis.fetch%281%29%7D', null, null, null, 'https://h/p/a?%29x%7By%7D', 'https://h/a%20b%3Cc%3E%5Cd'],
+    'hostile external_url values: encoded, or dropped when not http or https');
+    eq(readModules({ modules: [{ name: 'm', external_url: 'javascript:alert(1)', obj: 'module',
+      functions: [{ name: 'f', obj: 'proc', proctype: 'Function', external_url: './m#f){x}' }] }] }, 'https://h/p/', 'h')
+      .map((e) => [e.name, e.url]), [['f', 'https://h/p/m#f%29%7Bx%7D']], 'an entity with no http or https address is dropped');
 
     // ---- read back: the external project's names in links, Uses, Calls and cards; the project's own first
     const b = await buildOutputs(bOptions);

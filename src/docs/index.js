@@ -164,12 +164,19 @@ function lineOf(blocks, text) {
   return blocks[0]?.line ?? 0;
 }
 
-// the first paragraph of prose: not a Callout, a code block, a heading or a lone bold title such as **Purpose**
+// a line that is a heading: an ATX one, or a bold title such as **Purpose**, as safeMarkdown writes a heading without
+// the `headings` option (**The *fast* path**: emphasis and code inside, but no other bold)
+const TITLE_LINE = /^#{1,6}\s|^\*\*(?:`[^`\n]*`|(?!\*\*)[^`\n])+\*\*$/;
+
+// the first paragraph of prose: not a Callout, a code block, a heading or a lone bold title; a heading with text on
+// its next line leaves that text
 const firstParagraph = (md) => {
   const parts = md.split(/\n\s*\n/);
   for (const p of parts) {
-    const t = p.trim();
-    if (t && !t.startsWith('<') && !t.startsWith('```') && !/^\*\*[^*]+\*\*$/.test(t) && !/^#{1,6}\s/.test(t)) return t;
+    const lines = p.trim().split('\n');
+    while (lines.length && TITLE_LINE.test(lines[0].trim())) lines.shift();
+    const t = lines.join('\n').trim();
+    if (t && !t.startsWith('<') && !t.startsWith('```')) return t;
   }
   return '';
 };
@@ -438,9 +445,14 @@ function liftHeadings(md) {
   return { text: out.join('\n'), heads };
 }
 
-/** A heading's id, as github-slugger makes it: lower case, punctuation dropped, each space a hyphen. */
+/**
+ * A heading's id, as FORD makes it (Python-Markdown's toc slugify), so that FORD's own links to it hold: NFKD, what is
+ * not a word character, a space or `-` dropped (an accent among them), lower case, and each run of `-` and spaces one
+ * `-` (`a - b` gives `a-b`).
+ */
 function headingSlug(text) {
-  return text.trim().toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, '').replace(/\s/g, '-') || 'section';
+  return text.normalize('NFKD').replace(/[^\p{L}\p{N}_\s-]/gu, '').trim().toLowerCase().replace(/[-\s]+/g, '-')
+    || 'section';
 }
 
 /** `base`, or `base-1`, `base-2`, … the first not in `ids`; it joins them. */
