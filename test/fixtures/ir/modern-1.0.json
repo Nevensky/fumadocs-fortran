@@ -1,0 +1,2607 @@
+{
+ "irVersion": "1.0",
+ "generator": {
+  "name": "fumadocs-fortran",
+  "version": "0.9.0"
+ },
+ "options": {},
+ "files": [
+  {
+   "path": "src/modern_doxygen.f90",
+   "form": "free",
+   "lines": 61
+  },
+  {
+   "path": "src/modern_ford.F90",
+   "form": "free",
+   "cpp": true,
+   "lines": 315,
+   "inactiveLines": 6
+  },
+  {
+   "path": "src/tridiag.f",
+   "form": "fixed",
+   "lines": 164
+  }
+ ],
+ "entities": {
+  "module:eigen_wrappers": {
+   "id": "module:eigen_wrappers",
+   "kind": "module",
+   "name": "eigen_wrappers",
+   "file": "src/modern_doxygen.f90",
+   "line": 8,
+   "lineEnd": 61,
+   "uses": [
+    {
+     "module": "iso_fortran_env",
+     "line": 9,
+     "only": [
+      {
+       "name": "real64",
+       "local": "wp"
+      }
+     ]
+    }
+   ],
+   "doc": {
+    "blocks": [
+     {
+      "dir": "before",
+      "line": 1,
+      "end": 4,
+      "lines": [
+       " @file modern_doxygen.f90",
+       " @brief Doxygen-style documentation, as used by LAPACK-derived and many HPC codes.",
+       "",
+       " @details The module wraps a few BLAS/LAPACK calls."
+      ]
+     },
+     {
+      "dir": "before",
+      "line": 6,
+      "end": 7,
+      "lines": [
+       " @brief Eigen-solvers.",
+       " @author A. Person"
+      ]
+     }
+    ]
+   },
+   "children": [
+    "module:eigen_wrappers/variable:max_iter",
+    "module:eigen_wrappers/procedure:eigh",
+    "module:eigen_wrappers/procedure:gemm_wrap"
+   ]
+  },
+  "module:eigen_wrappers/variable:max_iter": {
+   "id": "module:eigen_wrappers/variable:max_iter",
+   "kind": "variable",
+   "name": "max_iter",
+   "parent": "module:eigen_wrappers",
+   "file": "src/modern_doxygen.f90",
+   "line": 14,
+   "access": "private",
+   "type": {
+    "base": "integer",
+    "kind": null,
+    "len": null,
+    "text": "integer"
+   },
+   "init": "100",
+   "parameter": true,
+   "doc": {
+    "blocks": [
+     {
+      "dir": "after",
+      "line": 14,
+      "lines": [
+       " iteration cap (Doxygen post-comment)"
+      ],
+      "inline": true
+     }
+    ]
+   }
+  },
+  "module:eigen_wrappers/procedure:eigh": {
+   "id": "module:eigen_wrappers/procedure:eigh",
+   "kind": "procedure",
+   "name": "eigh",
+   "parent": "module:eigen_wrappers",
+   "file": "src/modern_doxygen.f90",
+   "line": 29,
+   "lineEnd": 43,
+   "access": "public",
+   "proc": "subroutine",
+   "scope": "module",
+   "args": [
+    {
+     "name": "a",
+     "type": {
+      "base": "complex",
+      "kind": "wp",
+      "len": null,
+      "text": "complex(wp)"
+     },
+     "intent": "inout",
+     "dims": [
+      ":",
+      ":"
+     ]
+    },
+    {
+     "name": "w",
+     "type": {
+      "base": "real",
+      "kind": "wp",
+      "len": null,
+      "text": "real(wp)"
+     },
+     "intent": "out",
+     "dims": [
+      ":"
+     ]
+    },
+    {
+     "name": "info",
+     "type": {
+      "base": "integer",
+      "kind": null,
+      "len": null,
+      "text": "integer"
+     },
+     "intent": "out"
+    }
+   ],
+   "calls": [
+    {
+     "name": "zheevd",
+     "line": 42
+    }
+   ],
+   "refs": [
+    "size"
+   ],
+   "doc": {
+    "blocks": [
+     {
+      "dir": "before",
+      "line": 18,
+      "end": 28,
+      "lines": [
+       " @brief Eigenvalues of a Hermitian matrix with LAPACK zheevd: \\f$ A v = \\lambda v \\f$.",
+       "",
+       " @details Diagonalises the matrix in place by divide and conquer,",
+       " \\f[ A = V \\Lambda V^{H}, \\qquad \\Lambda = \\mathrm{diag}(w_1, \\dots, w_n), \\f]",
+       " where the columns of \\f$V\\f$ are the orthonormal eigenvectors.",
+       "",
+       " @param[in,out] a    on entry the Hermitian matrix; on exit the eigenvectors",
+       " @param[out]    w    the eigenvalues in ascending order, $w_1 \\le w_2 \\le \\dots \\le w_n$",
+       " @param[out]    info LAPACK info code: 0 on success",
+       " @returns nothing; it is a subroutine",
+       " @see zheevd"
+      ]
+     }
+    ]
+   }
+  },
+  "module:eigen_wrappers/procedure:gemm_wrap": {
+   "id": "module:eigen_wrappers/procedure:gemm_wrap",
+   "kind": "procedure",
+   "name": "gemm_wrap",
+   "parent": "module:eigen_wrappers",
+   "file": "src/modern_doxygen.f90",
+   "line": 51,
+   "lineEnd": 59,
+   "access": "public",
+   "proc": "subroutine",
+   "scope": "module",
+   "args": [
+    {
+     "name": "alpha",
+     "type": {
+      "base": "real",
+      "kind": "wp",
+      "len": null,
+      "text": "real(wp)"
+     },
+     "intent": "in",
+     "doc": {
+      "blocks": [
+       {
+        "dir": "after",
+        "line": 52,
+        "lines": [
+         " scale of A*B"
+        ],
+        "inline": true
+       }
+      ]
+     }
+    },
+    {
+     "name": "a",
+     "type": {
+      "base": "real",
+      "kind": "wp",
+      "len": null,
+      "text": "real(wp)"
+     },
+     "intent": "in",
+     "dims": [
+      ":",
+      ":"
+     ],
+     "doc": {
+      "blocks": [
+       {
+        "dir": "after",
+        "line": 53,
+        "lines": [
+         " left factor"
+        ],
+        "inline": true
+       }
+      ]
+     }
+    },
+    {
+     "name": "b",
+     "type": {
+      "base": "real",
+      "kind": "wp",
+      "len": null,
+      "text": "real(wp)"
+     },
+     "intent": "in",
+     "dims": [
+      ":",
+      ":"
+     ],
+     "doc": {
+      "blocks": [
+       {
+        "dir": "after",
+        "line": 54,
+        "lines": [
+         " right factor"
+        ],
+        "inline": true
+       }
+      ]
+     }
+    },
+    {
+     "name": "beta",
+     "type": {
+      "base": "real",
+      "kind": "wp",
+      "len": null,
+      "text": "real(wp)"
+     },
+     "intent": "in",
+     "doc": {
+      "blocks": [
+       {
+        "dir": "after",
+        "line": 55,
+        "lines": [
+         " scale of C"
+        ],
+        "inline": true
+       }
+      ]
+     }
+    },
+    {
+     "name": "c",
+     "type": {
+      "base": "real",
+      "kind": "wp",
+      "len": null,
+      "text": "real(wp)"
+     },
+     "intent": "inout",
+     "dims": [
+      ":",
+      ":"
+     ],
+     "doc": {
+      "blocks": [
+       {
+        "dir": "after",
+        "line": 56,
+        "lines": [
+         " accumulator"
+        ],
+        "inline": true
+       }
+      ]
+     }
+    }
+   ],
+   "calls": [
+    {
+     "name": "dgemm",
+     "line": 57
+    }
+   ],
+   "refs": [
+    "size"
+   ],
+   "doc": {
+    "blocks": [
+     {
+      "dir": "before",
+      "line": 45,
+      "end": 50,
+      "lines": [
+       " \\brief \\f$ C \\leftarrow \\alpha A B + \\beta C \\f$ with BLAS dgemm.",
+       " \\param[in] alpha scale of the product",
+       " \\param[in] a left factor",
+       " \\param[in] b right factor",
+       " \\param[in] beta scale of C",
+       " \\param[in,out] c accumulator"
+      ]
+     }
+    ]
+   }
+  },
+  "module:solver_kernels": {
+   "id": "module:solver_kernels",
+   "kind": "module",
+   "name": "solver_kernels",
+   "file": "src/modern_ford.F90",
+   "line": 3,
+   "lineEnd": 268,
+   "uses": [
+    {
+     "module": "iso_fortran_env",
+     "line": 21,
+     "nature": "intrinsic",
+     "only": [
+      {
+       "name": "real32",
+       "local": "sp"
+      },
+      {
+       "name": "real64",
+       "local": "dp"
+      },
+      {
+       "name": "int64"
+      }
+     ]
+    },
+    {
+     "module": "iso_c_binding",
+     "line": 22,
+     "nature": "intrinsic",
+     "only": [
+      {
+       "name": "c_double"
+      },
+      {
+       "name": "c_int"
+      }
+     ]
+    }
+   ],
+   "doc": {
+    "blocks": [
+     {
+      "dir": "before",
+      "line": 1,
+      "end": 2,
+      "lines": [
+       " Dense and banded linear-algebra kernels for a small solver: matrix types, products threaded with OpenMP and",
+       " offloaded with OpenACC, norms reduced over MPI ranks, and LAPACK-backed solves."
+      ]
+     },
+     {
+      "dir": "after",
+      "line": 4,
+      "end": 20,
+      "lines": [
+       " The kernels solve \\( A x = b \\) for a matrix \\(A \\in \\mathbb{R}^{n \\times n}\\), by LU factorisation with",
+       " partial pivoting:",
+       "",
+       " $$ P A = L U, \\qquad x = U^{-1} L^{-1} P b. $$",
+       "",
+       " The residual they report is $r = \\|b - A x\\|_2 / \\|b\\|_2$, and the condition number estimate",
+       " \\begin{equation}",
+       "   \\kappa_1(A) = \\|A\\|_1 \\, \\|A^{-1}\\|_1",
+       " \\end{equation}",
+       " comes from LAPACK's `dgecon`.",
+       "",
+       " @note",
+       " Residuals are reported in the 2-norm, which the maximum norm bounds:",
+       " \\[ \\begin{aligned} \\|x\\|_2^2 &= \\textstyle\\sum_i x_i^2 \\\\ &\\le n \\max_i x_i^2 \\end{aligned} \\]",
+       " @endnote",
+       "",
+       " Start with [[dense_matrix]] and the generic [[solve_dense]]."
+      ]
+     }
+    ]
+   },
+   "children": [
+    "module:solver_kernels/variable:max_order",
+    "module:solver_kernels/enum:@1",
+    "module:solver_kernels/type:color",
+    "module:solver_kernels/type:abstract_matrix",
+    "module:solver_kernels/interface:@1",
+    "module:solver_kernels/type:dense_matrix",
+    "module:solver_kernels/type:banded_matrix",
+    "module:solver_kernels/interface:operator(+)",
+    "module:solver_kernels/interface:assignment(=)",
+    "module:solver_kernels/interface:solve_dense",
+    "module:solver_kernels/interface:sum_squares",
+    "module:solver_kernels/interface:@2",
+    "module:solver_kernels/procedure:matrix_order",
+    "module:solver_kernels/procedure:write_matrix",
+    "module:solver_kernels/procedure:dense_matvec",
+    "module:solver_kernels/procedure:banded_matvec",
+    "module:solver_kernels/procedure:check_length",
+    "module:solver_kernels/procedure:dense_finalize",
+    "module:solver_kernels/procedure:add_dense",
+    "module:solver_kernels/procedure:assign_from_array",
+    "module:solver_kernels/procedure:norm2_parallel",
+    "module:solver_kernels/procedure:axpy_elem",
+    "module:solver_kernels/procedure:rank_sum",
+    "module:solver_kernels/procedure:concurrent_scale"
+   ]
+  },
+  "module:solver_kernels/variable:max_order": {
+   "id": "module:solver_kernels/variable:max_order",
+   "kind": "variable",
+   "name": "max_order",
+   "parent": "module:solver_kernels",
+   "file": "src/modern_ford.F90",
+   "line": 36,
+   "access": "public",
+   "type": {
+    "base": "integer",
+    "kind": null,
+    "len": null,
+    "text": "integer"
+   },
+   "init": "64",
+   "parameter": true,
+   "doc": {
+    "blocks": [
+     {
+      "dir": "after",
+      "line": 36,
+      "lines": [
+       " largest supported order"
+      ],
+      "inline": true
+     }
+    ]
+   }
+  },
+  "module:solver_kernels/enum:@1": {
+   "id": "module:solver_kernels/enum:@1",
+   "kind": "enum",
+   "name": "",
+   "parent": "module:solver_kernels",
+   "file": "src/modern_ford.F90",
+   "line": 38,
+   "lineEnd": 40,
+   "bind": "c",
+   "enumerators": [
+    {
+     "name": "RED",
+     "init": "1",
+     "access": "public"
+    },
+    {
+     "name": "GREEN",
+     "access": "public"
+    }
+   ]
+  },
+  "module:solver_kernels/type:color": {
+   "id": "module:solver_kernels/type:color",
+   "kind": "type",
+   "name": "color",
+   "parent": "module:solver_kernels",
+   "file": "src/modern_ford.F90",
+   "line": 42,
+   "lineEnd": 44,
+   "access": "public",
+   "params": [],
+   "finals": [],
+   "children": [
+    "module:solver_kernels/type:color/component:rgb"
+   ]
+  },
+  "module:solver_kernels/type:color/component:rgb": {
+   "id": "module:solver_kernels/type:color/component:rgb",
+   "kind": "component",
+   "name": "rgb",
+   "parent": "module:solver_kernels/type:color",
+   "file": "src/modern_ford.F90",
+   "line": 43,
+   "access": "public",
+   "type": {
+    "base": "integer",
+    "kind": null,
+    "len": null,
+    "text": "integer"
+   },
+   "dims": [
+    "3"
+   ],
+   "init": "0",
+   "doc": {
+    "blocks": [
+     {
+      "dir": "after",
+      "line": 43,
+      "lines": [
+       " red, green and blue channels"
+      ],
+      "inline": true
+     }
+    ]
+   }
+  },
+  "module:solver_kernels/type:abstract_matrix": {
+   "id": "module:solver_kernels/type:abstract_matrix",
+   "kind": "type",
+   "name": "abstract_matrix",
+   "parent": "module:solver_kernels",
+   "file": "src/modern_ford.F90",
+   "line": 47,
+   "lineEnd": 54,
+   "access": "public",
+   "params": [],
+   "finals": [],
+   "abstract": true,
+   "doc": {
+    "blocks": [
+     {
+      "dir": "before",
+      "line": 46,
+      "lines": [
+       " An abstract matrix type."
+      ]
+     }
+    ]
+   },
+   "children": [
+    "module:solver_kernels/type:abstract_matrix/component:n",
+    "module:solver_kernels/type:abstract_matrix/binding:matvec",
+    "module:solver_kernels/type:abstract_matrix/binding:order",
+    "module:solver_kernels/type:abstract_matrix/binding:write(formatted)",
+    "module:solver_kernels/type:abstract_matrix/binding:write_matrix"
+   ]
+  },
+  "module:solver_kernels/type:abstract_matrix/component:n": {
+   "id": "module:solver_kernels/type:abstract_matrix/component:n",
+   "kind": "component",
+   "name": "n",
+   "parent": "module:solver_kernels/type:abstract_matrix",
+   "file": "src/modern_ford.F90",
+   "line": 48,
+   "access": "public",
+   "type": {
+    "base": "integer",
+    "kind": null,
+    "len": null,
+    "text": "integer"
+   },
+   "init": "0",
+   "doc": {
+    "blocks": [
+     {
+      "dir": "after",
+      "line": 48,
+      "lines": [
+       " order of the matrix"
+      ],
+      "inline": true
+     }
+    ]
+   }
+  },
+  "module:solver_kernels/type:abstract_matrix/binding:matvec": {
+   "id": "module:solver_kernels/type:abstract_matrix/binding:matvec",
+   "kind": "binding",
+   "name": "matvec",
+   "parent": "module:solver_kernels/type:abstract_matrix",
+   "file": "src/modern_ford.F90",
+   "line": 50,
+   "access": "public",
+   "binding": "procedure",
+   "iface": "matvec_iface",
+   "deferred": true,
+   "pass": "self",
+   "doc": {
+    "blocks": [
+     {
+      "dir": "after",
+      "line": 50,
+      "lines": [
+       " y = A x"
+      ],
+      "inline": true
+     }
+    ]
+   }
+  },
+  "module:solver_kernels/type:abstract_matrix/binding:order": {
+   "id": "module:solver_kernels/type:abstract_matrix/binding:order",
+   "kind": "binding",
+   "name": "order",
+   "parent": "module:solver_kernels/type:abstract_matrix",
+   "file": "src/modern_ford.F90",
+   "line": 51,
+   "access": "public",
+   "binding": "procedure",
+   "impl": "matrix_order"
+  },
+  "module:solver_kernels/type:abstract_matrix/binding:write(formatted)": {
+   "id": "module:solver_kernels/type:abstract_matrix/binding:write(formatted)",
+   "kind": "binding",
+   "name": "write(formatted)",
+   "parent": "module:solver_kernels/type:abstract_matrix",
+   "file": "src/modern_ford.F90",
+   "line": 52,
+   "access": "public",
+   "binding": "generic",
+   "procedures": [
+    "write_matrix"
+   ]
+  },
+  "module:solver_kernels/type:abstract_matrix/binding:write_matrix": {
+   "id": "module:solver_kernels/type:abstract_matrix/binding:write_matrix",
+   "kind": "binding",
+   "name": "write_matrix",
+   "parent": "module:solver_kernels/type:abstract_matrix",
+   "file": "src/modern_ford.F90",
+   "line": 53,
+   "access": "private",
+   "binding": "procedure"
+  },
+  "module:solver_kernels/interface:@1": {
+   "id": "module:solver_kernels/interface:@1",
+   "kind": "interface",
+   "name": "",
+   "parent": "module:solver_kernels",
+   "file": "src/modern_ford.F90",
+   "line": 56,
+   "lineEnd": 64,
+   "ikind": "abstract",
+   "procedures": [],
+   "children": [
+    "module:solver_kernels/interface:@1/procedure:matvec_iface"
+   ]
+  },
+  "module:solver_kernels/interface:@1/procedure:matvec_iface": {
+   "id": "module:solver_kernels/interface:@1/procedure:matvec_iface",
+   "kind": "procedure",
+   "name": "matvec_iface",
+   "parent": "module:solver_kernels/interface:@1",
+   "file": "src/modern_ford.F90",
+   "line": 58,
+   "lineEnd": 63,
+   "access": "private",
+   "proc": "subroutine",
+   "scope": "interface",
+   "args": [
+    {
+     "name": "self",
+     "type": {
+      "base": "class",
+      "kind": "abstract_matrix",
+      "len": null,
+      "text": "class(abstract_matrix)"
+     },
+     "intent": "in"
+    },
+    {
+     "name": "x",
+     "type": {
+      "base": "real",
+      "kind": "dp",
+      "len": null,
+      "text": "real(dp)"
+     },
+     "intent": "in",
+     "dims": [
+      ":"
+     ],
+     "doc": {
+      "blocks": [
+       {
+        "dir": "after",
+        "line": 61,
+        "lines": [
+         " input vector"
+        ],
+        "inline": true
+       }
+      ]
+     }
+    },
+    {
+     "name": "y",
+     "type": {
+      "base": "real",
+      "kind": "dp",
+      "len": null,
+      "text": "real(dp)"
+     },
+     "intent": "out",
+     "dims": [
+      ":"
+     ],
+     "doc": {
+      "blocks": [
+       {
+        "dir": "after",
+        "line": 62,
+        "lines": [
+         " output vector"
+        ],
+        "inline": true
+       }
+      ]
+     }
+    }
+   ],
+   "doc": {
+    "blocks": [
+     {
+      "dir": "before",
+      "line": 57,
+      "lines": [
+       " Matrix-vector product interface: $y \\leftarrow A x$."
+      ]
+     }
+    ]
+   }
+  },
+  "module:solver_kernels/type:dense_matrix": {
+   "id": "module:solver_kernels/type:dense_matrix",
+   "kind": "type",
+   "name": "dense_matrix",
+   "parent": "module:solver_kernels",
+   "file": "src/modern_ford.F90",
+   "line": 67,
+   "lineEnd": 75,
+   "access": "public",
+   "params": [],
+   "finals": [
+    "dense_finalize"
+   ],
+   "extends": "abstract_matrix",
+   "doc": {
+    "blocks": [
+     {
+      "dir": "before",
+      "line": 66,
+      "lines": [
+       " Dense, column-major matrix."
+      ]
+     }
+    ]
+   },
+   "children": [
+    "module:solver_kernels/type:dense_matrix/component:a",
+    "module:solver_kernels/type:dense_matrix/binding:matvec"
+   ]
+  },
+  "module:solver_kernels/type:dense_matrix/component:a": {
+   "id": "module:solver_kernels/type:dense_matrix/component:a",
+   "kind": "component",
+   "name": "a",
+   "parent": "module:solver_kernels/type:dense_matrix",
+   "file": "src/modern_ford.F90",
+   "line": 68,
+   "access": "public",
+   "type": {
+    "base": "real",
+    "kind": "dp",
+    "len": null,
+    "text": "real(dp)"
+   },
+   "dims": [
+    ":",
+    ":"
+   ],
+   "attrs": [
+    "allocatable"
+   ],
+   "doc": {
+    "blocks": [
+     {
+      "dir": "after",
+      "line": 68,
+      "lines": [
+       " the entries"
+      ],
+      "inline": true
+     }
+    ]
+   }
+  },
+  "module:solver_kernels/type:dense_matrix/binding:matvec": {
+   "id": "module:solver_kernels/type:dense_matrix/binding:matvec",
+   "kind": "binding",
+   "name": "matvec",
+   "parent": "module:solver_kernels/type:dense_matrix",
+   "file": "src/modern_ford.F90",
+   "line": 73,
+   "access": "public",
+   "binding": "procedure",
+   "impl": "dense_matvec",
+   "pass": "self"
+  },
+  "module:solver_kernels/type:banded_matrix": {
+   "id": "module:solver_kernels/type:banded_matrix",
+   "kind": "type",
+   "name": "banded_matrix",
+   "parent": "module:solver_kernels",
+   "file": "src/modern_ford.F90",
+   "line": 79,
+   "lineEnd": 86,
+   "access": "public",
+   "params": [
+    {
+     "name": "k",
+     "attr": "kind",
+     "type": {
+      "base": "integer",
+      "kind": null,
+      "len": null,
+      "text": "integer"
+     },
+     "init": "dp",
+     "doc": {
+      "blocks": [
+       {
+        "dir": "after",
+        "line": 80,
+        "lines": [
+         " real kind"
+        ],
+        "inline": true
+       }
+      ]
+     }
+    },
+    {
+     "name": "kl",
+     "attr": "len",
+     "type": {
+      "base": "integer",
+      "kind": null,
+      "len": null,
+      "text": "integer"
+     },
+     "init": "1",
+     "doc": {
+      "blocks": [
+       {
+        "dir": "after",
+        "line": 81,
+        "lines": [
+         " sub-diagonals"
+        ],
+        "inline": true
+       }
+      ]
+     }
+    },
+    {
+     "name": "ku",
+     "attr": "len",
+     "type": {
+      "base": "integer",
+      "kind": null,
+      "len": null,
+      "text": "integer"
+     },
+     "init": "1",
+     "doc": {
+      "blocks": [
+       {
+        "dir": "after",
+        "line": 82,
+        "lines": [
+         " super-diagonals"
+        ],
+        "inline": true
+       }
+      ]
+     }
+    }
+   ],
+   "finals": [],
+   "extends": "abstract_matrix",
+   "doc": {
+    "blocks": [
+     {
+      "dir": "before",
+      "line": 77,
+      "end": 78,
+      "lines": [
+       " A parameterised derived type: banded storage, where $a_{ij} = 0$ for $j < i - k_l$ or $j > i + k_u$, and",
+       " $a_{ij}$ is kept in `ab(ku+1+i-j, j)`."
+      ]
+     }
+    ]
+   },
+   "children": [
+    "module:solver_kernels/type:banded_matrix/component:ab",
+    "module:solver_kernels/type:banded_matrix/binding:matvec"
+   ]
+  },
+  "module:solver_kernels/type:banded_matrix/component:ab": {
+   "id": "module:solver_kernels/type:banded_matrix/component:ab",
+   "kind": "component",
+   "name": "ab",
+   "parent": "module:solver_kernels/type:banded_matrix",
+   "file": "src/modern_ford.F90",
+   "line": 83,
+   "access": "public",
+   "type": {
+    "base": "real",
+    "kind": "k",
+    "len": null,
+    "text": "real(k)"
+   },
+   "dims": [
+    "kl+ku+1",
+    "100"
+   ],
+   "doc": {
+    "blocks": [
+     {
+      "dir": "after",
+      "line": 83,
+      "lines": [
+       " band storage, LAPACK layout"
+      ],
+      "inline": true
+     }
+    ]
+   }
+  },
+  "module:solver_kernels/type:banded_matrix/binding:matvec": {
+   "id": "module:solver_kernels/type:banded_matrix/binding:matvec",
+   "kind": "binding",
+   "name": "matvec",
+   "parent": "module:solver_kernels/type:banded_matrix",
+   "file": "src/modern_ford.F90",
+   "line": 85,
+   "access": "public",
+   "binding": "procedure",
+   "impl": "banded_matvec",
+   "pass": "self"
+  },
+  "module:solver_kernels/interface:operator(+)": {
+   "id": "module:solver_kernels/interface:operator(+)",
+   "kind": "interface",
+   "name": "operator(+)",
+   "parent": "module:solver_kernels",
+   "file": "src/modern_ford.F90",
+   "line": 88,
+   "lineEnd": 91,
+   "access": "public",
+   "ikind": "operator",
+   "procedures": [
+    "add_dense"
+   ],
+   "doc": {
+    "blocks": [
+     {
+      "dir": "after",
+      "line": 89,
+      "lines": [
+       " Add two dense matrices."
+      ]
+     }
+    ]
+   }
+  },
+  "module:solver_kernels/interface:assignment(=)": {
+   "id": "module:solver_kernels/interface:assignment(=)",
+   "kind": "interface",
+   "name": "assignment(=)",
+   "parent": "module:solver_kernels",
+   "file": "src/modern_ford.F90",
+   "line": 93,
+   "lineEnd": 95,
+   "access": "public",
+   "ikind": "assignment",
+   "procedures": [
+    "assign_from_array"
+   ]
+  },
+  "module:solver_kernels/interface:solve_dense": {
+   "id": "module:solver_kernels/interface:solve_dense",
+   "kind": "interface",
+   "name": "solve_dense",
+   "parent": "module:solver_kernels",
+   "file": "src/modern_ford.F90",
+   "line": 98,
+   "lineEnd": 111,
+   "access": "public",
+   "ikind": "generic",
+   "procedures": [],
+   "doc": {
+    "blocks": [
+     {
+      "dir": "before",
+      "line": 97,
+      "lines": [
+       " Generic interface with module procedures implemented in a submodule."
+      ]
+     }
+    ]
+   },
+   "children": [
+    "module:solver_kernels/interface:solve_dense/procedure:solve_dense_real",
+    "module:solver_kernels/interface:solve_dense/procedure:solve_dense_complex"
+   ]
+  },
+  "module:solver_kernels/interface:solve_dense/procedure:solve_dense_real": {
+   "id": "module:solver_kernels/interface:solve_dense/procedure:solve_dense_real",
+   "kind": "procedure",
+   "name": "solve_dense_real",
+   "parent": "module:solver_kernels/interface:solve_dense",
+   "file": "src/modern_ford.F90",
+   "line": 99,
+   "lineEnd": 104,
+   "access": "private",
+   "proc": "subroutine",
+   "scope": "interface",
+   "prefix": [
+    "module"
+   ],
+   "args": [
+    {
+     "name": "a",
+     "type": {
+      "base": "real",
+      "kind": "dp",
+      "len": null,
+      "text": "real(dp)"
+     },
+     "intent": "inout",
+     "dims": [
+      ":",
+      ":"
+     ],
+     "doc": {
+      "blocks": [
+       {
+        "dir": "after",
+        "line": 101,
+        "lines": [
+         " on exit, the LU factors"
+        ],
+        "inline": true
+       }
+      ]
+     }
+    },
+    {
+     "name": "b",
+     "type": {
+      "base": "real",
+      "kind": "dp",
+      "len": null,
+      "text": "real(dp)"
+     },
+     "intent": "inout",
+     "dims": [
+      ":",
+      ":"
+     ],
+     "doc": {
+      "blocks": [
+       {
+        "dir": "after",
+        "line": 102,
+        "lines": [
+         " right-hand sides; on exit, the solution"
+        ],
+        "inline": true
+       }
+      ]
+     }
+    },
+    {
+     "name": "info",
+     "type": {
+      "base": "integer",
+      "kind": null,
+      "len": null,
+      "text": "integer"
+     },
+     "intent": "out",
+     "optional": true,
+     "doc": {
+      "blocks": [
+       {
+        "dir": "after",
+        "line": 103,
+        "lines": [
+         " LAPACK info code"
+        ],
+        "inline": true
+       }
+      ]
+     }
+    }
+   ],
+   "separate": true,
+   "doc": {
+    "blocks": [
+     {
+      "dir": "after",
+      "line": 100,
+      "lines": [
+       " Solve \\( A X = B \\) with LAPACK `dgesv`."
+      ]
+     }
+    ]
+   }
+  },
+  "module:solver_kernels/interface:solve_dense/procedure:solve_dense_complex": {
+   "id": "module:solver_kernels/interface:solve_dense/procedure:solve_dense_complex",
+   "kind": "procedure",
+   "name": "solve_dense_complex",
+   "parent": "module:solver_kernels/interface:solve_dense",
+   "file": "src/modern_ford.F90",
+   "line": 105,
+   "lineEnd": 110,
+   "access": "private",
+   "proc": "subroutine",
+   "scope": "interface",
+   "prefix": [
+    "module"
+   ],
+   "args": [
+    {
+     "name": "a",
+     "type": {
+      "base": "complex",
+      "kind": "dp",
+      "len": null,
+      "text": "complex(dp)"
+     },
+     "intent": "inout",
+     "dims": [
+      ":",
+      ":"
+     ]
+    },
+    {
+     "name": "b",
+     "type": {
+      "base": "complex",
+      "kind": "dp",
+      "len": null,
+      "text": "complex(dp)"
+     },
+     "intent": "inout",
+     "dims": [
+      ":",
+      ":"
+     ]
+    },
+    {
+     "name": "info",
+     "type": {
+      "base": "integer",
+      "kind": null,
+      "len": null,
+      "text": "integer"
+     },
+     "intent": "out",
+     "optional": true
+    }
+   ],
+   "separate": true,
+   "doc": {
+    "blocks": [
+     {
+      "dir": "after",
+      "line": 106,
+      "lines": [
+       " Complex version, calls `zgesv`."
+      ]
+     }
+    ]
+   }
+  },
+  "module:solver_kernels/interface:sum_squares": {
+   "id": "module:solver_kernels/interface:sum_squares",
+   "kind": "interface",
+   "name": "sum_squares",
+   "parent": "module:solver_kernels",
+   "file": "src/modern_ford.F90",
+   "line": 114,
+   "lineEnd": 123,
+   "access": "public",
+   "ikind": "generic",
+   "procedures": [],
+   "doc": {
+    "blocks": [
+     {
+      "dir": "before",
+      "line": 113,
+      "lines": [
+       " Sum of the squares of a vector's elements, $\\sum_i x_i^2$, in single or double precision."
+      ]
+     }
+    ]
+   },
+   "children": [
+    "module:solver_kernels/interface:sum_squares/procedure:sum_squares_sp",
+    "module:solver_kernels/interface:sum_squares/procedure:sum_squares_dp"
+   ]
+  },
+  "module:solver_kernels/interface:sum_squares/procedure:sum_squares_sp": {
+   "id": "module:solver_kernels/interface:sum_squares/procedure:sum_squares_sp",
+   "kind": "procedure",
+   "name": "sum_squares_sp",
+   "parent": "module:solver_kernels/interface:sum_squares",
+   "file": "src/modern_ford.F90",
+   "line": 115,
+   "lineEnd": 118,
+   "access": "private",
+   "proc": "function",
+   "scope": "interface",
+   "prefix": [
+    "module"
+   ],
+   "args": [
+    {
+     "name": "x",
+     "type": {
+      "base": "real",
+      "kind": "sp",
+      "len": null,
+      "text": "real(sp)"
+     },
+     "intent": "in",
+     "dims": [
+      ":"
+     ]
+    }
+   ],
+   "result": {
+    "name": "s",
+    "type": {
+     "base": "real",
+     "kind": "sp",
+     "len": null,
+     "text": "real(sp)"
+    }
+   },
+   "separate": true
+  },
+  "module:solver_kernels/interface:sum_squares/procedure:sum_squares_dp": {
+   "id": "module:solver_kernels/interface:sum_squares/procedure:sum_squares_dp",
+   "kind": "procedure",
+   "name": "sum_squares_dp",
+   "parent": "module:solver_kernels/interface:sum_squares",
+   "file": "src/modern_ford.F90",
+   "line": 119,
+   "lineEnd": 122,
+   "access": "private",
+   "proc": "function",
+   "scope": "interface",
+   "prefix": [
+    "module"
+   ],
+   "args": [
+    {
+     "name": "x",
+     "type": {
+      "base": "real",
+      "kind": "dp",
+      "len": null,
+      "text": "real(dp)"
+     },
+     "intent": "in",
+     "dims": [
+      ":"
+     ]
+    }
+   ],
+   "result": {
+    "name": "s",
+    "type": {
+     "base": "real",
+     "kind": "dp",
+     "len": null,
+     "text": "real(dp)"
+    }
+   },
+   "separate": true
+  },
+  "module:solver_kernels/interface:@2": {
+   "id": "module:solver_kernels/interface:@2",
+   "kind": "interface",
+   "name": "",
+   "parent": "module:solver_kernels",
+   "file": "src/modern_ford.F90",
+   "line": 125,
+   "lineEnd": 133,
+   "ikind": "explicit",
+   "procedures": [],
+   "children": [
+    "module:solver_kernels/interface:@2/procedure:matrix_free"
+   ]
+  },
+  "module:solver_kernels/interface:@2/procedure:matrix_free": {
+   "id": "module:solver_kernels/interface:@2/procedure:matrix_free",
+   "kind": "procedure",
+   "name": "matrix_free",
+   "parent": "module:solver_kernels/interface:@2",
+   "file": "src/modern_ford.F90",
+   "line": 127,
+   "lineEnd": 132,
+   "access": "public",
+   "proc": "function",
+   "scope": "interface",
+   "bind": "c,name=\"matrix_free_c\"",
+   "args": [
+    {
+     "name": "n",
+     "type": {
+      "base": "integer",
+      "kind": "c_int",
+      "len": null,
+      "text": "integer(c_int)"
+     },
+     "intent": "in",
+     "value": true
+    },
+    {
+     "name": "x",
+     "type": {
+      "base": "real",
+      "kind": "c_double",
+      "len": null,
+      "text": "real(c_double)"
+     },
+     "intent": "in",
+     "dims": [
+      "n"
+     ]
+    }
+   ],
+   "result": {
+    "name": "r",
+    "type": {
+     "base": "real",
+     "kind": "c_double",
+     "len": null,
+     "text": "real(c_double)"
+    }
+   },
+   "doc": {
+    "blocks": [
+     {
+      "dir": "before",
+      "line": 126,
+      "lines": [
+       " An external C routine."
+      ]
+     }
+    ]
+   }
+  },
+  "module:solver_kernels/procedure:matrix_order": {
+   "id": "module:solver_kernels/procedure:matrix_order",
+   "kind": "procedure",
+   "name": "matrix_order",
+   "parent": "module:solver_kernels",
+   "file": "src/modern_ford.F90",
+   "line": 138,
+   "lineEnd": 141,
+   "access": "private",
+   "proc": "function",
+   "scope": "module",
+   "prefix": [
+    "pure"
+   ],
+   "args": [
+    {
+     "name": "self",
+     "type": {
+      "base": "class",
+      "kind": "abstract_matrix",
+      "len": null,
+      "text": "class(abstract_matrix)"
+     },
+     "intent": "in"
+    }
+   ],
+   "result": {
+    "name": "n",
+    "type": {
+     "base": "integer",
+     "kind": null,
+     "len": null,
+     "text": "integer"
+    },
+    "typeInHeader": true
+   },
+   "doc": {
+    "blocks": [
+     {
+      "dir": "before",
+      "line": 137,
+      "lines": [
+       " Order of a matrix."
+      ]
+     }
+    ]
+   }
+  },
+  "module:solver_kernels/procedure:write_matrix": {
+   "id": "module:solver_kernels/procedure:write_matrix",
+   "kind": "procedure",
+   "name": "write_matrix",
+   "parent": "module:solver_kernels",
+   "file": "src/modern_ford.F90",
+   "line": 143,
+   "lineEnd": 151,
+   "access": "private",
+   "proc": "subroutine",
+   "scope": "module",
+   "args": [
+    {
+     "name": "self",
+     "type": {
+      "base": "class",
+      "kind": "abstract_matrix",
+      "len": null,
+      "text": "class(abstract_matrix)"
+     },
+     "intent": "in"
+    },
+    {
+     "name": "unit",
+     "type": {
+      "base": "integer",
+      "kind": null,
+      "len": null,
+      "text": "integer"
+     },
+     "intent": "in"
+    },
+    {
+     "name": "iotype",
+     "type": {
+      "base": "character",
+      "kind": null,
+      "len": "*",
+      "text": "character(*)"
+     },
+     "intent": "in"
+    },
+    {
+     "name": "v_list",
+     "type": {
+      "base": "integer",
+      "kind": null,
+      "len": null,
+      "text": "integer"
+     },
+     "intent": "in",
+     "dims": [
+      ":"
+     ]
+    },
+    {
+     "name": "iostat",
+     "type": {
+      "base": "integer",
+      "kind": null,
+      "len": null,
+      "text": "integer"
+     },
+     "intent": "out"
+    },
+    {
+     "name": "iomsg",
+     "type": {
+      "base": "character",
+      "kind": null,
+      "len": "*",
+      "text": "character(*)"
+     },
+     "intent": "inout"
+    }
+   ]
+  },
+  "module:solver_kernels/procedure:dense_matvec": {
+   "id": "module:solver_kernels/procedure:dense_matvec",
+   "kind": "procedure",
+   "name": "dense_matvec",
+   "parent": "module:solver_kernels",
+   "file": "src/modern_ford.F90",
+   "line": 153,
+   "lineEnd": 167,
+   "access": "private",
+   "proc": "subroutine",
+   "scope": "module",
+   "args": [
+    {
+     "name": "self",
+     "type": {
+      "base": "class",
+      "kind": "dense_matrix",
+      "len": null,
+      "text": "class(dense_matrix)"
+     },
+     "intent": "in"
+    },
+    {
+     "name": "x",
+     "type": {
+      "base": "real",
+      "kind": "dp",
+      "len": null,
+      "text": "real(dp)"
+     },
+     "intent": "in",
+     "dims": [
+      ":"
+     ]
+    },
+    {
+     "name": "y",
+     "type": {
+      "base": "real",
+      "kind": "dp",
+      "len": null,
+      "text": "real(dp)"
+     },
+     "intent": "out",
+     "dims": [
+      ":"
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "name": "check_length",
+     "line": 160
+    },
+    {
+     "name": "dgemv",
+     "line": 166
+    }
+   ],
+   "hpc": {
+    "directives": [
+     {
+      "family": "omp",
+      "construct": "parallel do",
+      "line": 161,
+      "clauses": "default(shared) private(i) schedule(static)"
+     },
+     {
+      "family": "omp",
+      "construct": "parallel do",
+      "line": 165,
+      "end": true
+     }
+    ]
+   },
+   "refs": [
+    "dot_product",
+    "size"
+   ],
+   "doc": {
+    "blocks": [
+     {
+      "dir": "after",
+      "line": 154,
+      "end": 155,
+      "lines": [
+       " Dense product $y = A x$, threaded with OpenMP when available, then again with BLAS `dgemv`,",
+       " which computes $y \\leftarrow \\alpha A x + \\beta y$ (here $\\alpha = 1$, $\\beta = 0$)."
+      ]
+     }
+    ]
+   }
+  },
+  "module:solver_kernels/procedure:banded_matvec": {
+   "id": "module:solver_kernels/procedure:banded_matvec",
+   "kind": "procedure",
+   "name": "banded_matvec",
+   "parent": "module:solver_kernels",
+   "file": "src/modern_ford.F90",
+   "line": 169,
+   "lineEnd": 175,
+   "access": "private",
+   "proc": "subroutine",
+   "scope": "module",
+   "args": [
+    {
+     "name": "self",
+     "type": {
+      "base": "class",
+      "kind": "banded_matrix",
+      "len": null,
+      "text": "class(banded_matrix(k=dp,kl=*,ku=*))",
+      "params": "k=dp,kl=*,ku=*"
+     },
+     "intent": "in"
+    },
+    {
+     "name": "x",
+     "type": {
+      "base": "real",
+      "kind": "dp",
+      "len": null,
+      "text": "real(dp)"
+     },
+     "intent": "in",
+     "dims": [
+      ":"
+     ]
+    },
+    {
+     "name": "y",
+     "type": {
+      "base": "real",
+      "kind": "dp",
+      "len": null,
+      "text": "real(dp)"
+     },
+     "intent": "out",
+     "dims": [
+      ":"
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "name": "check_length",
+     "line": 173
+    },
+    {
+     "name": "dgbmv",
+     "line": 174
+    }
+   ],
+   "refs": [
+    "size"
+   ]
+  },
+  "module:solver_kernels/procedure:check_length": {
+   "id": "module:solver_kernels/procedure:check_length",
+   "kind": "procedure",
+   "name": "check_length",
+   "parent": "module:solver_kernels",
+   "file": "src/modern_ford.F90",
+   "line": 178,
+   "lineEnd": 183,
+   "access": "private",
+   "proc": "subroutine",
+   "scope": "module",
+   "args": [
+    {
+     "name": "n",
+     "type": {
+      "base": "integer",
+      "kind": null,
+      "len": null,
+      "text": "integer"
+     },
+     "intent": "in",
+     "doc": {
+      "blocks": [
+       {
+        "dir": "after",
+        "line": 179,
+        "lines": [
+         " the matrix's order"
+        ],
+        "inline": true
+       }
+      ]
+     }
+    },
+    {
+     "name": "m",
+     "type": {
+      "base": "integer",
+      "kind": null,
+      "len": null,
+      "text": "integer"
+     },
+     "intent": "in",
+     "doc": {
+      "blocks": [
+       {
+        "dir": "after",
+        "line": 180,
+        "lines": [
+         " the vector's length"
+        ],
+        "inline": true
+       }
+      ]
+     }
+    },
+    {
+     "name": "what",
+     "type": {
+      "base": "character",
+      "kind": null,
+      "len": "*",
+      "text": "character(*)"
+     },
+     "intent": "in",
+     "doc": {
+      "blocks": [
+       {
+        "dir": "after",
+        "line": 181,
+        "lines": [
+         " the vector's name, for the message"
+        ],
+        "inline": true
+       }
+      ]
+     }
+    }
+   ],
+   "doc": {
+    "blocks": [
+     {
+      "dir": "before",
+      "line": 177,
+      "lines": [
+       " Stops with a message when a vector of length `m` does not fit a matrix of order `n`."
+      ]
+     }
+    ]
+   }
+  },
+  "module:solver_kernels/procedure:dense_finalize": {
+   "id": "module:solver_kernels/procedure:dense_finalize",
+   "kind": "procedure",
+   "name": "dense_finalize",
+   "parent": "module:solver_kernels",
+   "file": "src/modern_ford.F90",
+   "line": 185,
+   "lineEnd": 188,
+   "access": "private",
+   "proc": "subroutine",
+   "scope": "module",
+   "prefix": [
+    "impure",
+    "elemental"
+   ],
+   "args": [
+    {
+     "name": "self",
+     "type": {
+      "base": "type",
+      "kind": "dense_matrix",
+      "len": null,
+      "text": "type(dense_matrix)"
+     },
+     "intent": "inout"
+    }
+   ],
+   "refs": [
+    "allocated"
+   ]
+  },
+  "module:solver_kernels/procedure:add_dense": {
+   "id": "module:solver_kernels/procedure:add_dense",
+   "kind": "procedure",
+   "name": "add_dense",
+   "parent": "module:solver_kernels",
+   "file": "src/modern_ford.F90",
+   "line": 190,
+   "lineEnd": 195,
+   "access": "private",
+   "proc": "function",
+   "scope": "module",
+   "args": [
+    {
+     "name": "a",
+     "type": {
+      "base": "type",
+      "kind": "dense_matrix",
+      "len": null,
+      "text": "type(dense_matrix)"
+     },
+     "intent": "in"
+    },
+    {
+     "name": "b",
+     "type": {
+      "base": "type",
+      "kind": "dense_matrix",
+      "len": null,
+      "text": "type(dense_matrix)"
+     },
+     "intent": "in"
+    }
+   ],
+   "result": {
+    "name": "c",
+    "type": {
+     "base": "type",
+     "kind": "dense_matrix",
+     "len": null,
+     "text": "type(dense_matrix)"
+    }
+   }
+  },
+  "module:solver_kernels/procedure:assign_from_array": {
+   "id": "module:solver_kernels/procedure:assign_from_array",
+   "kind": "procedure",
+   "name": "assign_from_array",
+   "parent": "module:solver_kernels",
+   "file": "src/modern_ford.F90",
+   "line": 197,
+   "lineEnd": 202,
+   "access": "private",
+   "proc": "subroutine",
+   "scope": "module",
+   "args": [
+    {
+     "name": "lhs",
+     "type": {
+      "base": "type",
+      "kind": "dense_matrix",
+      "len": null,
+      "text": "type(dense_matrix)"
+     },
+     "intent": "out"
+    },
+    {
+     "name": "rhs",
+     "type": {
+      "base": "real",
+      "kind": "dp",
+      "len": null,
+      "text": "real(dp)"
+     },
+     "intent": "in",
+     "dims": [
+      ":",
+      ":"
+     ]
+    }
+   ],
+   "refs": [
+    "size"
+   ]
+  },
+  "module:solver_kernels/procedure:norm2_parallel": {
+   "id": "module:solver_kernels/procedure:norm2_parallel",
+   "kind": "procedure",
+   "name": "norm2_parallel",
+   "parent": "module:solver_kernels",
+   "file": "src/modern_ford.F90",
+   "line": 207,
+   "lineEnd": 229,
+   "access": "public",
+   "proc": "function",
+   "scope": "module",
+   "args": [
+    {
+     "name": "x",
+     "type": {
+      "base": "real",
+      "kind": "dp",
+      "len": null,
+      "text": "real(dp)"
+     },
+     "intent": "in",
+     "dims": [
+      ":"
+     ],
+     "doc": {
+      "blocks": [
+       {
+        "dir": "after",
+        "line": 212,
+        "lines": [
+         " local slice of the vector"
+        ],
+        "inline": true
+       }
+      ]
+     }
+    }
+   ],
+   "result": {
+    "name": "nrm",
+    "type": {
+     "base": "real",
+     "kind": "dp",
+     "len": null,
+     "text": "real(dp)"
+    },
+    "doc": {
+     "blocks": [
+      {
+       "dir": "after",
+       "line": 216,
+       "lines": [
+        " the global 2-norm"
+       ],
+       "inline": true
+      }
+     ]
+    }
+   },
+   "hpc": {
+    "directives": [
+     {
+      "family": "omp",
+      "construct": "parallel do",
+      "line": 220,
+      "clauses": "reduction(+:s)"
+     },
+     {
+      "family": "omp",
+      "construct": "parallel do",
+      "line": 224,
+      "end": true
+     }
+    ]
+   },
+   "refs": [
+    "size",
+    "sqrt"
+   ],
+   "doc": {
+    "blocks": [
+     {
+      "dir": "before",
+      "line": 204,
+      "end": 206,
+      "lines": [
+       " 2-norm reduced across OpenMP threads and MPI ranks: each rank $r$ sums the squares of its slice",
+       " $I_r$, and an `MPI_Allreduce` adds the partial sums,",
+       " \\[ \\|x\\|_2 = \\Big( \\sum_{r=0}^{p-1} \\sum_{i \\in I_r} x_i^2 \\Big)^{1/2}. \\]"
+      ]
+     }
+    ]
+   }
+  },
+  "module:solver_kernels/procedure:axpy_elem": {
+   "id": "module:solver_kernels/procedure:axpy_elem",
+   "kind": "procedure",
+   "name": "axpy_elem",
+   "parent": "module:solver_kernels",
+   "file": "src/modern_ford.F90",
+   "line": 232,
+   "lineEnd": 237,
+   "access": "private",
+   "proc": "function",
+   "scope": "module",
+   "prefix": [
+    "pure"
+   ],
+   "args": [
+    {
+     "name": "a",
+     "type": {
+      "base": "real",
+      "kind": "dp",
+      "len": null,
+      "text": "real(dp)"
+     },
+     "value": true
+    },
+    {
+     "name": "x",
+     "type": {
+      "base": "real",
+      "kind": "dp",
+      "len": null,
+      "text": "real(dp)"
+     },
+     "value": true
+    },
+    {
+     "name": "y",
+     "type": {
+      "base": "real",
+      "kind": "dp",
+      "len": null,
+      "text": "real(dp)"
+     },
+     "value": true
+    }
+   ],
+   "result": {
+    "name": "axpy_elem",
+    "type": {
+     "base": "real",
+     "kind": "dp",
+     "len": null,
+     "text": "real(dp)"
+    },
+    "typeInHeader": true
+   },
+   "hpc": {
+    "directives": [
+     {
+      "family": "acc",
+      "construct": "routine",
+      "line": 233,
+      "clauses": "seq"
+     },
+     {
+      "family": "omp",
+      "construct": "declare target",
+      "line": 234
+     }
+    ]
+   },
+   "doc": {
+    "blocks": [
+     {
+      "dir": "before",
+      "line": 231,
+      "lines": [
+       " A device routine for OpenACC and OpenMP offload: one element of $a x + y$."
+      ]
+     }
+    ]
+   }
+  },
+  "module:solver_kernels/procedure:rank_sum": {
+   "id": "module:solver_kernels/procedure:rank_sum",
+   "kind": "procedure",
+   "name": "rank_sum",
+   "parent": "module:solver_kernels",
+   "file": "src/modern_ford.F90",
+   "line": 240,
+   "lineEnd": 252,
+   "access": "private",
+   "proc": "subroutine",
+   "scope": "module",
+   "args": [
+    {
+     "name": "x",
+     "type": {
+      "base": "real",
+      "kind": "dp",
+      "len": null,
+      "text": "real(dp)"
+     },
+     "intent": "in",
+     "dims": [
+      ".."
+     ]
+    },
+    {
+     "name": "total",
+     "type": {
+      "base": "real",
+      "kind": "dp",
+      "len": null,
+      "text": "real(dp)"
+     },
+     "intent": "out",
+     "codims": [
+      "*"
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "name": "co_sum",
+     "line": 251
+    }
+   ],
+   "hpc": {
+    "coarray": true
+   },
+   "refs": [
+    "sum"
+   ],
+   "doc": {
+    "blocks": [
+     {
+      "dir": "before",
+      "line": 239,
+      "lines": [
+       " Rank-generic sum $s = \\sum_{i} x_i$ with `select rank`, reduced over all images with `co_sum`."
+      ]
+     }
+    ]
+   }
+  },
+  "module:solver_kernels/procedure:concurrent_scale": {
+   "id": "module:solver_kernels/procedure:concurrent_scale",
+   "kind": "procedure",
+   "name": "concurrent_scale",
+   "parent": "module:solver_kernels",
+   "file": "src/modern_ford.F90",
+   "line": 257,
+   "lineEnd": 266,
+   "access": "private",
+   "proc": "subroutine",
+   "scope": "module",
+   "args": [
+    {
+     "name": "x",
+     "type": {
+      "base": "real",
+      "kind": "dp",
+      "len": null,
+      "text": "real(dp)"
+     },
+     "intent": "inout",
+     "dims": [
+      ":"
+     ]
+    },
+    {
+     "name": "alpha",
+     "type": {
+      "base": "real",
+      "kind": "dp",
+      "len": null,
+      "text": "real(dp)"
+     },
+     "intent": "in"
+    }
+   ],
+   "refs": [
+    "size"
+   ],
+   "doc": {
+    "blocks": [
+     {
+      "dir": "before",
+      "line": 254,
+      "end": 256,
+      "lines": [
+       " Scales a vector in place,",
+       " $$ x_i \\leftarrow \\alpha \\, x_i, \\qquad i = 1, \\dots, n, $$",
+       " in a `do concurrent` loop, where `local_init` gives each iteration its own copy of the factor."
+      ]
+     }
+    ]
+   }
+  },
+  "submodule:solver_kernels:solver_kernels_lapack": {
+   "id": "submodule:solver_kernels:solver_kernels_lapack",
+   "kind": "submodule",
+   "name": "solver_kernels_lapack",
+   "file": "src/modern_ford.F90",
+   "line": 271,
+   "lineEnd": 297,
+   "ancestor": "solver_kernels",
+   "doc": {
+    "blocks": [
+     {
+      "dir": "before",
+      "line": 270,
+      "lines": [
+       " Submodule with the implementations: the LAPACK-backed solves, and the sums of squares."
+      ]
+     }
+    ]
+   },
+   "children": [
+    "submodule:solver_kernels:solver_kernels_lapack/procedure:solve_dense_real",
+    "submodule:solver_kernels:solver_kernels_lapack/procedure:solve_dense_complex",
+    "submodule:solver_kernels:solver_kernels_lapack/procedure:sum_squares_sp",
+    "submodule:solver_kernels:solver_kernels_lapack/procedure:sum_squares_dp"
+   ]
+  },
+  "submodule:solver_kernels:solver_kernels_lapack/procedure:solve_dense_real": {
+   "id": "submodule:solver_kernels:solver_kernels_lapack/procedure:solve_dense_real",
+   "kind": "procedure",
+   "name": "solve_dense_real",
+   "parent": "submodule:solver_kernels:solver_kernels_lapack",
+   "file": "src/modern_ford.F90",
+   "line": 274,
+   "lineEnd": 282,
+   "proc": "subroutine",
+   "scope": "separate",
+   "args": [
+    {
+     "name": "a",
+     "type": {
+      "base": "real",
+      "kind": "dp",
+      "len": null,
+      "text": "real(dp)"
+     },
+     "intent": "inout",
+     "dims": [
+      ":",
+      ":"
+     ]
+    },
+    {
+     "name": "b",
+     "type": {
+      "base": "real",
+      "kind": "dp",
+      "len": null,
+      "text": "real(dp)"
+     },
+     "intent": "inout",
+     "dims": [
+      ":",
+      ":"
+     ]
+    },
+    {
+     "name": "info",
+     "type": {
+      "base": "integer",
+      "kind": null,
+      "len": null,
+      "text": "integer"
+     },
+     "intent": "out",
+     "optional": true
+    }
+   ],
+   "calls": [
+    {
+     "name": "check_length",
+     "line": 279
+    },
+    {
+     "name": "dgesv",
+     "line": 280
+    }
+   ],
+   "refs": [
+    "present",
+    "size"
+   ]
+  },
+  "submodule:solver_kernels:solver_kernels_lapack/procedure:solve_dense_complex": {
+   "id": "submodule:solver_kernels:solver_kernels_lapack/procedure:solve_dense_complex",
+   "kind": "procedure",
+   "name": "solve_dense_complex",
+   "parent": "submodule:solver_kernels:solver_kernels_lapack",
+   "file": "src/modern_ford.F90",
+   "line": 284,
+   "lineEnd": 288,
+   "proc": "procedure",
+   "scope": "separate",
+   "separate": true,
+   "calls": [
+    {
+     "name": "zgesv",
+     "line": 286
+    }
+   ],
+   "refs": [
+    "present",
+    "size"
+   ]
+  },
+  "submodule:solver_kernels:solver_kernels_lapack/procedure:sum_squares_sp": {
+   "id": "submodule:solver_kernels:solver_kernels_lapack/procedure:sum_squares_sp",
+   "kind": "procedure",
+   "name": "sum_squares_sp",
+   "parent": "submodule:solver_kernels:solver_kernels_lapack",
+   "file": "src/modern_ford.F90",
+   "line": 290,
+   "lineEnd": 292,
+   "proc": "procedure",
+   "scope": "separate",
+   "separate": true,
+   "refs": [
+    "sum"
+   ]
+  },
+  "submodule:solver_kernels:solver_kernels_lapack/procedure:sum_squares_dp": {
+   "id": "submodule:solver_kernels:solver_kernels_lapack/procedure:sum_squares_dp",
+   "kind": "procedure",
+   "name": "sum_squares_dp",
+   "parent": "submodule:solver_kernels:solver_kernels_lapack",
+   "file": "src/modern_ford.F90",
+   "line": 294,
+   "lineEnd": 296,
+   "proc": "procedure",
+   "scope": "separate",
+   "separate": true,
+   "refs": [
+    "sum"
+   ]
+  },
+  "program:demo": {
+   "id": "program:demo",
+   "kind": "program",
+   "name": "demo",
+   "file": "src/modern_ford.F90",
+   "line": 300,
+   "lineEnd": 315,
+   "uses": [
+    {
+     "module": "iso_fortran_env",
+     "line": 302,
+     "nature": "intrinsic",
+     "only": [
+      {
+       "name": "real64",
+       "local": "dp"
+      }
+     ]
+    },
+    {
+     "module": "solver_kernels",
+     "line": 303
+    }
+   ],
+   "calls": [
+    {
+     "name": "solve_dense",
+     "line": 311
+    },
+    {
+     "name": "blacs_get",
+     "line": 312
+    },
+    {
+     "name": "descinit",
+     "line": 313
+    }
+   ],
+   "refs": [
+    "m%order",
+    "reshape"
+   ],
+   "doc": {
+    "blocks": [
+     {
+      "dir": "before",
+      "line": 299,
+      "lines": [
+       " A driver program."
+      ]
+     },
+     {
+      "dir": "after",
+      "line": 301,
+      "lines": [
+       " Runs the kernels; distributed with ScaLAPACK `pdgesv` when built with MPI."
+      ]
+     }
+    ]
+   }
+  },
+  "procedure:dtrids": {
+   "id": "procedure:dtrids",
+   "kind": "procedure",
+   "name": "DTRIDS",
+   "file": "src/tridiag.f",
+   "line": 93,
+   "lineEnd": 164,
+   "proc": "subroutine",
+   "scope": "external",
+   "args": [
+    {
+     "name": "N",
+     "type": {
+      "base": "integer",
+      "kind": null,
+      "len": null,
+      "text": "INTEGER"
+     }
+    },
+    {
+     "name": "NRHS",
+     "type": {
+      "base": "integer",
+      "kind": null,
+      "len": null,
+      "text": "INTEGER"
+     }
+    },
+    {
+     "name": "DL",
+     "type": {
+      "base": "double precision",
+      "kind": null,
+      "len": null,
+      "text": "DOUBLE PRECISION"
+     },
+     "dims": [
+      "*"
+     ]
+    },
+    {
+     "name": "D",
+     "type": {
+      "base": "double precision",
+      "kind": null,
+      "len": null,
+      "text": "DOUBLE PRECISION"
+     },
+     "dims": [
+      "*"
+     ]
+    },
+    {
+     "name": "DU",
+     "type": {
+      "base": "double precision",
+      "kind": null,
+      "len": null,
+      "text": "DOUBLE PRECISION"
+     },
+     "dims": [
+      "*"
+     ]
+    },
+    {
+     "name": "B",
+     "type": {
+      "base": "double precision",
+      "kind": null,
+      "len": null,
+      "text": "DOUBLE PRECISION"
+     },
+     "dims": [
+      "LDB",
+      "*"
+     ]
+    },
+    {
+     "name": "LDB",
+     "type": {
+      "base": "integer",
+      "kind": null,
+      "len": null,
+      "text": "INTEGER"
+     }
+    },
+    {
+     "name": "INFO",
+     "type": {
+      "base": "integer",
+      "kind": null,
+      "len": null,
+      "text": "INTEGER"
+     }
+    }
+   ],
+   "calls": [
+    {
+     "name": "XERBLA",
+     "line": 129
+    }
+   ],
+   "refs": [
+    "MAX"
+   ],
+   "doc": {
+    "blocks": [
+     {
+      "dir": "before",
+      "line": 1,
+      "lines": [
+       " \\brief \\b DTRIDS solves a tridiagonal system by the Thomas algorithm"
+      ]
+     },
+     {
+      "dir": "before",
+      "line": 16,
+      "lines": [
+       " \\par Purpose:"
+      ]
+     },
+     {
+      "dir": "before",
+      "line": 18,
+      "end": 25,
+      "lines": [
+       "",
+       " \\verbatim",
+       "",
+       " DTRIDS solves A * X = B, where A is an N-by-N tridiagonal matrix,",
+       " by Gaussian elimination without pivoting (the Thomas algorithm).",
+       " It is written for the fumadocs-fortran example in the style of",
+       " Reference-LAPACK; use DGTSV from LAPACK for real work.",
+       " \\endverbatim"
+      ]
+     },
+     {
+      "dir": "before",
+      "line": 30,
+      "end": 83,
+      "lines": [
+       " \\param[in] N",
+       " \\verbatim",
+       "          N is INTEGER",
+       "          The order of the matrix A.  N >= 0.",
+       " \\endverbatim",
+       "",
+       " \\param[in] NRHS",
+       " \\verbatim",
+       "          NRHS is INTEGER",
+       "          The number of right hand sides, i.e., the number of columns",
+       "          of the matrix B.  NRHS >= 0.",
+       " \\endverbatim",
+       "",
+       " \\param[in] DL",
+       " \\verbatim",
+       "          DL is DOUBLE PRECISION array, dimension (N-1)",
+       "          The (n-1) sub-diagonal elements of A.",
+       " \\endverbatim",
+       "",
+       " \\param[in,out] D",
+       " \\verbatim",
+       "          D is DOUBLE PRECISION array, dimension (N)",
+       "          On entry, the diagonal elements of A.",
+       "          On exit, the diagonal elements of the upper triangular",
+       "          factor U.",
+       " \\endverbatim",
+       "",
+       " \\param[in] DU",
+       " \\verbatim",
+       "          DU is DOUBLE PRECISION array, dimension (N-1)",
+       "          The (n-1) super-diagonal elements of A.",
+       " \\endverbatim",
+       "",
+       " \\param[in,out] B",
+       " \\verbatim",
+       "          B is DOUBLE PRECISION array, dimension (LDB,NRHS)",
+       "          On entry, the N-by-NRHS right hand side matrix B.",
+       "          On exit, if INFO = 0, the N-by-NRHS solution matrix X.",
+       " \\endverbatim",
+       "",
+       " \\param[in] LDB",
+       " \\verbatim",
+       "          LDB is INTEGER",
+       "          The leading dimension of the array B.  LDB >= max(1,N).",
+       " \\endverbatim",
+       "",
+       " \\param[out] INFO",
+       " \\verbatim",
+       "          INFO is INTEGER",
+       "          = 0:  successful exit",
+       "          < 0:  if INFO = -i, the i-th argument had an illegal value",
+       "          > 0:  if INFO = i, U(i,i) is exactly zero, and the solution",
+       "                has not been computed.",
+       " \\endverbatim"
+      ]
+     },
+     {
+      "dir": "before",
+      "line": 88,
+      "lines": [
+       " \\author The fumadocs-fortran example"
+      ]
+     },
+     {
+      "dir": "before",
+      "line": 90,
+      "lines": [
+       " \\ingroup gtsv"
+      ]
+     }
+    ]
+   }
+  }
+ },
+ "diagnostics": []
+}

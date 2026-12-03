@@ -1,8 +1,159 @@
 # Changelog
 
 All notable changes to fumadocs-fortran are listed here, in a section for each release. The project follows
-[semantic versioning](https://semver.org/): before 1.0.0, any release can change the generated pages, the model that
-`dump` prints, the options and the components' props, so pin the version you use.
+[semantic versioning](https://semver.org/): before 1.0.0, any release can change the generated pages, the options and
+the components' props, so pin the version you use. The model that `dump` prints is IR 1.x from 0.9.0 on, which a later
+1.x only extends.
+
+## 0.9.0 (2026-12-03)
+
+The whole scope planned for 1.0: references the size of stdlib and all of LAPACK within a static site's budgets, a
+command line with a configuration file and the commands that check, explain and set up a reference, FORD's projects
+read as they are, links into the reference from a site's own pages and code blocks, the hpc page, and the model frozen
+as IR 1.0 with its JSON Schema. 1.0.0 follows with no change to the code once the Fumadocs canary has been green for
+four weeks and no nightly run has lost a file. The first release on npm since 0.0.0, which held the name.
+
+### Upgrading from 0.1
+
+0.1.0 was never published: it, and main before 0.9.0, installed from GitHub. 0.9.0 installs from npm. In your site's
+folder, replace the GitHub spec in its `package.json`:
+
+```bash
+npm install fumadocs-fortran
+```
+
+Then run your reference script again, and commit what it writes: every page changes once, as the banners no longer
+carry a version. What else an upgrade meets:
+
+- **Command line.** With no command, the help is printed and the exit code is 2, not 1. An option belongs to its
+  command: `dump --title X` or `generate --summary`, which 0.1.0 ignored, now exit 2 with `--title is an option of
+  generate and check, not of dump`. `--fixed-length` takes 0, 72 or 132, `--display` public, protected and private,
+  and `-D` a name; `dump --summary` takes no `-o`. After its count line, `generate` prints a line when pages split and
+  one for the search level. The count line counts the manifest among the files, and ends with the configuration's
+  warnings, as in `; 2 diagnostics and 1 configuration warning`. A path that does not exist, or a folder with no
+  Fortran, gives a `no-sources` warning, and `--strict` makes a warning exit 1. See
+  [Command line](https://nevensky.github.io/fumadocs-fortran/docs/reference/cli#exit-codes-and-messages).
+- **fpm.toml and config files.** An `fpm.toml` in the root is read: with no paths, `generate` reads its library's
+  `source-dir`, else `src`, rather than the whole folder, and takes the title, description, cpp macros and badges from
+  it. A `fumadocs-fortran.config.mjs` is found from the working folder up to the repository's root. Give paths, or
+  `sources.dirs`, to read other folders. See
+  [Configuration](https://nevensky.github.io/fumadocs-fortran/docs/reference/configuration#layers).
+- **Split pages.** A page over 256 KiB of MDX becomes a folder: its index page keeps the page's URL and lists every
+  entity, and the entities move to parts, at `…/<page>/<part>#<anchor>`. An old link to `…/<page>#<anchor>` lands on
+  the entity's row of the index. `--split none`, or `output.split: false`, keeps every page whole. See
+  [Split pages](https://nevensky.github.io/fumadocs-fortran/docs/reference/generated-files#split-pages).
+- **Cards and tables.** In each table, a kind or type has its hover card in its first row only; later rows link it.
+  The interface bodies of a generic that differ only in types and shapes are written once, as one table whose rows
+  list the types and shapes. See
+  [Entries](https://nevensky.github.io/fumadocs-fortran/docs/reference/generated-files#entries).
+- **The hpc page.** Where the code uses OpenMP, OpenACC, CUDA Fortran, MPI, BLAS, LAPACK, ScaLAPACK or coarrays,
+  `hpc.mdx` follows the overview. A module named `hpc` moves to `module-hpc`, as one named `index` moves to
+  `module-index`. `output.hpcPage: false` leaves the page out. See
+  [Page names](https://nevensky.github.io/fumadocs-fortran/docs/reference/generated-files#page-names).
+- **Search and sidebar.** `output.search` is `auto`: a reference whose full index would pass 8 MB is indexed with
+  fewer records; `--search full` keeps every record. `fortranPlugin` groups a run of more than 60 generated pages
+  into range folders; `fortranPlugin({ sidebar: { group: 0 } })` keeps the run whole. See
+  [Large references](https://nevensky.github.io/fumadocs-fortran/docs/guides/large-references#defaults).
+- **Components.** The pages use three new components, `FortranIndex`, `FortranVariants` and `FortranVariant`. A
+  site that spreads `fortranComponents` has them; one that lists the components by hand must add them, or the build
+  stops with MDX's "Expected component `FortranIndex` to be defined".
+- **Fumadocs.** fumadocs-core and fumadocs-ui 16.18.4, with fumadocs-mdx 15.5.3, are the oldest checked, and the search
+  levels need them. The optional peer `fumadocs-core` is `>=16.18.4`, so npm refuses a site with an older one
+  (`ERESOLVE`), and `init` warns below it.
+- **The model.** `dump` writes `irVersion` `1.0`, not `1.0-draft`, with `generator` and the cpp `options`; a type
+  parameter is a `TypeParam`. `readIR` and `generate --from-ir` read 0.1's models too. See
+  [The model as JSON](https://nevensky.github.io/fumadocs-fortran/docs/agents/api#ir-versions).
+- **Documentation.** The pages were reorganised; the old addresses redirect to the new ones.
+
+### Added and changed
+
+- **Scale.** A page over `output.split` (256 KiB of MDX by default; `--split SIZE|none`) is split into an index page
+  and packed parts, keeping every anchor; a part of one entity over the budget, and an index over it, are reported as
+  `page-over-budget`. A kind card is written once per table, and a generic's bodies that differ only in types and
+  shapes once per argument list. `--graphs units` leaves out the call graphs of procedures and generics. Search has
+  three levels, `full`, `arguments` (documented arguments, a record each) and `entities`, set per page in the front
+  matter and applied by `withFortran`; `auto` takes the richest whose index stays within 8 MB. A reference of stdlib's
+  size stays over 8 MB at every level (21.41 MB at `entities`; all of LAPACK, 17.10 MB): `generate` takes `entities`
+  and says so, `search: entities (24 MB of index projected; no level is within 8 MB)`. `fortranPlugin` lists a split
+  page as a folder of its parts, and folds runs of more than 60 pages into range folders. `trim-export` deletes
+  Next.js's payload files from a static export's reference pages, which keeps stdlib's export under GitHub Pages'
+  1 GB. On stdlib, stdlib_stats_descriptive's page goes from 822,842 bytes of MDX to 187,857, and the whole reference's
+  MDX shrinks by 5.62% with the split's index pages, 9.41% without the split. The weekly builds' trimmed exports are
+  575,275,138 bytes for stdlib and 601,400,486 for all of LAPACK. Lighthouse's desktop performance score on stdlib's
+  largest page is 98, against 7 before the split.
+- **Command line.** Six commands, each with its own options and help (`fumadocs-fortran <command> --help`):
+  - `generate` gains `--description`, `--default-open`, `--split`, `--search`, `--source-max-lines`, `--clean`,
+    `--watch` (writes again on each change to the sources, includes, config, FORD file or fpm.toml), and `--from-ir
+    FILE` (the pages from a model `dump` wrote, with no source read);
+  - `dump --explain FILE:LINE` says which entity a doc comment documents, by which rule, or why it documents none;
+  - `check` compares the generated files with what the sources give (exit 1 on drift), and `--render` compiles and
+    renders each page with the site's MDX and React;
+  - `doctor` reports how much of the code is documented, the doc comments attached to nothing with their reasons, the
+    links, aliases and files not used, and the names defined in several files (`--json` for all of it);
+  - `init` writes `fumadocs-fortran.config.mjs` for a project and its Fumadocs site from what it finds (fpm.toml, a
+    FORD file with `--from-ford`, the sources, their cpp macros), and prints the edits the site needs; `--mode
+    prebuild` has the site generate the pages before each build instead of committing them. When the settings give
+    the repository's address, `init` sets `repo.rev` to origin's default branch, else the branch checked out; when git
+    cannot tell, the links use `main`, and a comment in the config says `rev` may need setting;
+  - `trim-export OUT [--route PATH]… [--dry-run]`.
+
+  `dump`, `generate`, `check` and `doctor` read `--config`, `--ford`, `--root`, `--cpp`, `--fypp` and `--strict` (exit
+  1 on a warning).
+- **Configuration.** `fumadocs-fortran.config.mjs` (`defineConfig`, `loadConfig`) with its layers: the command line,
+  the config file, `[extra.fumadocs-fortran]` and `[extra.ford]` in fpm.toml or a FORD project file, fpm.toml's own
+  facts, and the defaults. FORD 7.0.13's settings are read as FORD reads them, and those that do not apply are named
+  as ignored, with the reason. json-fortran's reference builds from its unchanged `ford.md`.
+- **Preprocessors.** `fypp.command` and `cpp.command` run fypp, or the build's own cpp, on the files that need them,
+  in parallel; entities, doc comments and source blocks point at the original lines. `!$` lines are code in every file
+  of a run when `cpp.macros` defines `_OPENMP` or `cpp.command` does: the last `-D_OPENMP` or `-U_OPENMP` of its
+  arguments decides, and without either, the last of `-fopenmp`, `-qopenmp`, `-fiopenmp` or `-mp` and `-fno-openmp`,
+  `-qno-openmp`, `-fno-iopenmp` or `-nomp`. A command whose output has no line markers gets a `preprocessor-markers`
+  warning.
+- **FORD's projects.** `[[links]]` in every form FORD reads, with its kinds and synonyms; `|alias|`; `page_dir`'s
+  pages converted to MDX, with their media copied, and their headings given FORD's ids, a repeated one `_1`, `_2`, so
+  that FORD's own links to them resolve; `external` and `extra_mods`, taking only http and https addresses; and
+  `modules.json` written for other references with `output.siteUrl` and `output.public`. A link to an external
+  project's name whose address is not http or https says `NAME in PROJECT has no http(s) address`.
+- **Same-named units.** Where several files define a name, as LAPACK's `SRC/VARIANTS` or a program per folder do, the
+  Calls line, the call graph, Uses, Used by and `[[links]]` take the copy nearest the file that names it, and a call
+  to a name the caller cannot see is not linked. Each such name gets a `duplicate-name` info
+  note, which no run fails on, `--strict` included, and doctor's "Names defined in several files" section. A separate
+  module procedure of a module takes that module's interface body, in its arguments, doc and access.
+- **The site's own pages.** `fumadocs-fortran/remark`'s `remarkFortran` (also `withFortran({ api })`) reads the
+  manifest's inventory of each reference, and gives a site's pages `[[links]]`, aliases, `{!file!}` includes and
+  `<auto-fortran>` embeds of an entry. `withFortran({ codeLinks: true })`, with `transformerFortranLinks()` from
+  `fumadocs-fortran/shiki`, links the project's names and the registry's routines in a site's Fortran code blocks.
+- **HPC.** The hpc page lists, per directive family, the constructs and who uses them, the MPI, BLAS, LAPACK and
+  ScaLAPACK routines called (LAPACK's with their precision families) and their callers, the HPC modules used and the
+  coarray users. Unit pages say which units use them. A library card carries the registry's hints (workspace query,
+  leading dimension, INFO, descriptors, collective, nonblocking) as a note, in our own words; `include 'mpif.h'` is
+  marked deprecated; `hpc.wrappers` gives a project's wrapper procedures their library's badge. A page of LAPACK
+  routines opens with a strip of the routine's precisions (`FortranVariants`).
+- **Pages.** Source links percent-encode each folder and the file's name, so a path with a space or a `#` links
+  correctly on GitHub. Maths on a table row keeps its bars inside the cell, as `\vert` and `\Vert`. An unnamed block
+  data unit is titled block data. A page or folder renamed in case only takes its new name, on a disk that ignores
+  case too.
+- **The model.** IR 1.0, frozen: `schema/ir-1.json` (JSON Schema 2020-12, exported as
+  `fumadocs-fortran/schema/ir-1.json` and served at its `$id`), `readIR`, and `generate({ ir })`. A 1.x only adds
+  optional fields; a reader takes any 1.x and refuses another major version. `test/fixtures/ir/modern-1.0.json` is
+  the model of `examples/modern` as 0.9.0 writes it, which every later version must read and render.
+- **JavaScript API.** `buildOutputs`, `readIR`, `defineConfig` and `loadConfig` from the main entry; the
+  `fumadocs-fortran/remark` entry; the components `FortranIndex`, `FortranVariants` and `FortranVariant`;
+  `withFortran`'s `search`, `api` and `codeLinks`; `fortranPlugin`'s `sidebar: { group }`. `ExternalProject` has an
+  optional `refused` list.
+- **Checks.** A nightly workflow generates and checks with `check --render` nine whole codebases (LAPACK, ScaLAPACK,
+  json-fortran, Quantum ESPRESSO's PW, Wannier90, stdlib from fpm and from its fypp sources, fpm, miniWeather),
+  validates each model against the schema and compares its counts with a committed baseline; 40 labelled doc blocks
+  from five codes say which entity each documents, and all 40 attach as labelled. A weekly job builds all of LAPACK
+  and stdlib as static sites within their budgets; a weekly canary builds the site against Fumadocs' oldest supported
+  and latest releases; a weekly job checks the external links of the showcases and the registry.
+- **Documentation.** Rewritten: Get started now leads with `init`, and there are guides for embedding entries,
+  preprocessing, large references and publishing. Large references' Develop with less memory runs
+  `next dev --disable-source-maps` for pages of many source blocks, and says that Turbopack's loader workers, one per
+  CPU, need memory beyond the server's heap. The references cover every command, key, component and generated file.
+  For AI agents is a brief, with Complete rules; old addresses redirect. The Showcase adds LAPACK's gesv, syev and heev
+  and gemm groups and json-fortran from its FORD file. On the site, a page of a trimmed route has no breadcrumb, and
+  its footer's Previous and Next links do not prefetch.
 
 ## 0.1.0 (2026-11-30)
 
