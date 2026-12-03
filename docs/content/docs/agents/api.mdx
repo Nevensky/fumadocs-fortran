@@ -260,7 +260,7 @@ projects come from `readSource`, `include` and `externalProjects`. A page's `for
 | --- | --- |
 | `pages` | The pages: the overview, the hpc page, a page per unit or group of external procedures, and a split unit's index page and parts. |
 | `metas` | The folder's `meta.json`, and one in each split unit's folder. |
-| `diagnostics` | `link-unresolved` and `alias-unknown`, at the doc block's file and line, then `page-over-budget`. |
+| `diagnostics` | `link-unresolved` and `alias-unknown`, at the doc block's file and line, `duplicate-name` at a name's first copy, then `page-over-budget`. |
 | `split` | The pages split, the parts they became, and the passes that rendered the pages, 1 to 5. |
 | `inventory` | Every entity a link or an embed can name, at its final URL: the manifest holds it. |
 | `modules` | The modules as FORD's `modules.json` lists them, each entity's `external_url` relative to the output folder's URL. |

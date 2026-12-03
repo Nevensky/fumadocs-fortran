@@ -283,7 +283,7 @@ npm exec --prefix docs -- fumadocs-fortran doctor src
 | `By kind`, `By file` | The same counts for each kind, and for the 20 least documented files. |
 | `Undocumented entities`, `Arguments without docs` | Each with its file and line. |
 | `Doc comments not used` | Their number by reason, then each comment. |
-| `Unresolved links`, `Skipped files`, `Missing includes`, `Unreachable external projects`, `Other diagnostics` | The run's diagnostics of each kind. |
+| `Unresolved links`, `Names defined in several files`, `Skipped files`, `Missing includes`, `Unreachable external projects`, `Other diagnostics` | The run's diagnostics of each kind. |
 
 A list shows its first 50 rows. The counts follow these rules:
 
@@ -318,6 +318,7 @@ Prints the report as JSON, with every list in full:
     list: UnattachedBlock[];
   };
   unresolvedLinks: Diagnostic[];
+  duplicateNames: Diagnostic[];
   skippedFiles: Array<{ file: string; reason: string; message?: string }>;
   missingIncludes: Diagnostic[];
   unreachableExternals: Diagnostic[];
@@ -631,6 +632,7 @@ writes.
 | `cpp-include`, `include-missing`, `include-depth` | Add the include folder with [`-I`](#include). |
 | `link-unresolved` | Fix the link's name, or add the project that declares it to [`external`](/docs/reference/configuration#external). |
 | `alias-unknown` | Define the alias in [`docs.aliases`](/docs/reference/configuration#docs-aliases), or leave the text as it is. |
+| `duplicate-name` | Nothing when the copies are meant (a variant, a program per folder): links, Calls, Uses and graphs take the copy nearest the file that names it. Otherwise rename one, or leave it out of the sources. |
 | `external-unreachable`, `external-cached` | Check the project's address in [`external`](/docs/reference/configuration#external). |
 | `modules-json` | Set both [`output.siteUrl`](/docs/reference/configuration#output-siteurl), an `https` address, and `output.public`, a folder that exists; or neither. |
 | `pages-folder`, `subpage-missing`, `copy-skipped` | Fix the folder or the page that FORD's `page_dir` names: [Move from FORD or Doxygen](/docs/guides/from-ford-doxygen). |
