@@ -20,12 +20,20 @@ npm install fumadocs-fortran
 npx fumadocs-fortran init --root ..
 ```
 
+`init` writes `fumadocs-fortran.config.mjs` in your project's top folder, and prints the next commands and the edits
+your site needs. The commands add a script that generates the reference from the top folder, and run it:
+
 ```bash
-npx fumadocs-fortran generate
+npm pkg set scripts.reference="cd .. && fumadocs-fortran generate"
 ```
 
-`init` writes `fumadocs-fortran.config.mjs` in your project's top folder, and prints the edits your site needs.
-`generate` writes the reference into the site's `content/docs/api`.
+```bash
+npm run reference
+```
+
+It writes the reference into the site's `content/docs/api`. Then make the edits `init` prints, as
+[Get started](https://nevensky.github.io/fumadocs-fortran/docs/get-started/#source) does: without them the site does
+not build.
 
 ## Documentation
 
