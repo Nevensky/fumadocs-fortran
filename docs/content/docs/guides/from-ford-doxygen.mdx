@@ -53,6 +53,16 @@ export default {
 };
 ```
 
+A list replaces the project file's whole list, so a config's `sources.dirs` replaces `src_dir` and names FORD's
+folders again beside a new one:
+
+```js title="fumadocs-fortran.config.mjs"
+export default {
+  ford: 'ford.md',
+  sources: { dirs: ['src', 'lib', 'tools'] }, // ford.md: src_dir: ./src ./lib
+};
+```
+
 [FORD project file](/docs/agents/ford-doxygen#ford) gives the key of each setting, or why it is ignored.
 
 ### From a Doxyfile [#doxygen]
