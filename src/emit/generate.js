@@ -13,6 +13,7 @@ import { readText, toPosix } from '../source/files.js';
 import { buildGuides, copySkipped, GUIDES_OUT, mediaFiles, scanGuides } from './guides.js';
 import { modulesJsonText } from './inventory.js';
 import { buildPages } from './pages.js';
+import { searchLine } from './search.js';
 
 export const MANIFEST = '.fumadocs-fortran.json';
 
@@ -290,13 +291,10 @@ export function sourceDiagnostics(ir, options = {}) {
   return out;
 }
 
-/** A number of bytes in MB (1,000,000 bytes), to two significant digits: 9.8, 12, 0.031. */
-const megabytes = (bytes) => String(Number((bytes / 1e6).toPrecision(2)));
-
 /**
  * The lines a run of generate prints about its pages besides the diagnostics: `split 2 pages into 7 parts` when pages
- * over the page budget were split, then, when `search` is given (the level that `auto` chose), `search: arguments (9.8
- * MB of index projected)`; none otherwise.
+ * over the page budget were split, then, when `search` is given (the level that `auto` chose), searchLine's `search:
+ * arguments (9.8 MB of index projected)`, which adds `; no level is within 8 MB` when none is; none otherwise.
  * @param {{ pages: number, parts: number }} [split] what buildPages split
  * @param {{ level: string, bytes: number }} [search] the search level `auto` chose, and its projected index's bytes
  * @returns {string[]}
@@ -305,10 +303,7 @@ export function logLines(split, search) {
   const out = [];
   const count = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
   if (split?.pages) out.push(`split ${count(split.pages, 'page')} into ${count(split.parts, 'part')}`);
-  if (search?.level) {
-    out.push(`search: ${search.level}${typeof search.bytes === 'number' ? ` (${megabytes(search.bytes)} MB of index `
-      + 'projected)' : ''}`);
-  }
+  if (search?.level) out.push(searchLine(search));
   return out;
 }
 

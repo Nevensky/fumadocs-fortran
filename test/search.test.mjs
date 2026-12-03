@@ -7,6 +7,7 @@ import { spawnSync } from 'node:child_process';
 import { buildPages, extract, parseSource } from '../src/index.js';
 import {
   INDEX_COST, SEARCH_BUDGET, SEARCH_LEVELS, chooseLevel, firstSentence, pageRecords, projectSearch, readTag, searchLevel,
+  searchLine,
 } from '../src/emit/search.js';
 
 // a page as the generator writes one, with every kind of block the reader must tell apart
@@ -201,6 +202,14 @@ export default async function ({ ok, eq, here, out }) {
     eq(chooseLevel({ full: 10, arguments: 10, entities: 10 }, 'auto', 5), 'entities', 'another budget');
     eq(['full', 'arguments', 'entities'].map((level) => chooseLevel({ full: 9e9, arguments: 9e9, entities: 9e9 }, level)),
       ['full', 'arguments', 'entities'], 'a forced level, whatever the projection');
+    // generate's line: the level and its projected index, and when even the leanest level's is over the budget, so
+    eq([searchLine({ level: 'arguments', bytes: 7_812_345 }), searchLine({ level: 'entities', bytes: 8_000_000 }),
+      searchLine({ level: 'entities', bytes: 24_123_456 }), searchLine({ level: 'entities', bytes: 12 }, 5),
+      searchLine({ level: 'full', bytes: null })],
+    ['search: arguments (7.8 MB of index projected)', 'search: entities (8 MB of index projected)',
+      'search: entities (24 MB of index projected; no level is within 8 MB)',
+      'search: entities (0.000012 MB of index projected; no level is within 0.000005 MB)', 'search: full'],
+    'searchLine: no level is within 8 MB when the leanest level\'s index is over it, not at it');
     let thrown = null;
     try {
       chooseLevel({ full: 1, arguments: 1, entities: 1 }, 'fast');

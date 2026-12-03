@@ -383,8 +383,8 @@ export default async function ({ ok, eq, here, out }) {
     bytes: 31_234 }), logLines({ pages: 1, parts: 3 }), logLines({ pages: 0, parts: 0 }, { level: 'entities', bytes: 12_400_000 })],
   [['split 2 pages into 7 parts', 'search: arguments (9.8 MB of index projected)'],
     ['search: full (0.031 MB of index projected)'], ['split 1 page into 3 parts'],
-    ['search: entities (12 MB of index projected)']],
-  'logLines: the split line, then the level auto chose with its projected index in MB');
+    ['search: entities (12 MB of index projected; no level is within 8 MB)']],
+  'logLines: the split line, then the level auto chose with its projected index in MB, and when none is within 8 MB');
 
   // ---- check-ir: the IR section of agents/api.mdx against the schema
   eq(path.relative(repo, irPage).split(path.sep).join('/'), 'docs/content/docs/agents/api.mdx', "check-ir's page");
