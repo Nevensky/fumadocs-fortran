@@ -476,7 +476,7 @@ export interface FortranFrontmatter {
  * as the whole page would; and the folder's `meta.json`, `{ title, pages }`. Every link, card and graph node goes to
  * the part. `diagnostics` holds a `page-over-budget` diagnostic (info) for each page still over the budget: a part
  * of one entity, which is never split, an index page, or a page with no entity to move; `split` counts the pages
- * split, the parts they became and the passes that rendered the pages (1 when none is over the budget, at most 3:
+ * split, the parts they became and the passes that rendered the pages (1 when none is over the budget, at most 5:
  * a part that the parts' longer URLs took over the budget is packed again).
  *
  * Links (FORD's `[[name]]`, `[[name(kind)]]`, `[[name:child]]` and `[[name(kind):child(kind)]]`) look in the children of

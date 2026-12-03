@@ -15,6 +15,9 @@ export const MAX_BYTES = 262_144;
  */
 export const RESERVE = 2048;
 
+/** The most passes that render a reference's pages: the whole pages, the parts, and up to three packings again. */
+export const MAX_PASSES = 5;
+
 /** Over this many entities, an index page's tables leave out the Summary column. */
 export const SUMMARY_LIMIT = 2000;
 

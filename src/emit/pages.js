@@ -15,7 +15,7 @@ import { INTRINSIC_MODULES } from './kinds.js';
 import { cardOf, classifyLibrary, directiveCard, familyLineOf, linkProviders, moduleName, routineHit } from './library.js';
 import { attr, decodeText, escapeText, inlineCode, plainText, safeInline, yamlString } from './mdx.js';
 import { SEARCH_LEVELS, searchLevel } from './search.js';
-import { budgetOf, clipText, pack, rangeOf, RESERVE, slugger, splits, SUMMARY_LIMIT } from './split.js';
+import { budgetOf, clipText, MAX_PASSES, pack, rangeOf, RESERVE, slugger, splits, SUMMARY_LIMIT } from './split.js';
 import { groupBodies, mergeArgs, orderVariants, precisionOf } from './variants.js';
 
 /**
@@ -981,9 +981,11 @@ export function buildPages(ir, opts = {}) {
 
   // ---- the split (SPEC §1.1). Pass 1 renders every page with the URLs of whole pages, and the entities of a page
   // over the budget are packed into parts by those sizes, up to the budget less RESERVE. Pass 2 renders with the parts'
-  // URLs, which are longer: a unit with a part over the budget is packed again by these sizes, with the room its parts
-  // take besides their entities as measured, and a page they took over the budget is split. Pass 3 renders those; what
-  // is still over the budget is reported (page-over-budget). A reference with no page over the budget renders once.
+  // URLs, which are longer: a unit with a part over the budget is packed again by these sizes, keeping free the room
+  // its parts take besides their entities as measured and RESERVE on top, for the new parts' names lengthen the links
+  // again; and a page they took over the budget is split. Pass 3 renders those, and a part still over the budget is
+  // packed again with more room kept free, by as much as it is over, up to MAX_PASSES; what is still over the budget
+  // is then reported (page-over-budget). A reference with no page over the budget renders once.
   const parts = new Map(); // plan entry -> [{ slug, items: indices into its entities in page order }]
   let rendered = plan.map(render);
   let passes = 1;
@@ -992,7 +994,9 @@ export function buildPages(ir, opts = {}) {
     const sized = (d) => bytes(`${d.front(search === 'auto' ? 'arguments' : search)}\n${d.mdx}`);
     // an entity's share of a page: its section, the blank line before it and its line in the front matter's toc
     const share = (x) => bytes(x.text) + 2 + bytes(tocLine(x.e));
-    for (let pass = 1; pass < 3; pass++) {
+    // what a unit packed again keeps free besides its entities' shares; it only grows, so its parts only shrink
+    const reserves = new Map();
+    for (let pass = 1; pass < MAX_PASSES; pass++) {
       let moved = false;
       plan.forEach((p, k) => {
         const r = rendered[k];
@@ -1004,8 +1008,14 @@ export function buildPages(ir, opts = {}) {
         } else {
           // a part of one entity over the budget is reported, not packed again: no packing makes it smaller
           const onParts = partPages(p, r, now);
-          if (onParts.every((d) => d.items.length === 1 || sized(d) <= budget)) return;
-          for (const d of onParts) reserve = Math.max(reserve, sized(d) - d.items.reduce((n, x) => n + share(x), 0));
+          const over = onParts.filter((d) => d.items.length > 1 && sized(d) > budget);
+          if (!over.length) return;
+          // the room the parts take besides their entities, as measured, and RESERVE again on top; on a unit packed
+          // again before, its last room and as much again as its parts are over, if that is more
+          const most = Math.max(...onParts.map((d) => sized(d) - d.items.reduce((n, x) => n + share(x), 0)));
+          const before = reserves.get(p);
+          reserve = Math.max(most + RESERVE, before === undefined ? 0 : before + Math.max(...over.map(sized)) - budget);
+          reserves.set(p, reserve);
         }
         const groups = pack(r.items.map(share), budget - reserve);
         if (now && groups.map((g) => g.join()).join(';') === now.map((x) => x.items.join()).join(';')) return;
