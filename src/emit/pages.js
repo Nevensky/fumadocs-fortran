@@ -8,7 +8,7 @@ import path from 'node:path';
 import { LINK_FALLBACK, LINK_KINDS, LINK_RANK, renderDoc } from '../docs/index.js';
 import { externalIndex } from '../model/external.js';
 import { splitTop } from '../parse/text.js';
-import { buildGraphs } from './graphs.js';
+import { apart, graphModel, nearest } from './graphs.js';
 import { HPC_SLUG, hpcPage } from './hpc-page.js';
 import { fordModules, INVENTORY_VERSION } from './inventory.js';
 import { INTRINSIC_MODULES } from './kinds.js';
@@ -160,7 +160,8 @@ export function anchorOf(e) {
 /**
  * Builds the page model. `diagnostics` holds, once each, a `link-unresolved` warning for each [[link]] that names
  * nothing (or a child its parent lacks), and an `alias-unknown` note (info) for each |name| that is no alias, at the
- * line of the doc block that holds it, then a `page-over-budget` note (info) for each page still over the page budget;
+ * line of the doc block that holds it, a `duplicate-name` warning for each name several files define, at its first
+ * copy, then a `page-over-budget` note (info) for each page still over the page budget;
  * `split` how many pages were split, into how many parts, and how many times the pages were rendered; `search` the
  * search level every page's front matter gives and, for `auto`, the bytes of search index projected at that level
  * (null for a level asked for, which needs no projection); `inventory` every entity a link or an embed can name (SPEC
@@ -426,13 +427,15 @@ export function buildPages(ir, opts = {}) {
   ];
   /**
    * The candidates that fit the kinds wanted, best first: by FORD's order of kinds (LINK_RANK, by which a site's pages
-   * choose too), then on the page being written.
+   * choose too), then on the page being written, then, of a name several files define, the nearest `from` (the file
+   * of the doc that links): the same file, the same folder, then the fewest folders apart.
    */
-  const choose = (cands, want) => {
+  const choose = (cands, want, from) => {
     const fit = want ? cands.filter((c) => c.kinds.some((k) => want.includes(k))) : cands;
     const rank = (c) => Math.min(...c.kinds.map((k) => (Object.hasOwn(LINK_RANK, k) ? LINK_RANK[k] : 99)));
-    return fit.map((c, i) => ({ c, r: rank(c), here: c.page === current ? 0 : 1, i }))
-      .sort((a, b) => a.r - b.r || a.here - b.here || a.i - b.i).map((x) => x.c);
+    const far = (c) => (from === undefined || !c.entity ? 0 : apart(from, c.entity.file));
+    return fit.map((c, i) => ({ c, r: rank(c), here: c.page === current ? 0 : 1, d: far(c), i }))
+      .sort((a, b) => a.r - b.r || a.here - b.here || a.d - b.d || a.i - b.i).map((x) => x.c);
   };
   // the places a doc's links look in first: an entity's own children and its parent's; a variable's host's
   const scopesOf = (ctx) => {
@@ -445,7 +448,8 @@ export function buildPages(ir, opts = {}) {
     const key = lc(name);
     const out = [];
     for (const s of scopesOf(ctx)) out.push(...choose(entriesOf(s).get(key) ?? [], want));
-    out.push(...choose(projectHits(key), want), ...choose(externalHits(key), want));
+    const from = ctx ? (ctx.host ?? ctx.entity)?.file : undefined;
+    out.push(...choose(projectHits(key), want, from), ...choose(externalHits(key), want));
     return out;
   };
   const childOf = (c, child, want) => {
@@ -506,14 +510,28 @@ export function buildPages(ir, opts = {}) {
     const r = projectLink(name, child);
     return typeof r === 'string' ? r : r?.url ?? null;
   };
-  /** A module's page: the project's module, else FORD's extra_mods, else an external project's. */
-  const moduleUrl = (name) => choose(projectHits(lc(name)), ['module'])[0]?.url ?? extraMods.get(lc(name))
-    ?? ext.module(name)?.url ?? null;
-  /** A name a CALL or a reference names: the project's procedure, else its entity of the name, else an external one. */
-  const callUrl = (name) => {
-    const hits = projectHits(lc(name));
-    return (choose(hits, LINK_KINDS.procedure)[0] ?? choose(hits)[0])?.url
-      ?? choose(externalHits(lc(name)), LINK_KINDS.procedure)[0]?.url ?? null;
+  /**
+   * The page of a module a use statement in `file` names: the project's module of the name nearest the file (the same
+   * file, the same folder, then the fewest folders apart), else FORD's extra_mods, else an external project's.
+   */
+  const moduleUrl = (name, file) => {
+    const m = names.module(name, file);
+    if (m) return urlOf(m);
+    return extraMods.get(lc(name)) ?? ext.module(name)?.url ?? null;
+  };
+  /**
+   * The heading of what a CALL in e names (`isCall`; else a function reference), as e's call graph resolves it
+   * (graphs.js, names.call): the names in e's scopes and their use statements, then the project's external procedures
+   * of the name, the nearest. A variable of the name (a procedure pointer) gives its own heading; a dummy argument
+   * nothing; a routine outside the project its interface body's heading, else an external project's procedure of the
+   * name. Null for one the pages hide.
+   */
+  const callUrl = (e, name, isCall = true) => {
+    const r = names.call(e, name, isCall);
+    if (r?.variable) return urlOf(r.variable);
+    if (r?.none) return null;
+    if (r?.node && (!r.node.library || r.node.url)) return r.node.url ?? null;
+    return choose(externalHits(lc(name)), LINK_KINDS.procedure)[0]?.url ?? null;
   };
   /** The entity of a type or a kind name that an external project's module gives, or null. */
   const externalMember = (mod, name, want) => {
@@ -522,12 +540,31 @@ export function buildPages(ir, opts = {}) {
     const kinds = want === 'type' ? ['type'] : ['variable'];
     return (ext.members(m).get(lc(name)) ?? []).find((e) => e.kinds.some((k) => kinds.includes(k))) ?? null;
   };
-  // the diagnostics of the links and aliases, once each (the split renders a page up to three times)
+  // the diagnostics of the links and aliases, once each (the split renders a page up to MAX_PASSES times)
   const found = new Map();
   const note = (d) => {
     const key = `${d.code}\0${d.file}\0${d.line}\0${d.message}`;
     if (!found.has(key)) found.set(key, { code: d.code, severity: d.severity, file: d.file, line: d.line, message: d.message });
   };
+  // a name several files define (a module in three folders, programs of one name, copies of an external procedure):
+  // a warning at its first copy, with the files; links, the Calls, Uses and Used by lines and the graphs take the copy
+  // nearest the file that names it
+  const definedIn = new Map();
+  for (const e of all) {
+    if (e.parent || !e.name) continue;
+    const key = `${e.kind}:${e.kind === 'submodule' ? `${lc(e.ancestor)}:` : ''}${lc(e.name)}`;
+    if (!definedIn.has(key)) definedIn.set(key, []);
+    definedIn.get(key).push(e);
+  }
+  for (const [first, ...rest] of definedIn.values()) {
+    const files = [...new Set([first, ...rest].map((x) => x.file))];
+    if (files.length < 2) continue;
+    const what = first.kind === 'procedure' ? (first.proc === 'function' ? 'function' : 'subroutine')
+      : first.kind === 'blockdata' ? 'block data' : first.kind;
+    note({ code: 'duplicate-name', severity: 'warning', file: first.file, line: first.line ?? 0,
+      message: `${what} ${first.name} is defined in ${files.length} files (${files.join(', ')}): links and graphs take `
+        + 'the copy nearest the file that names it' });
+  }
   // FORD's aliases: the site's own, the external projects' addresses, then the built-in url, page and media
   const aliases = { ...(opts.aliases ?? {}) };
   for (const [k, v] of Object.entries(opts.external ?? {})) {
@@ -633,11 +670,13 @@ export function buildPages(ir, opts = {}) {
   let graphs = null;
   // `calls: false` (--graphs units): no procedure's or generic's call graph; a program's stays, with the unit graphs
   let callGraphs = null;
+  // how the graphs resolve names, which the Calls, Uses and Used by lines follow, with or without graphs
+  let names = null;
   // drawn anew for each pass of the split, as the graphs keep the URLs of the nodes they have drawn
   const drawGraphs = () => {
-    graphs = opts.graphs === false ? null : buildGraphs(ir, {
-      url: graphUrl, shown, classify, depth: graphOpts.depth, maxNodes: graphOpts.maxNodes,
-    });
+    const model = graphModel(ir, { url: graphUrl, shown, classify, depth: graphOpts.depth, maxNodes: graphOpts.maxNodes });
+    names = model.names;
+    graphs = opts.graphs === false ? null : model.graphs;
     callGraphs = graphs && graphOpts.calls !== false ? graphs : null;
   };
   drawGraphs();
@@ -651,15 +690,8 @@ export function buildPages(ir, opts = {}) {
   };
 
   // ---- scopes: where a kind name or a derived type named in a declaration comes from, for the rows' refs
-  const modules = new Map();
-  const submodules = new Map();
-  for (const e of all) {
-    if (e.parent) continue;
-    if (e.kind === 'module' && !modules.has(lc(e.name))) modules.set(lc(e.name), e);
-    const key = `${lc(e.ancestor)}:${lc(e.name)}`;
-    if (e.kind === 'submodule' && !submodules.has(key)) submodules.set(key, e);
-  }
   // an entity, its hosts and its unit; after a submodule, its parent submodules and its module, whose names it sees
+  // (of several of a name, the nearest, as the graphs find them)
   const scopeChain = (e) => {
     const chain = [];
     const seen = new Set();
@@ -668,10 +700,7 @@ export function buildPages(ir, opts = {}) {
       seen.add(x.id);
       chain.push(x);
       if (x.parent) x = E[x.parent];
-      else if (x.kind === 'submodule') {
-        const parentSub = x.parentSubmodule && submodules.get(`${lc(x.ancestor)}:${lc(x.parentSubmodule)}`);
-        x = parentSub || modules.get(lc(x.ancestor));
-      } else x = null;
+      else x = x.kind === 'submodule' ? names.parent(x) : null;
     }
     return chain;
   };
@@ -693,7 +722,7 @@ export function buildPages(ir, opts = {}) {
         if (!item && u.renames?.some((i) => i.local && lc(i.name) === key)) continue;
       }
       const remote = item ? lc(item.name) : key;
-      const project = u.nature === 'intrinsic' ? undefined : modules.get(mod);
+      const project = u.nature === 'intrinsic' ? undefined : names.module(mod, x.file) ?? undefined;
       if (project) {
         // modules that use each other: each is asked for a name once
         const visit = `${project.id}\0${remote}`;
@@ -1228,12 +1257,12 @@ export function buildPages(ir, opts = {}) {
     const routine = (e, name, called, c, user) => {
       const w = wrappers.get(lc(name));
       if (w) {
-        const href = callUrl(name);
+        const href = callUrl(e, name, called);
         uses.push({ section: w.kind, kind: 'wrapper', label: w.name, ...(href ? { href } : {}), aside: 'wrapper', user,
           cond: cond(c) });
         return;
       }
-      if (callUrl(name)) return;
+      if (callUrl(e, name, called)) return;
       const r = libraryCall(e, name, called);
       if (!r) return;
       const { hit, own } = r;
@@ -1517,7 +1546,16 @@ export function buildPages(ir, opts = {}) {
       body = body.slice(doc.summary.length).trim();
     }
     if (body) head.push(body);
-    if (u.kind === 'submodule') head.push(`Submodule of ${link(u.ancestor)}${u.parentSubmodule ? `, a descendant of ${link(u.parentSubmodule)}` : ''}.`);
+    if (u.kind === 'submodule') {
+      // its module and parent submodule as the graphs find them: of several of a name, the nearest
+      const to = (name, x) => {
+        const url = x ? urlOf(x) : resolve(name);
+        return url ? `[${inlineCode(name)}](${url})` : inlineCode(name);
+      };
+      const parent = u.parentSubmodule ? names.parent(u) : null;
+      head.push(`Submodule of ${to(u.ancestor, names.module(u.ancestor, u.file))}`
+        + `${u.parentSubmodule ? `, a descendant of ${to(u.parentSubmodule, parent)}` : ''}.`);
+    }
     const uses = usesLine(u);
     if (uses) head.push(uses);
     const usedBy = usedByLine(u);
@@ -1636,9 +1674,14 @@ export function buildPages(ir, opts = {}) {
         separateBodies.get(k).push(x);
       }
     }
+    // the body in the submodule's ancestor module: of several modules of that name, the nearest
     const ancestor = E[e.parent]?.ancestor?.toLowerCase();
-    return (separateBodies.get(String(e.name ?? '').toLowerCase()) ?? [])
-      .find((x) => !ancestor || x.id.startsWith(`module:${ancestor}/`));
+    const list = (separateBodies.get(String(e.name ?? '').toLowerCase()) ?? []).filter((x) => {
+      if (!ancestor) return true;
+      const m = E[x.parent]?.parent ? E[E[x.parent].parent] : null;
+      return m?.kind === 'module' && lc(m.name) === ancestor;
+    });
+    return ancestor ? nearest(list, e.file) : list[0];
   }
 
   /**
@@ -2060,7 +2103,7 @@ export function buildPages(ir, opts = {}) {
     if (!e.uses?.length) return '';
     const items = e.uses.map((u) => {
       const only = u.only?.map((x) => inlineCode(x.local ? `${x.local} => ${x.name}` : x.name)).join(', ');
-      const url = moduleUrl(u.module);
+      const url = moduleUrl(u.module, e.file);
       const target = url ? `[${inlineCode(u.module)}](${url})` : inlineCode(u.module);
       return `${target}${only ? ` (${only})` : ''}${u.cond ? ` when ${escapeText(prettyCond(u.cond))}` : ''}`;
     });
@@ -2073,10 +2116,11 @@ export function buildPages(ir, opts = {}) {
    * heading, with the condition all its uses stand under. Empty for any other unit, and for a module no unit uses.
    */
   function usedByLine(u) {
-    if (u.kind !== 'module' || modules.get(lc(u.name)) !== u) return '';
+    if (u.kind !== 'module') return '';
     const items = [];
     for (const { t, conds } of usersOf(lc(u.name))) {
-      if (t === u || !shown(t)) continue;
+      // a user of the name whose use statements find another module of it (nearer its file) is that one's
+      if (t === u || !shown(t) || names.module(u.name, t.file) !== u) continue;
       const url = urlOf(t);
       const name = nameOf(t);
       const cond = conds.size === 1 && !conds.has('') ? ` when ${escapeText([...conds][0])}` : '';
@@ -2139,7 +2183,8 @@ export function buildPages(ir, opts = {}) {
    * code.
    */
   function callee(e, name, local = false) {
-    const url = callUrl(name);
+    // a call through a procedure pointer the caller declares goes where the pointer points, which the IR does not know
+    const url = local ? null : callUrl(e, name);
     if (url) return `[${inlineCode(name)}](${url})`;
     const hit = local || !cards ? null : libraryCall(e, name)?.hit;
     const card = hit ? cardOf(hit, { mkl: usesMkl(), links }) : null;

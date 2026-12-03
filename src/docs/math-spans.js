@@ -242,16 +242,9 @@ export function restoreMath(text, spans, mode = 'katex') {
     if (!s) return '';
     if (a !== undefined) {
       let line = normaliseTex(s.tex, { inline: true }).replace(/\s*\n\s*/g, ' ').trim();
+      // on a table row, GFM splits the cell at a `|` before remark-math reads the maths, and inside a code span too
+      if (rows.has(n)) line = tableBars(line);
       if (mode === 'code') return codeSpan(line);
-      // on a table row, GFM splits the cell at a `|` before remark-math reads the maths: bars become \vert and \Vert,
-      // which KaTeX renders the same (a `\\` before a bar is a line break, kept)
-      if (rows.has(n)) {
-        line = line.replace(/\\\\|\\\||\|/g, (bar, at, tex) => {
-          if (bar === '\\\\') return bar;
-          const cmd = bar === '|' ? '\\vert' : '\\Vert';
-          return /[A-Za-z]/.test(tex[at + bar.length] ?? '') ? `${cmd} ` : cmd;
-        });
-      }
       // remark-math reads no escapes inside maths: a $ in the TeX (\$) needs a longer run of dollars around it
       let d = '$';
       while (line.includes(d)) d += '$';
@@ -283,6 +276,27 @@ export function restoreMath(text, spans, mode = 'katex') {
     const tex = block.split('\n').map((l, i) => (i === 0 || l.length - l.trimStart().length < indent.length ? indent + l.trimStart() : l));
     return `${start}${indent}${open}\n${tex.join('\n')}\n${indent}${close}${end}`;
   });
+}
+
+// an array's column spec (`\begin{array}{c|c}`): KaTeX takes no \vert there
+const ARRAY_SPEC = /(\\begin\s*\{(?:array|darray|subarray)\}\s*)\{([^{}]*)\}/g;
+
+/**
+ * Inline maths for a GFM table row, which a `|` would end: bars become \vert and \Vert, which KaTeX renders the same
+ * (a `\\` before a bar is a line break, kept), with a space before a letter or an @, which would otherwise join the
+ * control word. An array's column spec has no such form: its rules are dropped.
+ */
+function tableBars(line) {
+  const specs = [];
+  const held = line.replace(ARRAY_SPEC, (m, open, spec) => {
+    specs.push(`${open}{${spec.replace(/\|/g, '')}}`);
+    return `\uE020${specs.length - 1}\uE021`;
+  });
+  return held.replace(/\\\\|\\\||\|/g, (bar, at, tex) => {
+    if (bar === '\\\\') return bar;
+    const cmd = bar === '|' ? '\\vert' : '\\Vert';
+    return /[A-Za-z@]/.test(tex[at + bar.length] ?? '') ? `${cmd} ` : cmd;
+  }).replace(/\uE020(\d+)\uE021/g, (m, k) => specs[Number(k)]);
 }
 
 // a GFM table's delimiter row (`| --- | :-: |`, `---|---`): it holds a `|`, which a thematic break or a setext

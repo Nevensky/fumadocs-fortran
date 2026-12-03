@@ -75,6 +75,52 @@ export default async function ({ ok, eq }) {
       }
       eq(error, '', 'the page compiles');
     }
+    // output.math 'code': the bars of a table row's maths are rewritten before the code span, which GFM splits too
+    const source = '| a | b |\n|---|---|\n| \\( \\min_i{ \\left|a_i\\right| } \\) | \\( \\|x\\| \\) and $|y|$ |\n'
+      + 'c | \\( a \\\\| b \\)\n\nThe norm \\( \\|x\\| \\) and $|y|$.';
+    const code = round(source, 'code');
+    eq(code, '| a | b |\n|---|---|\n| `\\min_i{ \\left\\vert a_i\\right\\vert }` | `\\Vert x\\Vert` and `\\vert y\\vert` |\n'
+      + 'c | `a \\\\\\vert b`\n\nThe norm `\\|x\\|` and `|y|`.', 'math: code, bars on table rows');
+    if (mdx) {
+      const tree = mdx.createProcessor({ remarkPlugins: [gfm.default] }).parse(code);
+      const rows = tree.children.find((n) => n.type === 'table')?.children ?? [];
+      const spans = (n) => (n.type === 'inlineCode' ? 1 : (n.children ?? []).reduce((k, c) => k + spans(c), 0));
+      eq([rows.map((r) => r.children.length), rows.map(spans)], [[2, 2, 2], [0, 3, 1]],
+        'math: code, the table keeps its two columns and each span is code');
+      let error = '';
+      try {
+        await mdx.compile(code, { remarkPlugins: [gfm.default] });
+      } catch (e) {
+        error = e.message;
+      }
+      eq(error, '', 'math: code, the page compiles');
+    }
+  }
+  {
+    // an array's column spec takes no \vert: on a table row its rules go; a bar before @ keeps a space, as before a
+    // letter, so that the control word ends
+    const row = ford('| a |\n|---|\n| \\( \\begin{array}{c|c} 1 & 2 \\end{array} \\) and \\( |@x| \\) |');
+    eq(row, '| a |\n|---|\n| $\\begin{array}{cc} 1 & 2 \\end{array}$ and $\\vert @x\\vert$ |',
+      'an array column spec and a bar before @ on a table row');
+    eq(ford('\\( \\begin{array}{c|c} 1 & 2 \\end{array} \\)'), '$\\begin{array}{c|c} 1 & 2 \\end{array}$',
+      'off a table row, the spec keeps its rules');
+    let katex = null;
+    try {
+      katex = (await import('katex')).default;
+    } catch {
+      console.log('table maths KaTeX check skipped: katex is not installed');
+    }
+    if (katex) {
+      const errors = [];
+      for (const m of row.matchAll(/\$([^$]+)\$/g)) {
+        try {
+          katex.renderToString(m[1], { throwOnError: true });
+        } catch (e) {
+          errors.push(e.message);
+        }
+      }
+      eq(errors, [], 'KaTeX renders both');
+    }
   }
   eq(ford('* order 2:\n    \\[ \\rho(t+dt) =\n       2\\rho(t) \\]\n* order 3'), '* order 2:\n    $$\n    \\rho(t+dt) =\n       2\\rho(t)\n    $$\n* order 3', 'display maths below a list item keeps its indentation, so it stays in the item');
   eq(ford('Text\n\n    \\[ x^2 \\]\n\nMore'), 'Text\n\n    $$\n    x^2\n    $$\n\nMore', 'indented display maths is maths, not indented code');
