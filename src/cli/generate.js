@@ -7,13 +7,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { performance } from 'node:perf_hooks';
-import { buildOutputs, writeOutputs } from '../emit/generate.js';
+import { MANIFEST, buildOutputs, writeOutputs } from '../emit/generate.js';
 import { readIR } from '../model/ir.js';
 import { POLL_MS, watch } from '../watch.js';
 import { OUTPUT, READING, CONFIG, UsageError } from './args.js';
 import { isSetupError, resolveOptions } from './config.js';
 import {
-  count, diagnosticLine, failed, printDiagnostics, printWarnings, processIO, say, setupErrors, shown,
+  count, diagnosticLine, failed, printDiagnostics, printWarnings, processIO, say, setupErrors, shown, tally,
 } from './report.js';
 
 /**
@@ -121,7 +121,8 @@ const logKey = (line) => (line.startsWith('search: ') ? line.replace(/ \(.*\)$/,
 
 /**
  * One run: the files built, and written unless a setup error stops it (`ok` false: the setup errors printed, nothing
- * written). A first run prints its counts (`N files (C changed, R removed) from S sources in T ms`), the lines
+ * written). A first run prints its counts (`N files (C changed, R removed) from S sources in T ms`, the manifests
+ * among the files, as check counts them, and the configuration's warnings with the diagnostics), the lines
  * buildOutputs logs (`split 2 pages into 7 parts`, `search: full (0.2 MB of index projected)`) and the diagnostics; a
  * later run of --watch prints one line, `updated 2 files in 180 ms`, then the log lines and diagnostics that the run
  * before (`before`) did not have, the search line only when its level changed. With `ir` (--from-ir), the pages are
@@ -137,24 +138,39 @@ async function once(config, io, { clean = false, t0 = performance.now(), before 
     for (const d of setup) io.stderr.write(`${diagnosticLine(d)}\n`);
     return { ok: false, built };
   }
+  // the manifests count among the files, as check counts them: changed when their text is not the one on disk
+  const root = path.resolve(options.root ?? '.');
+  const manifests = [...built.files.keys()].filter((rel) => path.posix.basename(rel.replace(/\\/g, '/')) === MANIFEST);
+  const onDisk = new Map(manifests.map((rel) => [rel, textOf(path.resolve(root, rel))]));
   const w = writeOutputs(built.files, { root: options.root, clean: options.clean });
+  const files = w.written.length + manifests.length;
+  const changed = w.changed.length + manifests.filter((rel) => onDisk.get(rel) !== built.files.get(rel)).length;
   const n = built.diagnostics.length;
   const ms = (performance.now() - t0).toFixed(0);
-  const tail = n ? `; ${count(n, 'diagnostic')}` : '';
   const log = built.log ?? [];
   if (!before) {
-    io.stdout.write(`${count(w.written.length, 'file')} (${w.changed.length} changed, ${w.removed.length} removed) from `
-      + `${count(built.ir.files.length, 'source')} in ${ms} ms${tail}\n`);
+    io.stdout.write(`${count(files, 'file')} (${changed} changed, ${w.removed.length} removed) from `
+      + `${count(built.ir.files.length, 'source')} in ${ms} ms${tally(n, config.warnings)}\n`);
     for (const line of log) io.stdout.write(`${line}\n`);
     printAll(io, built.diagnostics);
   } else {
+    // what the change rewrote: its pages and meta files, the manifests aside
     io.stdout.write(`${reloaded ? 'configuration reloaded; ' : ''}updated ${count(w.changed.length, 'file')}`
-      + `${w.removed.length ? ` and removed ${w.removed.length}` : ''} in ${ms} ms${tail}\n`);
+      + `${w.removed.length ? ` and removed ${w.removed.length}` : ''} in ${ms} ms${tally(n)}\n`);
     const said = new Set(before.log.map(logKey));
     for (const line of log) if (!said.has(logKey(line))) io.stdout.write(`${line}\n`);
     printAll(io, built.diagnostics.filter((d) => !before.diagnostics.has(diagnosticLine(d))));
   }
   return { ok: true, built };
+}
+
+/** A file's text, or null when it cannot be read. */
+function textOf(file) {
+  try {
+    return fs.readFileSync(file, 'utf8');
+  } catch {
+    return null;
+  }
 }
 
 /** An error of a reload or a later run, as main() would print it: an output path relative to the working folder. */

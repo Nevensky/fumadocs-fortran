@@ -227,6 +227,11 @@ export default async function ({ ok, eq, here, out }) {
     && generated.stderr === '', `generate: its counts, exit 0: ${generated.stdout}`);
   const again = await run(base, 'generate', 'one.f90', '-o', 'g1');
   ok(/^\d+ files \(0 changed, 0 removed\) from 1 source in \d+ ms\n$/.test(counts(again)), 'a second run changes nothing');
+  // generate and check count the same files, the manifest among them
+  const checkedG1 = await run(base, 'check', 'one.f90', '-o', 'g1');
+  eq([checkedG1.code, /^(\d+) files checked /.exec(checkedG1.stdout)?.[1], fs.readdirSync(path.join(base, 'g1')).length],
+    [0, /^(\d+) files /.exec(again.stdout)?.[1], Number(/^(\d+) files /.exec(again.stdout)?.[1])],
+  `generate and check count the same files, the manifest among them: ${again.stdout}${checkedG1.stdout}`);
   const warned = await run(base, 'generate', 'macros.fypp', '-o', 'g2');
   ok(warned.code === 0 && /; 1 diagnostic\n$/.test(counts(warned)) && warned.stderr === 'macros.fypp:1: warning: fypp '
     + 'source skipped: run fypp first, and give fumadocs-fortran the Fortran it writes [fypp]\n',
@@ -239,7 +244,9 @@ export default async function ({ ok, eq, here, out }) {
     + 'gone.f90. Do not edit. */}\n');
   fs.writeFileSync(path.join(base, 'g1', 'notes.mdx'), '---\ntitle: Notes\n---\n\nWritten by hand.\n');
   const cleaned = await run(base, 'generate', 'one.f90', '-o', 'g1', '--clean');
-  ok(cleaned.code === 0 && /^(\d+) files \(\1 changed, 1 removed\)/.test(cleaned.stdout) && !read(base, 'g1/orphan.mdx')
+  // every file is written again but the manifest, whose text is the same (the orphan was not listed in it)
+  const cleanedCounts = /^(\d+) files \((\d+) changed, 1 removed\)/.exec(cleaned.stdout);
+  ok(cleaned.code === 0 && Number(cleanedCounts?.[2]) === Number(cleanedCounts?.[1]) - 1 && !read(base, 'g1/orphan.mdx')
     && read(base, 'g1/notes.mdx') !== null, `generate --clean: what fumadocs-fortran wrote goes, a page written by hand stays: ${cleaned.stdout}`);
 
   // ---- no-sources: a path that does not exist, a folder with no Fortran file
@@ -354,6 +361,12 @@ export default async function ({ ok, eq, here, out }) {
   ok(ford.code === 0 && (read(fordTree, 'api/index.mdx') ?? '').startsWith('---\ntitle: "From FORD"\n')
     && /from 1 source/.test(ford.stdout) && /^fumadocs-fortran: warning: .*fpp_extensions/m.test(ford.stderr),
   `--ford FILE: its settings, against its folder, and its warnings: ${ford.stdout}${ford.stderr}`);
+  // the configuration's warning counts in the count line, generate's and check's
+  const fordCheck = await run(fordTree, 'check', '--ford', 'doc/ford.md', '-o', 'api');
+  ok(/ ms; 1 configuration warning\n/.test(ford.stdout)
+    && /^\d+ files checked .* ms; 1 configuration warning\n/.test(fordCheck.stdout)
+    && /^(\d+) files /.exec(ford.stdout)?.[1] === /^(\d+) files checked/.exec(fordCheck.stdout)?.[1],
+  `the configuration's warning is counted, and both commands count the same files: ${ford.stdout}${fordCheck.stdout}`);
   eq((await run(fordTree, 'generate', '--ford', 'doc/ford.md', '-o', 'api', '--strict')).code, 1,
     "--strict: a configuration's warning fails the run");
   // --root: the defaults against it, the paths given against the working folder
