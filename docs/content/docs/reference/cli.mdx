@@ -48,7 +48,8 @@ src/tridiag.f              fixed    164      1           1          8      0    
 | types | Its derived types. |
 | interfaces | Its interface blocks. |
 
-The last line counts the files, lines, entities, diagnostics and milliseconds. For `0 files`, see [Paths](#paths).
+The last line counts the files, lines, entities, diagnostics and milliseconds. For `0 files`, see
+[Troubleshooting](/docs/guides/troubleshooting#zero-files).
 
 ### --summary [#summary]
 
@@ -98,7 +99,8 @@ search: full (0.13 MB of index projected)
 
 The first line counts the files written, changed and removed, the sources read and any diagnostics, the first 20 of
 which follow on standard error. Then come `split N pages into M parts` when pages were [split](#split), and the level
-that [`--search auto`](#search) chose. [Generated files](/docs/reference/generated-files) lists the files.
+that [`--search auto`](#search) chose: `entities`, with `no level is within 8 MB`, when none fits.
+[Generated files](/docs/reference/generated-files) lists the files.
 
 ### -o, --out DIR [#out]
 
@@ -539,7 +541,7 @@ Prints the package's version.
 | Exit code | When |
 | --- | --- |
 | `0` | The command did its work, whatever its diagnostics; `--help` or `--version`; `trim-export` with nothing to trim; `generate --watch` stopped with Ctrl+C. |
-| `1` | With `--strict`, a warning. `dump`: an error diagnostic, and with `--explain` no doc comment on the line. `check`: drift, or a page that fails to render. An internal error, with Node's stack trace. |
+| `1` | With `--strict`, a warning. `dump --explain`: no doc comment on the line. `check`: drift, or a page that fails to render. An internal error, with Node's stack trace. |
 | `2` | A mistake on the command line, or no command given. A setup error: the configuration's, a preprocessor command that cannot be started, or an output that cannot be written; nothing is written then. |
 
 The messages on standard error, after `fumadocs-fortran: `, with the parts that change in capitals:
@@ -568,6 +570,7 @@ The messages on standard error, after `fumadocs-fortran: `, with the parts that 
 | `--links: LIBRARY takes PROVIDERS, not "PROVIDER"` | A provider the library does not have. |
 | `--explain takes FILE:LINE, such as src/solver.f90:42, not TEXT` | No line number. |
 | `--explain prints one doc comment, not the model: it takes no OPTION` | `--explain` with `--summary` or `-o`. |
+| `--summary prints counts, not the model: it takes no --out` | `--summary` with `-o`. |
 | `cannot explain FILE:LINE: no such file` | FILE is not there. |
 | `cannot explain FILE:LINE: the file is not among those read; give it, or a file that includes it, as a path` | The paths read do not reach FILE. |
 | `--from-ir reads no sources, so --watch has nothing to watch` | `--from-ir` with `--watch`. |
