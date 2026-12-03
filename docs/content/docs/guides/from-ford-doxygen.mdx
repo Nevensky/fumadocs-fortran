@@ -1,6 +1,6 @@
 ---
 title: Move from FORD or Doxygen
-description: Import a FORD project file or a Doxyfile's settings, check the reference and replace the old site.
+description: Import a FORD project file, or copy a Doxyfile's settings, check the reference and replace the old site.
 ---
 
 Your doc comments need no change: FORD's, Doxygen's and LAPACK's are read as written, `[[links]]` with FORD's kinds
@@ -96,12 +96,14 @@ Beside the old pages, expect these differences:
 
 - A module, submodule or program has one page, with its types, interfaces, procedures and variables as entries on it.
   External procedures share pages, grouped by `\ingroup` or by file.
-- COMMON blocks, NAMELIST groups and ENTRY points are on no page.
+- Some constructs, such as COMMON blocks, are on no page
+  ([What the model leaves out](/docs/how-it-works#what-the-model-leaves-out)).
 - In a FORD comment, the metadata `display`, `source`, `graph`, `proc_internals`, `summary` and `title` are read and
   dropped ([Metadata](/docs/agents/doc-comments#ford-metadata)).
 - A Doxygen section such as `\brief` or `\param` runs on to the next command, past blank lines. A command of the
   Doxyfile's `ALIASES` stays as written.
-- The graphs are Mermaid diagrams of up to 40 nodes, which the site's build draws without Graphviz.
+- The graphs are Mermaid diagrams, which the site's build draws without Graphviz, with a cap on their nodes
+  ([Limits](/docs/agents/limits#thresholds)).
 
 To set the counts beside FORD's lists, [`dump --summary`](/docs/guides/preprocessing#check) gives them for each file.
 
