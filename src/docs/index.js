@@ -446,19 +446,23 @@ function liftHeadings(md) {
 }
 
 /**
- * A heading's id, as FORD makes it (Python-Markdown's toc slugify), so that FORD's own links to it hold: NFKD, what is
- * not a word character, a space or `-` dropped (an accent among them), lower case, and each run of `-` and spaces one
- * `-` (`a - b` gives `a-b`).
+ * A heading's id, as FORD makes it with Python-Markdown's toc (FORD 7.0.13 with `md_extensions:
+ * markdown.extensions.toc`), so that FORD's own links to it hold: NFKD, then only ASCII (an accent goes, and so do
+ * Cyrillic and CJK letters and ß), what is not a word character, a space or `-` dropped, lower case, and each run of
+ * `-` and spaces one `-` (`a - b` gives `a-b`). Empty for a heading with nothing left.
  */
 function headingSlug(text) {
-  return text.normalize('NFKD').replace(/[^\p{L}\p{N}_\s-]/gu, '').trim().toLowerCase().replace(/[-\s]+/g, '-')
-    || 'section';
+  return text.normalize('NFKD').replace(/[^\x00-\x7F]/g, '').replace(/[^\w\s-]/g, '').trim().toLowerCase()
+    .replace(/[-\s]+/g, '-');
 }
 
-/** `base`, or `base-1`, `base-2`, … the first not in `ids`; it joins them. */
+/**
+ * `base`, or `base-1`, `base-2`, … the first not in `ids`; for an empty base `_1`, `_2`, …, as FORD's toc numbers them
+ * (`Привет мир` is `_1`). It joins them.
+ */
 function uniqueId(base, ids) {
   let id = base;
-  for (let k = 1; ids.has(id); k++) id = `${base}-${k}`;
+  for (let k = 1; !id || ids.has(id); k++) id = base ? `${base}-${k}` : `_${k}`;
   ids.add(id);
   return id;
 }
