@@ -57,7 +57,8 @@ export default async function ({ ok, eq, here, out }) {
   fs.writeFileSync(page('guides/extra/page.mdx'), ['---\ntitle: Extra\n---\n\nA page.\n', '## Same name\n',
     '## Same name\n', "## What's in v1.2?\n", '[a](#same-name-1), [b](#whats-in-v12), [c](#missing-here),',
     '[d](/docs/reference/components#fortrancomponents), [e](/docs/reference/components/#nowhere) and',
-    '<a href="/docs/get-started#nowhere-too">f</a>; not `[g](#in-code)`.\n'].join('\n'));
+    '<a href="/docs/get-started#nowhere-too">f</a>; not `[g](#in-code)`.\n', '## media_dir and page_dir\n',
+    '## The [Extra][x] page\n', '[h](#media_dir-and-page_dir) and [i](#the-extra-page).\n', '[x]: /docs\n'].join('\n'));
   append('guides/embed.mdx', '\n<Accordion title="x">\n\nHidden.\n\n</Accordion>\n');
   append('guides/troubleshooting.mdx', '\n### A planted entry [#planted]\n\nIts cause. Its fix.\n');
   const brief = fs.readFileSync(page('agents/index.mdx'), 'utf8');
@@ -82,7 +83,7 @@ export default async function ({ ok, eq, here, out }) {
   ok(checked.status === 1 && problems.length === wanted.length && wanted.every((w) => problems.some((p) => w.test(p))),
     "check-docs on a copy finds the unlisted folder with a page, the bare Accordion, the brief's missing row and its "
     + 'link to no entry, and three links to no heading, and passes the folder of images and the links to a repeated, '
-    + `a punctuated and an explicit id: ${problems.join('\n')}`);
+    + `a punctuated, a snake_case, a reference-linked and an explicit id: ${problems.join('\n')}`);
   const repeats = run('report-repeats.mjs', '--json');
   let passages = [];
   try {

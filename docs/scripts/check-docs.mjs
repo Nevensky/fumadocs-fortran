@@ -283,11 +283,17 @@ export function slugger() {
   };
 }
 
-/** A heading's text as remarkHeading reads it: links, code and emphasis reduced to their words, tags dropped. */
+/**
+ * A heading's text as remarkHeading reads it: links (inline, [text][ref] and [text]), code and emphasis reduced to their
+ * words, tags dropped. An underscore inside a word opens no emphasis (CommonMark), so media_dir keeps its own.
+ */
 const headingText = (s) => s
   .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+  .replace(/!?\[([^\]]*)\]\[[^\]]*\]/g, '$1')
+  .replace(/\[([^\]]*)\]/g, '$1')
   .replace(/`([^`]*)`/g, '$1')
-  .replace(/(\*\*|__|\*|_)(?=\S)([^*_]*?\S)\1/g, '$2')
+  .replace(/(\*\*|\*)(?=\S)([^*]*?\S)\1/g, '$2')
+  .replace(/(?<![\p{L}\p{N}])(__?)(?=\S)(.+?\S)\1(?![\p{L}\p{N}])/gu, '$2')
   .replace(/<[^>]+>/g, '')
   .trim();
 
