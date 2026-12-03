@@ -188,6 +188,26 @@ export default async function ({ ok, eq, out }) {
     + '[`t%destroy`](/d/m#destroy), [`f`](/d/m#f), [`d`](/d/d) and `more.f90`.') && !more.diagnostics.length,
   'module, procedure, a binding (bound), a final procedure (its heading), modproc, block and file');
 
+  // ---- (constructor) takes only a generic: with a type x and no interface x it links to nothing; (subroutine) that
+  // finds none of its kind takes a function of the name, as FORD does
+  const ctor = buildPages(parseSource([
+    '!> [[x(constructor)]] and [[f(subroutine)]].',
+    'module c',
+    '  type :: x',
+    '  end type x',
+    'contains',
+    '  function f() result(r)',
+    '    integer :: r',
+    '    r = 1',
+    '  end function f',
+    'end module c',
+    '',
+  ].join('\n'), { root: out, path: 'ctor.f90' }), { baseUrl: '/d' });
+  ok(ctor.pages.find((x) => x.path === 'c.mdx')?.mdx.includes('`x` and [`f`](/d/c#f).'),
+    'the type x is no constructor, and the function f is what (subroutine) finds');
+  eq(ctor.diagnostics.map(show), ['ctor.f90:1 warning link-unresolved: [[x(constructor)]] links to nothing: no constructor x '
+    + 'in the project'], 'the constructor that is not there is link-unresolved');
+
   // ---- buildOutputs lists the pages of pages.dir, with the titles of their FORD metadata
   const dir = path.join(out, 'links-pages');
   fs.rmSync(dir, { recursive: true, force: true });
