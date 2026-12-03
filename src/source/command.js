@@ -59,12 +59,24 @@ export function commandArgs(command) {
 }
 
 /**
- * Whether a command's arguments define _OPENMP: `-D_OPENMP`, `-D _OPENMP` or `-D_OPENMP=…`, or an OpenMP flag that
- * defines it, as compilers do: `-fopenmp` (GCC, Clang, Intel), `-qopenmp`, `-fiopenmp` (Intel), `-mp` (NVIDIA).
+ * Whether a command's arguments define _OPENMP, read in order as cpp reads them: the last of `-D_OPENMP` (`-D _OPENMP`,
+ * `-D_OPENMP=…`) and `-U_OPENMP` (`-U _OPENMP`) decides; without either, the last OpenMP flag, which defines it as
+ * compilers do: `-fopenmp` (GCC, Clang, Intel), `-qopenmp`, `-fiopenmp` (Intel), `-mp` (NVIDIA), and not after
+ * `-fno-openmp`, `-qno-openmp` or `-nomp`. GCC's cpp gives the same: `-U_OPENMP -fopenmp` leaves it undefined.
  */
 export function definesOpenMP(argv) {
-  return argv.some((a, i) => /^-D_OPENMP(=.*)?$/.test(a) || (a === '-D' && /^_OPENMP(=.*)?$/.test(argv[i + 1] ?? ''))
-    || /^-(fopenmp|qopenmp|fiopenmp|mp)(=.*)?$/.test(a));
+  let macro = null;
+  let flag = false;
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    const m = /^-([DU])(.*)$/.exec(a);
+    if (m) {
+      const name = m[2] === '' ? argv[++i] ?? '' : m[2];
+      if (/^_OPENMP(=.*)?$/.test(name) && (m[1] === 'D' || name === '_OPENMP')) macro = m[1] === 'D';
+    } else if (/^-(fopenmp|qopenmp|fiopenmp|mp)(=.*)?$/.test(a)) flag = true;
+    else if (/^-(fno-openmp|qno-openmp|fno-iopenmp|nomp)$/.test(a)) flag = false;
+  }
+  return macro ?? flag;
 }
 
 /** Whether a command's output has a line marker for the file it ran on (an empty output needs none). */

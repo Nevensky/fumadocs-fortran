@@ -148,6 +148,12 @@ export default async function ({ ok, eq, here, out }) {
     eq([['gfortran', '-E', '-cpp', '-fopenmp'], ['icx', '-qopenmp'], ['icx', '-fiopenmp'], ['nvfortran', '-mp'],
       ['nvfortran', '-mp=gpu'], ['cpp', '-fopenmp-simd'], ['cpp', '-fno-openmp'], ['cpp', '-mpx']].map(definesOpenMP),
     [true, true, true, true, true, false, false, false], 'definesOpenMP: the compilers\' OpenMP flags define it too');
+    // as GCC 12's cpp gives them: the last -D/-U _OPENMP decides, over the flags; else the last flag
+    eq([['cpp', '-D_OPENMP', '-U_OPENMP'], ['cpp', '-U', '_OPENMP', '-D', '_OPENMP'], ['cpp', '-fopenmp', '-U_OPENMP'],
+      ['cpp', '-U_OPENMP', '-fopenmp'], ['cpp', '-fopenmp', '-fno-openmp'], ['cpp', '-fno-openmp', '-fopenmp'],
+      ['cpp', '-fno-openmp', '-D_OPENMP'], ['cpp', '-D_OPENMP', '-UX']].map(definesOpenMP),
+    [false, true, false, false, false, true, true, true],
+    'definesOpenMP: argv in order, the last -D_OPENMP or -U_OPENMP deciding, else the last OpenMP flag');
     eq([preprocessors({ cpp: { command: 'cpp -E -D_OPENMP' } }).cpp.omp,
       preprocessors({ cpp: { command: 'cpp -E' } }).cpp.omp], [true, false], 'cpp.command\'s hook says so');
     const root = project({ 'src/omp.F90': 'module omp_m\n!$ use omp_lib\n  implicit none\n#ifdef X\n#endif\n'
