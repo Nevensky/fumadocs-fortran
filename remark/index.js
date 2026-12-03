@@ -7,11 +7,14 @@
 //   manifest's (|url| the reference's root; |media| the media folder beside the manifest, `./media`, which a relative
 //   alias is relative to, as the path from the page to it; FORD's |page|/a/b.html becomes <|page|>/a/b);
 // - {!file!} on a line of its own the file's content, parsed as the page is: relative to the page, and only from
-//   under `root`; a file that is missing, outside the root or included in itself is a warning, and the line stays;
+//   under `root`, its relative links and images made relative to the page; a file that is missing, outside the root
+//   or included in itself is a warning, and the line stays;
 // - <auto-fortran entity="linalg::solve" /> (a readable reference, a bare name or type%binding, a FORD kind after it
 //   to choose among entities of one name) the entity's section of its generated page: its ### heading up to the next
 //   ## or ###; a unit's, the head of its page; its relative links and images (the reference's media) made relative
 //   to the page. An entity it cannot find fails the build, with its name and the page.
+// A generated page, whose front matter has a `fortran` object, is left as it is: generate resolved its links and
+// aliases, and what text of it still reads as one was escaped in its doc comments.
 //
 // withFortran({ api }) of fumadocs-fortran/mdx places it at the start of fumadocs' remark plugins: after fumadocs-mdx's
 // remarkInclude, so that included files get the same, and before remarkHeading, remarkImage and remark-structure, so
@@ -60,7 +63,7 @@ export function remarkFortran(options = {}) {
   const processor = this;
   if (processor && typeof processor.data === 'function') addIncludeSyntax(processor);
   return async function transform(tree, file) {
-    if (!wanted(tree)) return;
+    if (isGenerated(file) || !wanted(tree)) return;
     if (typeof processor?.parse !== 'function') {
       throw new TypeError('remarkFortran: use it as a plugin of a unified processor, such as '
         + 'processor.use(remarkFortran, options)');
@@ -93,6 +96,15 @@ function settingsOf(options) {
   }
   if (typeof root !== 'string' || !root) fail('root must be a folder');
   return { folders: folders.map((f) => path.resolve(f)), aliases: { ...aliases }, root: path.resolve(root) };
+}
+
+/**
+ * Whether a page is one generate wrote: its front matter, which fumadocs-mdx sets on the file before the remark plugins
+ * run, has a `fortran` object.
+ */
+function isGenerated(file) {
+  const fortran = file?.data?.frontmatter?.fortran;
+  return fortran !== null && typeof fortran === 'object' && !Array.isArray(fortran);
 }
 
 /**
@@ -257,6 +269,8 @@ class Page {
     const tree = this.parse(source, `${written}: ${this.shown(target)}`, node, origin);
     prepare(tree, true);
     this.embedSource(node, source, tree.children);
+    // its relative links and images, before what it includes, which are rebased from their own folders
+    this.rebase(tree, path.dirname(target));
     const from = { file: target, at: origin.at ?? node };
     this.includes(tree, path.dirname(target), [...stack, real], from);
     // the nodes an include inside brought keep their own origin
@@ -343,13 +357,14 @@ class Page {
   }
 
   /**
-   * The relative addresses of a generated section's links, images and definitions, relative to its page's folder
-   * (`dir`), made relative to this page, so that they name the same files here (the reference's media: remark-image
-   * imports an image by its path from the page); and so in the processed Markdown.
+   * The relative addresses of the links, images and definitions of a generated section or an included file, relative
+   * to its file's folder (`dir`), made relative to this page, so that they name the same files here (the reference's
+   * media: remark-image imports an image by its path from the page); and so in the processed Markdown. An address with
+   * an alias is left to the aliases, which give the path from this page.
    */
   rebase(parent, dir) {
     for (const node of parent.children ?? []) {
-      if (typeof node.url === 'string' && RELATIVE_URL.test(node.url)) {
+      if (typeof node.url === 'string' && RELATIVE_URL.test(node.url) && !node.url.includes('|')) {
         const at = node.url.search(/[?#]/);
         const [file, rest] = at < 0 ? [node.url, ''] : [node.url.slice(0, at), node.url.slice(at)];
         const url = this.fromPage(path.resolve(dir, file), file.endsWith('/')) + rest;
