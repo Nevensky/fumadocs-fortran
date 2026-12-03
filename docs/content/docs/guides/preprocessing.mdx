@@ -40,8 +40,11 @@ With `_OPENMP`, which OpenMP compilers define, OpenMP's `!$` lines are code. To 
 one run of the [reference script](/docs/guides/generate#reference-script):
 
 ```bash
+# in the top folder
 npm run --prefix docs reference -- -D _OPENMP -D USE_MPI
 ```
+
+The pages do not record the macros: say on a page of your own which build the reference shows.
 
 ### How a condition shows [#conditions]
 
@@ -107,8 +110,7 @@ npm exec --prefix docs -- fumadocs-fortran dump --summary
 ```
 
 Above the total, a row per file names the preprocessor that read it in its form column, such as `free+cpp`,
-`free+fypp` or `free+command`. The example's MPI build has 53 entities. Without `USE_MPI` it has 52, as the `comm`
-component of `dense_matrix` is only in that build.
+`free+fypp` or `free+command`. The example's MPI build has 53 entities.
 
 Each diagnostic names a file, a line and a code ([Diagnostics](/docs/reference/cli#diagnostics)). An
 `include-missing` warning names a file that no include folder holds, and `unclosed` or `unmatched-end` warnings often
