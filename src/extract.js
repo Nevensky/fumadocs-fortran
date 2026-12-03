@@ -7,7 +7,9 @@ import { resolveForm } from './source/form.js';
 import { CondTable, macroTable, preprocess } from './source/cpp.js';
 import { readEvents, expandIncludes } from './source/reader.js';
 import { discover, readText, toPosix } from './source/files.js';
-import { CPP_DIRECTIVE, HAS_CPP, IS_FYPP, lineCount, preprocessors, runPreprocessors } from './source/command.js';
+import {
+  CPP_DIRECTIVE, HAS_CPP, IS_FYPP, commandArgs, definesOpenMP, lineCount, preprocessors, runPreprocessors,
+} from './source/command.js';
 import { parseEvents } from './parse/parser.js';
 import { buildIR } from './model/ir.js';
 
@@ -119,6 +121,8 @@ function createContext(options, read) {
     diagnostics: [],
     macros: macroTable(options.cpp?.macros),
     keepAll: !!options.cpp?.keepAllBranches,
+    // cpp.command defines _OPENMP for the whole run, the files it does not run on (those without directives) too
+    commandOmp: definesOpenMP(commandArgs(options.cpp?.command)),
     form: options.form,
     formOpts: { form: options.form, fixedExtensions: options.fixedExtensions, freeExtensions: options.freeExtensions },
     fixedLength: options.fixedLength ?? 72,
@@ -194,8 +198,8 @@ function parseOne(abs, ctx) {
   if (lines.length && lines[lines.length - 1].s === '' && lines[lines.length - 1].f === idx) lines.pop();
   info.lines = pre ? pre.lines : lineCount(text);
   if (HAS_INCLUDE.test(text) || includes.size) lines = expandIncludes(lines, env);
-  // OpenMP's `!$` lines are code when _OPENMP is defined: in cpp.macros, or by the command's own -D flags
-  const omp = ctx.keepAll || ctx.macros.has('_OPENMP') || !!pre?.omp;
+  // OpenMP's `!$` lines are code when _OPENMP is defined: in cpp.macros, or by cpp.command's flags, in every file
+  const omp = ctx.keepAll || ctx.macros.has('_OPENMP') || ctx.commandOmp || !!pre?.omp;
   const events = readEvents(lines, { form, fixedLength: ctx.fixedLength, omp });
   const pctx = { file: idx, diagnostics: ctx.diagnostics, marks: ctx.marks, explain: ctx.explain };
   const roots = parseEvents(events, pctx);

@@ -145,6 +145,9 @@ export default async function ({ ok, eq, here, out }) {
     eq([['cpp', '-D_OPENMP'], ['cpp', '-D', '_OPENMP'], ['cpp', '-D_OPENMP=201511'], ['cpp', '-D', '_OPENMP=1'],
       ['cpp', '-D_OPENMPX'], ['cpp', '-DX', '_OPENMP'], ['cpp']].map(definesOpenMP),
     [true, true, true, true, false, false, false], 'definesOpenMP: -D_OPENMP, -D _OPENMP and -D_OPENMP=…');
+    eq([['gfortran', '-E', '-cpp', '-fopenmp'], ['icx', '-qopenmp'], ['icx', '-fiopenmp'], ['nvfortran', '-mp'],
+      ['nvfortran', '-mp=gpu'], ['cpp', '-fopenmp-simd'], ['cpp', '-fno-openmp'], ['cpp', '-mpx']].map(definesOpenMP),
+    [true, true, true, true, true, false, false, false], 'definesOpenMP: the compilers\' OpenMP flags define it too');
     eq([preprocessors({ cpp: { command: 'cpp -E -D_OPENMP' } }).cpp.omp,
       preprocessors({ cpp: { command: 'cpp -E' } }).cpp.omp], [true, false], 'cpp.command\'s hook says so');
     const root = project({ 'src/omp.F90': 'module omp_m\n!$ use omp_lib\n  implicit none\n#ifdef X\n#endif\n'
@@ -154,9 +157,23 @@ export default async function ({ ok, eq, here, out }) {
         ...flags) } });
       return (entity(ir, 'module:omp_m').uses ?? []).map((u) => u.module);
     };
-    eq([await uses('-D_OPENMP'), await uses('-D', '_OPENMP'), await uses('-D_OPENMP=201511'), await uses()],
-      [['omp_lib'], ['omp_lib'], ['omp_lib'], []],
-      'cpp.command with -D_OPENMP: the !$ use is read; without it, it is a comment');
+    eq([await uses('-D_OPENMP'), await uses('-D', '_OPENMP'), await uses('-D_OPENMP=201511'), await uses('-fopenmp'),
+      await uses()],
+    [['omp_lib'], ['omp_lib'], ['omp_lib'], ['omp_lib'], []],
+    'cpp.command with -D_OPENMP or -fopenmp: the !$ use is read; without it, it is a comment');
+    // decided once per run: a file with no directive, which the command does not run on, reads its !$ lines as code
+    const mixed = project({ 'src/omp.F90': 'module omp_m\n!$ use omp_lib\n#ifdef X\n#endif\nend module omp_m\n',
+      'src/bare.f90': 'module bare_m\n!$ use omp_lib\n  implicit none\nend module bare_m\n' });
+    const read = async (...flags) => {
+      const log = path.join(mixed, `mixed${flags.length}.log`);
+      const ir = await extract({ root: mixed, sources: ['src/omp.F90', 'src/bare.f90'],
+        cpp: { command: cppCommand(log, ...flags) } });
+      return [['module:omp_m', 'module:bare_m'].map((id) => (entity(ir, id).uses ?? []).map((u) => u.module)),
+        runs(log).map((r) => path.basename(r.args.at(-1)))];
+    };
+    eq(await read('-D_OPENMP'), [[['omp_lib'], ['omp_lib']], ['omp.F90']],
+      'cpp.command with -D_OPENMP: a file without directives, which it does not run on, reads its !$ use too');
+    eq(await read(), [[[], []], ['omp.F90']], 'without it, neither file does');
   }
 
   // ---- an output without a line marker for its file: a warning, preprocessor-markers; the file is still read

@@ -58,9 +58,13 @@ export function commandArgs(command) {
   return String(command).trim().split(/\s+/).filter(Boolean);
 }
 
-/** Whether a command's arguments define _OPENMP: `-D_OPENMP`, `-D _OPENMP` or `-D_OPENMP=…`. */
+/**
+ * Whether a command's arguments define _OPENMP: `-D_OPENMP`, `-D _OPENMP` or `-D_OPENMP=…`, or an OpenMP flag that
+ * defines it, as compilers do: `-fopenmp` (GCC, Clang, Intel), `-qopenmp`, `-fiopenmp` (Intel), `-mp` (NVIDIA).
+ */
 export function definesOpenMP(argv) {
-  return argv.some((a, i) => /^-D_OPENMP(=.*)?$/.test(a) || (a === '-D' && /^_OPENMP(=.*)?$/.test(argv[i + 1] ?? '')));
+  return argv.some((a, i) => /^-D_OPENMP(=.*)?$/.test(a) || (a === '-D' && /^_OPENMP(=.*)?$/.test(argv[i + 1] ?? ''))
+    || /^-(fopenmp|qopenmp|fiopenmp|mp)(=.*)?$/.test(a));
 }
 
 /** Whether a command's output has a line marker for the file it ran on (an empty output needs none). */
@@ -80,7 +84,8 @@ export function fyppArgs(argv) {
  * - `fypp` (fypp.command, with `--line-numbering`): on the fypp sources, the files with fypp.extensions (default
  *   `fypp`) and the others in fypp's syntax; the model names them `'fypp'`;
  * - `cpp` (cpp.command): on the other files with preprocessor directives; the model names them `'command'`. `omp`
- *   when its arguments define _OPENMP (definesOpenMP): OpenMP's `!$` lines are then code in its output.
+ *   when its arguments define _OPENMP (definesOpenMP): OpenMP's `!$` lines are then code in every file of the run,
+ *   those it does not run on too.
  * @param {{ fypp?: { command?: string[] | string, extensions?: string[] }, cpp?: { command?: string[] | string } }}
  *   [options]
  */
