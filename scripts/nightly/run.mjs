@@ -253,7 +253,8 @@ const plainText = (s) => s.replace(/\\([!-/:-@[-`{-~])/g, '$1')
 
 /**
  * The names the generated pages under a folder give their headings with an anchor (`### dgesv [#dgesv]`, as
- * src/emit/pages.js writes an entity's), outside fenced code, in lower case.
+ * src/emit/pages.js writes an entity's), outside fenced code, in lower case, without the ` · folder` that labels a
+ * same-named copy (`### DGEMV · SRC/VARIANTS/x [#dgemv-src-variants-x]`).
  * @param {string} dir
  * @returns {Set<string>}
  */
@@ -272,7 +273,7 @@ export function headingNames(dir) {
         continue;
       }
       const m = /^#{2,6}[ \t]+(.+?)[ \t]+\[#[^\]\s]+\][ \t]*$/.exec(line);
-      if (m) out.add(plainText(m[1]).toLowerCase());
+      if (m) out.add(plainText(m[1]).replace(/ · .*$/, '').toLowerCase());
     }
   }
   return out;

@@ -147,13 +147,14 @@ export default async function ({ ok, eq, here, out }) {
   ok(modulesOf(ir).includes('solver_kernels'), "the fixture's module");
 
   // the headings of generated pages
-  eq([...headingNames(path.join(fixtures, 'pages'))].sort(), ['dgemm', 'dgesv', 'procedures', 'xerbla_array'],
-    'headings with an anchor, escapes undone, in lower case; none from fenced code or without an anchor');
+  eq([...headingNames(path.join(fixtures, 'pages'))].sort(), ['dgemm', 'dgemv', 'dgesv', 'procedures',
+    'xerbla_array'], 'headings with an anchor, escapes undone, in lower case, without the label of same-named copies '
+    + '(DGEMV · SRC); none from fenced code or without an anchor');
   eq(missingHeadings(path.join(fixtures, 'pages'), ['dgesv', 'DGEMM', 'zgemm', 'xerbla_array', 'dgesv_work']),
     ['zgemm', 'dgesv_work'], 'the names without a heading');
   const routines = registryNames('lapack');
-  ok(routines.length > 2000 && missingHeadings(path.join(fixtures, 'pages')).length === routines.length - 3,
-    `by default, the registry's ${routines.length} BLAS and LAPACK routines (three of them here)`);
+  ok(routines.length > 2000 && missingHeadings(path.join(fixtures, 'pages')).length === routines.length - 4,
+    `by default, the registry's ${routines.length} BLAS and LAPACK routines (four of them here)`);
 
   // the schema, through a validator as test/lib/schema.mjs gives it: validate(schema, value)
   const schemaFile = path.join(fixtures, 'schema', 'ir.json');
