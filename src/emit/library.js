@@ -130,6 +130,38 @@ export function linkProviders(links, what = 'hpc.links') {
   return out;
 }
 
+// the libraries hpc.wrappers may name, by their names there: the badge's kind and label, and the hpc page's section
+const WRAPPED = {
+  mpi: ['mpi', 'MPI'], openmp: ['omp', 'OpenMP'], omp: ['omp', 'OpenMP'], openacc: ['acc', 'OpenACC'],
+  acc: ['acc', 'OpenACC'], cuda: ['cuda', 'CUDA Fortran'], coarray: ['coarray', 'coarrays'], blas: ['blas', 'BLAS'],
+  lapack: ['lapack', 'LAPACK'], scalapack: ['scalapack', 'ScaLAPACK'],
+};
+
+/**
+ * hpc.wrappers, checked: lower-case name → { kind, label, name } (the badge's kind and label, the hpc page's section,
+ * and the name as listed). Throws a TypeError for anything but an object of names and libraries WRAPPED knows.
+ * @param {unknown} wrappers
+ * @returns {Map<string, { kind: string, label: string, name: string }>}
+ */
+export function wrappersOf(wrappers) {
+  const out = new Map();
+  if (wrappers === undefined || wrappers === null) return out;
+  if (typeof wrappers !== 'object' || Array.isArray(wrappers)) {
+    throw new TypeError("hpc.wrappers takes an object of procedure → library, such as { mp_bcast: 'mpi' }");
+  }
+  const known = 'mpi, openmp, openacc, cuda, coarray, blas, lapack or scalapack';
+  for (const [name, lib] of Object.entries(wrappers)) {
+    if (lib === undefined) continue;
+    const key = typeof lib === 'string' ? lib.toLowerCase() : '';
+    if (!name.trim() || !Object.hasOwn(WRAPPED, key)) {
+      throw new TypeError(`hpc.wrappers: ${JSON.stringify(name)} takes a library, ${known}, not ${JSON.stringify(lib)}`);
+    }
+    const [kind, label] = WRAPPED[key];
+    out.set(name.trim().toLowerCase(), { kind, label, name: name.trim() });
+  }
+  return out;
+}
+
 /**
  * The page a card on a library name links to, from the providers `links` names (see LINK_PROVIDERS), else the
  * default: Netlib's for BLAS, LAPACK and ScaLAPACK, or Intel oneMKL's when `mkl` (the code uses MKL's modules) and the

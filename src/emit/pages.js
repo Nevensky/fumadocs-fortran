@@ -12,7 +12,8 @@ import { buildGraphs } from './graphs.js';
 import { HPC_SLUG, hpcPage } from './hpc-page.js';
 import { fordModules, INVENTORY_VERSION } from './inventory.js';
 import { INTRINSIC_MODULES } from './kinds.js';
-import { cardOf, classifyLibrary, directiveCard, familyLineOf, linkProviders, moduleName, routineHit } from './library.js';
+import { cardOf, classifyLibrary, directiveCard, familyLineOf, linkProviders, moduleName, routineHit, wrappersOf }
+  from './library.js';
 import { attr, decodeText, escapeText, inlineCode, plainText, safeInline, yamlString } from './mdx.js';
 import { SEARCH_LEVELS, searchLevel } from './search.js';
 import { budgetOf, clipText, MAX_PASSES, pack, rangeOf, RESERVE, slugger, splits, SUMMARY_LIMIT } from './split.js';
@@ -129,12 +130,6 @@ const CONTROLS = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F]/g;
 const MKL_MODULE = /^(?:lapack95|blas95|f95_precision|mkl_\w+)$/i;
 const FORTRAN_MODULES = new Set(['iso_fortran_env', 'iso_c_binding', 'ieee_arithmetic', 'ieee_exceptions',
   'ieee_features']);
-// the libraries hpc.wrappers may name, by their names there: the badge's kind and label, and the hpc page's section
-const WRAPPED = {
-  mpi: ['mpi', 'MPI'], openmp: ['omp', 'OpenMP'], omp: ['omp', 'OpenMP'], openacc: ['acc', 'OpenACC'],
-  acc: ['acc', 'OpenACC'], cuda: ['cuda', 'CUDA Fortran'], coarray: ['coarray', 'coarrays'], blas: ['blas', 'BLAS'],
-  lapack: ['lapack', 'LAPACK'], scalapack: ['scalapack', 'ScaLAPACK'],
-};
 // the HPC modules' badge kinds, as the hpc page's sections name them
 const HPC_SECTION = { mpi: 'mpi', omp: 'omp', acc: 'acc', cuda: 'cuda' };
 // what the MPI badge of a user of MPI's Fortran header says (mpifUsers, in buildPages), as MPI deprecates the header
@@ -2213,31 +2208,6 @@ export function buildPages(ir, opts = {}) {
     mkl ??= all.some((x) => (x.uses ?? []).some((u) => MKL_MODULE.test(u.module)));
     return mkl;
   }
-}
-
-/**
- * hpc.wrappers, checked: lower-case name → { kind, label, name } (the badge's kind and label, the hpc page's section,
- * and the name as listed). Throws a TypeError for anything but an object of names and libraries WRAPPED knows.
- * @param {unknown} wrappers
- * @returns {Map<string, { kind: string, label: string, name: string }>}
- */
-function wrappersOf(wrappers) {
-  const out = new Map();
-  if (wrappers === undefined || wrappers === null) return out;
-  if (typeof wrappers !== 'object' || Array.isArray(wrappers)) {
-    throw new TypeError("hpc.wrappers takes an object of procedure → library, such as { mp_bcast: 'mpi' }");
-  }
-  const known = 'mpi, openmp, openacc, cuda, coarray, blas, lapack or scalapack';
-  for (const [name, lib] of Object.entries(wrappers)) {
-    if (lib === undefined) continue;
-    const key = typeof lib === 'string' ? lib.toLowerCase() : '';
-    if (!name.trim() || !Object.hasOwn(WRAPPED, key)) {
-      throw new TypeError(`hpc.wrappers: ${JSON.stringify(name)} takes a library, ${known}, not ${JSON.stringify(lib)}`);
-    }
-    const [kind, label] = WRAPPED[key];
-    out.set(name.trim().toLowerCase(), { kind, label, name: name.trim() });
-  }
-  return out;
 }
 
 /** At most n characters (code points, so a surrogate pair is never split), cut at a word when one is near. */

@@ -268,6 +268,9 @@ export default async function ({ ok, eq, here, out }) {
     [{ cpp: { macros: { A: [1] } } }, 'cpp.macros takes an object of strings, numbers and booleans'],
     [{ docs: { marks: { docmark: '!!' } } }, 'docs.marks takes marks of one character each'],
     [{ hpc: { links: { mpi: 'intel' } } }, 'hpc.links: mpi takes openmpi, mpich or standard'],
+    [{ hpc: { wrappers: { mp_bcast: 'mpich' } } }, 'hpc.wrappers: "mp_bcast" takes a library, mpi, openmp, openacc, cuda, '
+      + 'coarray, blas, lapack or scalapack, not "mpich"'],
+    [{ hpc: { wrappers: 'mpi' } }, "hpc.wrappers takes an object of procedure → library, such as { mp_bcast: 'mpi' }"],
     [{ strict: 'yes' }, 'strict takes true or false, not "yes"'],
     [{ sources: 'src' }, 'sources takes an object, not "src"'],
   ]) {
