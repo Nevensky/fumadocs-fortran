@@ -6,6 +6,7 @@
 // lines; prebuild mode's .gitignore and package.json scripts; --from-ford on json-fortran's ford.md (its 13 ignored
 // settings and the differences from FORD); the edits it prints, which applied to the site leave nothing to print; the
 // settings of Large references over 200,000 lines; and its usage errors.
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { main } from '../src/cli/index.js';
@@ -425,6 +426,33 @@ export default async function ({ ok, eq, here, out }) {
     && textG.includes('  cpp: {\n    // __GFORTRAN__ (2): set by doc.md\n') && textG.includes('    //   OTHER: 1\n')
     && !/__GFORTRAN__: 2/.test(textG),
   `__GFORTRAN__, which the import defines, is set by doc.md, not a name to define: ${rg.stdout}\n${textG}`);
+  // repo.rev: the branch git gives, origin's default first, then the one checked out; else main, and a comment
+  const fordRepo = { 'doc.md': 'project: P\nproject_github: https://github.com/o/r\n\nIntro.\n',
+    'src/p.f90': 'module p\nend module p\n' };
+  const gitIn = (dir, ...args) => spawnSync('git', ['-C', dir, ...args], { encoding: 'utf8' }).status;
+  const repoOf = async (setUp) => {
+    const dir = tree({ docs: site }, fordRepo);
+    if (setUp) {
+      fs.rmSync(path.join(dir, '.git'), { recursive: true });
+      setUp(dir);
+    }
+    const r = await run(dir, 'init', '--from-ford', 'doc.md');
+    const repoText = (read(dir, CONFIG) ?? '').split('\n').filter((l) => /^ {2}(\/\/ )?repo:|source links/.test(l));
+    return [r.code, repoText, (await loadConfig({ cwd: dir })).generate.repo];
+  };
+  const current = await repoOf((dir) => gitIn(dir, 'init', '-q', '-b', 'trunk'));
+  const origin = await repoOf((dir) => gitIn(dir, 'init', '-q', '-b', 'trunk')
+    + gitIn(dir, 'symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/master'));
+  const noGit = await repoOf();
+  eq([current, origin, noGit], [
+    [0, ['  // source links lead to the files on trunk, the branch git has checked out', "  repo: { rev: 'trunk' },"],
+      { url: 'https://github.com/o/r', rev: 'trunk' }],
+    [0, ["  // source links lead to the files on master, the default branch of git's remote origin",
+      "  repo: { rev: 'master' },"], { url: 'https://github.com/o/r', rev: 'master' }],
+    [0, ["  // source links lead to the files on main (repo.rev); set rev when the repository's default branch is another:",
+      "  // repo: { rev: 'master' },"], { url: 'https://github.com/o/r', rev: 'main' }],
+  ], "with the repository's address, init sets repo.rev from git's branch, origin's default before the current one; "
+    + 'without one git gives, main stays, and a comment says rev may need setting');
   // media_dir and no page_dir: no pages entry, as the media go into the reference's folder, as FORD's do
   ok(!read(t10, CONFIG).includes('pages:')
     && read(t10, CONFIG).includes("\n  // FORD's media_dir (media): copied into the reference's folder, "

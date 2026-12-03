@@ -4,6 +4,7 @@
 // names their conditional directives test, and OpenMP's `!$` lines. The site: the Fumadocs site's folder, its packages
 // and their versions, its MDX configuration, content folder and docs route, and the files Get started edits.
 
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -166,7 +167,8 @@ function fordOf(config, manifest) {
  *   parsed, or null; `ford`: FORD's settings, or null; `origin`: where the sources come from; `dirs`: the folders read
  *   (absolute); `sources`: a `{ path, form, lines, cpp }` per file (`path` against the root, `cpp` whether it has
  *   preprocessor directives); `lines`, `forms` ({ free, fixed }), `names` (cpp name → directives that test it),
- *   `ompLines`, and `fypp`, the fypp sources that are not read (no fypp.command)
+ *   `ompLines`, `fypp`, the fypp sources that are not read (no fypp.command), and `repo`, when the settings give the
+ *   repository's address (FORD's project_github): `{ url, branch }`, branch as gitBranch gives it
  */
 export async function readProject({ cwd, root, ford }) {
   const config = await loadConfig({ cwd, config: EMPTY_CONFIG, ford, cli: { root } });
@@ -201,7 +203,29 @@ export async function readProject({ cwd, root, ford }) {
   }
   const fypp = g.fypp ? 0 : discover(dirs, { root, exclude: g.exclude, extensions: ['fypp'] })
     .filter((f) => /\.fypp$/i.test(f)).length;
-  return { config, manifest, ford: fordInfo, origin, dirs, sources, lines, forms, names, ompLines, fypp };
+  const url = g.repo?.url;
+  const repo = url ? { url, branch: gitBranch(root) } : null;
+  return { config, manifest, ford: fordInfo, origin, dirs, sources, lines, forms, names, ompLines, fypp, repo };
+}
+
+/**
+ * The branch source links lead to, as git gives it in the repository whose root is `root` (no folder above it is
+ * asked): `{ rev, from: 'origin' }`, the default branch of the remote origin (refs/remotes/origin/HEAD), else
+ * `{ rev, from: 'current' }`, the branch checked out; null when git cannot tell (no git, no repository, a detached
+ * HEAD).
+ * @param {string} root absolute
+ * @returns {{ rev: string, from: 'origin' | 'current' } | null}
+ */
+export function gitBranch(root) {
+  const git = (...args) => {
+    const r = spawnSync('git', ['-C', root, ...args], { encoding: 'utf8', timeout: 5000,
+      stdio: ['ignore', 'pipe', 'ignore'], env: { ...process.env, GIT_CEILING_DIRECTORIES: path.dirname(root) } });
+    return r.status === 0 ? String(r.stdout).trim() : '';
+  };
+  const origin = git('symbolic-ref', '--quiet', 'refs/remotes/origin/HEAD').replace(/^refs\/remotes\/origin\//, '');
+  if (origin && !origin.startsWith('refs/')) return { rev: origin, from: 'origin' };
+  const current = git('symbolic-ref', '--quiet', '--short', 'HEAD');
+  return current ? { rev: current, from: 'current' } : null;
 }
 
 /** FORD's preprocessing as it would run: `preprocess`, its `preprocessor` command and its `fpp_extensions`. */
