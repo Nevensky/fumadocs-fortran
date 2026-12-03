@@ -388,6 +388,7 @@ export default async function ({ ok, eq, here, out }) {
     'fpm.toml': fs.readFileSync(path.join(json, 'fpm.toml'), 'utf8'),
     'src/json_module.F90': '#ifdef USE_UCS4\nmodule json_module\nend module json_module\n#endif\n',
     'src/json_kinds.f90': 'module json_kinds\n#ifdef REAL32\n  integer, parameter :: rk = 4\n#endif\nend module json_kinds\n',
+    'media/logo.svg': '<svg xmlns="http://www.w3.org/2000/svg"/>\n',
   });
   const r10 = await run(t10, 'init', '--from-ford', 'ford.md');
   eq(r10.code, 0, `init --from-ford ford.md: exit 0: ${r10.stderr}`);
@@ -435,6 +436,7 @@ export default async function ({ ok, eq, here, out }) {
   const t10b = tree({ docs: site }, {
     'doc.md': 'project: P\npage_dir: pages\nmedia_dir: pages/media\n\nIntro.\n',
     'pages/index.md': 'title: Guide\n\nThe guide.\n',
+    'pages/media/logo.svg': '<svg xmlns="http://www.w3.org/2000/svg"/>\n',
     'src/p.f90': 'module p\nend module p\n',
   });
   const r10b = await run(t10b, 'init', '--from-ford', 'doc.md');
@@ -448,6 +450,15 @@ export default async function ({ ok, eq, here, out }) {
     && r10b.stdout.includes("\n  pages: docs/content/docs/guide at /docs/guide (FORD's page_dir)\n"
       + "  media: pages/media (FORD's media_dir), copied into docs/content/docs/api/media\n"),
   `page_dir and media_dir: a pages entry for the pages, a line for the media: ${r10b.stdout}`);
+  // a media_dir that names no folder: nothing to copy, and no line in the config
+  const t10c = tree({ docs: site }, {
+    'doc.md': 'project: P\nmedia_dir: ./media\n\nIntro.\n',
+    'src/p.f90': 'module p\nend module p\n',
+  });
+  const r10c = await run(t10c, 'init', '--from-ford', 'doc.md');
+  ok(r10c.code === 0 && r10c.stdout.includes("\n  media: media (FORD's media_dir), no such folder: nothing to copy\n")
+    && !r10c.stdout.includes('copied into') && !(read(t10c, CONFIG) ?? '').includes('media'),
+  `media_dir names no folder: init says there is nothing to copy, and the config has no media line: ${r10c.stdout}`);
   // preprocess: false keeps every branch, and defines no guard
   const t11 = tree({ docs: site }, {
     'doc.md': 'project: P\npreprocess: false\n\nIntro.\n',

@@ -131,6 +131,8 @@ export function makePlan({ project, site, root, mode = 'commit', ford }) {
   // copies the media into the reference's folder, <output.dir>/media, FORD's place
   const pages = project.config.pages?.dir ? contentFolder(site, ['guide', 'guides', 'fortran-guide']) : null;
   const media = project.config.pages?.media;
+  // a media_dir that names no folder has nothing to copy (generate says so too, as a pages-folder warning)
+  const missing = !!media && !isDir(media);
   const dirs = project.origin.dirs ?? project.dirs.map(rel);
   return {
     ford: ford ? rel(ford) : undefined,
@@ -152,7 +154,7 @@ export function makePlan({ project, site, root, mode = 'commit', ford }) {
       graphs,
     },
     pages: pages ? { out: rel(pages.dir), abs: pages.dir, baseUrl: pages.baseUrl } : null,
-    media: media ? { dir: rel(media), to: `${rel(output.dir)}/media` } : null,
+    media: media ? { dir: rel(media), to: `${rel(output.dir)}/media`, ...(missing ? { missing } : {}) } : null,
     large: project.lines > LARGE_LINES ? project.lines : 0,
   };
 }
@@ -257,7 +259,7 @@ export function configText(plan) {
     out.push(...comment(I, "FORD's page_dir: the pages and the files they use go into the site's content folder"));
     out.push(`${I}pages: {`, `${II}out: ${str(plan.pages.out)},`, `${II}baseUrl: ${str(plan.pages.baseUrl)},`, `${I}},`);
   }
-  if (plan.media) {
+  if (plan.media && !plan.media.missing) {
     const { dir, to } = plan.media;
     out.push(...comment(I, `FORD's media_dir (${dir}): copied into the reference's folder, ${to}`));
   }
@@ -294,7 +296,10 @@ export function summaryLines(plan) {
     o.graphs ? null : 'no graphs'].filter(Boolean);
   lines.push(`output: ${o.dir} at ${o.baseUrl}${notes.length ? `, ${notes.join(', ')}` : ''}`);
   if (plan.pages) lines.push(`pages: ${plan.pages.out} at ${plan.pages.baseUrl} (FORD's page_dir)`);
-  if (plan.media) lines.push(`media: ${plan.media.dir} (FORD's media_dir), copied into ${plan.media.to}`);
+  if (plan.media) {
+    lines.push(`media: ${plan.media.dir} (FORD's media_dir), ${plan.media.missing ? 'no such folder: nothing to copy'
+      : `copied into ${plan.media.to}`}`);
+  }
   return lines;
 }
 
