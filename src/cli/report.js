@@ -10,6 +10,18 @@ export const processIO = () => ({ cwd: process.cwd(), stdout: process.stdout, st
 /** `1 file`, `2 files`: a count and its noun. */
 export const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
+/**
+ * The end of a count line: the diagnostics, and the configuration's warnings printed before it (printWarnings), as
+ * `; 2 diagnostics and 1 configuration warning`; empty when there are none.
+ * @param {number} diagnostics
+ * @param {string[]} [warnings]
+ */
+export function tally(diagnostics, warnings = []) {
+  const parts = [diagnostics ? count(diagnostics, 'diagnostic') : null,
+    warnings.length ? count(warnings.length, 'configuration warning') : null].filter(Boolean);
+  return parts.length ? `; ${parts.join(' and ')}` : '';
+}
+
 /** A message on standard error, after `fumadocs-fortran: `. */
 export function say(io, message) {
   io.stderr.write(`fumadocs-fortran: ${message}\n`);

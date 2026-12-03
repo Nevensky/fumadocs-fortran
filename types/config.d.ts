@@ -36,6 +36,7 @@ export interface Config {
     macros?: Record<string, string | number | boolean>;
     includeDirs?: string[];
     keepAllBranches?: boolean;
+    /** Run instead of the built-in cpp. Its `-D _OPENMP` or `-fopenmp` makes `!$` lines code in every file. */
     command?: string[] | string;
   };
   /** fypp, run on fypp sources. */

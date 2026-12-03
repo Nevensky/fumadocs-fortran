@@ -243,7 +243,8 @@ export const KEYS = [
     default: 'mermaid', flag: '--graphs', value: 'MODE', choices: ['mermaid', 'none', 'units'],
     ford: ['graph', 'graph_maxdepth', 'graph_maxnodes'],
     summary: 'mermaid (default): dependency, inheritance and call graphs as Mermaid blocks, for a site with '
-      + "remarkMdxMermaid; none: no graphs; units: no procedure's or generic's call graph",
+      + "withFortran({ graphs: true }) and the Mermaid component; none: no graphs; units: no procedure's or generic's "
+      + 'call graph',
   },
   {
     key: 'output.split', type: 'false | { maxBytes?: number }', default: { maxBytes: 262144 }, flag: '--split',

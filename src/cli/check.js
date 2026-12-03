@@ -13,7 +13,7 @@ import { RenderSetupError, failureText, holdsMaths, loadRenderer, siteFolder } f
 import { CONFIG, OUTPUT, READING, and } from './args.js';
 import { resolveOptions } from './config.js';
 import {
-  count, diagnosticLine, failed, printDiagnostics, printWarnings, processIO, say, setupErrors, shown,
+  count, diagnosticLine, failed, printDiagnostics, printWarnings, processIO, say, setupErrors, shown, tally,
 } from './report.js';
 
 /** The most files, or pages, a list on standard error names; the rest are counted. */
@@ -107,7 +107,7 @@ const check = {
     const found = prebuild ? null : drift(built.files, { root });
     const n = built.diagnostics.length;
     const tail = `from ${count(built.ir.files.length, 'source')} in ${(performance.now() - t0).toFixed(0)} ms`
-      + `${n ? `; ${count(n, 'diagnostic')}` : ''}`;
+      + tally(n, config.warnings);
     const files = count(built.files.size, 'file');
     let drifted = 0;
     if (found) {
