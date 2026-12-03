@@ -47,7 +47,7 @@
 | <span id="hpc-wrappers" className="scroll-m-28" />`hpc.wrappers` | `Record<string, string>` | `{}` |  |  | The project's wrappers of library routines and the library each wraps (\{ mp\_bcast: 'mpi' \}): a call of one gives its caller the library's badge, titled via mp\_bcast. |
 | <span id="repo-url" className="scroll-m-28" />`repo.url` | `string` |  | `--repo URL` | `project_github` | Link each entity to its lines in this GitHub repository (URL/blob/REV/FILE#L10-L20). |
 | <span id="repo-rev" className="scroll-m-28" />`repo.rev` | `string` | `'main'` | `--rev REV` |  | The branch, tag or commit for those links (default main). |
-| <span id="repo-root" className="scroll-m-28" />`repo.root` | `string` |  |  |  | The project's folder inside the repository, put before each file's path in those links. |
+| <span id="repo-root" className="scroll-m-28" />`repo.root` | `string` |  |  |  | The project's folder inside the repository, put before each file's path in those links; written as on disk, though a %XX already in it is kept. |
 | <span id="external" className="scroll-m-28" />`external` | `Record<string, string>` | `{}` |  | `external` | FORD's external projects: a name → the address (or folder, against the root) of its modules.json, whose entities names then link to. |
 | <span id="extramods" className="scroll-m-28" />`extraMods` | `Record<string, string>` | `{}` |  | `extra_mods` | FORD's extra\_mods: a module from outside the project → the URL its uses link to. |
 | <span id="strict" className="scroll-m-28" />`strict` | `boolean` | `false` | `--strict` |  | A warning fails the command (exit 1), as an error does. |

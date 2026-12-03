@@ -304,7 +304,8 @@ export const KEYS = [
   },
   {
     key: 'repo.root', type: 'string',
-    summary: "the project's folder inside the repository, put before each file's path in those links",
+    summary: "the project's folder inside the repository, put before each file's path in those links; written as on "
+      + 'disk, though a %XX already in it is kept',
   },
   {
     key: 'external', type: 'Record<string, string>', default: {}, ford: ['external'],

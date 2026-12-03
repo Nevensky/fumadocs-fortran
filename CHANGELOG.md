@@ -130,10 +130,10 @@ below, and the manifest `.fumadocs-fortran.json` now records the version that wr
   leading dimension, INFO, descriptors, collective, nonblocking) as a note, in our own words; `include 'mpif.h'` is
   marked deprecated; `hpc.wrappers` gives a project's wrapper procedures their library's badge. A page of LAPACK
   routines opens with a strip of the routine's precisions (`FortranVariants`).
-- **Pages.** Source links percent-encode each folder and the file's name, so a path with a space or a `#` links
-  correctly on GitHub. Maths on a table row keeps its bars inside the cell, as `\vert` and `\Vert`. An unnamed block
-  data unit is titled block data. A page or folder renamed in case only takes its new name, on a disk that ignores
-  case too.
+- **Pages.** Source links percent-encode each folder and the file's name, and `repo.rev` and `repo.root`, so a path
+  or branch with a space or a `#` links correctly on GitHub; a `%XX` already in `repo.rev` or `repo.root` is kept.
+  Maths on a table row keeps its bars inside the cell, as `\vert` and `\Vert`. An unnamed block data unit is titled
+  block data. A page or folder renamed in case only takes its new name, on a disk that ignores case too.
 - **The model.** IR 1.0, frozen: `schema/ir-1.json` (JSON Schema 2020-12, exported as
   `fumadocs-fortran/schema/ir-1.json` and served at its `$id`), `readIR`, and `generate({ ir })`. A 1.x only adds
   optional fields; a reader takes any 1.x and refuses another major version. `test/fixtures/ir/modern-1.0.json` is

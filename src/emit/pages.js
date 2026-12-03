@@ -969,13 +969,16 @@ export function buildPages(ir, opts = {}) {
     return [opts.sourceRoot, file].filter(Boolean).join('/');
   }
   /**
-   * A source file's page in the repository ([[file.f90]], and the source boxes' links), with `repo`: each folder and
-   * the file's name percent-encoded (`my src/a b.f90` gives `my%20src/a%20b.f90`).
+   * A source file's page in the repository ([[file.f90]], and the source boxes' links), with `repo`: each segment of
+   * repo.rev, of repo.root, and of the file's path percent-encoded, the slashes kept (`my src/a b.f90` gives
+   * `my%20src/a%20b.f90`, and a rev `fix#12` gives `fix%2312`). repo.rev and repo.root, which a person writes, keep a
+   * %XX they already hold (`my%20lib` stays); the file's path, read from disk, is encoded whole, a `%` in it as `%25`.
    */
   function fileHref(file) {
-    const rel = [opts.repo.root, file].filter(Boolean).join('/').replace(/\/+/g, '/').split('/').map(encodeURIComponent)
-      .join('/');
-    return `${opts.repo.url.replace(/\/$/, '')}/blob/${opts.repo.rev ?? 'main'}/${rel}`;
+    const segments = (s, encode) => String(s).split('/').filter(Boolean).map(encode);
+    const rel = [...segments(opts.repo.root ?? '', encodeGiven), ...segments(file, encodeURIComponent)].join('/');
+    const rev = segments(opts.repo.rev ?? 'main', encodeGiven).join('/');
+    return `${opts.repo.url.replace(/\/$/, '')}/blob/${rev}/${rel}`;
   }
   const source = (e) => {
     const lines = attr('line', e.line) + (e.lineEnd && e.lineEnd !== e.line ? attr('lineEnd', e.lineEnd) : '');
@@ -2296,6 +2299,9 @@ function frontMatter(title, desc, kind, toc, search, place = {}) {
 
 /** The bytes of a text in UTF-8. */
 const bytes = (s) => Buffer.byteLength(s, 'utf8');
+
+/** A segment of a URL that a person wrote, percent-encoded, keeping each %XX it already holds as it is. */
+const encodeGiven = (s) => s.split(/(%[0-9A-Fa-f]{2})/).map((p, i) => (i % 2 ? p : encodeURIComponent(p))).join('');
 
 /**
  * Kind cards once per table: a name's ref carries its card (title, detail, note) in the first row that has it; in

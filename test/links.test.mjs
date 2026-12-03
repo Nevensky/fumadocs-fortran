@@ -248,5 +248,16 @@ export default async function ({ ok, eq, out }) {
     const blob = 'https://github.com/o/r/blob/v1/lib%20dir/my%20src/a%20b%231.f90';
     ok(mdx.includes(`href="${blob}#L2-L3"`), `the source box's link: ${mdx}`);
     ok(!/href="[^"]* /.test(mdx), 'no link keeps a literal space');
+    // repo.rev's segments are encoded too, its slashes kept (a # in a branch name would end the path), and a
+    // repo.root or repo.rev given already encoded keeps its %XX, where the file's path, read from disk, is encoded
+    // whole (a literal % in it is %25)
+    const pct = parseSource('!> A module.\nmodule pct\nend module pct\n', { root: out, path: 'src/100%25.f90' });
+    const page = (repo) => buildPages(pct, { repo: { url: 'https://github.com/o/r', ...repo } })
+      .pages.find((p) => p.path === 'pct.mdx')?.mdx ?? '';
+    const hrefOf = (mdx) => /<FortranSource[^>]* href="([^"]*)"/.exec(mdx)?.[1];
+    eq([hrefOf(page({ rev: 'fix/#12 a', root: 'my%20lib' })), hrefOf(page({ rev: 'v1%2F2', root: 'a%b' }))], [
+      'https://github.com/o/r/blob/fix/%2312%20a/my%20lib/src/100%2525.f90#L2-L3',
+      'https://github.com/o/r/blob/v1%2F2/a%25b/src/100%2525.f90#L2-L3'],
+    "repo.rev's segments encoded with its slashes, an encoded root or rev kept, a bare % encoded, the file's path whole");
   }
 }
