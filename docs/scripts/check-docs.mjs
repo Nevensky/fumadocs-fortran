@@ -373,7 +373,7 @@ export const DOXYGEN_MATHS = ['\\f$', '\\f['];
  * (SENTINEL), fixed form c$omp, *$omp and !$omp and their kin (FIXED_SENTINEL), and the vendors' !dir$ and kin in free
  * form (VENDOR) and dir$ and kin after c, C, * or ! in fixed form (FIXED_VENDOR); `known`, besides them, the other code
  * the section may name: OpenMP's conditional lines, the continuation marks, the sentinels' words alone and the flags
- * that make !$ lines code. Null when a list is not found.
+ * and config keys that make !$ lines code. Null when a list is not found.
  * @param {string} reader src/source/reader.js
  */
 export function readerSentinels(reader) {
@@ -395,7 +395,7 @@ export function readerSentinels(reader) {
   };
   const all = [...new Set(Object.values(want).flat())];
   const known = new Set([...all, ...Object.values(lists).flat(), '!$', 'c$', '*$', '&', '0', 'c', 'C', '*', '!',
-    '-D _OPENMP', '--all-branches', '!$cuf kernel do']);
+    '-D _OPENMP', '-fopenmp', 'cpp.macros', 'cpp.command', '--all-branches', '!$cuf kernel do']);
   return { lists, want, all, known };
 }
 
