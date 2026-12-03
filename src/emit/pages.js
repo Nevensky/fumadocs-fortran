@@ -962,16 +962,19 @@ export function buildPages(ir, opts = {}) {
   };
   const repoHref = (e) => {
     if (!opts.repo?.url) return undefined;
-    const file = [opts.repo.root, e.file].filter(Boolean).join('/').replace(/\/+/g, '/');
     const lines = e.lineEnd && e.lineEnd !== e.line ? `#L${e.line}-L${e.lineEnd}` : `#L${e.line}`;
-    return `${opts.repo.url.replace(/\/$/, '')}/blob/${opts.repo.rev ?? 'main'}/${file}${lines}`;
+    return `${fileHref(e.file)}${lines}`;
   };
   function shownPath(file) {
     return [opts.sourceRoot, file].filter(Boolean).join('/');
   }
-  /** A source file's page in the repository ([[file.f90]]), with `repo`. */
+  /**
+   * A source file's page in the repository ([[file.f90]], and the source boxes' links), with `repo`: each folder and
+   * the file's name percent-encoded (`my src/a b.f90` gives `my%20src/a%20b.f90`).
+   */
   function fileHref(file) {
-    const rel = [opts.repo.root, file].filter(Boolean).join('/').replace(/\/+/g, '/');
+    const rel = [opts.repo.root, file].filter(Boolean).join('/').replace(/\/+/g, '/').split('/').map(encodeURIComponent)
+      .join('/');
     return `${opts.repo.url.replace(/\/$/, '')}/blob/${opts.repo.rev ?? 'main'}/${rel}`;
   }
   const source = (e) => {

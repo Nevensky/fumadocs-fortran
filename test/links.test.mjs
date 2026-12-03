@@ -238,4 +238,15 @@ export default async function ({ ok, eq, out }) {
   ['gone', undefined, { kind: undefined, childKind: undefined }], { code: 'link-unresolved', severity: 'warning',
     message: '[[gone]] links to nothing: no gone is known', line: 3 }], 'the resolver\'s arguments and the reports');
   eq(doc.body, 'A [`Point%X`](/p), `src/f.f90` and `gone`.', 'a link, a label without a link, and code');
+
+  // ---- a source path with a space or a # in it: each folder and the file's name percent-encoded in the link
+  {
+    const spaced = parseSource('!> A module.\nmodule spaced\nend module spaced\n',
+      { root: out, path: 'my src/a b#1.f90' });
+    const mdx = buildPages(spaced, { repo: { url: 'https://github.com/o/r', rev: 'v1', root: 'lib dir' } })
+      .pages.find((p) => p.path === 'spaced.mdx')?.mdx ?? '';
+    const blob = 'https://github.com/o/r/blob/v1/lib%20dir/my%20src/a%20b%231.f90';
+    ok(mdx.includes(`href="${blob}#L2-L3"`), `the source box's link: ${mdx}`);
+    ok(!/href="[^"]* /.test(mdx), 'no link keeps a literal space');
+  }
 }
