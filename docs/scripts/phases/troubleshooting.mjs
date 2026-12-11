@@ -18,8 +18,10 @@ const ENTRIES = {
   // the Git installs below: the page's command, npm 12 with and without --allow-git=root, npm 11.12.1, no Git on PATH
   // and a repository Git cannot read (Limits' npm matrix, which the entry links, has the rest)
   'github-install': {},
-  // npm 11's words; npm 12 says it blocked the script, and npm 10 runs it and says nothing
-  esbuild: { message: true, from: 'get-started', npm: 11, words: ['esbuild@'] },
+  // npm 11's words on a site with fumadocs-mdx 15, as 16 installs no esbuild; npm 12 says it blocked the script, and
+  // npm 10 runs it and says nothing
+  esbuild: { message: true, outside: 'this test up to create-fumadocs-app 16.3.9, whose template has fumadocs-mdx '
+    + '15.6.4, with npm 11 (Get started)' },
   'katex-version': {},
   // the changelog's Upgrading from 0.1, which the release writes; check-links checks the link
   upgrade: {},
@@ -50,9 +52,10 @@ const ENTRIES = {
   'expected-mermaid': { message: true, from: 'site-setup' },
   metadatabase: { message: true, from: 'get-started' },
   'api-search': { message: true, words: ['export const revalidate not configured'] },
-  // the build the large-references phase runs with the search route renamed and the development server's types left
-  'route-types': { message: true, from: 'large-references',
-    words: ['error TS2307', 'or its corresponding type declarations'] },
+  // Next.js 16.4 and older print it: the build the large-references phase runs with the search route renamed and the
+  // development server's types left, on a site with one of them (--scaffold 16.3.9)
+  'route-types': { message: true, outside: 'this test up to create-fumadocs-app 16.3.9, whose template has Next.js '
+    + '16.4.6 (phase large-references)' },
   font: { message: true, outside: 'a build of the tutorial\'s site with no network (docker run --network none), '
     + 'run by hand for the Troubleshooting page' },
   // no run here can be made to run out of memory as a reader's build does
@@ -472,7 +475,6 @@ export default {
 
     // ---- every message heading against the logs
     const logs = allLogs(ctx.logs);
-    const npmMajor = Number(ctx.run('npm --version', { label: 'npm --version' }).out.trim().split('.')[0]);
     const plain = (t) => t.replace(/`/g, '');
     const logText = plain(logs.text);
     for (const [id, e] of Object.entries(ENTRIES)) {
@@ -483,10 +485,6 @@ export default {
       }
       if (e.from && !logs.phases.has(e.from)) {
         ctx.note(`  #${id}: not checked, as ${e.from} did not run`);
-        continue;
-      }
-      if (e.npm && e.npm !== npmMajor) {
-        ctx.note(`  #${id}: not checked, as npm ${npmMajor} does not print npm ${e.npm}'s message`);
         continue;
       }
       const parts = e.pattern ? [] : plain(heading(id)).split(', ');

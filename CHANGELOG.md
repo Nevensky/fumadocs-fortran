@@ -16,6 +16,15 @@ the components' props, so pin the version you use. The model that `dump` prints 
   has no page for, and the 79 OpenMP and OpenACC routines and environment variables that libgomp's manual lacks, link
   their default page instead.
 
+### Documentation
+
+- **Fumadocs MDX 16.** Get started makes its site with `create-fumadocs-app` 16.3.19, whose template has Fumadocs
+  16.20.4, Fumadocs MDX 16.1.1 and Next.js 16.5.0. Its page template reads the table of contents and the content from
+  `await page.data.load()`, as Fumadocs MDX 16 loads a page's content when it renders. The package needed no change:
+  0.9.0 works with both. The guides' steps fit older sites too, and Large references says where a line differs.
+- **Troubleshooting.** The stale types of a renamed search route stop the build with Next.js 16.4 and older only, and
+  npm's warning about esbuild comes with Fumadocs MDX 15 only.
+
 ## 0.9.0 (2026-12-03)
 
 The whole scope planned for 1.0: references the size of stdlib and all of LAPACK within a static site's budgets, a

@@ -144,7 +144,9 @@ export default async function ({ ok, eq, here, out }) {
     graphs: true, ...options, remarkPlugins: [[remarkFortran, { api: API, root: SITE, ...extra }]],
   });
   const compile = async (options, value, { page = 'content/guide.mdx', data = {}, format, wrap } = {}) => {
-    let processor = await preset.applyMdxPreset(options)('runtime');
+    // remark-image reads an image's size from its file, rather than importing it: fumadocs-mdx 15 does so for the
+    // 'runtime' environment, which 16 no longer passes on
+    let processor = await preset.applyMdxPreset({ remarkImageOptions: { useImport: false }, ...options })('runtime');
     if (wrap) processor = wrap(processor);
     if (format) processor = { ...processor, format };
     return mdx.compile({

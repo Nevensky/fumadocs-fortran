@@ -1,6 +1,7 @@
 // Large references (guides/large-references.mdx) on the site Add maths and graphs left: first the search route renamed
-// with the types of Get started's development server left in .next/dev, a build that stops with the error that
-// Troubleshooting's entry, which the page links, quotes; then the guide, and a build whose search index is
+// with the types of Get started's development server left in .next/dev, a build that passes, or with Next.js 16.4 and
+// older, which the guide names, stops with the error that Troubleshooting's entry, which the page links, quotes (Next.js
+// 16.5 deletes them: vercel/next.js 100612); then the guide, and a build whose search index is
 // out/api/search.json alone, with a client chunk that fetches /api/search.json, which npm start sends as
 // application/json, gzipped, and whose pages hold the hidden element that gives the table of contents its column, ahead
 // of the article. The phase then gives the site back the template's search route and dialog, as the GitHub Pages guide
@@ -63,7 +64,10 @@ export default {
     if (!ctx.expect(templateRoute, "the site's search route is not the template's")) return;
 
     // the search route renamed, with the types that Get started's development server wrote in .next/dev left: the
-    // build stops with the message the page quotes, and the folder takes its name back for the guide's steps
+    // build passes from Next.js 16.5, and stops before it with the message the page quotes; the folder then takes its
+    // name back for the guide's steps
+    const next = JSON.parse(ctx.read('docs/node_modules/next/package.json')).version;
+    const stops = /^(?:\d|1[0-5]|16\.[0-4])\./.test(next);
     const typesError = "Cannot find module '../../../app/api/search/route.js'";
     fs.renameSync(path.join(routes, 'search'), path.join(routes, 'search.json'));
     const stale = ctx.build({ allowFail: true, label: 'the search route renamed, the dev types left' });
@@ -71,9 +75,13 @@ export default {
     // the guide links Troubleshooting's entry, whose heading quotes the message
     const entry = ctx.page('guides/troubleshooting.mdx');
     ctx.expect(page.text.includes('/docs/guides/troubleshooting#route-types')
-      && entry.text.includes(`### ${typesError} [#route-types]`) && stale.code !== 0 && stale.out.includes(typesError),
-      `the search route renamed with .next/dev left: the build ${stale.code === 0 ? 'passed' : 'failed'} without `
-      + `"${typesError}", which Troubleshooting's #route-types quotes and the guide links`);
+      && entry.text.includes(`### ${typesError} [#route-types]`), `the guide does not link Troubleshooting's `
+      + `#route-types, or its heading is not "${typesError}"`);
+    ctx.note(`  Next.js ${next}, the search route renamed with .next/dev left: the build ${stale.code === 0 ? 'passed'
+      : 'failed'}`);
+    ctx.expect(stops ? stale.code !== 0 && stale.out.includes(typesError) : stale.code === 0,
+      `the search route renamed with .next/dev left, with Next.js ${next}: the build ${stale.code === 0 ? 'passed'
+        : 'failed'}, where the guide says it ${stops ? `stops with "${typesError}"` : 'passes from Next.js 16.5'}`);
 
     try {
       // the guide, which ends with a build

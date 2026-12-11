@@ -39,7 +39,7 @@ commands of their own, which the guides do not test.
 In the top folder, create the site in `docs/` with Fumadocs' static template:
 
 ```bash
-npx --yes create-fumadocs-app@16.3.9 docs --template +next+fuma-docs-mdx+static --pm npm --no-git --install --yes
+npx --yes create-fumadocs-app@16.3.19 docs --template +next+fuma-docs-mdx+static --pm npm --no-git --install --yes
 ```
 
 It installs the site's packages and prints `Done`. `--no-git` keeps the site in your project's repository. Over a
@@ -142,7 +142,6 @@ Give the docs collection the package's page schema and MDX options, and the load
 -    schema: pageSchema,
 +    schema: fortranPageSchema(pageSchema),
 +    mdxOptions: applyMdxPreset(withFortran()),
-     postprocess: {
 @@
    source: docs.toFumadocsSource(),
 -  plugins: [],

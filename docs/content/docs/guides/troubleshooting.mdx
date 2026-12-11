@@ -75,8 +75,8 @@ npm 11.12.1 refuses it even so, with `EALLOWGIT`, and `code 128` means that Git 
 
 ### install scripts not yet covered by allowScripts [#esbuild]
 
-npm 11 warns about the install script of esbuild, which `fumadocs-mdx` uses, and npm 12 blocks it. Harmless: the site
-builds either way.
+npm 11 warns about the install script of esbuild, which `fumadocs-mdx` 15 uses, and npm 12 blocks it. Harmless: the
+site builds either way.
 
 ### Maths looks wrong after npm install katex or npm audit fix --force [#katex-version]
 
@@ -208,8 +208,8 @@ The site is a static export, and its search route is not static: the line after 
 
 ### Cannot find module '../../../app/api/search/route.js' [#route-types]
 
-The search route's folder was renamed `search.json`, and the type check reads the development server's old types in
-`docs/.next/dev`. Delete them, and build again:
+The search route's folder was renamed `search.json`, and the type check of Next.js 16.4 and older reads the
+development server's old types in `docs/.next/dev`. Delete them, and build again:
 
 ```bash
 rm -rf docs/.next/dev

@@ -63,6 +63,9 @@ const docs = defineDocs({
     postprocess: {
       includeProcessedMarkdown: true,
     },
+    // every page's content loaded up front, so that page.data has its body and toc: fumadocs-mdx 15's default, where
+    // 16 loads them as a page renders, with page.data.load(); the canary builds this site with both
+    async: false,
     // page.data.lastModified: the date of the last commit that changed the page, from git log (undefined where the
     // folder is no Git checkout, as in a container that mounts a worktree), for the Last updated line and the sitemap
     lastModified: true,

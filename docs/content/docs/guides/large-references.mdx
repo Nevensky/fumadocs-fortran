@@ -77,14 +77,8 @@ development server if it runs, and rename the route's folder:
 mv docs/app/api/search docs/app/api/search.json
 ```
 
-Delete the development server's types, which name the old folder, or the build
-[stops on them](/docs/guides/troubleshooting#route-types):
-
-```bash
-rm -rf docs/.next/dev
-```
-
-Point the search dialog at the index:
+With Next.js 16.4 or older, delete the development server's types too, or the build
+[stops on them](/docs/guides/troubleshooting#route-types). Point the search dialog at the index:
 
 ```diff title="docs/components/search.tsx"
    const search = useStaticSearch({
@@ -112,17 +106,18 @@ it loads. A hidden element with the table's class, ahead of the page, gives the 
 
 ```diff title="docs/app/docs/[[...slug]]/page.tsx"
    return (
--    <DocsPage toc={page.data.toc} full={page.data.full}>
+-    <DocsPage toc={toc} full={page.data.full}>
 +    <>
 +    {!page.data.full && <div hidden className="xl:layout:[--fd-toc-width:268px]" />}
-+    <DocsPage toc={page.data.toc} full={page.data.full}>
++    <DocsPage toc={toc} full={page.data.full}>
 @@
      </DocsPage>
 +    </>
    );
 ```
 
-Below the `xl` breakpoint the element does nothing.
+Below the `xl` breakpoint the element does nothing. On a site with `fumadocs-mdx` 15 the line has
+`toc={page.data.toc}`: keep it.
 
 ## 5. Build and check [#check]
 
@@ -220,12 +215,13 @@ and leave out the breadcrumb on its pages, which prefetches the pages it links:
 -import { getMDXComponents } from '@/components/mdx';
 +import { getMDXComponents, SiteLink, trimmed } from '@/components/mdx';
 @@
--    <DocsPage toc={page.data.toc} full={page.data.full}>
-+    <DocsPage toc={page.data.toc} full={page.data.full} breadcrumb={{ enabled: !trimmed(page.url) }}>
+-    <DocsPage toc={toc} full={page.data.full}>
++    <DocsPage toc={toc} full={page.data.full} breadcrumb={{ enabled: !trimmed(page.url) }}>
 @@
 -            a: createRelativeLink(source, page),
 +            a: createRelativeLink(source, page, SiteLink),
 ```
 
-The previous and next links under a page still prefetch, so a page next to a trimmed one logs one 404, which does no
-harm. The budgets these settings keep to are on [Limits](/docs/agents/limits#thresholds).
+With `fumadocs-mdx` 15, keep `toc={page.data.toc}` here too. The previous and next links under a page still prefetch,
+so a page next to a trimmed one logs one 404, which does no harm. The budgets these settings keep to are on
+[Limits](/docs/agents/limits#thresholds).
