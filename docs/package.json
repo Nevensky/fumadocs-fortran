@@ -1,6 +1,6 @@
 {
   "name": "fumadocs-fortran-docs",
-  "version": "0.9.0",
+  "version": "0.9.1",
   "private": true,
   "engines": {
     "node": "^22.22.0 || >=24.11.0"

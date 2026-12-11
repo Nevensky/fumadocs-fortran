@@ -1,6 +1,6 @@
 {
   "generator": "fumadocs-fortran",
-  "version": "0.9.0",
+  "version": "0.9.1",
   "baseUrl": "/docs/showcase/modern",
   "repo": {
     "url": "https://github.com/Nevensky/fumadocs-fortran",

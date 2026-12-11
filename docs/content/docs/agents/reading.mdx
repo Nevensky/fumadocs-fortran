@@ -3,7 +3,7 @@ title: Reading and preprocessing
 description: The complete rules for what the generator reads, from paths and source forms to cpp and directives.
 ---
 
-Describes fumadocs-fortran 0.9.0.
+Describes fumadocs-fortran 0.9.1.
 
 Complete rules for how `dump`, `generate`, `check` and `doctor` read the sources. The guide is
 [Choose the build](/docs/guides/preprocessing), and the options are on
@@ -131,7 +131,7 @@ The directives that the reader keeps, by their sentinel, in any case:
 | Includes | The files the line markers name, but system headers (cpp's flag 3), are the file's `includes` | The same |
 
 Only `extract()`, `buildOutputs()` and `generate()` run the commands, and so `dump`, `generate`, `check` and
-`doctor`; `extractFiles()` and `parseSource()` start no process. Not built for 0.9.0: fypp's output chained into
+`doctor`; `extractFiles()` and `parseSource()` start no process. Not built: fypp's output chained into
 `cpp.command`, and a timeout.
 
 ## What the model leaves out [#left-out]

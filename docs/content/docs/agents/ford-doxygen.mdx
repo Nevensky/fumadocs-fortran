@@ -3,7 +3,7 @@ title: FORD and Doxygen settings
 description: The complete rules for every FORD project-file setting and Doxyfile setting, and what each becomes.
 ---
 
-Describes fumadocs-fortran 0.9.0.
+Describes fumadocs-fortran 0.9.1.
 
 Complete rules for FORD's and Doxygen's settings. The guide is
 [Move from FORD or Doxygen](/docs/guides/from-ford-doxygen).
@@ -160,7 +160,7 @@ FORD's `page_dir` (`pages.dir`) becomes MDX pages under `pages.out`, at `pages.b
 | Media | `pages.media` (`media_dir`) is copied as it is into `<output.dir>/media`, where FORD puts it, with or without `pages.dir`. `init` writes no `pages` entry for `media_dir` alone. |
 | Folders | A `pages.dir` or `pages.media` that does not exist, or a `pages.out` that is the output folder, is `pages-folder` (warning), and nothing of it is written. |
 
-Not handled in 0.9.0:
+Not handled:
 
 - a line starting with `\file` or `@file` drops its page;
 - a space in a file name is not encoded in `[[name(page)]]`;
