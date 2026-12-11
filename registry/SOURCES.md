@@ -18,11 +18,11 @@ The registry is used at build time only: pages embed just the entries they refer
 
 | File | Entries | Bytes | Contents |
 |---|---:|---:|---|
-| `lapack.json` | 2,265 | 580,005 | BLAS and LAPACK 3.12.1: routines and precision families |
-| `scalapack.json` | 1,028 | 274,543 | ScaLAPACK 2.2.2 with TOOLS, PBLAS, REDIST and BLACS |
+| `lapack.json` | 2,265 | 582,543 | BLAS and LAPACK 3.12.1: routines and precision families |
+| `scalapack.json` | 1,028 | 275,483 | ScaLAPACK 2.2.2 with TOOLS, PBLAS, REDIST and BLACS |
 | `mpi.json` | 475 | 151,228 | MPI 5.0 procedures callable from Fortran (4.1 alias), callbacks, the derived types of mpi_f08 |
-| `openmp.json` | 469 | 79,258 | OpenMP 6.1, 6.0 and 5.2: directives, clauses, routines, environment variables, kinds, constants |
-| `openacc.json` | 147 | 11,906 | OpenACC 3.4: directives, clauses, routines, environment variables |
+| `openmp.json` | 469 | 80,527 | OpenMP 6.1, 6.0 and 5.2: directives, clauses, routines, environment variables, kinds, constants |
+| `openacc.json` | 147 | 12,729 | OpenACC 3.4: directives, clauses, routines, environment variables |
 | `intrinsics.json` | 218 | 34,580 | Fortran intrinsic procedures |
 | `vendors.json` | 533 | 13,473 | oneMKL (lapack95, blas95), OpenBLAS and cuBLAS |
 

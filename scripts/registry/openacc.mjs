@@ -16,7 +16,10 @@ import {
   ROUTINE_SUMMARIES,
   ROUTINES,
 } from './data/openacc.mjs';
-import { fetchPinned, formatRegistry, isMain, loadSources, saveLock, source, writeRegistry } from './lib.mjs';
+import { MISSING } from './data/pages.mjs';
+import {
+  fetchPinned, formatRegistry, isMain, loadSources, saveLock, sitePages, source, writeRegistry,
+} from './lib.mjs';
 import { pdfOutline } from './pdf.mjs';
 
 export async function build() {
@@ -148,7 +151,13 @@ export async function build() {
     },
     links: {
       spec: { url: src.urls.pdf, page: '#page={pg}', pages },
-      libgomp: { base: 'https://gcc.gnu.org/onlinedocs/libgomp/', page: '{name}.html', rule: 'routines and environment variables; _ is written _005f (acc_get_num_devices → acc_005fget_005fnum_005fdevices)' },
+      libgomp: {
+        base: 'https://gcc.gnu.org/onlinedocs/libgomp/',
+        page: '{name}.html',
+        rule: 'routines and environment variables; _ is written _005f (acc_get_num_devices → acc_005fget_005fnum_005fdevices); missing: those the manual does not document',
+        ...sitePages({ missing: MISSING.openacc.libgomp }, [...Object.keys(routines), ...Object.keys(env)], problems,
+          'libgomp'),
+      },
     },
     directives,
     clauses,

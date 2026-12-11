@@ -433,6 +433,18 @@ export function formatRegistry(obj, perLine = []) {
   return `{\n${lines.join(',\n')}\n}\n`;
 }
 
+/**
+ * What a link rule's record says of the site's pages, from data/pages.mjs: `pages`, the page of each that shares one
+ * under another name, and `missing`, sorted, those the site lacks, which read.mjs gives no link to. One that the rule
+ * does not name (`named`, every page it does) goes to `problems`.
+ */
+export function sitePages({ shared = {}, missing = [] }, named, problems, what) {
+  const known = new Set(named);
+  const has = (p) => known.has(p) || !problems.push(`${what} page ${p} in data/pages.mjs: the rule names no such page`);
+  const pages = Object.entries(shared).filter(([p]) => has(p));
+  return { ...(pages.length ? { pages: Object.fromEntries(pages) } : {}), missing: missing.filter(has).sort() };
+}
+
 /** Writes registry/<name> and returns its size in bytes. */
 export async function writeRegistry(name, text) {
   await mkdir(OUT_DIR, { recursive: true });

@@ -5,7 +5,9 @@
 //
 // "(global input)" and its kin give each argument's scope and intent. Precision families follow the names (pdgesv is
 // in p?gesv), since ScaLAPACK has no \ingroup.
+import { mklSlug } from '../../registry/read.mjs';
 import { BLACS, BLACS_COLLECTIVE, BLACS_P2P, REDIST } from './data/blacs.mjs';
+import { MISSING, SHARED } from './data/pages.mjs';
 import { C_ROUTINES } from './data/scalapack.mjs';
 import { typeCode, units } from './fortran.mjs';
 import { netlibAnchors, PREC_R, PREC_T, template } from './lapack.mjs';
@@ -24,6 +26,7 @@ import {
   mode,
   readTarGz,
   saveLock,
+  sitePages,
   source,
   squash,
   SUMMARY_MAX,
@@ -584,7 +587,10 @@ export async function build() {
       mkl: {
         base: 'https://www.intel.com/content/www/us/en/docs/onemkl/developer-reference-fortran/2026-2/',
         page: '{slug}.html',
-        rule: 'slug: p-{name without p and its precision letter} for ScaLAPACK and PBLAS (pdgesv → p-gesv); BLACS and the tools have no MKL pages of their own',
+        rule: 'slug: p-{name without p and its precision letters, _ as -} for ScaLAPACK and PBLAS (pdgesv → p-gesv, pscnrm2 → p-nrm2); BLACS, REDIST and the tools link Netlib\'s pages; pages: the page of a slug that shares one under another name (p-sytd2 → p-sytd2-p-hetd2); missing: the slugs without a page',
+        ...sitePages({ shared: SHARED.scalapack, missing: MISSING.scalapack.mkl },
+          [...routines.keys()].filter((n) => !entries[n].l || entries[n].l === 'pblas')
+            .map((n) => mklSlug(n, 'scalapack')), problems, 'mkl'),
       },
     },
     groups,

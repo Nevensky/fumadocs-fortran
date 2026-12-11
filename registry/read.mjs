@@ -41,13 +41,27 @@ const INTENTS = { i: 'in', o: 'out', b: 'inout', '': '' };
 /** gfortran and libgomp page names: _ is written _005f. */
 const texinfo = (name) => name.replace(/_/g, '_005f');
 
-/** The MKL page slug of a LAPACK or ScaLAPACK routine. */
+// a routine of BLAS or LAPACK that mixes two precisions and shares the page of those of one (scnrm2, zdscal)
+const MIXED = /^(?:(?:sc|dz)(?=(?:nrm2|asum|sum1)$)|(?:cs|zd)(?=(?:scal|rscl|rot)$))/;
+
+/**
+ * The MKL page slug of a LAPACK or ScaLAPACK routine: its name without its precision letter, or both letters of one
+ * that mixes two precisions, and with _ as -. links.mkl.pages of the registry file names the pages of those that share
+ * one under another name.
+ */
 export function mklSlug(name, lib) {
-  if (lib === 'scalapack') return /^p[sdcz]/.test(name) ? `p-${name.slice(2)}` : null;
-  if (/^i[sdcz]am(?:ax|in)$/.test(name)) return `i-${name.slice(2)}`;
-  if (/^(?:ds|zc)/.test(name) && /gesv|posv/.test(name)) return name;
-  return /^[sdcz]/.test(name) ? name.slice(1) : name;
+  const stem = (n) => (MIXED.test(n) ? n.slice(2) : /^[sdcz]/.test(n) ? n.slice(1) : n).replace(/_/g, '-');
+  if (lib === 'scalapack') return /^p[sdcz]/.test(name) ? `p-${stem(name.slice(1))}` : null;
+  if (/^i[sdcz](?:am(?:ax|in)|max1)$/.test(name)) return `i-${name.slice(2)}`;
+  if (/^ila[sdcz]l[cr]$/.test(name)) return `ila-${name.slice(4)}`;
+  // the mixed-precision solvers, on the page of the others (dsgesv on gesv)
+  if (/^(?:ds|zc)(?:ge|po)sv$/.test(name)) return name.slice(2);
+  return stem(name);
 }
+
+/** Whether a site lacks the page that the link rule of `provider` gives registry file `id`: the rule's `missing`. */
+const lacks = (id, provider, page) =>
+  once(`missing:${id}:${provider}`, () => new Set(load(id).links[provider].missing ?? [])).has(page);
 
 /** The members of each precision family of lapack.json or scalapack.json: family id → names. */
 const familyMembers = (id) =>
@@ -93,9 +107,10 @@ function linalg(id, name) {
   if (e.u) links.netlib = `${nl.base}${doxygenDir(`group__${doxygenEscape(e.g)}`)}/group__${doxygenEscape(e.g)}_ga${e.u}.html#ga${e.u}`;
   else if (e.v) links.netlib = `${nl.base}${doxygenDir(page)}/${page}_a${e.v}.html#a${e.v}`;
   else if (e.U) links.netlib = nl.base + e.U;
-  links.netlibFile = `${nl.base}${doxygenDir(page)}/${page}.html`;
+  if (!lacks(id, 'netlib', file)) links.netlibFile = `${nl.base}${doxygenDir(page)}/${page}.html`;
   const slug = id === 'scalapack' && e.l && e.l !== 'pblas' ? null : mklSlug(name, id);
-  if (slug) links.mkl = `${reg.links.mkl.base}${slug}.html`;
+  const { mkl } = reg.links;
+  if (slug && !lacks(id, 'mkl', slug)) links.mkl = `${mkl.base}${mkl.pages?.[slug] ?? slug}.html`;
   return {
     lib: id,
     // blas or lapack in lapack.json; scalapack, tools, pblas, redist or blacs in scalapack.json
@@ -208,7 +223,9 @@ function openmpEntry(section, name, version) {
     const want = version ?? reg.links.spec.default;
     links.spec = links[`spec-${want}`] ?? reg.versions.map((v) => links[`spec-${v}`]).find(Boolean);
   }
-  if (section === 'routines' || section === 'env') links.libgomp = `${reg.links.libgomp.base}${texinfo(key)}.html`;
+  if ((section === 'routines' || section === 'env') && !lacks('openmp', 'libgomp', key)) {
+    links.libgomp = `${reg.links.libgomp.base}${texinfo(key)}.html`;
+  }
   // the types section holds omp_lib's kinds: integer kind parameters, not derived types
   const kinds = section === 'types';
   const kind = e.k === 'f' ? 'function' : section === 'routines' ? 'subroutine' : kinds ? 'kind' : null;
@@ -236,7 +253,9 @@ function openaccEntry(section, name) {
   const e = reg[section][key];
   const links = {};
   if (e.pg) links.spec = `${reg.links.spec.url}#page=${e.pg}`;
-  if (section === 'routines' || section === 'env') links.libgomp = `${reg.links.libgomp.base}${texinfo(key)}.html`;
+  if ((section === 'routines' || section === 'env') && !lacks('openacc', 'libgomp', key)) {
+    links.libgomp = `${reg.links.libgomp.base}${texinfo(key)}.html`;
+  }
   return { lib: 'openacc', section, name: key, kind: e.k ?? section.replace(/s$/, ''), parts: e.c ?? null, summary: e.s ?? null, tags: e.t ?? [], links };
 }
 

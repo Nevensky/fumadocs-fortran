@@ -165,11 +165,11 @@ export function wrappersOf(wrappers) {
 /**
  * The page a card on a library name links to, from the providers `links` names (see LINK_PROVIDERS), else the
  * default: Netlib's for BLAS, LAPACK and ScaLAPACK, or Intel oneMKL's when `mkl` (the code uses MKL's modules) and the
- * registry gives the routine an MKL address (made from its name and not checked, as intel.com refuses scripts); Open
- * MPI 5.0's manual page for an MPI procedure (the development manual's for one 5.0 lacks), the MPI 5.0 standard for an
- * MPI type; the OpenMP 5.2 specification (a later one for what 5.2 lacks); the OpenACC 3.4 specification;
- * fortran-lang.org for an intrinsic (gfortran's manual for what it lacks). A provider without a page for the name
- * gives the default's. Undefined when there is none.
+ * registry gives the routine an MKL address (made from its name, where oneMKL has such a page); Open MPI 5.0's manual
+ * page for an MPI procedure (the development manual's for one 5.0 lacks), the MPI 5.0 standard for an MPI type; the
+ * OpenMP 5.2 specification (a later one for what 5.2 lacks); the OpenACC 3.4 specification; fortran-lang.org for an
+ * intrinsic (gfortran's manual for what it lacks). A provider without a page for the name gives the default's.
+ * Undefined when there is none.
  */
 function linkOf(hit, { links = {}, mkl = false } = {}) {
   const l = hit.entry.links ?? {};

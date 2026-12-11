@@ -17,8 +17,11 @@ import {
   LEAF_TAGS,
   SUMMARIES,
 } from './data/openmp.mjs';
+import { MISSING } from './data/pages.mjs';
 import { statements } from './fortran.mjs';
-import { fetchPinned, formatRegistry, isMain, loadSources, saveLock, source, squash, writeRegistry } from './lib.mjs';
+import {
+  fetchPinned, formatRegistry, isMain, loadSources, saveLock, sitePages, source, squash, writeRegistry,
+} from './lib.mjs';
 
 export const VERSIONS = ['6.1', '6.0', '5.2'];
 
@@ -316,7 +319,13 @@ export async function build() {
     },
     links: {
       spec: { base: 'https://www.openmp.org/spec-html/{version}/', page: 'openmp{p}.html#{f}', default: '5.2' },
-      libgomp: { base: 'https://gcc.gnu.org/onlinedocs/libgomp/', page: '{name}.html', rule: 'routines and environment variables; _ is written _005f (omp_get_thread_num → omp_005fget_005fthread_005fnum)' },
+      libgomp: {
+        base: 'https://gcc.gnu.org/onlinedocs/libgomp/',
+        page: '{name}.html',
+        rule: 'routines and environment variables; _ is written _005f (omp_get_thread_num → omp_005fget_005fthread_005fnum); missing: those the manual does not document',
+        ...sitePages({ missing: MISSING.openmp.libgomp }, [...Object.keys(routines), ...Object.keys(env)], problems,
+          'libgomp'),
+      },
     },
     directives,
     clauses,

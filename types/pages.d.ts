@@ -308,8 +308,9 @@ export interface PageOptions {
 export interface HpcPageOptions {
   /**
    * The page a library name's card links to, by library. A name the chosen provider has no page for links where it
-   * would by default (BLACS and the ScaLAPACK tools have no MKL pages, MPI's types no MPICH pages, OpenMP's kinds no
-   * libgomp pages). A library or provider not listed here throws.
+   * would by default: oneMKL lacks some newer and older LAPACK routines, MPICH the MPI types, and libgomp OpenMP's
+   * kinds. BLACS, REDIST and the ScaLAPACK tools link Netlib's pages with `mkl` too. A library or provider not listed
+   * here throws.
    */
   links?: LinkProviders;
   /**

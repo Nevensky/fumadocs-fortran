@@ -7,13 +7,14 @@ import { deflateSync, gzipSync } from 'node:zlib';
 import * as MPI from '../../scripts/registry/data/mpi.mjs';
 import * as OPENACC from '../../scripts/registry/data/openacc.mjs';
 import * as OPENMP from '../../scripts/registry/data/openmp.mjs';
+import { MISSING, SHARED } from '../../scripts/registry/data/pages.mjs';
 import * as SCALAPACK_DATA from '../../scripts/registry/data/scalapack.mjs';
 import * as LAPACK_BUILDER from '../../scripts/registry/lapack.mjs';
 import * as LIB from '../../scripts/registry/lib.mjs';
 import * as MPI_BUILDER from '../../scripts/registry/mpi.mjs';
 import { pdfOutline } from '../../scripts/registry/pdf.mjs';
 import * as SCALAPACK_BUILDER from '../../scripts/registry/scalapack.mjs';
-import { LIBRARY_SECTIONS, libraryOf, load, lookup, names } from '../../registry/read.mjs';
+import { LIBRARY_SECTIONS, libraryOf, load, lookup, mklSlug, names } from '../../registry/read.mjs';
 
 const { firstSentence } = LIB;
 
@@ -649,6 +650,49 @@ for (const id of ['lapack', 'scalapack']) {
   const md = readFileSync(path.join(DIR, 'SOURCES.md'), 'utf8');
   ok(md.includes('**Homepage:** <https://netlib.org/lapack/explore-html/>')
     && md.includes('**Homepage:** <https://netlib.org/scalapack/explore-html/>'), 'SOURCES.md links Netlib on netlib.org');
+}
+
+// ---------------------------------------------------------------- pages: oneMKL's names, and those a site lacks
+{
+  const slugs = (id, ns) => ns.map((n) => mklSlug(n, id));
+  eq(slugs('lapack', ['dgesv', 'dsgesv', 'zcposv', 'idamax', 'dla_gbrcond', 'zhetrf_rk']),
+    ['gesv', 'gesv', 'posv', 'i-amax', 'la-gbrcond', 'hetrf-rk'],
+    'oneMKL pages: no precision letter, a mixed-precision solver on the page of the others, and _ as -');
+  eq(slugs('lapack', ['scnrm2', 'dznrm2', 'scasum', 'csscal', 'zdrot', 'zdrscl', 'dzsum1', 'icmax1', 'ilazlc', 'iladlr']),
+    ['nrm2', 'nrm2', 'asum', 'scal', 'rot', 'rscl', 'sum1', 'i-max1', 'ila-lc', 'ila-lr'],
+    'oneMKL pages: both letters of a routine that mixes two precisions, and the i?max1 and ila?l? pages');
+  eq(slugs('scalapack', ['pdgesv', 'pscnrm2', 'pzdscal', 'pdzsum1', 'numroc']),
+    ['p-gesv', 'p-nrm2', 'p-scal', 'p-sum1', null], 'oneMKL pages of ScaLAPACK and PBLAS');
+  // the links, by provider, of every entry of a registry file
+  const SECTIONS = { openmp: ['routines', 'env'], openacc: ['routines', 'env'] };
+  const links = (id, provider) => (SECTIONS[id] ?? [undefined]).flatMap((section) => names(id, section)
+    .map((n) => lookup(id, n, { section })?.links[provider])).filter(Boolean);
+  for (const [id, providers] of Object.entries(MISSING)) {
+    for (const [provider, pages] of Object.entries(providers)) {
+      const rule = load(id).links[provider];
+      eq(rule.missing, [...pages].sort(), `${id}.json lists the ${provider} pages data/pages.mjs does`);
+      eq(new Set(pages).size, pages.length, `${id}, ${provider}: no page twice`);
+    }
+  }
+  const named = (id, provider) => new Set(links(id, provider).map((u) => u.split('/').at(-1).replace('.html', '')));
+  const base = load('lapack').links.mkl.base;
+  eq(['dorcsd', 'zuncsd', 'zhetd2', 'slag2d', 'second', 'chla_transtype'].map((n) => lookup('lapack', n).links.mkl),
+    ['orcsd-uncsd', 'orcsd-uncsd', 'sytd2-hetd2', 'slag2d', 'second-dsecnd', 'chla-transtype']
+      .map((p) => `${base}${p}.html`),
+    'oneMKL pages that hold a pair of routines, and those whose names the rule shortens wrongly');
+  eq(lookup('scalapack', 'pzhetd2').links.mkl, `${base}p-sytd2-p-hetd2.html`, "ScaLAPACK's pairs");
+  ok(['lapack', 'scalapack'].every((id) => Object.entries(SHARED[id]).every(([slug, page]) =>
+    load(id).links.mkl.pages[slug] === page && !MISSING[id].mkl.includes(slug))), 'the registry has every shared page');
+  ok(!MISSING.lapack.mkl.some((s) => named('lapack', 'mkl').has(s))
+    && !MISSING.scalapack.mkl.some((s) => named('scalapack', 'mkl').has(s)), 'no oneMKL link to a page it lacks');
+  const gomp = (id) => named(id, 'libgomp');
+  ok(['openmp', 'openacc'].every((id) => !MISSING[id].libgomp.some((n) => gomp(id).has(n.replace(/_/g, '_005f')))),
+    'no libgomp link to a page it lacks');
+  eq([lookup('lapack', 'cgegs').links.mkl, lookup('openmp', 'omp_display_affinity').links.libgomp,
+    lookup('openacc', 'acc_copyin_async').links.libgomp], [undefined, undefined, undefined],
+  'cgegs, omp_display_affinity and acc_copyin_async: no page of oneMKL or libgomp');
+  ok(lookup('lapack', 'cgegs').links.netlib && lookup('openmp', 'omp_display_affinity').links.spec
+    && lookup('openacc', 'acc_copyin_async').links.spec, 'and each keeps the page a card links by default');
 }
 
 // ---------------------------------------------------------------- summaries: the whole first sentence, up to a card's

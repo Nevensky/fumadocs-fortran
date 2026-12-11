@@ -5,6 +5,17 @@ All notable changes to fumadocs-fortran are listed here, in a section for each r
 the components' props, so pin the version you use. The model that `dump` prints is IR 1.x from 0.9.0 on, which a later
 1.x only extends.
 
+## Unreleased
+
+### Fixed
+
+- **Links to oneMKL and libgomp.** Cards that link Intel oneMKL's pages (`lapack` or `scalapack` set to `mkl` in
+  `hpc.links`, or code that uses MKL's modules) or GCC's libgomp manual (`openmp` or `openacc` set to `libgomp`) could
+  lead to a page that does not exist. 363 routines of BLAS, LAPACK and ScaLAPACK now link the oneMKL page that describes
+  them, such as `nrm2` for `scnrm2`, `la-gbrcond` for `dla_gbrcond` and `orcsd-uncsd` for `dorcsd`. The 228 that oneMKL
+  has no page for, and the 79 OpenMP and OpenACC routines and environment variables that libgomp's manual lacks, link
+  their default page instead.
+
 ## 0.9.0 (2026-12-03)
 
 The whole scope planned for 1.0: references the size of stdlib and all of LAPACK within a static site's budgets, a

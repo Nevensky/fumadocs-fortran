@@ -5,6 +5,8 @@
 //
 // Precision families come from `\ingroup`: stripping the s/d/c/z prefix would put a quarter of the routines in the
 // wrong family (dsyev belongs to heev, dsgesv to gesv_mixed, idamax to iamax, dznrm2 to nrm2).
+import { mklSlug } from '../../registry/read.mjs';
+import { MISSING, SHARED } from './data/pages.mjs';
 import { units, typeCode } from './fortran.mjs';
 import {
   capitalise,
@@ -23,6 +25,7 @@ import {
   readTarGz,
   saveLock,
   searchSections,
+  sitePages,
   source,
   squash,
   SUMMARY_MAX,
@@ -442,12 +445,16 @@ export async function build() {
         member: '{dir}/group__{group}_ga{u}.html#ga{u}',
         fileMember: '{dir}/{file}_a{v}.html#a{v}',
         file: '{dir}/{file}.html',
-        rule: 'group and file are escaped as Doxygen does (_ → __, . → _8, so dgesv.f → dgesv_8f); dir is d{md5(page)[14]&0xf}/d{md5(page)[15]:02x} of the page name (group__{group} or the escaped file); the file page, from `f` or <name>.f, is the fallback when an anchor is missing or stale',
+        rule: 'group and file are escaped as Doxygen does (_ → __, . → _8, so dgesv.f → dgesv_8f); dir is d{md5(page)[14]&0xf}/d{md5(page)[15]:02x} of the page name (group__{group} or the escaped file); the file page, from `f` or <name>.f, is the fallback when an anchor is missing or stale; missing: the files without a page',
+        ...sitePages({ missing: MISSING.lapack.netlib },
+          [...routines.keys()].map((n) => entries[n]?.f ?? `${n}.f`), problems, 'netlib'),
       },
       mkl: {
         base: 'https://www.intel.com/content/www/us/en/docs/onemkl/developer-reference-fortran/2026-2/',
         page: '{slug}.html',
-        rule: 'slug: the lower-case name without its precision letter (dgesv → gesv); i?amax and i?amin become i-amax and i-amin; the mixed-precision solvers keep their names (dsgesv, zcposv); intel.com answers scripts with 403, so the slugs are not checked',
+        rule: 'slug: the lower-case name without its precision letter, or without both letters of one that mixes two precisions (dgesv → gesv, scnrm2 → nrm2), and with _ as - (dla_gbrcond → la-gbrcond); i?amax, i?amin, i?max1, ila?lc and ila?lr become i-amax, i-amin, i-max1, ila-lc and ila-lr; the mixed-precision solvers are on gesv and posv; pages: the page of a slug that shares one under another name (orcsd → orcsd-uncsd); missing: the slugs without a page',
+        ...sitePages({ shared: SHARED.lapack, missing: MISSING.lapack.mkl },
+          [...routines.keys()].map((n) => mklSlug(n, 'lapack')), problems, 'mkl'),
       },
     },
     groups,
