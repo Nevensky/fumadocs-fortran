@@ -1,7 +1,8 @@
 // The HPC registry as the pages use it: which library a name a program writes belongs to, for the hover cards of
 // library routines in "Calls:" lines and of MPI's and OpenMP's types and kinds in argument rows, and for the colours of
 // the call graphs. Node only: it reads registry/*.json, through registry/read.mjs, the first time a name is looked up,
-// and gives nothing once that fails, so that the pages show the names as they did before the registry.
+// and gives nothing once that fails, so that the pages show the names as they did before the registry. The package
+// exports it as fumadocs-fortran/library for withFortran's codeLinks alone (fumadocs/compose.js): no site imports it.
 
 import { libraryOf, lookup } from '../../registry/read.mjs';
 import { BLAS_ROUTINES } from './fortran-names.js';

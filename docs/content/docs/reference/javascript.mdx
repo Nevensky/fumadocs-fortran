@@ -18,8 +18,9 @@ Each entry point is an ES module with its types in `types/`. The low-level funct
 | `fumadocs-fortran/shiki` | Shiki grammars and transformers for Fortran code blocks. | Anywhere Shiki or Highlights runs |
 
 The package also exports `fumadocs-fortran/style.css`, the grammars as `fumadocs-fortran/shiki/*.json`, and the
-model's schema, `fumadocs-fortran/schema/ir-1.json`. `fumadocs-core`, React and Pele are optional peer dependencies,
-needed only by the entry points that import them.
+model's schema, `fumadocs-fortran/schema/ir-1.json`. `fumadocs-fortran/library` (unreleased) is internal, for
+`withFortran`'s `codeLinks`, and can change in any release. `fumadocs-core`, React and Pele are optional peer
+dependencies, needed only by the entry points that import them.
 
 ## generate [#generate]
 

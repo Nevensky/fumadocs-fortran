@@ -257,14 +257,16 @@ export function remarkFortranFences() {
 
 // The HPC registry's lookup for codeLinks (src/emit/library.js), imported when a page with a Fortran code block is
 // first compiled. Its specifier is kept from bundlers: a site's own bundle imports this module, through the file that
-// calls withFortran, but never runs these plugins, and has no use for the registry's files.
-const LIBRARY = '../src/emit/library.js';
+// calls withFortran, but never runs these plugins, and has no use for the registry's files. It is by the package's
+// name, not by a path: where the package is linked into the site, fumadocs-mdx 16 bundles this module into a file of
+// the site's .source folder and runs it there, with its loader for Node.js, on Rolldown and on Bun.
+const LIBRARY = 'fumadocs-fortran/library';
 let library = null;
 let loading = null;
 const loadLibrary = () => {
   loading ??= import(/* webpackIgnore: true */ /* turbopackIgnore: true */ /* @vite-ignore */ LIBRARY).then((m) => {
     library = m;
-  }, () => {});
+  }, (e) => console.warn(`withFortran: codeLinks leaves out the links to library routines: ${e.message}`));
   return loading;
 };
 

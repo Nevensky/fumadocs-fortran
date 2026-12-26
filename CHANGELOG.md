@@ -61,6 +61,9 @@ search dialog of its own, and say what no build reports.
   of a site made with `create-fumadocs-app` 16.3.37 is 2.8 MB, not 8.2 MB.
 - **A later Fumadocs without a plugin that `withFortran` uses.** The site builds without what that plugin is for, and
   its graphs are drawn all the same. One that was missing stopped every page.
+- **`codeLinks` in a linked package.** Fumadocs MDX 16's loader for Node.js, its Rolldown plugin and Next.js on Bun
+  bundle the options of a site, together with a package that is linked into it. Code blocks then lost their links to
+  library routines without a word. They have them there too, and a registry that cannot be loaded gives a warning.
 - **Two copies of `fumadocs-core`.** The package can have another copy than the site, as where it is linked into the
   site. `withFortran` then finds Fumadocs' plugins by their names. With `api`, or a function for `remarkPlugins`, the
   search levels had no effect, and with `math` the site's own rehype plugins ran before `rehypeCode`.

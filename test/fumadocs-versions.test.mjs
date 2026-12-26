@@ -6,8 +6,11 @@
 //   have other functions of the same names (stand-ins, and fumadocs-core itself through applyMdxPreset and MDX, where
 //   those can be imported);
 // - the plugin that takes the place of fumadocs-core's remarkMdxMermaid, against that one where it can be imported;
+// - codeLinks' registry, from the package's own place and from a bundle in the site's .source folder, which
+//   fumadocs-mdx 16 makes of a linked package, and a warning where it cannot be found;
 // - fortranPageSchema in a site's own bundle, which takes nothing else of the package (where esbuild can be imported).
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
@@ -217,6 +220,62 @@ export default async function ({ ok, eq, here, out }) {
     const theirs = (await optional('fumadocs-core/mdx-plugins'))?.remarkMdxMermaid;
     if (!theirs) console.log("remarkMermaid against fumadocs-core's own skipped: fumadocs-core is not installed");
     else eq(run(remarkMermaid), run(theirs), "what fumadocs-core's own remarkMdxMermaid makes");
+  }
+
+  // ---------------------------------------------------------------- the registry of codeLinks
+  {
+    const element = (tagName, children) => ({ type: 'element', tagName, properties: {}, children });
+    // the links of a page's `call dgesv(n)`, by their titles: codeLinks' remark plugin, then its transformer
+    const titles = async ({ composeMdx: compose, remarkFortranCodeLinks }) => {
+      const value = 'call dgesv(n)';
+      await remarkFortranCodeLinks()({ type: 'root', children: [{ type: 'code', lang: 'fortran', value }] }, {});
+      const line = element('span', [element('span', [{ type: 'text', value }])]);
+      const links = compose({ codeLinks: true }, {}).rehypeCodeOptions.transformers
+        .find((t) => t.name === 'fumadocs-fortran:links');
+      links.code.call({ options: { lang: 'fortran' }, addClassToHast() {} }, element('code', [line]));
+      return line.children.filter((node) => node.tagName === 'a').map((a) => a.properties.title);
+    };
+    // the module as a bundle has it: in a file of the site, with what it imports by a path
+    const bundled = async (dir) => {
+      const from = pathToFileURL(path.join(root, 'fumadocs/compose.js'));
+      const text = fs.readFileSync(from, 'utf8')
+        .replace(/ from '(\.[^']+)'/g, (_, file) => ` from '${new URL(file, from).href}'`);
+      const file = path.join(dir, '.source/evaluate.mjs');
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, text);
+      return import(pathToFileURL(file).href);
+    };
+    const warned = async (fn) => {
+      const { warn } = console;
+      const lines = [];
+      console.warn = (line) => lines.push(line);
+      try {
+        return [await fn(), lines];
+      } finally {
+        console.warn = warn;
+      }
+    };
+    const { dir, url } = site('library', {});
+    const link = 'subroutine dgesv (LAPACK)';
+    const installed = await import(url('fumadocs-fortran/fumadocs/compose.js'));
+    eq(await warned(() => titles(installed)), [[link], []],
+      "codeLinks: a library routine's link, from the package's own place");
+    eq(await warned(async () => titles(await bundled(dir))), [[link], []],
+      "and from a bundle in the site's .source folder");
+    // outside the repository, whose node_modules has the package once docs/ is installed
+    const without = fs.mkdtempSync(path.join(os.tmpdir(), 'fdf-no-package-'));
+    try {
+      const [found, lines] = await warned(async () => {
+        const module = await bundled(without);
+        return [await titles(module), await titles(module)];
+      });
+      eq([found, lines.length], [[[], []], 1],
+        'a bundle that cannot find the package: no link to a routine, and one warning for all pages');
+      ok(/^withFortran: codeLinks leaves out the links to library routines: .*'fumadocs-fortran'/.test(lines[0]),
+        `which says why: ${lines[0]}`);
+    } finally {
+      fs.rmSync(without, { recursive: true, force: true });
+    }
   }
 
   // ---------------------------------------------------------------- the schema in a site's own bundle
