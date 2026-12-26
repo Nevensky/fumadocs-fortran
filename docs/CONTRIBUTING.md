@@ -345,7 +345,19 @@ the package's Settings on npmjs.com. npm tokens then cannot publish, and the tru
    pre-release such as `1.0.0-rc.1`. A version below the highest on npm, such as 0.9.1 after 1.0.0, fails to stage.
 10. On npmjs.com, open the Staged Packages tab of your account settings, review the staged version (its dist-tag, its
     publisher and its files) and approve it with 2FA. Check that the version's page shows its provenance.
-11. On GitHub, make a release from the tag, with the CHANGELOG section as its notes.
+11. Once npm's latest is the version, move `create-fumadocs-app` in
+    [Get started](https://nevensky.github.io/fumadocs-fortran/docs/get-started/#create-the-site) to the latest template
+    whose site the release builds. The two rows of
+    [Limits](https://nevensky.github.io/fumadocs-fortran/docs/agents/limits/#versions) that name it move in the same
+    commit. An earlier move breaks the page: its readers install npm's latest, which may not build on a later template.
+    This check follows Get started and the guides on the latest template. It keeps their site, whose
+    `project/docs/package.json` has the versions for the second row:
+
+    ```bash
+    node docs/scripts/test-get-started.mjs --scaffold latest --keep
+    ```
+
+12. On GitHub, make a release from the tag, with the CHANGELOG section as its notes.
 
 ### When a job fails
 
