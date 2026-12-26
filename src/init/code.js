@@ -305,12 +305,13 @@ const unsureOf = (options, at) => options && [...options, { at, end: at }];
 const allOf = (plain, name) => callsOf(plain, name).map(([open]) => plain.lastIndexOf(name, open));
 
 /**
- * A file's defineConfig(): its `options`, as readerOf reads them, or none; what finds where one of them names a word,
- * `uses`, null for one that is not told; and `names`, what finds where the call names a word, in whichever option.
+ * A file's defineConfig(), or its call of another `name`: its `options`, as readerOf reads them, or none; what finds
+ * where one of them names a word, `uses`, null for one that is not told; and `names`, what finds where the call names a
+ * word, in whichever option.
  */
-export function configOf(text) {
+export function configOf(text, name = 'defineConfig') {
   const { plain, optionsOf, placesOf, usesOf } = readerOf(codeOf(text));
-  const [call, another] = callsOf(plain, 'defineConfig');
+  const [call, another] = callsOf(plain, name);
   const own = call ? optionsOf([call[0] + 1, call[1] - 1]) : [];
   const options = another ? unsureOf(own, call[1] - 1) : own;
   return { options, uses: usesOf(options), names: (word) => (call ? placesOf(call, word) : []) };

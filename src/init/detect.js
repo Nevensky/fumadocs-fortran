@@ -364,7 +364,8 @@ function docsModule(dir, file, text, reads) {
  *   the installed one, else the one its range starts at, else null); `api`: `config` (source.config.ts) or `macro`
  *   (lib/source.ts, or a module that it imports, with fumadocs-mdx/macro), or null; `mdxFile`, the file that defines
  *   the docs collection, or null;
- *   `sourceConfig`, its source.config.ts; `loaderFile`, the one that calls loader(); `contentDir` and `docsRoute`, and
+ *   `sourceConfig`, its source.config.ts; `startConfig`, the vite.config.ts of a TanStack Start site, or null;
+ *   `loaderFile`, the one that calls loader(); `contentDir` and `docsRoute`, and
  *   in `told` whether the two files tell them, as the template's stand for them otherwise; `files`: the components, the
  *   global stylesheet and the root layout (each relative to the site, the template's name when the site has none);
  *   `scripts`, package.json's; `satteri`, whether Sätteri compiles the docs collection
@@ -411,6 +412,8 @@ export function readSite(dir, top = dir) {
     api,
     mdxFile,
     sourceConfig,
+    startConfig: deps['@tanstack/react-start'] === undefined ? null
+      : firstFile(dir, ['vite.config.ts', 'vite.config.mts', 'vite.config.js', 'vite.config.mjs']),
     loaderFile,
     contentDir: docs.dir ?? 'content/docs',
     docsRoute: docsRoute ?? '/docs',

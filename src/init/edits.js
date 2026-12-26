@@ -1,8 +1,9 @@
 // The edits Get started makes to a Fumadocs site, which init prints and does not make (SPEC §2.4): the docs
 // collection's page schema and MDX options (fortranPageSchema, withFortran with maths and graphs as the site's packages
 // allow), the loader's plugin (fortranPlugin), the components (fortranComponents, and Mermaid with the graphs), the
-// package's stylesheet, and KaTeX's with maths. Each piece is read against the site's file: a piece the file has is
-// done, and a line Get started changes is shown as it is there and as it becomes.
+// package's stylesheet, and KaTeX's with maths; and in a TanStack Start site a filter for the prerendering. Each piece
+// is read against the site's file: a piece the file has is done, and a line Get started changes is shown as it is there
+// and as it becomes.
 
 import path from 'node:path';
 import {
@@ -282,6 +283,35 @@ function layoutEdits(text) {
 }
 
 /**
+ * A filter for TanStack Start's prerendering, or null for a site that prerenders no pages. It takes each link to an
+ * entry for a page of its own, and writes the entry's page again for it, while it answers another such link from the
+ * same file: that can end up empty.
+ */
+function prerenderEdits(text) {
+  const code = codeOf(text);
+  const { options } = configOf(text, 'tanstackStart');
+  const [own, spa] = ['prerender', 'spa'].map((name) => sets(options, name));
+  if (own === false && spa === false) return null;
+  const filter = "filter: ({ path }) => !path.includes('#')";
+  const entry = entryOf(options, 'prerender');
+  const given = entry && code[entry.value] === '{' ? entriesOf(code, [entry.value, entry.end]) : null;
+  const theirs = entryOf(given, 'filter');
+  if (theirs) {
+    return text.slice(theirs.at, theirs.end).includes('#') ? []
+      : [note("have prerender's filter leave out a path with a #: !path.includes('#')")];
+  }
+  if (own && sets(given, 'filter') === false) {
+    return [{ op: '@', text: 'tanstackStart({ prerender: { … } })' },
+      { op: '+', text: `${indentOf(text, given, '        ')}${filter},` }];
+  }
+  if (own === false && spa) {
+    return [{ op: '@', text: 'tanstackStart({ … })' },
+      { op: '+', text: `${indentOf(text, options, '      ')}prerender: { ${filter} },` }];
+  }
+  return [note(`init cannot tell tanstackStart's prerender from this file: give it ${filter} unless it has one`)];
+}
+
+/**
  * The edits Get started makes to the site, file by file, read against its files.
  * @param {object} site readSite's result
  * @param {{ math: boolean, graphs: boolean }} options what the config lets the pages show
@@ -332,6 +362,11 @@ export function siteEdits(site, options) {
     const layout = read(site.files.layout);
     add(site.files.layout, "KaTeX's stylesheet, before the site's own", layout,
       layoutEdits(uncommented(layout ?? '')));
+  }
+  const start = read(site.startConfig);
+  const prerender = start && prerenderEdits(start);
+  if (prerender) {
+    add(site.startConfig, 'a filter for the prerendering, which can leave a page empty without it', start, prerender);
   }
   return edits;
 }

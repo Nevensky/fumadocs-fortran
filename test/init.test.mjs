@@ -1640,6 +1640,27 @@ docs/lib/source.ts: the loader's plugin
     eq(edits.at(-1).lines.map((l) => l.text), [own, "import 'katex/dist/katex.css';"].filter(Boolean),
       `KaTeX's stylesheet in ${root}`);
   }
+  // TanStack Start's prerendering writes a page again for each link to one of its entries, and can leave it empty
+  const filter = "filter: ({ path }) => !path.includes('#')";
+  const unsure = `note init cannot tell tanstackStart's prerender from this file: give it ${filter} unless it has one`;
+  const startOf = (options, dependencies = { '@tanstack/react-start': '1.170.0' }) => siteEdits(siteOf({ 'package.json':
+    JSON.stringify({ dependencies: { 'fumadocs-mdx': '16.1.7', ...dependencies } }), 'vite.config.ts':
+    `export default defineConfig({\n  plugins: [\n    fumadocsMdx(),\n    tanstackStart(${options}),\n  ],\n});\n` }), bare)
+    .filter((e) => e.file === 'vite.config.ts').map((e) => [e.done, ...e.lines.map((l) => `${l.op} ${l.text}`)]);
+  for (const [options, ...lines] of [
+    ['{\n      prerender: {\n        enabled: true,\n      },\n    }', '@ tanstackStart({ prerender: { … } })', `+         ${filter},`],
+    ['{\n      spa: {\n        enabled: true,\n        prerender: { crawlLinks: true },\n      },\n    }', '@ tanstackStart({ … })',
+      `+       prerender: { ${filter} },`],
+    ["{ prerender: { enabled: true, filter: ({ path }) => path !== '/og' } }",
+      "note have prerender's filter leave out a path with a #: !path.includes('#')"],
+    ...['options', '{ ...options }', '{ prerender }', '{ prerender: own }', '{ prerender: { ...own } }', '{ ...own, spa: { enabled: true } }']
+      .map((own) => [own, unsure]),
+    // a site that has one
+    [`{ prerender: { enabled: true, ${filter} } }`],
+    ['{ prerender: { enabled: true, filter: (page) => !/#/.test(page.path) } }'],
+  ]) eq(startOf(options), [[!lines.length, ...lines]], `the prerendering of tanstackStart(${options})`);
+  eq([startOf(''), startOf('{ router: {} }'), startOf('{ prerender: {} }', {})], [[], [], []],
+    'a TanStack Start site that prerenders nothing, and one of another framework');
   for (const file of ['app', 'src/app'].flatMap((dir) => ['lang', 'locale'].map((name) => `${dir}/[${name}]/layout.tsx`))) {
     const edit = siteEdits(siteOf({ [file]: "import '../global.css';\n" }), showing).at(-1);
     eq([edit.file, edit.missing, edit.lines[0].text], [file, false, "before import '../global.css';"],

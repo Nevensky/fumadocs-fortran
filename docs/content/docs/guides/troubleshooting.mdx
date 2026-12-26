@@ -248,6 +248,21 @@ The build names the page and a line, such as `./content/docs/api/solver_kernels.
 above that line is the entity whose doc comment holds the text; `check --render` lists every such page. Until it is
 fixed, leave the file out with `--exclude`, and [ask for help](#help).
 
+### A page of a TanStack Start site is empty or cut [#empty-page]
+
+TanStack Start's prerendering writes a page's file again for each link to an entry, such as
+`/docs/api/solver_kernels#dense_matvec`, and can leave it empty. Filter these links out in `docs/vite.config.ts`, also
+where only `spa` is set:
+
+```ts
+tanstackStart({
+  prerender: {
+    enabled: true,
+    filter: ({ path }) => !path.includes('#'), // [!code ++]
+  },
+}),
+```
+
 ## On the page [#on-the-page]
 
 ### Graphs show as Mermaid code [#graphs-as-code]

@@ -153,6 +153,10 @@ search dialog of its own, and say what no build reports.
   React Router site has no `lib/source.ts`, and named `app/global.css` and `app/layout.tsx` for all three. It finds the
   root layout of a Next.js site with languages, `app/[lang]/layout.tsx`, as well: it named `app/layout.tsx` there, and a
   file with the one line that it gave stops the build.
+- **Empty pages on TanStack Start.** Its prerendering takes each link to an entry for a page of its own, and writes the
+  file of the entry's page again. A large page ended up empty or cut, in most builds and without a message. `init`
+  prints the filter that `vite.config.ts` needs, and
+  [Troubleshooting](https://nevensky.github.io/fumadocs-fortran/docs/guides/troubleshooting/#empty-page) shows it.
 - **A `remarkFortran` in a function for `remarkPlugins`.** `withFortran` moves it to the front and gives it the `api`,
   as it does one in a list. A plugin that the function put before it missed the code blocks that `{!file!}` and
   `<auto-fortran>` bring in, and the build stopped at a language that only that plugin draws. A plugin that writes
