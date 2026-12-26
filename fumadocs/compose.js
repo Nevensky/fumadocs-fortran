@@ -196,30 +196,33 @@ function addRemark(own, extra, plugins, minimal) {
 }
 
 /**
- * The rehype plugins with rehype-katex first, before rehypeCode, so that a maths block is set by KaTeX rather than
- * highlighted as code. A list of the site's own goes where applyMdxPreset would place it, after rehypeCode, but for a
- * rehype-katex of its own, which moves to the front, its options over those of `math` and katexMacros under its
- * macros; a function form gets the list with KaTeX in it.
+ * The rehype plugins with rehype-katex before rehypeCode, so that a maths block is set by KaTeX rather than highlighted
+ * as code. With a list of the site's own it goes first, and the list where applyMdxPreset would place it, after
+ * rehypeCode. A function form gets fumadocs' list, and KaTeX goes into what it makes: right before rehypeCode, or first
+ * without it. A rehype-katex of the site's own is that one, its options over those of `math` and katexMacros under its
+ * macros; one that a function puts further ahead stays there.
  */
 function addKatex(own, katex, plugins, minimal) {
-  if (Array.isArray(own) && hasPlugin(own, katex[0])) {
-    const at = own.findIndex((entry) => pluginOf(entry) === katex[0]);
-    const theirs = (Array.isArray(own[at]) ? own[at][1] : undefined) ?? {};
-    katex = [katex[0], { ...katex[1], ...theirs, macros: { ...katex[1].macros, ...theirs.macros } }];
-    own = [...own.slice(0, at), ...own.slice(at + 1)];
+  const [plugin] = katex;
+  const isCode = (entry) => pluginOf(entry) === plugins.rehypeCode;
+  if (typeof own === 'function') {
+    if (minimal) throw new TypeError("withFortran: with preset 'minimal', rehypePlugins must be a list");
+    return (fumadocs) => {
+      const made = own(fumadocs);
+      if (!Array.isArray(made)) return made;
+      const { first, rest } = takePlugin(made, plugin, 'macros', katex);
+      const places = [made.findIndex((entry) => pluginOf(entry) === plugin), rest.findIndex(isCode)];
+      const [at = 0] = places.filter((i) => i >= 0).sort((a, b) => a - b);
+      return [...rest.slice(0, at), ...first, ...rest.slice(at)];
+    };
   }
-  if (minimal) {
-    if (typeof own === 'function') {
-      throw new TypeError("withFortran: with preset 'minimal', rehypePlugins must be a list");
-    }
-    return [katex, ...(own ?? [])];
-  }
-  if (typeof own === 'function') return (list) => own(hasPlugin(list, katex[0]) ? list : [katex, ...list]);
-  const mine = own ?? [];
-  if (!Array.isArray(mine)) throw new TypeError('withFortran: rehypePlugins must be a list or a function');
-  return (list) => {
-    const at = list.findIndex((entry) => pluginOf(entry) === plugins.rehypeCode) + 1;
-    return [katex, ...list.slice(0, at), ...mine, ...list.slice(at)];
+  const list = own ?? [];
+  if (!Array.isArray(list)) throw new TypeError('withFortran: rehypePlugins must be a list or a function');
+  const { first, rest } = takePlugin(list, plugin, 'macros', katex);
+  if (minimal) return [...first, ...rest];
+  return (fumadocs) => {
+    const at = fumadocs.findIndex(isCode) + 1;
+    return [...first, ...fumadocs.slice(0, at), ...rest, ...fumadocs.slice(at)];
   };
 }
 

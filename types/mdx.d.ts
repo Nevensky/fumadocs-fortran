@@ -11,8 +11,9 @@ import type { FortranLanguageOptions } from './shiki.js';
 export interface FortranMdxOptions {
   /**
    * Maths: the default exports of remark-math and rehype-katex, which the site installs, for the $…$ and $$…$$ of the
-   * pages. KaTeX runs before fumadocs' code blocks, with katexMacros under the macros of the site's own options (as
-   * `rehypeKatex: [rehypeKatex, { macros }]`, or a rehype-katex in the site's own rehypePlugins, which moves first).
+   * pages. KaTeX runs before fumadocs' code blocks, also in what the site's function for rehypePlugins makes, with
+   * katexMacros under the macros of the site's own options (as `rehypeKatex: [rehypeKatex, { macros }]`, or a
+   * rehype-katex in the site's own rehypePlugins, which moves there).
    */
   math?: { remarkMath: Pluggable; rehypeKatex: Pluggable };
   /**

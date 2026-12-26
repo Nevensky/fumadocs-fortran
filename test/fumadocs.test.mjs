@@ -104,7 +104,7 @@ export default async function ({ ok, eq }) {
     ok(same(o.remarkPlugins, [remarkMath, remarkMdxMermaid, S]), 'maths and graphs: remark-math and remarkMdxMermaid, then the search levels');
     ok(!('math' in o) && !('graphs' in o), 'math and graphs are not passed on');
     const list = o.rehypePlugins(rehypeDefaults());
-    eq(list.map((e) => (Array.isArray(e) ? e[0] : e)), [rehypeKatex, rehypeCode, rehypeToc, rehypeHeading], 'KaTeX before the code blocks');
+    ok(same(list, [rehypeKatex, rehypeCode, rehypeToc, rehypeHeading]), 'KaTeX before the code blocks');
     const macros = list[0][1].macros;
     ok(Object.keys(katexMacros).every((k) => macros[k] === katexMacros[k]), 'with katexMacros');
     ok(macros !== katexMacros, 'a copy of katexMacros, which KaTeX adds the \\gdef of a page to');
@@ -119,12 +119,12 @@ export default async function ({ ok, eq }) {
     // the site's own lists: after them, without what they have already
     const o = compose({ math: { remarkMath, rehypeKatex }, graphs: true, remarkPlugins: [mine, remarkMath], rehypePlugins: [mine] });
     ok(same(o.remarkPlugins, [mine, remarkMath, remarkMdxMermaid, S]), "the site's remark list first, nothing twice, the search levels last");
-    eq(o.rehypePlugins(rehypeDefaults()).map((e) => (Array.isArray(e) ? e[0] : e)), [rehypeKatex, rehypeCode, mine, rehypeToc, rehypeHeading],
+    ok(same(o.rehypePlugins(rehypeDefaults()), [rehypeKatex, rehypeCode, mine, rehypeToc, rehypeHeading]),
       "the site's rehype list where applyMdxPreset puts it, after rehypeCode");
     // a rehype-katex of the site's own list moves before rehypeCode, its options over math's, katexMacros under its own
     const has = compose({ math: { remarkMath, rehypeKatex }, rehypePlugins: [mine, [rehypeKatex, { strict: false, macros: { '\\norm': 'mine' } }]] });
     const moved = has.rehypePlugins(rehypeDefaults());
-    eq(moved.map((e) => (Array.isArray(e) ? e[0] : e)), [rehypeKatex, rehypeCode, mine, rehypeToc, rehypeHeading],
+    ok(same(moved, [rehypeKatex, rehypeCode, mine, rehypeToc, rehypeHeading]),
       "the site's own rehype-katex moves before rehypeCode, and the rest of its list stays after it");
     eq([moved[0][1].strict, moved[0][1].macros['\\norm'], moved[0][1].macros['\\abs'] === katexMacros['\\abs']], [false, 'mine', true],
       'with its own options, and katexMacros under its macros');
@@ -133,16 +133,35 @@ export default async function ({ ok, eq }) {
     const fn = compose({ graphs: true, math: { remarkMath, rehypeKatex }, remarkPlugins: (v) => [...v, mine], rehypePlugins: (v) => [mine, ...v] });
     ok(same(fn.remarkPlugins(remarkDefaults()), [remarkGfm, remarkMath, remarkMdxMermaid, S, remarkStructure, mine]),
       'a remark function gets the list with the plugins before remarkStructure, and the search levels go right before it');
-    eq(fn.rehypePlugins(rehypeDefaults()).map((e) => (Array.isArray(e) ? e[0] : e)), [mine, rehypeKatex, rehypeCode, rehypeToc, rehypeHeading],
-      'a rehype function gets the list with KaTeX first');
+    ok(same(fn.rehypePlugins(rehypeDefaults()), [mine, rehypeKatex, rehypeCode, rehypeToc, rehypeHeading]),
+      'KaTeX right before rehypeCode in what a rehype function makes');
+    // the function is given fumadocs' own list, as shadcn/ui's form needs it, which takes rehypeCode off its start; one
+    // rehype-katex comes out, before rehypeCode, with the site's options over those of math
+    const withMath = (rehypePlugins) => compose({ math: { remarkMath, rehypeKatex }, rehypePlugins })
+      .rehypePlugins(rehypeDefaults());
+    const theirs = [rehypeKatex, { strict: false, macros: { '\\norm': 'mine' } }];
+    ok(same(withMath((v) => { v.shift(); v.push(mine); return v; }), [rehypeKatex, rehypeToc, rehypeHeading, mine]),
+      'a function that takes rehypeCode off the start of the list: KaTeX first');
+    for (const [make, order] of [[(v) => [theirs, mine, ...v], [rehypeKatex, mine, rehypeCode, rehypeToc, rehypeHeading]],
+      [(v) => [mine, ...v, theirs], [mine, rehypeKatex, rehypeCode, rehypeToc, rehypeHeading]],
+      [() => [mine, theirs], [mine, rehypeKatex]]]) {
+      const list = withMath(make);
+      const [, given] = list[names(list).indexOf(rehypeKatex)];
+      ok(same(list, order), `a function's own rehype-katex: once, where it is or before rehypeCode: ${make}`);
+      eq([given.strict, given.macros['\\norm'], given.macros['\\abs'] === katexMacros['\\abs']], [false, 'mine', true],
+        'with its options, and katexMacros under its macros');
+    }
+    eq([null, false, undefined].map((macros) => withMath([[rehypeKatex, { macros }]])[0][1].macros?.['\\abs']),
+      Array(3).fill(katexMacros['\\abs']), 'macros of the site that are none: katexMacros');
+    eq(withMath(() => 'x'), 'x', 'a rehype function that makes no list: what it makes');
     const before = compose({ remarkPlugins: (v) => [...v.slice(0, -1), mine, v[v.length - 1]] });
     ok(same(before.remarkPlugins(remarkDefaults()), [remarkGfm, mine, S, remarkStructure]),
       "a remark function's own plugin before remarkStructure: the search levels after it");
     ok(same(compose({ remarkPlugins: () => [remarkGfm] }).remarkPlugins(remarkDefaults()), [remarkGfm, S]),
       'a list without remarkStructure: the search levels at its end');
     const minimal = compose({ preset: 'minimal', math: { remarkMath, rehypeKatex }, rehypePlugins: [mine] });
-    eq([minimal.remarkPlugins, minimal.rehypePlugins.map((e) => (Array.isArray(e) ? e[0] : e)), 'rehypeCodeOptions' in minimal],
-      [[remarkMath], [rehypeKatex, mine], false], "preset 'minimal': lists, and no fumadocs options");
+    ok(same(minimal.rehypePlugins, [rehypeKatex, mine]) && !('rehypeCodeOptions' in minimal),
+      "preset 'minimal': lists, and no fumadocs options");
     ok(same(minimal.remarkPlugins, [remarkMath]), "preset 'minimal', without remark-structure: no search levels");
   }
   {
@@ -242,6 +261,9 @@ export default async function ({ ok, eq }) {
       Array(2).fill("withFortran: with preset 'minimal', remarkPlugins must be a list"), "preset 'minimal' with a remark function, with api or without");
     ok(/remarkPlugins must be a list or a function/.test(throws(() => compose({ api: 'a', remarkStructureOptions: false, remarkPlugins: 'x' }))),
       'a remarkPlugins that is neither, where remarkFortran goes first');
+    eq([{ rehypePlugins: 'x' }, { preset: 'minimal', rehypePlugins: (v) => v }].map((o) =>
+      throws(() => compose({ math: { remarkMath, rehypeKatex }, ...o }))), ['withFortran: rehypePlugins must be a list or a function',
+      "withFortran: with preset 'minimal', rehypePlugins must be a list"], 'a rehypePlugins that is neither, or a function MDX cannot take, beside math');
   }
 
   // ---------------------------------------------------------------- the search levels' plugin, on a tree made by hand

@@ -22,6 +22,10 @@ the components' props, so pin the version you use. The model that `dump` prints 
 - **A function for `remarkPlugins` type-checks.** In a strict project, TypeScript refused
   `withFortran({ remarkPlugins: (defaults) => [myPlugin, ...defaults] })`, and `next build` stopped with it. `defaults`
   is now typed, alone and beside `api`, `math` and the other options, and so it is for `rehypePlugins`.
+- **`math` beside a function for `rehypePlugins`.** The function gets Fumadocs' own list, and KaTeX goes before
+  `rehypeCode` in what it makes. It got a list that began with KaTeX, so one that takes `rehypeCode` off the start, as
+  shadcn/ui's does, removed KaTeX instead. One that took `rehypeCode` out as the second plugin, with
+  `plugins.splice(1, 1)`, takes out `rehypeToc` instead: use `plugins.shift()`.
 - **`init` on a site that has MDX options.** Where the docs collection sets `mdxOptions: applyMdxPreset({ … })`, or
   `defineConfig` sets `mdxOptions: { … }`, as fumadocs-feynman's `init` writes them, `init` prints those lines with
   their options given to `withFortran`. It printed a second `mdxOptions`, which would have replaced the first. For
