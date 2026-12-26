@@ -60,8 +60,9 @@ names, and so do you.
 | `npm run --prefix docs check` | the documentation's five checks ([what they hold](#what-the-checks-hold-the-pages-to)) | Docs |
 
 With `react`, `react-dom`, `@mdx-js/mdx`, `remark-gfm` and `remark-math` installed, as CI installs them, `npm test`
-also runs the rendering and MDX checks. The site's checks need its `node_modules`, which `scripts/docs.sh` keeps in a
-Docker volume. The parser gate runs on the fetched codes:
+also runs the rendering and MDX checks. With `typescript`, it checks the declarations as a strict site uses them. The
+site's checks need its `node_modules`, which `scripts/docs.sh` keeps in a Docker volume. The parser gate runs on the
+fetched codes:
 
 ```bash
 scripts/fetch-corpus.sh
@@ -74,10 +75,10 @@ scripts/dev.sh node scripts/gate.mjs
 The codes keep their own licences, and are never committed or shipped. Quantum ESPRESSO and Wannier90 are GPL: only
 counts of them are recorded, and no line of them goes into a page or a log.
 
-CI's Package job lints the package with publint and checks the type declarations with `tsc --strict`. It then installs
-the packed package in an empty project, which generates pages and renders them with `check --render`. The project
-also links a page through `fumadocs-fortran/remark`, loads `transformerFortranLinks` and imports the IR's schema
-through the package's exports.
+CI's Package job lints the package with publint. `tsc --strict` and `node test/run.mjs types` check the type
+declarations. The job then installs the packed package in an empty project, which generates pages and renders them with
+`check --render`. The project also links a page through `fumadocs-fortran/remark`, loads `transformerFortranLinks` and
+imports the IR's schema through the package's exports.
 
 On demand, `scripts/oracle/ford.sh` runs FORD 7.0.13 in Docker, and `scripts/oracle/compare-ford.mjs` compares every
 dummy argument with FORD's. The Python script that `ford.sh` runs is GPL-3.0-or-later, like FORD, and not part of the

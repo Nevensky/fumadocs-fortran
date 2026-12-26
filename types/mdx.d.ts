@@ -65,7 +65,9 @@ export interface FortranMdxOptions {
  * `search` other than the three levels, for an `api` that is neither a folder nor a list of folders, and for a
  * `codeLinks` other than true or false.
  */
-export declare function withFortran<T extends object = {}>(options?: T & FortranMdxOptions): MdxOptions<T>;
+export declare function withFortran<T extends object = {}>(
+  options?: T & FortranMdxOptions & OwnPlugins<T>,
+): MdxOptions<T>;
 
 /**
  * A page schema that validates as `base` does and keeps the `fortran` field of the generated pages, which a schema
@@ -77,6 +79,28 @@ export declare function fortranPageSchema<S extends StandardSchema<any, any>>(ba
 
 /** A remark or rehype plugin, or a plugin with its options. */
 type Pluggable = ((...args: any[]) => any) | [(...args: any[]) => any, ...any[]];
+
+/**
+ * The site's own plugins, as applyMdxPreset takes them, so that the parameter of a function form has a type. Those that
+ * T has are left out, and FortranMdxOptions has none: a parameter that two types declare gets neither's, and a site's
+ * options can have applyMdxPreset's type, in withFortran<DefaultMDXOptions>(…) or in a constant that is
+ * DefaultMDXOptions & FortranMdxOptions.
+ */
+type OwnPlugins<T> =
+  & ('remarkPlugins' extends keyof T ? {} : {
+    /**
+     * The site's own remark plugins: a list, which goes among fumadocs' plugins, or a function that takes fumadocs'
+     * list and returns the whole one, `(defaults) => [myPlugin, ...defaults]`.
+     */
+    remarkPlugins?: Plugins;
+  })
+  & ('rehypePlugins' extends keyof T ? {} : {
+    /** The site's own rehype plugins, likewise. */
+    rehypePlugins?: Plugins;
+  });
+
+/** A list, whose entries can be conditions, or a function of fumadocs' list; MDX itself takes null and undefined. */
+type Plugins = readonly unknown[] | ((defaults: Pluggable[]) => readonly unknown[]) | null | undefined;
 
 /** The site's options with withFortran's: those it sets, typed loosely, as applyMdxPreset takes them. */
 type MdxOptions<T> = Omit<T, 'math' | 'graphs' | 'grammars' | 'search' | 'api' | 'codeLinks'> & {

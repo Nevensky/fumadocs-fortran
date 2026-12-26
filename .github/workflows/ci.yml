@@ -81,6 +81,7 @@ jobs:
             --types node types/index.d.ts types/extract.d.ts types/pages.d.ts types/model.d.ts types/config.d.ts \
             types/math.d.ts types/react.d.ts types/shiki.d.ts types/mdx.d.ts types/source.d.ts types/mermaid.d.ts \
             types/remark.d.ts
+          node test/run.mjs types
       # what would be published, and that it holds the entry points' folders: remark/ (fumadocs-fortran/remark) and
       # schema/ (the IR's JSON Schema)
       - name: List what would be published

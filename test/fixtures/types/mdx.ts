@@ -1,0 +1,64 @@
+// What a strict site gives withFortran for remarkPlugins and rehypePlugins, and applyMdxPreset with it.
+import { applyMdxPreset } from 'fumadocs-mdx/config';
+import { withFortran, type FortranMdxOptions } from 'fumadocs-fortran/mdx';
+
+type Options = NonNullable<Parameters<typeof applyMdxPreset>[0]>;
+type List = Extract<Options['remarkPlugins'], any[]>;
+
+declare const plugin: (options?: { depth?: number } | null) => (tree: unknown) => void;
+declare const list: List;
+declare const change: (defaults: List) => List;
+declare const options: Options;
+declare const flag: boolean;
+const math = { remarkMath: plugin, rehypeKatex: plugin };
+const pair = [plugin, { depth: 1 }];
+const constant = [plugin, [plugin, { depth: 1 }]] as const;
+
+// the parameter of a function form has a type, alone and beside withFortran's own options
+applyMdxPreset(withFortran({ remarkPlugins: (defaults) => [plugin, ...defaults] }));
+applyMdxPreset(withFortran({ api: 'content/docs/api', remarkPlugins: (defaults) => [plugin, ...defaults] }));
+applyMdxPreset(withFortran({
+  math, graphs: true, codeLinks: true,
+  remarkPlugins: (defaults) => [...defaults.filter((entry) => entry !== plugin), [plugin, { depth: 1 }]],
+  rehypePlugins: (defaults) => change(defaults),
+}));
+
+// a list of plugins, not any
+applyMdxPreset(withFortran({
+  remarkPlugins: (defaults) => {
+    // @ts-expect-error
+    const none: number = defaults[0];
+    return defaults;
+  },
+  rehypePlugins: (defaults) => {
+    // @ts-expect-error
+    const none: number = defaults[0];
+    return defaults;
+  },
+}));
+
+// and from applyMdxPreset's own type, where the site names it
+const named: Options & FortranMdxOptions = { api: 'a', remarkPlugins: (defaults) => [plugin, ...defaults] };
+applyMdxPreset(withFortran(named));
+applyMdxPreset(withFortran<Options>({
+  api: 'a',
+  remarkPlugins: (defaults) => [plugin, ...defaults],
+  rehypePlugins: (defaults) => [plugin, ...defaults],
+}));
+
+// all that applyMdxPreset takes, and lists that TypeScript has typed before the call
+applyMdxPreset(withFortran({ remarkPlugins: [plugin, [plugin, { depth: 1 }], { plugins: [plugin] }, ...list] }));
+applyMdxPreset(withFortran({ api: ['a', 'b'], remarkPlugins: list, rehypePlugins: change }));
+applyMdxPreset(withFortran({ math, remarkPlugins: [pair], rehypePlugins: constant }));
+applyMdxPreset(withFortran({ remarkPlugins: (defaults) => [pair, ...defaults], rehypePlugins: () => constant }));
+applyMdxPreset(withFortran({ graphs: true, remarkPlugins: undefined, rehypePlugins: [], jsx: true }));
+applyMdxPreset(withFortran({ ...options, api: 'content/docs/api' }));
+
+// and what it runs, though its type refuses it: conditions in a list, and functions of a list of anything
+applyMdxPreset(withFortran({ api: 'a', remarkPlugins: [plugin, flag && plugin, flag ? plugin : null] }));
+applyMdxPreset(withFortran({ math, rehypePlugins: (defaults: unknown[]) => [plugin, ...defaults] }));
+
+// each of them also beside a function whose parameter gets its type here
+applyMdxPreset(withFortran({ remarkPlugins: (defaults) => [plugin, ...defaults], rehypePlugins: [flag && plugin] }));
+applyMdxPreset(withFortran({ remarkPlugins: (defaults) => [plugin, ...defaults], rehypePlugins: constant }));
+applyMdxPreset(withFortran({ remarkPlugins: null, rehypePlugins: (defaults) => [plugin, ...defaults] }));

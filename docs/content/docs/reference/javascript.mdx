@@ -190,7 +190,9 @@ The MDX options and the page schema of a Fumadocs site's docs collection, for `d
 ```ts
 import { withFortran } from 'fumadocs-fortran/mdx';
 
-function withFortran<T extends object = {}>(options?: T & FortranMdxOptions): MdxOptions<T>;
+function withFortran<T extends object = {}>(
+  options?: T & FortranMdxOptions & OwnPlugins<T>,
+): MdxOptions<T>;
 ```
 
 The site's own MDX options with what the generated pages need, for `applyMdxPreset()` or the `mdxOptions` of
@@ -214,6 +216,10 @@ const docs = defineDocs({
 | `search?` | `'full' \| 'arguments' \| 'entities'` | `'full'` | The search level of a page whose front matter gives none. [Large references](/docs/guides/large-references#search) says what each level keeps. |
 | `api?` | `string \| readonly string[]` | none | The folders `generate` wrote, relative to the folder the site builds in, for [`remarkFortran`](#remarkfortran): the site's own pages link and embed their entities. |
 | `codeLinks?` | `boolean` | `false` | Links in the site's own Fortran code blocks: a name of the `api` folders' entities links to its page, else a library routine to the page its card links to. |
+
+The site's own `remarkPlugins` and `rehypePlugins` are lists, or functions of Fumadocs' list such as
+`(defaults) => [myPlugin, ...defaults]`, as `applyMdxPreset` takes them. `OwnPlugins<T>` gives such a function's
+parameter its type.
 
 Of the site's options, it sets these:
 

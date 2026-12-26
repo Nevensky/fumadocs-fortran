@@ -5,6 +5,14 @@ All notable changes to fumadocs-fortran are listed here, in a section for each r
 the components' props, so pin the version you use. The model that `dump` prints is IR 1.x from 0.9.0 on, which a later
 1.x only extends.
 
+## Unreleased
+
+### Fixed
+
+- **A function for `remarkPlugins` type-checks.** In a strict project, TypeScript refused
+  `withFortran({ remarkPlugins: (defaults) => [myPlugin, ...defaults] })`, and `next build` stopped with it. `defaults`
+  is now typed, alone and beside `api`, `math` and the other options, and so it is for `rehypePlugins`.
+
 ## 0.9.1 (2026-12-11)
 
 Corrects the links that library cards have to Intel oneMKL and to GCC's libgomp manual; the rest of the package is as in
