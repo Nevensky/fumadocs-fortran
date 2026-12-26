@@ -73,8 +73,9 @@ search dialog of its own, and say what no build reports.
 - **A later Fumadocs without a plugin that `withFortran` uses.** The site builds without what that plugin is for, and
   its graphs are drawn all the same. One that was missing stopped every page. So did a `fumadocs-core` without the
   module `mdx-plugins/stringifier`, which `remarkFortran` asks for.
-- **Vite's dev server on Fumadocs MDX 16.** In a React Router or TanStack Start site, the browser loads `lib/source.ts`
-  too, and with it the MDX plugins that `fumadocs-fortran/mdx` imports. The dev server stopped every docs page there:
+- **Vite's dev server on Fumadocs MDX 16.** In a React Router site, the browser loads `lib/source.ts` too, and with it
+  the MDX plugins that `fumadocs-fortran/mdx` imports. So it does in any site on Vite whose `tsconfig.json` sets
+  `verbatimModuleSyntax`. The dev server stopped every docs page there:
   `Module "node:url" has been externalized for browser compatibility`. The browser gets the module without them.
 - **Graphs on React Router and TanStack Start.** There the browser renders a page again, and measures a graph's labels
   with its own fonts, a fraction of a pixel off. In the dev server, React no longer reports that for each page with a
