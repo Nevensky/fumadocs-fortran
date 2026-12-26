@@ -108,8 +108,8 @@ export function entriesOf(code, [from, to], plain = untyped(code)) {
  * What reads a file's code by way of its constants and its functions: `plain`, the code without its type arguments;
  * `valueOf`, for a name, the range of the value that it has at a place; `optionsOf`, for the range of an expression,
  * the options of the object that it gives, as entriesOf lists them, or null where the file does not tell that object;
- * and `usesOf`, for such options, what tells if one of them names a word. Those of an object that it spreads are in the
- * place of the spread, with that as `by`; it stays there itself where the file does not tell them.
+ * and `usesOf`, for such options, what finds where one of them names a word. Those of an object that it spreads are in
+ * the place of the spread, with that as `by`; it stays there itself where the file does not tell them.
  */
 function readerOf(code) {
   const plain = untyped(code);
@@ -177,20 +177,32 @@ function readerOf(code) {
       ?? null;
   };
 
-  // whether an expression names a word, itself or by way of the constants and functions that it names; of an object
-  // among these, only the member that it takes counts
-  const names = (range, word, seen = new Set()) => [...plain.matchAll(NAMES)].some(({ index, 1: name, 2: member }) => {
-    if (!isIn(range, index)) return false;
-    if (name === word) return true;
-    const value = valueOf(name, index);
-    const own = value && member ? optionsOf(value) : null;
-    const next = own && sets(own, member) ? rangeOf(entryOf(own, member)) : value;
-    return !!next && !seen.has(next[0]) && names(next, word, seen.add(next[0]));
-  });
+  // where an expression names a word, itself or by way of the constants and functions that it names; of an object among
+  // these, only the member that it takes counts
+  const placesOf = (range, word, seen = new Set()) =>
+    [...plain.matchAll(NAMES)].flatMap(({ index, 1: name, 2: member }) => {
+      if (!isIn(range, index)) return [];
+      if (name === word) return [index];
+      const value = valueOf(name, index);
+      const own = value && member ? optionsOf(value) : null;
+      const next = own && sets(own, member) ? rangeOf(entryOf(own, member)) : value;
+      return next && !seen.has(next[0]) ? placesOf(next, word, seen.add(next[0])) : [];
+    });
   // for an option's name; null where the file does not tell what sets it
   const usesOf = (options) => (name, word) =>
-    (sets(options, name) ? names(rangeOf(entryOf(options, name)), word) : sets(options, name));
+    (sets(options, name) === false ? [] : sets(options, name) && placesOf(rangeOf(entryOf(options, name)), word));
   return { plain, valueOf, optionsOf, usesOf };
+}
+
+/**
+ * The calls of `name` in a file's code, those at `places` or else all: the brackets of each, `range`, and the `options`
+ * that it is given, as readerOf reads them.
+ */
+export function givenTo(code, name, places) {
+  const { plain, optionsOf } = readerOf(code);
+  return callsOf(plain, name)
+    .filter(([open]) => !places || places.some((at) => plain.slice(at, open).trimEnd() === name))
+    .map(([open, close]) => ({ range: [open, close], options: optionsOf([open + 1, close - 1]) }));
 }
 
 /** Where an entry's value stands; the whole entry for a shorthand or a method. */
@@ -228,7 +240,7 @@ export function tells(entries, name) {
 /** Whether an object sets `name`; null where its file does not tell. */
 export const sets = (entries, name) => (tells(entries, name) ? !!entryOf(entries, name) : null);
 
-/** A file's defineConfig(): its `options`, as readerOf reads them, or none; and what tells what they use, `uses`. */
+/** A file's defineConfig(): its `options`, as readerOf reads them, or none; and what finds a word in them, `uses`. */
 export function configOf(text) {
   const { plain, optionsOf, usesOf } = readerOf(codeOf(text));
   const [call] = callsOf(plain, 'defineConfig');
@@ -237,10 +249,10 @@ export function configOf(text) {
 }
 
 /**
- * The docs collection of a file: `options`, its own, as readerOf reads them, and what tells what they use, `uses`, null
- * where init only guesses the collection; `place`, the call as the edits name it; `dir`, its folder; `told`, whether
- * nothing else there can set it; and `rank`, which is the higher of two files' for the one that has the docs. It is the
- * `{ … }` of `docs` in the defineDocs for content/docs, or else in the one named docs, or in the first; without
+ * The docs collection of a file: `options`, its own, as readerOf reads them, and what finds a word in them, `uses`,
+ * null where init only guesses the collection; `place`, the call as the edits name it; `dir`, its folder; `told`,
+ * whether nothing else there can set it; and `rank`, which is the higher of two files' for the one that has the docs. It
+ * is the `{ … }` of `docs` in the defineDocs for content/docs, or else in the one named docs, or in the first; without
  * defineDocs, the defineCollections of type 'doc' for content/docs, or else the one named docs, or the only one of that
  * type. The options are null, and `dir` undefined, when no collection is told.
  */
@@ -285,7 +297,7 @@ export function docsOf(text, code = codeOf(text)) {
 /**
  * The docs' loader() or dynamicLoader() in a file's code, the one that Fumadocs names source, by way of a function of
  * the file too, or else the first: `place`, the call as the edits name it; `options`, its last argument, as readerOf
- * reads them; and what tells what these use, `uses`.
+ * reads them; and what finds a word in these, `uses`.
  */
 export function loaderOf(code) {
   const { plain, valueOf, optionsOf, usesOf } = readerOf(code);

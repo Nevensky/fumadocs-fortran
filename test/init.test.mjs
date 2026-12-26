@@ -1,12 +1,12 @@
 // init (SPEC §2.4, §1.4), on copies of examples/modern and of the fixture trees of test/fixtures/init/ (a site of
-// Fumadocs' static template, a site with source.config.ts, sources with every kind of cpp conditional) in the run's
-// scratch folder: what it detects (the sources and where they come from, their forms, the cpp names with their counts,
-// the HPC guards, OpenMP's !$ lines, fpm.toml and its [extra.ford], the site, its packages, MDX configuration, content
-// folder and docs route); the config it writes, which loadConfig loads and generate uses; --force; the .gitignore
-// lines; prebuild mode's .gitignore and package.json scripts; --from-ford on json-fortran's ford.md (its 13 ignored
-// settings and the differences from FORD); the edits it prints, which applied to the site leave nothing to print; the
-// settings of Large references over 200,000 lines; output.languages on a site with fumadocs-feynman; and its usage
-// errors.
+// Fumadocs' static template on Fumadocs 16 and one on 17, a site with source.config.ts, sources with every kind of cpp
+// conditional) in the run's scratch folder: what it detects (the sources and where they come from, their forms, the cpp
+// names with their counts, the HPC guards, OpenMP's !$ lines, fpm.toml and its [extra.ford], the site, its packages, MDX
+// configuration, content folder and docs route); the config it writes, which loadConfig loads and generate uses;
+// --force; the .gitignore lines; prebuild mode's .gitignore and package.json scripts; --from-ford on json-fortran's
+// ford.md (its 13 ignored settings and the differences from FORD); the edits it prints, which applied to the site leave
+// nothing to print, until the site has the packages of maths and graphs; the settings of Large references over 200,000
+// lines; output.languages on a site with fumadocs-feynman; and its usage errors.
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -161,6 +161,57 @@ export default async function ({ ok, eq, here, out }) {
   ok(r1b.code === 0 && r1b.stdout.includes('\nthe site has the edits Get started makes\n'), 'init then has none to print');
   eq(siteEdits(readSite(path.join(repo, 'docs')), { math: true, graphs: true }).filter((e) => !e.done).map((e) => e.file),
     [], 'this repository\'s docs site has every edit (createFortranComponents counts)');
+
+  // ---- the template of create-fumadocs-app 16.3.37, on Fumadocs 17: loader(…, { … }) with an empty list of plugins,
+  // and a layout with metadata; then the same site with its edits, and with the packages of maths and graphs
+  const t17 = tree({ src: modern, docs: path.join(fixtures, 'site-17') });
+  const apply17 = (options) => {
+    for (const e of siteEdits(readSite(path.join(t17, 'docs')), options)) applyEdit(path.join(t17, 'docs', e.file), e.lines);
+  };
+  const r17 = await run(t17, 'init');
+  ok(r17.code === 0 && r17.stderr === '' && r17.stdout.includes([
+    "docs/lib/source.ts: the docs collection's page schema and MDX options, and the loader's plugin",
+    "  + import { applyMdxPreset } from 'fumadocs-mdx/config';",
+    "  + import { fortranPageSchema, withFortran } from 'fumadocs-fortran/mdx';",
+    "  + import { fortranPlugin } from 'fumadocs-fortran/source';",
+    '  @@ defineDocs({ docs: { … } })',
+    '  -     schema: pageSchema,',
+    '  +     schema: fortranPageSchema(pageSchema),',
+    '  +     mdxOptions: applyMdxPreset(withFortran()),',
+    '  @@ loader(…, { … })',
+    '  -   plugins: [],',
+    '  +   plugins: [fortranPlugin()],',
+    '\n'].join('\n')), `the edits to the template of Fumadocs 17: ${r17.stdout}${r17.stderr}`);
+  apply17({ math: false, graphs: false });
+  ok((await run(t17, 'init', '--force')).stdout.includes('\nthe site has the edits Get started makes\n'), 'applied: none left');
+  const pkg17 = JSON.parse(read(t17, 'docs/package.json'));
+  Object.assign(pkg17.dependencies, { katex: '^0.16.47', pele: '1.13.0', 'rehype-katex': '^7.0.1', 'remark-math': '^6.0.0' });
+  fs.writeFileSync(path.join(t17, 'docs/package.json'), JSON.stringify(pkg17));
+  const second17 = await run(t17, 'init', '--force');
+  ok(second17.stdout.includes([
+    "docs/lib/source.ts: the docs collection's page schema and MDX options, and the loader's plugin",
+    "  + import remarkMath from 'remark-math';",
+    "  + import rehypeKatex from 'rehype-katex';",
+    '  @@ defineDocs({ docs: { … } })',
+    '  -     mdxOptions: applyMdxPreset(withFortran()),',
+    '  +     mdxOptions: applyMdxPreset(withFortran({ math: { remarkMath, rehypeKatex }, graphs: true })),',
+    '',
+    "docs/components/mdx.tsx: the components, after Fumadocs' own",
+    "  + import { Mermaid } from 'fumadocs-fortran/mermaid';",
+    '  @@ after ...defaultMdxComponents,',
+    '  +     Mermaid,',
+    '',
+    "docs/app/layout.tsx: KaTeX's stylesheet, before the site's own",
+    "  @@ before import './global.css';",
+    "  + import 'katex/dist/katex.css';",
+    '',
+    'docs/app/global.css has its edits already',
+    ''].join('\n')), `with the packages of maths and graphs, what the site lacks for these: ${second17.stdout}`);
+  apply17({ math: true, graphs: true });
+  ok(read(t17, 'docs/lib/source.ts').includes('    schema: fortranPageSchema(pageSchema),\n'
+    + '    mdxOptions: applyMdxPreset(withFortran({ math: { remarkMath, rehypeKatex }, graphs: true })),\n  },\n')
+    && (await run(t17, 'init', '--force')).stdout.includes('\nthe site has the edits Get started makes\n'),
+  `applied: none left again: ${read(t17, 'docs/lib/source.ts')}`);
 
   // ---- --force
   const again = await run(t1, 'init');
@@ -662,6 +713,7 @@ export default async function ({ ok, eq, here, out }) {
     && l.text === "wrap the docs collection's schema in fortranPageSchema(…)"), 'a schema over several lines: a note');
 
   const bare = { math: false, graphs: false };
+  const showing = { math: true, graphs: true };
   /** A site of a few files, as readSite reads it. */
   const siteOf = (files) => readSite(tree({}, { 'package.json': '{ "devDependencies": { "fumadocs-mdx": "15.6.3" } }\n', ...files }));
   /** The edits of the docs collection of a source.config.ts, as `op text`: the imports, the place, and those there. */
@@ -735,7 +787,7 @@ export default async function ({ ok, eq, here, out }) {
     ['applyMdxPreset', 'pageSchema', 'fortranPageSchema', 'remarkMath', 'rehypeKatex'], 'names in a comment');
 
   /** The edits of a docs collection's mdxOptions, given its lines and those after the collection, as `op text`. */
-  const optionEdits = (own, options = { math: true, graphs: true }, after = '') =>
+  const optionEdits = (own, options = showing, after = '') =>
     collectionEdits('export const docs = defineDocs({\n  docs: {\n    schema: pageSchema,\n'
       + `${own.map((l) => `    ${l}\n`).join('')}  },\n});\n${after}`, options).slice(2);
   const both = 'math: { remarkMath, rehypeKatex }, graphs: true';
@@ -841,6 +893,74 @@ export default async function ({ ok, eq, here, out }) {
   eq([`${inDocs('{}')}export const blog = defineCollections({\n  type: 'doc',\n  ${set},\n});\n`, `${lone}${inDocs('{}')}`,
     `${lone}${inDocs('shared')}`].map(collectionEdits), [add, add, [wrapAny, giveAny()]],
   'and not where another collection has them, or only an import');
+
+  // withFortran is there, from before the site had the packages of maths and graphs: what it lacks for these
+  const lacked = (value, { before = '', after = '', options = showing } = {}) => {
+    const { imports, own } = editsOf(`${before}export const docs = defineDocs({\n  docs: {\n`
+      + `    schema: fortranPageSchema(a),\n    mdxOptions: ${value},\n  },\n});\n${after}`, options);
+    return [...imports, ...own];
+  };
+  const maths = ["+ import remarkMath from 'remark-math';", "+ import rehypeKatex from 'rehype-katex';"];
+  const inCall = (from, to) => [`- mdxOptions: ${from},`, `+ mdxOptions: ${to},`];
+  const blogsCall = (given) => `export const blog = defineCollections({ type: 'doc', mdxOptions: withFortran(${given}) });\n`;
+  const every = `withFortran({ ${both} })`;
+  for (const [from, to, more] of [
+    ['withFortran()', every],
+    ['withFortran({})', every],
+    ["withFortran({ api: 'a' })", `withFortran({ ${both}, api: 'a' })`],
+    ['withFortran({ graphs: false }, )', 'withFortran({ math: { remarkMath, rehypeKatex }, graphs: false }, )'],
+    ['theirs(withFortran<A>( { api } ), b)', `theirs(withFortran<A>( { ${both}, api } ), b)`],
+    ['withFortran({ ...own })', `withFortran({ ${both}, ...own })`, { before: "const own = { api: 'a' };\n" }],
+    // a blog's, before or after the docs', is not theirs
+    ['withFortran()', every, { before: blogsCall('{ math, graphs }') }],
+    ['withFortran()', every, { after: blogsCall('{ math, graphs }') }],
+  ]) eq(lacked(from, more), [...maths, ...inCall(from, to)], `what ${from} lacks: ${JSON.stringify(more ?? {})}`);
+  eq(lacked("applyMdxPreset(\n      withFortran({\n        api: 'a',\n      }),\n    )").slice(2), [
+    '- mdxOptions: applyMdxPreset(', '- withFortran({', "- api: 'a',", '- }),', '- ),',
+    '+ mdxOptions: applyMdxPreset(', '+ withFortran({', '+ math: { remarkMath, rehypeKatex },', '+ graphs: true,',
+    "+ api: 'a',", '+ }),', '+ ),'], 'a call over several lines');
+  // only what the site's packages allow and its own plugins do not do, and no import that these lines do not name
+  const lists = 'remarkPlugins: [remarkMath], rehypePlugins: (v) => [rehypeKatex, ...v]';
+  eq([lacked('withFortran()', { options: bare }), lacked('withFortran()', { options: { math: false, graphs: true } }),
+    lacked('withFortran({ math: theirs })'), lacked(`withFortran({ ${lists} })`)], [[],
+    inCall('withFortran()', 'withFortran({ graphs: true })'),
+    inCall('withFortran({ math: theirs })', 'withFortran({ graphs: true, math: theirs })'),
+    inCall(`withFortran({ ${lists} })`, `withFortran({ graphs: true, ${lists} })`)], 'graphs alone, or neither');
+  eq(lacked('withFortran({ remarkPlugins: [remarkMath] })'), [maths[1], ...inCall('withFortran({ remarkPlugins: [remarkMath] })',
+    `withFortran({ ${both}, remarkPlugins: [remarkMath] })`)], 'maths with one of its two plugins alone');
+  // nothing for a call that has both, of its own or by way of a constant, or whose site draws them with its own plugins
+  for (const [value, more] of [
+    ['withFortran({ graphs: false, math: { remarkMath: a, rehypeKatex: b } })'],
+    ['withFortran({ graphs, math, ...shared })'],
+    ['withFortran(own)', { before: 'const own = { math: a, graphs: true };\n' }],
+    ['applyMdxPreset({ ...fortran, preset: a })', { after: 'const fortran = withFortran({ math, graphs });\n' }],
+    ['dev ? withFortran({ math, graphs }) : withFortran({ graphs: a, math: b })'],
+    [`withFortran({ ${lists.replace('Math', 'Math, remarkMdxMermaid')} })`],
+    ['withFortran({ math, graphs })', { after: blogsCall('') }],
+  ]) eq(lacked(value, more), [], `nothing is lacking in ${value}`);
+  // a note where the call has no object of its own among the docs' options, on lines that no other edit changes, or is
+  // one of several
+  for (const [value, more] of [
+    ['applyMdxPreset(fortran)', { before: 'const fortran = withFortran();\n' }],
+    ['applyMdxPreset(fortran())', { after: 'function fortran() {\n  return withFortran();\n}\n' }],
+    ['withFortran(own)', { before: "const own = { api: 'a' };\n" }],
+    ['withFortran({ api } as Options)'],
+    ['dev ? withFortran() : withFortran({ math, graphs })'],
+    ['withFortran(), schema: fortranPageSchema(a)'],
+  ]) {
+    eq(lacked(value, more), [...maths, `note give withFortran { ${both} } beside the options it has`], `a note for ${value}`);
+  }
+  // and another where the file does not tell its options, or which call is the docs', as these can have both
+  const unless = (own) => [`note init cannot tell withFortran's options from this file: give it { ${own} } unless it has them`];
+  for (const [value, own = both] of [
+    ['withFortran(shared)'], ['withFortran({ ...shared, api })'], ['withFortran(dev ? a : b)'], ['use(withFortran)'],
+    ['withFortran({ graphs: true, ...shared })', 'math: { remarkMath, rehypeKatex }'],
+    ['dev ? withFortran() : withFortran(shared)'],
+  ]) eq(lacked(value), unless(own), `init cannot tell the options of ${value}`);
+  eq(['', '{ math, graphs }'].map((given) => {
+    const { imports, own } = editsOf(`create({ docs: { ${set.replace(/withFortran\(/, `$&${given}`)} } });\n`, showing);
+    return [...imports, ...own];
+  }), [unless(both), []], 'a collection that init only guesses');
 
   // a file without defineDocs: the docs are the defineCollections of type 'doc' for content/docs, or the only one
   const each = (name, dir, own) => `export const ${name} = defineCollections({\n  type: '${name === 'meta' ? 'meta' : 'doc'}',\n`
@@ -1107,7 +1227,6 @@ export default async function ({ ok, eq, here, out }) {
   // the macro API in lib/source.ts, beside a source.config.ts that sets the options of all collections, or defines one
   const macro = `import { defineDocs } from 'fumadocs-mdx/macro';\n${docsOf('docs', 'content/handbook')}`;
   const beside = siteOf({ 'lib/source.ts': macro, 'source.config.ts': `import { defineConfig } from 'fumadocs-mdx/config';\n${shared}` });
-  const showing = { math: true, graphs: true };
   eq([beside.api, beside.contentDir, ...siteEdits(beside, showing).slice(0, 2).map((e) => [e.file, e.about,
     ...e.lines.map((l) => `${l.op} ${l.text.trim()}`)])], ['macro', 'content/handbook', [
     'lib/source.ts', "the docs collection's page schema, and the loader's plugin",
@@ -1116,6 +1235,11 @@ export default async function ({ ok, eq, here, out }) {
   ], ['source.config.ts', 'the MDX options of all collections', "+ import { withFortran } from 'fumadocs-fortran/mdx';",
     "+ import remarkMath from 'remark-math';", "+ import rehypeKatex from 'rehype-katex';", ...given]],
   "the collection's schema in its own file, and its MDX options in source.config.ts, which has them");
+  const early = siteOf({ 'lib/source.ts': macro, 'source.config.ts': config('withFortran()') });
+  eq(siteEdits(early, showing).slice(0, 2).map((e) => e.lines.map((l) => `${l.op} ${l.text.trim()}`).filter((l) => !l.includes('{ fortran'))),
+    [['@ defineDocs({ docs: { … } })', ...wrapped('docs'), '@ loader({ … })', '+ plugins: [fortranPlugin()],'],
+      [...maths, '@ defineConfig({ … })', ...inCall('withFortran()', every)]],
+    'and what a withFortran there lacks, in source.config.ts alone');
   applyEdit(path.join(beside.dir, 'source.config.ts'), siteEdits(beside, showing)[1].lines);
   ok(read(beside.dir, 'source.config.ts').endsWith(`defineConfig({\n  mdxOptions: withFortran({\n    math: { remarkMath, rehypeKatex },
     graphs: true,\n    remarkPlugins: [a],\n  }),\n});\n`) && siteEdits(beside, showing)[1].done,

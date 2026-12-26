@@ -6,7 +6,7 @@
 
 import path from 'node:path';
 import {
-  callsOf, codeOf, configOf, docsOf, endOf, entriesOf, entryOf, loaderOf, sets, uncommented, untyped,
+  callsOf, codeOf, configOf, docsOf, endOf, entriesOf, entryOf, givenTo, loaderOf, sets, uncommented, untyped,
 } from './code.js';
 import { readFile } from './detect.js';
 
@@ -34,7 +34,11 @@ function importOf(text, names, from) {
 const fortranOptions = ({ math, graphs }) => [math ? 'math: { remarkMath, rehypeKatex }' : null,
   graphs ? 'graphs: true' : null].filter(Boolean);
 
+const keyOf = (option) => option.split(':')[0];
 const objectOf = (options) => (options.length ? `{ ${options.join(', ')} }` : '');
+
+/** The plugins that give a site's pages what such an option does, in the site's own lists. */
+const PLUGINS = { math: ['remarkMath', 'rehypeKatex'], graphs: ['remarkMdxMermaid'] };
 
 /**
  * Whether the docs take their MDX options from defineConfig(), which has them for the collections that set none: the
@@ -47,14 +51,29 @@ const fromConfig = (docs, config) => sets(docs.options, 'mdxOptions') === false
 export function docsName(site, name) {
   const read = (file) => (file && readFile(path.join(site.dir, file))) ?? '';
   const [docs, config] = [docsOf(read(site.mdxFile)), configOf(read(site.sourceConfig))];
-  return !!(fromConfig(docs, config) ? config : docs).uses('mdxOptions', name);
+  return !!(fromConfig(docs, config) ? config : docs).uses('mdxOptions', name)?.length;
 }
 
 /**
  * Whether the site has the call of an edit already: in the option `key` of `own`, as docsOf, configOf or loaderOf gives
  * it, or anywhere in the file where that does not tell the option.
  */
-const isDone = (own, key, call, code) => own.uses(key, call) ?? callsOf(untyped(code), call).length > 0;
+const isDone = (own, key, call, code) => (own.uses(key, call) ?? callsOf(untyped(code), call)).length > 0;
+
+/**
+ * What the docs' withFortran lacks of the options `own`, as one from before the site had its maths and graphs does:
+ * `lacks`, those that not all of its `calls` set, and that no plugins of the site's own stand for; and `told`, whether
+ * the file tells that. `docs`: what sets the docs' mdxOptions, as docsOf or configOf gives it.
+ */
+function lackedOf(docs, code, own) {
+  const uses = (name) => docs.uses('mdxOptions', name);
+  const calls = givenTo(code, 'withFortran', uses('withFortran'));
+  const lacks = own.filter((o) => !PLUGINS[keyOf(o)].every((name) => uses(name)?.length)
+    && !(calls.length && calls.every(({ options }) => entryOf(options, keyOf(o)))));
+  const told = !!uses('withFortran') && calls.length > 0
+    && calls.every(({ options }) => lacks.every((o) => sets(options, keyOf(o)) !== null));
+  return { calls, lacks, told };
+}
 
 /** The indentation of a line to add to an object: that of its first option, on a line of its own, or else `none`. */
 const indentOf = (text, [first], none) =>
@@ -83,6 +102,17 @@ function schemaEdit(text, code, entries) {
 }
 
 /**
+ * An object as the site's file has it, or '' for none, with those of the options `own` first that it lacks, on lines of
+ * their own where its own are. `given`: its options, as entriesOf lists them.
+ */
+function withOwn(object, given, own) {
+  const add = own.filter((o) => !entryOf(given, keyOf(o)));
+  if (!object.slice(1, -1).trim()) return objectOf(add);
+  const gap = /^\{\s*?(\r?\n[ \t]*)(?=\S)/.exec(object)?.[1] ?? ' ';
+  return add.length ? `{${add.map((o) => `${gap}${o},`).join('')}${object.slice(1).replace(/^(?=\S)/, ' ')}` : object;
+}
+
+/**
  * The mdxOptions among some `entries` with the options it has given to withFortran, `own` first in them: those of
  * applyMdxPreset({ … }) or applyMdxPreset() in a collection; `{ … }` itself in defineConfig (`global`), which applies
  * Fumadocs' preset to it. Null where there is none, or one in another form.
@@ -96,15 +126,27 @@ function presetEdit(text, code, entries, own, global) {
   const given = entriesOf(code, [open, close]);
   const rest = code.slice(close, entry.end);
   if (!given || !(global ? close > open && !rest : /^\s*,?\s*\)$/.test(rest))) return null;
-  // the site's object as it is written, with those of `own` it lacks on lines of their own where its options are
-  const add = own.filter((o) => !entryOf(given, o.split(':')[0]));
-  let object = text.slice(open, close);
-  if (!object.slice(1, -1).trim()) object = objectOf(add);
-  else if (add.length) {
-    const gap = /^\{\s*?(\r?\n[ \t]*)(?=\S)/.exec(object)?.[1] ?? ' ';
-    object = `{${add.map((o) => `${gap}${o},`).join('')}${object.slice(1).replace(/^(?=\S)/, ' ')}`;
-  }
+  const object = withOwn(text.slice(open, close), given, own);
   return replaced(text, code, entries, entry, [open, close], `withFortran(${object})`);
+}
+
+/**
+ * What gives the docs' withFortran the options that it lacks, as lackedOf finds them: the mdxOptions among some
+ * `entries` with these in its call, or a note for more calls than one, for a call elsewhere, as in a constant, and for
+ * one that is given something else than an object of its own.
+ */
+function callEdit(text, code, entries, { calls, lacks, told }) {
+  if (!lacks.length) return [];
+  const own = objectOf(lacks);
+  if (!told) return [note(`init cannot tell withFortran's options from this file: give it ${own} unless it has them`)];
+  const entry = entryOf(entries, 'mdxOptions');
+  const { range: [from, to], options } = calls[0];
+  const open = from + 1 + /^\s*/.exec(code.slice(from + 1))[0].length;
+  const close = code[open] === '{' ? endOf(code, open + 1) + 1 : open;
+  const alone = calls.length === 1 && from > entry.at && to <= entry.end && /^\s*,?\s*\)$/.test(code.slice(close, to));
+  const object = withOwn(text.slice(open, close), options, lacks);
+  return (alone && replaced(text, code, entries, entry, [open, close], object))
+    || [note(`give withFortran ${own} beside the options it has`)];
 }
 
 /**
@@ -116,9 +158,11 @@ function presetEdit(text, code, entries, own, global) {
 function collectionEdits(text, options, { docs, config, only }) {
   const code = codeOf(text);
   const global = fromConfig(docs, config);
+  const own = fortranOptions(options);
   const schemaDone = only === 'options' || isDone(docs, 'schema', 'fortranPageSchema', code);
   const optionsDone = only === 'schema' || isDone(global ? config : docs, 'mdxOptions', 'withFortran', code);
-  if (schemaDone && optionsDone) return { imports: [], math: [], body: [] };
+  const lacked = lackedOf(global ? config : docs, code, only === 'schema' ? [] : own);
+  if (schemaDone && optionsDone && !lacked.lacks.length) return { imports: [], math: [], body: [] };
   const { place, options: entries } = docs;
   const add = (line) => [{ op: '+', text: `${indentOf(text, entries, '    ')}${line},` }];
   const unsure = (whose, key, how, other) => [note(`init cannot tell ${whose} ${key} from this file: ${how}; `
@@ -134,13 +178,12 @@ function collectionEdits(text, options, { docs, config, only }) {
   // note alone, as a second mdxOptions would take the place of the first
   const theirs = global ? config.options : entries;
   const optionsSet = sets(theirs, 'mdxOptions');
-  const own = fortranOptions(options);
   const given = (list) => (global ? '' : 'applyMdxPreset(') + `withFortran(${objectOf(list)})` + (global ? '' : ')');
   const how = `give withFortran the options it sets, as in ${given(['…those options', ...own])}`;
   const who = global ? 'defineConfig' : 'the docs collection';
   const optionsLine = `mdxOptions: ${given(own)}`;
   const elsewhere = !global && sets(config.options, 'mdxOptions') !== false;
-  const optionLines = optionsDone ? [] : optionsSet
+  const optionLines = optionsDone ? callEdit(text, code, theirs, lacked) : optionsSet
     ? presetEdit(text, code, theirs, own, global)
       ?? [note(`${who} sets mdxOptions already: ${how}, which adds its own to them`)]
     : optionsSet === false ? add(optionsLine)
@@ -152,7 +195,7 @@ function collectionEdits(text, options, { docs, config, only }) {
       'fumadocs-fortran/mdx'),
   ].filter(Boolean);
   const math = [];
-  if (!optionsDone && options.math) {
+  if (options.math && (!optionsDone || (lacked.told && lacked.lacks.some((o) => keyOf(o) === 'math')))) {
     if (!has(code, 'remarkMath')) math.push({ op: '+', text: "import remarkMath from 'remark-math';" });
     if (!has(code, 'rehypeKatex')) math.push({ op: '+', text: "import rehypeKatex from 'rehype-katex';" });
   }

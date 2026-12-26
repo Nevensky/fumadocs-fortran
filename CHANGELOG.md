@@ -103,6 +103,12 @@ search dialog of its own, and say what no build reports.
   sets an option counts, as in JavaScript. Where the files do not tell the route or the folder, a warning says so. Where
   they do not tell the `loader`'s plugins, or the docs collection's schema or MDX options, a note stands in place of the
   lines.
+- **`init` on a site that gets maths and graphs later.** Run again after
+  [Add maths and graphs](https://nevensky.github.io/fumadocs-fortran/docs/guides/site-setup/#packages) installed their
+  packages, `init` wrote a config with both. It said that `lib/source.ts` had its edits, although `withFortran()` there
+  lacked `math` and `graphs`, so the site's build stopped. It prints that line with the options that the call lacks, and
+  their imports. An option that the call sets, or that the site's own plugins stand for, is left alone. Where the file
+  does not tell the call's options, a note says so.
 - **A `remarkFortran` in a function for `remarkPlugins`.** `withFortran` moves it to the front and gives it the `api`,
   as it does one in a list. A plugin that the function put before it missed the code blocks that `{!file!}` and
   `<auto-fortran>` bring in, and the build stopped at a language that only that plugin draws. A plugin that writes
