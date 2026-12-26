@@ -289,9 +289,10 @@ export default async function ({ ok, eq, here, out }) {
       // the site as pnpm installs it: its node_modules has links to the packages that it names, whose folders in .pnpm
       // have their own dependencies beside them
       const modules = path.join(tmp, 'node_modules');
-      const put = (place, files) => {
-        fs.mkdirSync(path.join(modules, place), { recursive: true });
-        for (const [name, text] of Object.entries(files)) fs.writeFileSync(path.join(modules, place, name), text);
+      const put = (place, files, site = tmp) => {
+        const folder = path.join(site, 'node_modules', place);
+        fs.mkdirSync(folder, { recursive: true });
+        for (const [name, text] of Object.entries(files)) fs.writeFileSync(path.join(folder, name), text);
       };
       const link = (place, folder) => {
         fs.mkdirSync(path.dirname(path.join(modules, place)), { recursive: true });
@@ -313,9 +314,11 @@ export default async function ({ ok, eq, here, out }) {
       ok(table.includes('<td>b</td>'),
         `a site that has @mdx-js/mdx and remark-gfm only through fumadocs-mdx and fumadocs-core renders: ${table}`);
       eq(strict.math, false, 'remark-math, a plugin that the site itself imports, from the site alone');
+      // a site inside that one, as Node.js 18 looks once for the package.json of a package that a site lacks
+      const own = path.join(tmp, 'own');
       put('@mdx-js/mdx', stub("export const createProcessor = () => ({ process: () => '' });\n"
-        + "export const run = () => ({ default: () => 'its own' });\n"));
-      eq(await (await loadRenderer(tmp)).render(page), 'its own', "the site's own @mdx-js/mdx before Fumadocs'");
+        + "export const run = () => ({ default: () => 'its own' });\n"), own);
+      eq(await (await loadRenderer(own)).render(page), 'its own', "the site's own @mdx-js/mdx before Fumadocs'");
     }
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
