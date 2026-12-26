@@ -97,15 +97,17 @@ const ENV = { note: ['info', 'Note'], warning: ['warn', 'Warning'], todo: ['info
  * Renders the doc blocks of one entity.
  * @param {DocBlock[]|undefined} blocks
  * @param {{ resolve?: (name: string, child?: string, how?: { kind?: string, childKind?: string }) => LinkTarget,
- *   style?: string, name?: string, math?: 'katex'|'code', ns?: string, include?: (file: string) => string|null,
- *   aliases?: Record<string, string>, headings?: boolean | { ids?: Set<string> },
+ *   style?: string, name?: string, math?: 'katex'|'code', languages?: string[], ns?: string,
+ *   include?: (file: string) => string|null, aliases?: Record<string, string>,
+ *   headings?: boolean | { ids?: Set<string> },
  *   report?: (d: { code: string, severity: 'warning'|'info', message: string, line: number }) => void }} [opts]
  *   resolve: a name's link (FORD's [[links]] pass the kinds they name, lower-case); math: 'code' shows maths as code,
- *   for a site without remark-math; ns: a prefix, unique on the page, for the doc's footnote and link labels; include:
- *   reads a FORD {!file!} include; aliases: FORD's |name| aliases (|page|/a/b.html becomes the page's URL when `page`
- *   is one); headings: Markdown headings stay headings, each with a unique id ([#id]), instead of bold paragraphs (ids
- *   taken from `ids`, which gets them); report: a [[link]] that names nothing (link-unresolved, a warning) and an
- *   alias that is none (alias-unknown, info), at the line of the doc block that holds it
+ *   for a site without remark-math; languages: the code blocks a plugin of the site draws, which keep their language
+ *   (codeLang); ns: a prefix, unique on the page, for the doc's footnote and link labels; include: reads a FORD
+ *   {!file!} include; aliases: FORD's |name| aliases (|page|/a/b.html becomes the page's URL when `page` is one);
+ *   headings: Markdown headings stay headings, each with a unique id ([#id]), instead of bold paragraphs (ids taken
+ *   from `ids`, which gets them); report: a [[link]] that names nothing (link-unresolved, a warning) and an alias that
+ *   is none (alias-unknown, info), at the line of the doc block that holds it
  * @returns {Doc}
  */
 export function renderDoc(blocks, opts = {}) {
@@ -319,7 +321,7 @@ function renderFord(lines, opts) {
     segments.push({ callout: kind, md: dedent(body).join('\n').trim() });
   }
   segments.push({ md: md.join('\n') });
-  const conv = (s) => safeMarkdown(fordLinks(s, opts), { math: opts.math });
+  const conv = (s) => safeMarkdown(fordLinks(s, opts), { math: opts.math, languages: opts.languages });
   // with `headings`, the headings of the text (not of a note) are lifted out before it is made safe, and put back as
   // headings with ids
   const ids = !opts.headings ? null : typeof opts.headings === 'object' && opts.headings.ids instanceof Set
@@ -704,7 +706,7 @@ function renderDoxygen(input, style, opts) {
     else cur.push(line);
   }
   const resolve = opts.resolve;
-  const ctx = { math: opts.math };
+  const ctx = { math: opts.math, languages: opts.languages };
   const render = (items) => renderDoxyItems(items, resolve, ctx);
   // BLAS's bare `\brief \b DGEMM` names the routine; its first Purpose sentence says what it does
   let brief = render(d.brief);

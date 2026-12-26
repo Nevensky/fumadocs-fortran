@@ -5,7 +5,8 @@
 // folder and docs route); the config it writes, which loadConfig loads and generate uses; --force; the .gitignore
 // lines; prebuild mode's .gitignore and package.json scripts; --from-ford on json-fortran's ford.md (its 13 ignored
 // settings and the differences from FORD); the edits it prints, which applied to the site leave nothing to print; the
-// settings of Large references over 200,000 lines; and its usage errors.
+// settings of Large references over 200,000 lines; output.languages on a site with fumadocs-feynman; and its usage
+// errors.
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -553,6 +554,25 @@ export default async function ({ ok, eq, here, out }) {
   "findSite: the top folder's docs, its macro API, content folder, the docs route from lib/shared.ts, its files");
   const plan = makePlan({ project, site: found.site, root: t1 });
   eq(configText(plan), text1, 'configText(makePlan(…)) is what init writes');
+
+  // ---- a site with fumadocs-feynman, whose plugin draws the feynman blocks: the config keeps their language
+  const tf = tree({ src: modern, docs: site });
+  const pkgF = JSON.parse(read(tf, 'docs/package.json'));
+  pkgF.dependencies['fumadocs-feynman'] = '0.1.0';
+  fs.writeFileSync(path.join(tf, 'docs/package.json'), JSON.stringify(pkgF));
+  const sourceF = path.join(tf, 'docs/lib/source.ts');
+  fs.writeFileSync(sourceF, read(tf, 'docs/lib/source.ts').replace("import { defineDocs }",
+    "import { remarkFeynman } from 'fumadocs-feynman/remark';\nimport { applyMdxPreset } from 'fumadocs-mdx/config';\n$&")
+    .replace('    schema: pageSchema,\n', '    mdxOptions: applyMdxPreset({\n'
+      + '      remarkPlugins: (defaults) => [remarkFeynman, ...defaults],\n    }),\n$&'));
+  const rf = await run(tf, 'init');
+  eq([rf.code, rf.stderr, (await loadConfig({ cwd: tf })).generate.languages], [0, '', ['feynman']],
+    "fumadocs-feynman among the site's packages: output.languages keeps the feynman blocks");
+  ok(read(tf, CONFIG).includes("\n    // the site has fumadocs-feynman, which draws the doc comments' ```feynman blocks\n"
+    + "    languages: ['feynman'],\n") && !text1.includes('languages'), 'with its reason, and only on such a site');
+  ok(rf.stdout.includes('\n  output: docs/content/docs/api at /docs/api, feynman blocks kept\n')
+    && rf.stdout.includes("\n  diagrams: fumadocs-feynman, so the config keeps the doc comments' feynman blocks\n")
+    && !/feynman/.test(r1.stdout), `and init says so: ${rf.stdout}`);
 
   // ---- edits read against other forms of the site's files: a schema of its own, plugins over several lines
   const t13 = tree({}, {

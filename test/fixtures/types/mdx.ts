@@ -1,6 +1,10 @@
 // What a strict site gives withFortran for remarkPlugins and rehypePlugins, and applyMdxPreset with it.
 import { applyMdxPreset } from 'fumadocs-mdx/config';
 import { withFortran, type FortranMdxOptions } from 'fumadocs-fortran/mdx';
+import { buildPages, parseSource } from 'fumadocs-fortran';
+
+// output.languages, for a script that writes the pages itself
+buildPages(parseSource(''), { languages: ['feynman'] });
 
 type Options = NonNullable<Parameters<typeof applyMdxPreset>[0]>;
 type List = Extract<Options['remarkPlugins'], any[]>;

@@ -57,7 +57,7 @@ export default async function ({ ok, eq, here, out }) {
   const want = ['-D', '-I', '--all-branches', '--form', '--fixed-length', '--exclude', '-o', '--out', '--base-url',
     '--title', '--display', '--repo', '--rev', '--math', '--source', '--graphs', '--library-cards', '--links', '--root',
     '--config', '--ford', '--strict', '--description', '--default-open', '--split', '--search', '--fypp', '--cpp',
-    '--source-max-lines'];
+    '--source-max-lines', '--languages'];
   eq(want.filter((f) => !flags.includes(f)), [], "today's flags and the new ones are KEYS rows");
   ok(KEY('output.dir').alias === '-o' && KEY('output.dir').flag === '--out', '-o, --out sets output.dir');
   eq(KEYS.filter((k) => k.repeat).map((k) => k.flag), ['--exclude', '-D', '-I', '--links'], 'the repeatable flags');
@@ -91,9 +91,10 @@ export default async function ({ ok, eq, here, out }) {
   }
   ok(linkError.startsWith('--links: mpi takes openmpi, mpich or standard'), `--links checks providers: ${linkError}`);
   eq([KEY('output.display').parse('public,private'), KEY('hpc.cards').parse('none'), KEY('sources.fixedLength')
-    .parse('132'), KEY('output.sourceMaxLines').parse('50'), KEY('cpp.includeDirs').parse('inc')],
-  [['public', 'private'], false, 132, 50, ['inc']], '--display, --library-cards, --fixed-length, '
-    + '--source-max-lines and -I as values of their keys');
+    .parse('132'), KEY('output.sourceMaxLines').parse('50'), KEY('cpp.includeDirs').parse('inc'),
+  KEY('output.languages').parse('feynman, d2')],
+  [['public', 'private'], false, 132, 50, ['inc'], ['feynman', 'd2']], '--display, --library-cards, --fixed-length, '
+    + '--source-max-lines, -I and --languages as values of their keys');
   ok(['80', 'x'].every((s) => { try { KEY('sources.fixedLength').parse(s); return false; } catch { return true; } }),
     '--fixed-length takes 0, 72 or 132');
 
@@ -120,8 +121,8 @@ export default async function ({ ok, eq, here, out }) {
     pages: { dir: 'doc/pages', out: 'docs/content/docs/guide', baseUrl: '/docs/guide' },
     output: { dir: 'docs/content/docs/api', baseUrl: '/docs/api', siteUrl: 'https://org.github.io/code',
       public: 'docs/public', mode: 'commit', title: 'Code', description: 'The code.', intro: 'Hello.',
-      defaultOpen: true, display: ['public'], math: 'katex', source: 'link', sourceMaxLines: 200, graphs: 'units',
-      split: { maxBytes: 131072 }, search: 'entities', hpcPage: false },
+      defaultOpen: true, display: ['public'], math: 'katex', languages: ['feynman'], source: 'link', sourceMaxLines: 200,
+      graphs: 'units', split: { maxBytes: 131072 }, search: 'entities', hpcPage: false },
     hpc: { links: {}, cards: true, wrappers: {} },
     repo: { url: 'https://github.com/org/code', rev: 'main', root: 'lib' },
     external: { other: 'https://org.github.io/other' },
@@ -136,8 +137,8 @@ export default async function ({ ok, eq, here, out }) {
     marks: {}, aliases: {}, includeRoot: '.',
     out: 'docs/content/docs/api', baseUrl: '/docs/api', siteUrl: 'https://org.github.io/code', public: 'docs/public',
     title: 'Code', description: 'The code.', intro: 'Hello.', defaultOpen: true, display: ['public'], math: 'katex',
-    source: 'link', sourceMaxLines: 200, graphs: { calls: false }, split: { maxBytes: 131072 }, search: 'entities',
-    hpcPage: false, hpc: { links: {}, cards: true, wrappers: {} },
+    languages: ['feynman'], source: 'link', sourceMaxLines: 200, graphs: { calls: false }, split: { maxBytes: 131072 },
+    search: 'entities', hpcPage: false, hpc: { links: {}, cards: true, wrappers: {} },
     repo: { url: 'https://github.com/org/code', rev: 'main', root: 'lib' },
     external: { other: 'https://org.github.io/other' },
     extraMods: { netcdf: 'https://docs.unidata.ucar.edu/netcdf-fortran' },
@@ -183,7 +184,7 @@ export default async function ({ ok, eq, here, out }) {
     root: empty, sources: [empty], exclude: [], extensions: EXTENSIONS, fixedLength: 72,
     cpp: { macros: {}, includeDirs: [], keepAllBranches: false }, marks: DEFAULT_MARKS, aliases: {}, includeRoot: empty,
     out: path.join(empty, 'content/docs/api'), baseUrl: '/docs/api', title: 'API reference', defaultOpen: false,
-    display: ['public', 'protected'], math: 'katex', source: 'embed', sourceMaxLines: 400, graphs: true,
+    display: ['public', 'protected'], math: 'katex', languages: [], source: 'embed', sourceMaxLines: 400, graphs: true,
     split: { maxBytes: 262144 }, search: 'auto', hpcPage: true, hpc: { links: {}, cards: true, wrappers: {} },
     external: {}, extraMods: {},
   }, 'the defaults alone: today\'s defaults of generate and of the command line');

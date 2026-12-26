@@ -5,7 +5,8 @@
 // inside code); the files copied with the pages and the media copied into the reference's folder, as bytes, where
 // remark-image imports them (compiled with fumadocs-core's remarkImage where it can be imported); the diagnostics; a
 // run that changes nothing, then one that removes what is stale; pages.out on the output folder; a missing pages.dir;
-// media without pages (json-fortran's case); FORD's metadata reader and what is never copied into a content folder.
+// media without pages (json-fortran's case); output.languages in the pages and the reference; FORD's metadata reader
+// and what is never copied into a content folder.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -268,6 +269,31 @@ export default async function ({ ok, eq, out }) {
     'api/media/logo.png', 'api/meta.json'], 'the media, folders kept, and no converted page or their manifest');
   eq(alone.diagnostics.map(lines), ['media/notes.md info copy-skipped: not copied: in a content folder fumadocs would '
     + 'read it as a page'], 'a .md file of the media is not copied');
+
+  // ---- output.languages reaches every doc: the entities', the overview's introduction and the converted pages
+  const drawn = path.join(out, 'guides-languages');
+  const fence = (name) => ['```feynman title="' + name + '"', 'self-energy', '```'].join('\n');
+  const doc = (name) => `!> The ${name}.\n!>\n${fence(name).replace(/^/gm, '!> ')}`;
+  fs.mkdirSync(path.join(drawn, 'src'), { recursive: true });
+  fs.mkdirSync(path.join(drawn, 'doc'), { recursive: true });
+  fs.writeFileSync(path.join(drawn, 'src/m.f90'), [doc('module'), 'module m', doc('type'), 'type :: t', doc('component'),
+    'integer :: c', 'end type t', doc('variable'), 'integer :: v', 'contains', doc('procedure'), 'subroutine s(x)',
+    doc('argument'), 'real :: x', 'end subroutine s', 'end module m', ''].join('\n'));
+  fs.writeFileSync(path.join(drawn, 'doc/index.md'), `title: Guide\n\n${fence('page')}\n`);
+  const fencesWith = async (languages) => {
+    const { files } = await buildOutputs({ root: drawn, sources: ['src'], out: A, languages, intro: fence('introduction'),
+      pages: { dir: 'doc', out: G } });
+    return [...files.values()].flatMap((t) => [...String(t).matchAll(/^ *```(\w+) title="(\w+)"$/gm)])
+      .map((m) => `${m[2]} ${m[1]}`).sort();
+  };
+  const places = ['argument', 'component', 'introduction', 'module', 'page', 'procedure', 'type', 'variable'];
+  eq([await fencesWith(['feynman']), await fencesWith(undefined)], [places.map((p) => `${p} feynman`),
+    places.map((p) => `${p} text`)], 'a code block of a language the option names keeps it wherever the doc is shown');
+  fs.writeFileSync(path.join(drawn, 'doc/index.md'), 'title: Guide\n\nThe $x_{i}$.\n');
+  const coded = await buildOutputs({
+    root: drawn, sources: ['src'], out: A, math: 'code', pages: { dir: 'doc', out: G },
+  });
+  ok([...coded.files.values()].some((t) => String(t).includes('The `x_{i}`.')), "maths as code in FORD's pages");
 
   // ---- buildGuides alone (the fixture as it is; nothing is written): the pages, each folder's meta.json, the copies
   const plain = buildGuides({ dir: path.join(FIXTURE, 'doc'), out: path.join(out, 'guides-elsewhere'), baseUrl: '/g' },

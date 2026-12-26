@@ -7,6 +7,16 @@ the components' props, so pin the version you use. The model that `dump` prints 
 
 ## Unreleased
 
+### Added
+
+- **Code blocks that a plugin of the site draws.**
+  [`output.languages`](https://nevensky.github.io/fumadocs-fortran/docs/reference/cli/#languages), or
+  `--languages feynman`, names the languages of code blocks that a remark plugin of the site draws, such as the
+  `feynman` blocks of [fumadocs-feynman](https://nevensky.github.io/fumadocs-feynman/). Doc comments, the overview's
+  introduction and FORD's pages keep them, on the generated pages and where `<auto-fortran>` embeds an entry. Every
+  other language that Shiki lacks still becomes `text`, as a site does not build with it. `init` writes the key for a
+  site with fumadocs-feynman.
+
 ### Fixed
 
 - **A function for `remarkPlugins` type-checks.** In a strict project, TypeScript refused

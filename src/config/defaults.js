@@ -223,6 +223,11 @@ export const KEYS = [
       + 'without them',
   },
   {
+    key: 'output.languages', type: 'string[]', default: [], flag: '--languages', value: 'LIST', parse: list,
+    summary: 'keep code blocks in these languages, comma-separated, as a plugin of the site draws them (feynman); a '
+      + 'block in another language that Shiki lacks becomes text',
+  },
+  {
     key: 'output.source', type: "'embed' | 'link'", default: 'embed', flag: '--source', value: 'MODE',
     choices: ['embed', 'link'], ford: ['source'],
     summary: 'embed (default): each procedure, type, interface, variable and enum shows its source lines in a '

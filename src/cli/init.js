@@ -197,9 +197,8 @@ const init = {
     } else for (const w of project.config.warnings) say(io, `warning: ${w}`);
 
     // the site, and the edits Get started makes to it
-    const math = plan.output.math;
-    const graphs = plan.output.graphs;
-    printSite(io, out, site, { math, graphs }, shown);
+    const { math, graphs, languages } = plan.output;
+    printSite(io, out, site, { math, graphs, languages }, shown);
     const edits = siteEdits(site, { math, graphs });
     const todo = edits.filter((e) => !e.done);
     out('');
@@ -278,7 +277,7 @@ function printPrebuild(out, p, shown) {
 }
 
 /** The site: its folder, versions, MDX configuration, and what its packages let the pages show. */
-function printSite(io, out, site, { math, graphs }, shown) {
+function printSite(io, out, site, { math, graphs, languages }, shown) {
   const dir = shown(site.dir);
   const versions = ['fumadocs-core', 'fumadocs-mdx'].filter((n) => site.packages[n])
     .map((n) => `${n} ${site.packages[n].version ?? site.packages[n].spec}`);
@@ -293,6 +292,9 @@ function printSite(io, out, site, { math, graphs }, shown) {
       + `(${guide('guides/site-setup')})`, '  ', '    '));
   out(wrapped(graphs ? 'graphs: pele'
     : 'graphs: no pele, so the config leaves the graphs out; Add maths and graphs adds it', '  ', '    '));
+  if (languages.includes('feynman')) {
+    out(wrapped("diagrams: fumadocs-feynman, so the config keeps the doc comments' feynman blocks", '  ', '    '));
+  }
   const core = site.packages['fumadocs-core'];
   if (!core) say(io, `warning: ${dir} depends on no fumadocs-core`);
   else if (core.version && compareVersions(core.version, FUMADOCS_CORE_MIN) < 0) {

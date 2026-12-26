@@ -51,8 +51,8 @@ const CONFIG_KEYS = new Set(['config', 'ford', 'root', 'strict']);
 /** The order of the help; an option not named here comes after these, in the order of KEYS. */
 const ORDER = ['-D', '-I', '--all-branches', '--cpp', '--fypp', '--form', '--fixed-length', '--exclude', '--config',
   '--ford', '--root', '--strict', '--out', '--base-url', '--title', '--description', '--default-open', '--display',
-  '--repo', '--rev', '--math', '--source', '--source-max-lines', '--graphs', '--split', '--search', '--library-cards',
-  '--links'];
+  '--repo', '--rev', '--math', '--languages', '--source', '--source-max-lines', '--graphs', '--split', '--search',
+  '--library-cards', '--links'];
 const rank = (spec) => {
   const i = ORDER.indexOf(spec.flag);
   return i < 0 ? ORDER.length : i;

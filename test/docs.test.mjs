@@ -46,6 +46,28 @@ export default async function ({ ok, eq, out }) {
   eq(safeMarkdown('```Python title="x.py"\nprint(1)\n```'), '```python title="x.py"\nprint(1)\n```', 'a fence keeps its meta');
   ok(renderDoc(block('\\brief Code.\n\\code{.unparsed}\nx\n\\endcode', 'before')).body.includes('```text\nx\n```'), 'Doxygen \\code{.unparsed} becomes text');
 
+  // ---- and those a plugin of the site draws (output.languages), kept as the option writes them
+  {
+    const languages = ['feynman', 'D2'];
+    eq(['feynman', 'Feynman', '{.feynman}', 'd2', 'python', 'nosuch', ''].map((l) => codeLang(l, { languages })),
+      ['feynman', 'feynman', 'feynman', 'D2', 'python', 'text', ''], 'a language of the option stays; the others as ever');
+    eq([codeLang('fpp', { languages: ['fpp'] }), codeLang('math', { math: 'code', languages: ['math'] }), codeLang('feynman')],
+      ['fpp', 'math', 'text'], 'before the Fortran names and maths as code; text without the option');
+    const code = 'fan-migdal dressed vertex=disk';
+    const diagram = `\`\`\`feynman caption="The self-energy $\\Sigma$"\n${code}\n\`\`\``;
+    const asText = diagram.replace('feynman', 'text');
+    eq([safeMarkdown(diagram, { languages }), safeMarkdown(diagram)], [diagram, asText],
+      'a fence keeps its language with its meta; without the option it becomes text');
+    const styles = { ford: `The self-energy.\n\n${diagram}`, doxygen: `\\brief The self-energy.\n\\details\n${diagram}`,
+      lapack: `\\brief The self-energy.\n\\param[in] N\n\\verbatim\n  N is INTEGER\n\\endverbatim\n\\details\n${diagram}` };
+    for (const [style, text] of Object.entries(styles)) {
+      const [kept, plain] = [renderDoc(block(text, 'before'), { languages }), renderDoc(block(text, 'before'))];
+      eq([kept.style, kept.summary, kept.body.includes(diagram), plain.body.includes(asText)],
+        [style, 'The self-energy.', true, true], `${style}: a fence in a doc comment: ${kept.body}`);
+    }
+    ok(renderDoc(block(`\\brief A diagram.\n\\code{.feynman}\n${code}\n\\endcode`, 'before'), { languages }).body
+      .includes(`\`\`\`feynman\n${code}\n\`\`\``), 'and Doxygen\'s \\code{.feynman}');
+  }
   // ---- a fence's info string: the language, bare or in braces, then the words, but for the classes and ids in braces;
   // both styles read it alike, and where it names no language that is Fortran in Doxygen's, and text in FORD's before
   // words, whose first MDX would read as one

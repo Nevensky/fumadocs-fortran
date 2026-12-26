@@ -260,7 +260,8 @@ export function fordPreprocessing(settings) {
 // ---------------------------------------------------------------- the site
 
 /** The packages init looks for in a site. */
-const PACKAGES = ['fumadocs-core', 'fumadocs-mdx', 'fumadocs-fortran', 'remark-math', 'rehype-katex', 'katex', 'pele'];
+const PACKAGES = ['fumadocs-core', 'fumadocs-mdx', 'fumadocs-fortran', 'remark-math', 'rehype-katex', 'katex', 'pele',
+  'fumadocs-feynman'];
 
 /** A version's three numbers, from a version or a range's first version (`^16.18.4`, `npm:@x/y@16.19.4`); or null. */
 export function versionOf(spec) {

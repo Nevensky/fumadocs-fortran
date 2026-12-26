@@ -98,13 +98,16 @@ const PLAIN = new Set(['text', 'txt', 'plain', 'plaintext', 'ansi']);
 /**
  * A code block's language as Shiki knows it, for the first word of a fence's info string (FORD's {.python} and
  * .python included) or Doxygen's \code{.x}: the Fortran names become f90 or f77, and a language Shiki lacks becomes
- * text, since a fumadocs site's build fails on it. ```math stays for rehype-katex, unless math is 'code'.
+ * text, since a fumadocs site's build fails on it. ```math stays for rehype-katex, unless math is 'code'. A name in
+ * `languages`, whose blocks a plugin of the site draws, comes before all of these and stays, as it is written there.
  */
-export function codeLang(name, { math = 'katex' } = {}) {
+export function codeLang(name, { math = 'katex', languages = [] } = {}) {
   let l = String(name ?? '').trim();
   if (l.startsWith('{')) l = /[{\s]\.([^\s.#}]+)/.exec(l.replace(/"[^"]*"|'[^']*'/g, ''))?.[1] ?? '';
   l = l.replace(/^\./, '').toLowerCase();
   if (!l) return '';
+  const drawn = languages.find((x) => x.toLowerCase() === l);
+  if (drawn) return drawn;
   if (/^(f|for|ftn|f77|fortran77|fortranfixed|fortran-fixed-form)$/.test(l)) return 'f77';
   if (/^(fortran|fortran9[05]|fortran20\d\d|fortran-free-form|f9\d|f0\d|f1\d|f2\d|fpp|fypp)$/.test(l)) return 'f90';
   if (l === 'math') return math === 'code' ? 'text' : 'math';
@@ -237,8 +240,8 @@ export function stripHtmlComments(lines) {
 
 /**
  * Makes Markdown (FORD's dialect) safe for MDX while keeping it Markdown:
- * - fenced code is kept, its language as Shiki knows it (```fortran becomes ```f90); indented code (4 columns past
- *   the list level, as Python-Markdown nests lists) and <pre> blocks become fenced code;
+ * - fenced code is kept, its language as Shiki knows it (```fortran becomes ```f90) or as `languages` lists it;
+ *   indented code (4 columns past the list level, as Python-Markdown nests lists) and <pre> blocks become fenced code;
  * - in text, `{`, `}` and `$` are escaped, `<` that does not open a known HTML tag becomes &lt;, HTML comments are
  *   dropped, `<https://…>` autolinks become links, headings become bold paragraphs, and `import` and `export` at the
  *   start of a line are neutralised;
@@ -248,7 +251,7 @@ export function stripHtmlComments(lines) {
  * Maths must be lifted out first (extractMath in src/docs/math-spans.js): a `$` that reaches this function is a
  * dollar.
  * @param {string} md
- * @param {{ math?: 'katex'|'code' }} [opts]
+ * @param {{ math?: 'katex'|'code', languages?: string[] }} [opts]
  */
 export function safeMarkdown(md, opts = {}) {
   const lines = stripHtmlComments(md.replace(/\r/g, '').split('\n'));

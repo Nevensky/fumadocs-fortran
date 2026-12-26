@@ -58,6 +58,8 @@ export interface RenderDocOptions {
   name?: string;
   /** `katex` (default) writes $…$ for remark-math; `code` shows maths as code. */
   math?: 'katex' | 'code';
+  /** The languages of code blocks that a plugin of the site draws, kept as written; others Shiki lacks become `text`. */
+  languages?: string[];
   /** A prefix for the doc's footnote and link labels, unique on the page, so that two docs' labels do not clash. */
   ns?: string;
   /** Reads FORD's `{!file!}` includes; without it they are dropped. */
@@ -166,6 +168,11 @@ export interface PageOptions {
   sourceRoot?: string;
   /** `katex` (default) writes $…$ for remark-math; `code` shows maths as code, for a site without remark-math. */
   math?: 'katex' | 'code';
+  /**
+   * The languages of the docs' code blocks that a plugin of the site draws, such as `feynman`, kept as written here.
+   * Any other language Shiki lacks becomes `text`, as a site does not build with it. Default: none.
+   */
+  languages?: string[];
   /** The output folder starts open in the sidebar. */
   defaultOpen?: boolean;
   /**
@@ -587,6 +594,6 @@ export declare function escapeText(text: string, options?: { links?: boolean }):
 
 /**
  * Makes Markdown safe for MDX while keeping it Markdown. `math: 'code'` makes a ```` ```math ```` block a text block,
- * for a site without rehype-katex.
+ * for a site without rehype-katex; a block in one of `languages` keeps its language.
  */
-export declare function safeMarkdown(markdown: string, options?: { math?: 'katex' | 'code' }): string;
+export declare function safeMarkdown(markdown: string, options?: { math?: 'katex' | 'code'; languages?: string[] }): string;

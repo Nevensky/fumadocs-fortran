@@ -58,6 +58,7 @@ export interface Config {
     defaultOpen?: boolean;
     display?: Array<'public' | 'protected' | 'private'>;
     math?: 'katex' | 'code';
+    languages?: string[];
     source?: 'embed' | 'link';
     sourceMaxLines?: number;
     graphs?: 'mermaid' | 'none' | 'units' | boolean | { depth?: number; maxNodes?: number; calls?: boolean };
