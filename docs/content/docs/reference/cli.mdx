@@ -616,11 +616,12 @@ The messages on standard error, after `fumadocs-fortran: `, with the parts that 
 | `warning: TEXT` | A warning of the configuration, such as where the reference differs from FORD's; exit 1 with `--strict`. |
 | `warning: no Fortran source found in DIRS; if DIR is not the project's top folder, --root names it` | `init` found no source. |
 | `warning: DIR holds files the generator did not write: give output.dir another folder before generating, as generate would write its pages in among them` | `init`'s output folder holds other files. |
+| `warning: Sätteri compiles the docs collection in FILE, and runs no remark or rehype plugin, so withFortran does nothing there: leave out compiler: 'satteri'` | Without the line, Fumadocs MDX takes its default compiler. [Limits](/docs/agents/limits#edges) lists what the pages lack with Sätteri; maths stops the build. |
 | `warning: SITE depends on no fumadocs-core` | A site without fumadocs-core. |
 | `warning: SITE has fumadocs-core VERSION, older than 16.18.4, the oldest the generated pages are checked with: update fumadocs-core and fumadocs-ui` | An older fumadocs-core. |
-| `warning: init cannot tell the docs' folder from FILE: check output.dir` | The docs collection's `dir` is no string that `init` can read there, or the site has several collections and its `loader` does not tell which one has the docs. `output.dir` can be in the template's folder, `content/docs`. |
+| `warning: init cannot tell the docs' folder from FILE: check output.dir` | The docs collection's `dir` is no string that `init` can read there, or the site has several collections and its `loader` does not tell which one has the docs, or `init` finds none, as where a package has it. `output.dir` can be in the template's folder, `content/docs`. |
 | `warning: init cannot tell the docs' route from FILE: check output.baseUrl` | The same of the `baseUrl` of the site's `loader`, and of the template's `/docs`. |
-| `warning: SITE has no source.config.ts, and no lib/source.ts that uses fumadocs-mdx/macro: the edits name the template's files` | A site whose MDX configuration `init` does not find. |
+| `warning: SITE has no source.config.ts and no lib/source.ts: the edits name the template's files` | A site without either file. |
 | `warning: ROUTE has no page folders (with an index.html) but COUNT pages written as name.html: trim-export takes an export built with trailingSlash: true` | An export built without `trailingSlash: true`, which `trim-export` leaves alone. |
 
 ## Diagnostics [#diagnostics]

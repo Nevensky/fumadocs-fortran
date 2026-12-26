@@ -338,17 +338,33 @@ function exportedString(dir, file, name, seen) {
   return undefined;
 }
 
+/** Whether a file's text imports Fumadocs MDX's macro API. */
+const isMacro = (text) => /['"]fumadocs-mdx\/macro['"]/.test(uncommented(text ?? ''));
+
+/**
+ * The module, as lib/collections.ts, that a site's loader's file imports the docs collection from: `{ file, docs }`,
+ * docs as docsOf gives them; null for none, and for several. `text`: the file's; `reads`: what loaderOf gives of it.
+ */
+function docsModule(dir, file, text, reads) {
+  const files = linksOf(text).filter((l) => l.kind === 'import' && l.from && reads && reads([l.as], true) !== false)
+    .map((l) => moduleFile(dir, file, l.from));
+  const [found, another] = [...new Set(files)].map((f) => ({ file: f, text: f && readFile(f) }))
+    .filter((m) => isMacro(m.text)).map((m) => ({ file: m.file, docs: docsOf(m.text, reads, false) }));
+  return found && !another ? found : null;
+}
+
 /**
  * A folder read as a Fumadocs site, or null when it is none: a site's package.json depends on fumadocs-mdx.
  * @param {string} dir absolute
  * @param {string} [top] the project's top folder: packages installed in the folders from `dir` up to it count
  * @returns {object|null} `dir`; `packages`: name → `{ spec, version }` of those of PACKAGES it depends on (`version`
  *   the installed one, else the one its range starts at, else null); `api`: `config` (source.config.ts) or `macro`
- *   (lib/source.ts with fumadocs-mdx/macro), or null; `mdxFile`, the file that defines the docs collection;
+ *   (lib/source.ts, or a module that it imports, with fumadocs-mdx/macro), or null; `mdxFile`, the file that defines
+ *   the docs collection, or null;
  *   `sourceConfig`, its source.config.ts; `loaderFile`, the one that calls loader(); `contentDir` and `docsRoute`, and
  *   in `told` whether the two files tell them, as the template's stand for them otherwise; `files`: the components, the
  *   global stylesheet and the root layout (each relative to the site, the template's name when the site has none);
- *   `scripts`, package.json's
+ *   `scripts`, package.json's; `satteri`, whether Sätteri compiles the docs collection
  */
 export function readSite(dir, top = dir) {
   const pkg = readJson(path.join(dir, 'package.json'));
@@ -370,12 +386,15 @@ export function readSite(dir, top = dir) {
   const { options, reads } = loaderOf(codeOf(loaderText ?? ''));
   // beside a lib/source.ts with the macro API, a source.config.ts can hold other collections, or only the MDX options
   // for them all. The docs are in the one whose collections come first here: those that the loader reads, content/docs,
-  // a defineDocs, others, none; of two alike they are in lib/source.ts, whose loader reads its own
-  const macro = /['"]fumadocs-mdx\/macro['"]/.test(uncommented(loaderText ?? ''));
+  // a defineDocs, others, none; of two alike they are in lib/source.ts, whose loader reads its own. Where it does not,
+  // they are in the module with the macro API that it imports them from
+  const macro = isMacro(loaderText);
   const [inConfig, inLoader] = [configText, loaderText].map((text, i) => docsOf(text ?? '', reads, i === 1));
-  const api = sourceConfig && (!macro || inConfig.rank > inLoader.rank) ? 'config' : macro ? 'macro' : null;
-  const mdxFile = api === 'config' ? sourceConfig : api && loaderFile;
-  const docs = api === 'macro' ? inLoader : inConfig;
+  const inModule = loaderFile ? docsModule(dir, path.join(dir, loaderFile), loaderText, reads) : null;
+  const [api, mdxFile, docs] = inModule && !inLoader.isRead
+    ? ['macro', toPosix(path.relative(dir, inModule.file)), inModule.docs]
+    : sourceConfig && (!macro || inConfig.rank > inLoader.rank) ? ['config', sourceConfig, inConfig]
+      : macro ? ['macro', loaderFile, inLoader] : [null, null, inConfig];
   // the docs' loader's baseUrl: a string, or a constant of the loader's file, or one that it imports (lib/shared.ts)
   const base = givenOf(loaderText ?? '', entryOf(options, 'baseUrl'));
   const docsRoute = base.string ?? (base.name && importedString(dir, path.join(dir, loaderFile), base.name));
@@ -388,7 +407,8 @@ export function readSite(dir, top = dir) {
     loaderFile,
     contentDir: docs.dir ?? 'content/docs',
     docsRoute: docsRoute ?? '/docs',
-    told: { contentDir: !api || (docs.told && docs.dir !== undefined && !(inConfig.isRead && inLoader.isRead)),
+    told: { contentDir: api ? docs.told && docs.dir !== undefined && !(inLoader.isRead && (inConfig.isRead || inModule))
+      : !loaderFile,
       docsRoute: loaderText === null || (!!docsRoute && tells(options, 'baseUrl')) },
     files: {
       components: firstFile(dir, ['components/mdx.tsx', 'src/components/mdx.tsx', 'mdx-components.tsx',
@@ -397,10 +417,12 @@ export function readSite(dir, top = dir) {
       css: firstFile(dir, ['app/global.css', 'src/app/global.css', 'app/globals.css', 'src/app/globals.css',
         'styles/global.css', 'styles/globals.css', 'app/app.css', 'src/styles/app.css', 'src/styles/globals.css'])
         ?? 'app/global.css',
-      layout: firstFile(dir, ['app/layout.tsx', 'src/app/layout.tsx', 'app/layout.jsx', 'src/app/layout.jsx'])
-        ?? 'app/layout.tsx',
+      layout: firstFile(dir, ['app/layout.tsx', 'src/app/layout.tsx', 'app/layout.jsx', 'src/app/layout.jsx',
+        'app/[lang]/layout.tsx', 'src/app/[lang]/layout.tsx', 'app/[locale]/layout.tsx', 'src/app/[locale]/layout.tsx',
+        'app/root.tsx', 'src/routes/__root.tsx', 'src/pages/_root.tsx']) ?? 'app/layout.tsx',
     },
     scripts: isPlain(pkg.scripts) ? pkg.scripts : {},
+    satteri: docs.compiler === 'satteri',
   };
 }
 

@@ -6,15 +6,15 @@
 
 import path from 'node:path';
 import {
-  codeOf, configOf, docsOf, endOf, entriesOf, entryOf, givenTo, loaderOf, sets, uncommented, untyped,
+  codeOf, configOf, docsOf, endOf, entriesOf, entryOf, givenTo, hasValue, loaderOf, sets, uncommented, untyped,
 } from './code.js';
-import { readFile } from './detect.js';
+import { compareVersions, readFile } from './detect.js';
 
 /**
  * One file's edits. `lines`: `{ op, text }`, where `op` is `+` (a line to add), `-` (a line there that the next `+`
  * lines take the place of), `@` (where in the file) or `note`.
  * @typedef {object} SiteEdit
- * @property {string} file relative to the site
+ * @property {string|null} file relative to the site; null for the docs collection's, where init does not find it
  * @property {string} about what the edits give
  * @property {boolean} done the file has them all
  * @property {boolean} missing the site has no such file: the lines are those of Fumadocs' template
@@ -24,9 +24,9 @@ import { readFile } from './detect.js';
 const has = (text, name) => new RegExp(`\\b${name}\\b`).test(text);
 const note = (text) => ({ op: 'note', text });
 
-/** An import of the names `text` lacks from a module, or null when it has them all. */
-function importOf(text, names, from) {
-  const need = names.filter((n) => !has(text, n));
+/** An import of the names that a file's code lacks from a module, or null when it has them all. */
+function importOf(code, names, from) {
+  const need = names.filter((n) => !hasValue(code, n));
   return need.length ? { op: '+', text: `import { ${need.join(', ')} } from '${from}';` } : null;
 }
 
@@ -75,7 +75,13 @@ const isDone = (own, key, call) => (own.uses(key, call) ?? own.names(call)).leng
 function lackedOf(docs, code, own) {
   const uses = (name) => docs.uses('mdxOptions', name);
   const calls = givenTo(code, 'withFortran', uses('withFortran') ?? docs.names('withFortran'));
-  const lacks = own.filter((o) => !PLUGINS[keyOf(o)].every((name) => uses(name)?.length)
+  // the site's own is a plugin that stands elsewhere than in such an option of one of the calls, or, where the file does
+  // not tell that option, than in the call
+  const isTheirs = (key, name) => {
+    const inCalls = calls.flatMap((c) => c.uses(key, name) ?? c.names(name));
+    return uses(name)?.some((at) => !inCalls.includes(at));
+  };
+  const lacks = own.filter((o) => !PLUGINS[keyOf(o)].every((name) => isTheirs(keyOf(o), name))
     && !(calls.length && calls.every(({ options }) => entryOf(options, keyOf(o)))));
   const told = !!uses('withFortran') && calls.length > 0
     && calls.every(({ options }) => lacks.every((o) => sets(options, keyOf(o)) !== null));
@@ -203,8 +209,8 @@ function collectionEdits(text, options, { docs, config, only }) {
   ].filter(Boolean);
   const math = [];
   if (options.math && (!optionsDone || (lacked.told && lacked.lacks.some((o) => keyOf(o) === 'math')))) {
-    if (!has(code, 'remarkMath')) math.push({ op: '+', text: "import remarkMath from 'remark-math';" });
-    if (!has(code, 'rehypeKatex')) math.push({ op: '+', text: "import rehypeKatex from 'rehype-katex';" });
+    if (!hasValue(code, 'remarkMath')) math.push({ op: '+', text: "import remarkMath from 'remark-math';" });
+    if (!hasValue(code, 'rehypeKatex')) math.push({ op: '+', text: "import rehypeKatex from 'rehype-katex';" });
   }
   // in the order of the file; a mdxOptions to add goes before a schema on whose line another option goes on, or ends
   // without a comma
@@ -270,7 +276,7 @@ function cssEdits(text) {
 /** KaTeX's stylesheet, before the site's own. */
 function layoutEdits(text) {
   if (text.includes('katex/dist/katex.css')) return [];
-  const own = /^import\s+['"]\.{1,2}\/[^'"\n]*\.css['"];?[ \t]*$/m.exec(text);
+  const own = /^import\s+['"](?:\.{1,2}|@)\/[^'"\n]*\.css['"];?[ \t]*$/m.exec(text);
   return [...(own ? [{ op: '@', text: `before ${own[0].trim()}` }] : []),
     { op: '+', text: "import 'katex/dist/katex.css';" }];
 }
@@ -287,17 +293,21 @@ export function siteEdits(site, options) {
   const add = (file, about, text, lines) => edits.push({ file, about, done: lines.length === 0,
     missing: text === null, lines });
 
-  // the docs collection, in source.config.ts or in lib/source.ts with the macro API, and the loader, in lib/source.ts;
-  // a site where neither is found gets the lines of the template's files
-  const mdxFile = site.mdxFile ?? 'source.config.ts';
+  // the docs collection, in source.config.ts, or with the macro API in lib/source.ts or a module that it imports, and
+  // the loader, in lib/source.ts; a site where these are not found gets the lines of the template's files, which are
+  // both in lib/source.ts from Fumadocs MDX 16 on, that has the macro API alone
   const loaderFile = site.loaderFile ?? 'lib/source.ts';
+  const { version } = site.packages['fumadocs-mdx'];
+  const mdxFile = site.mdxFile ?? (site.loaderFile ? null
+    : version && compareVersions(version, '16.0.0') < 0 ? 'source.config.ts' : loaderFile);
   const mdxText = read(site.mdxFile);
   // beside the macro API, source.config.ts can have the MDX options
   const configText = site.sourceConfig === site.mdxFile ? null : read(site.sourceConfig);
   const { docs, config } = docsIn(site);
   const apart = configText !== null && fromConfig(docs, config);
   const collection = collectionEdits(mdxText ?? '', options, { docs, config, only: apart ? 'schema' : undefined });
-  const about = `the docs collection's page schema${apart ? '' : ' and MDX options'}`;
+  const about = mdxFile ? `the docs collection's page schema${apart ? '' : ' and MDX options'}`
+    : 'the docs collection, in a file that init does not find: its page schema and MDX options';
   const loaderText = read(site.loaderFile);
   const loader = loaderEdits(loaderText ?? '');
   if (mdxFile === loaderFile) {

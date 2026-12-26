@@ -110,8 +110,10 @@ search dialog of its own, and say what no build reports.
 - **`init` on a site with other collections.** The edits it prints and the `output` it writes are those of the docs,
   also where a blog's collection and loader come first. The docs collection is the one that the site's `loader` reads,
   or else the one named `docs` for `content/docs`. It can be in `lib/source.ts` beside a `source.config.ts` that has a
-  blog's, or only sets options for all collections. A `schema` with other options on its line is wrapped alone, one that
-  goes on over more lines gets a note, and a new one comes with the import of `pageSchema`.
+  blog's, or only sets options for all collections, or in a module that `lib/source.ts` imports it from, such as
+  `lib/collections.ts`. Where `init` finds none, the heading of those edits and a warning say so. A `schema` with other
+  options on its line is wrapped alone, and one that goes on over more lines gets a note. A new one comes with the
+  import of `pageSchema`.
 - **`init` on a site whose `loader` gets its source first.** `init` reads the site's route in `loader(source, { … })`,
   as recent Fumadocs templates write it. There it took the route for `/docs`, whatever `baseUrl` said. A `baseUrl` that
   the file imports has the value that its own module gives it. It had that of any file beside it with a constant of the
@@ -122,15 +124,20 @@ search dialog of its own, and say what no build reports.
   sets an option counts, as in JavaScript. Where the files do not tell the route or the folder, as with a function that
   returns one of two objects, a warning says so. Where they do not tell the `loader`'s plugins, or the docs collection's
   schema or MDX options, a note stands in place of the lines.
+- **`init` on a site that Sätteri compiles.** `init` warns that `withFortran` does nothing for a docs collection with
+  `compiler: 'satteri'`. It printed its edits without a word of that, and the build stopped at the first page with
+  maths.
 - **`init` on a site that gets maths and graphs later.** Run again after
   [Add maths and graphs](https://nevensky.github.io/fumadocs-fortran/docs/guides/site-setup/#packages) installed their
   packages, `init` wrote a config with both. It said that `lib/source.ts` had its edits, although `withFortran()` there
   lacked `math` and `graphs`, so the site's build stopped. It prints that line with the options that the call lacks, and
   their imports. An option that the call sets, or that the site's own plugins stand for, is left alone. Where the file
   does not tell the call's options, a note says so.
-- **`init` on a React Router, TanStack Start or Waku site.** `init` finds the loader, the components and the stylesheet
-  where Fumadocs' templates for these have them. It warned that a React Router site has no `lib/source.ts`, and named
-  `app/global.css` for all three.
+- **`init` on a React Router, TanStack Start or Waku site.** `init` finds the loader, the components, the stylesheet and
+  the root module, which imports KaTeX's stylesheet, where Fumadocs' templates for these have them. It warned that a
+  React Router site has no `lib/source.ts`, and named `app/global.css` and `app/layout.tsx` for all three. It finds the
+  root layout of a Next.js site with languages, `app/[lang]/layout.tsx`, as well: it named `app/layout.tsx` there, and a
+  file with the one line that it gave stops the build.
 - **A `remarkFortran` in a function for `remarkPlugins`.** `withFortran` moves it to the front and gives it the `api`,
   as it does one in a list. A plugin that the function put before it missed the code blocks that `{!file!}` and
   `<auto-fortran>` bring in, and the build stopped at a language that only that plugin draws. A plugin that writes
