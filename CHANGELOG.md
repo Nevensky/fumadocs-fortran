@@ -62,6 +62,9 @@ search dialog of its own, and say what no build reports.
 - **A later Fumadocs without a plugin that `withFortran` uses.** The site builds without what that plugin is for, and
   its graphs are drawn all the same. One that was missing stopped every page. So did a `fumadocs-core` without the
   module `mdx-plugins/stringifier`, which `remarkFortran` asks for.
+- **Vite's dev server on Fumadocs MDX 16.** In a React Router or TanStack Start site, the browser loads `lib/source.ts`
+  too, and with it the MDX plugins that `fumadocs-fortran/mdx` imports. The dev server stopped every docs page there:
+  `Module "node:url" has been externalized for browser compatibility`. The browser gets the module without them.
 - **The letters of a page made for `props`.** From Fumadocs 16.20 on, `getPage(slugs, { props })` makes the page's data
   again. Its table of contents had lost the letters that `fortranPlugin` gives each entry. A table that comes to
   `fortranToc` a second time no longer gets a second letter either.

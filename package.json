@@ -66,6 +66,7 @@
     },
     "./mdx": {
       "types": "./types/mdx.d.ts",
+      "browser": "./fumadocs/mdx.browser.js",
       "default": "./fumadocs/mdx.js"
     },
     "./source": {

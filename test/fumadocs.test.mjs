@@ -308,6 +308,17 @@ export default async function ({ ok, eq }) {
       "withFortran: with preset 'minimal', rehypePlugins must be a list"], 'a rehypePlugins that is neither, or a function MDX cannot take, beside math');
   }
 
+  // ---- the module for browsers: none of the package's plugins, in the form that mdx.js gives, which a site may read
+  {
+    const { withFortran } = await import('../fumadocs/mdx.browser.js');
+    const list = remarkDefaults();
+    const [none, some] = [withFortran(), withFortran({ api: 'content/docs/api', graphs: true, remarkPlugins: [mine],
+      rehypeCodeOptions: { transformers: [notation] } })];
+    eq([none, some].map((o) => [o.remarkPlugins(list) === list, o.rehypePlugins(list) === list, o.rehypeCodeOptions]),
+      [[true, true, { langs: [], transformers: [] }], [true, true, { langs: [], transformers: [notation] }]],
+      "in a browser, functions that return fumadocs' lists, and the site's own code options");
+  }
+
   // ---------------------------------------------------------------- the search levels' plugin, on a tree made by hand
   {
     // only what the plugin reads: positions, names, the heading ids remarkHeading sets
