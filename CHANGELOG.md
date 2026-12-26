@@ -107,11 +107,11 @@ the components' props, so pin the version you use. The model that `dump` prints 
   ```` - ```fortran ````. Its marks showed as text, and what followed could be read as code, also by `check --render`
   and by `<auto-fortran>`. Preprocessor lines at the margin no longer end the block of an item. In FORD's style, a fence
   that nothing closes ends with its list item, a code span may go over a line's end, and a `|` in one stays in its table
-  cell. In Doxygen's, a span may have two backticks or more, and `` `a' `` is a quoted word. `<tt>a</tt><tt>b</tt>` is
-  code twice there, where it was one span with backticks in it. A backtick that opens no code breaks no `[[link]]` or
-  maths beside it. A `[[link]]` in indented code or in a `<pre>` block stays as written. What follows `</pre>` on its
-  line is read as a line of its own, where an `@endnote` showed as text. After `~~~ Title ~~~`, which is text, all of a
-  comment in FORD's style showed as code.
+  cell. In Doxygen's, a span may have two backticks or more, a star in one ends no emphasis, and `` `a' `` is a quoted
+  word. `<tt>a</tt><tt>b</tt>` is code twice there, where it was one span with backticks in it. A backtick that opens
+  no code breaks no `[[link]]` or maths beside it. A `[[link]]` in indented code or in a `<pre>` block stays as written.
+  What follows `</pre>` on its line is read as a line of its own, where an `@endnote` showed as text. After
+  `~~~ Title ~~~`, which is text, all of a comment in FORD's style showed as code.
 
 ## 0.9.1 (2026-12-11)
 

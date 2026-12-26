@@ -1772,6 +1772,15 @@ end
 ---- page
 Both x<sup>\*</sup> and y<sup>\*</sup>, the \*\*fast **solver\*\* of** it.
 
+==== a star in code ends no emphasis
+\brief Of *`w9*` of `b*`, the *`real*8` arrays*, *a `b* c` d*, **`a**b` bold**.
+
+A *`quoted' `word'* and *it`s* so.
+---- page
+Of \*`w9*` of `b*`, the *`real*8` arrays*, *a `b* c` d*, **`a**b` bold**.
+
+A *‘quoted’ ‘word’* and *it\`s* so.
+
 ==== code right after code
 \brief The flags <code>-a</code><code>-b</code>, <tt>-c</tt>\c -d and <tt>-e</tt>`-f`.
 ---- page

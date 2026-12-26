@@ -1181,6 +1181,8 @@ function renderVerbatim(lines) {
 
 const PUNCT = /[\p{P}\p{S}]/u;
 const SPACE_OR_PUNCT = /[\s\p{P}\p{S}]/u;
+// what emphasis holds: no star but in code, whose backtick is told from that of `a quotation' and from a lone one
+const HELD = /(?:[^*`]|`[^\s`'][^`']*'(?!\w)|(?<!`)`+(?!`|[^\s`'][^`']*'(?!\w))[^`]+`+|`(?![^`]*`))*?/.source;
 const INLINE_RE = new RegExp([
   ANCHOR,
   MD_LINK,
@@ -1193,8 +1195,8 @@ const INLINE_RE = new RegExp([
   /[@\\]cite\s+(?<cite>\S+)/.source,
   /(?<!`)(?<ticks>`+)(?!`)(?<code>[\s\S]*?[^`])\k<ticks>(?!`)/.source,
   /(?<!`)`(?<quote>[^\s`'](?:[^`']*[^\s`'])?)'(?![\w`'])/.source,
-  /(?<![\w*\\])\*\*(?<mdbold>[^\s*](?:[^*]*?[^\s*])?)\*\*(?![\w*])/.source,
-  /(?<![\w*\\])\*(?<mdem>[^\s*](?:[^*]*?[^\s*])?)\*(?![\w*])/.source,
+  `(?<![\\w*\\\\])\\*\\*(?<mdbold>(?=[^\\s*])${HELD}(?<=\\S))\\*\\*(?![\\w*])`,
+  `(?<![\\w*\\\\])\\*(?<mdem>(?=[^\\s*])${HELD}(?<=\\S))\\*(?![\\w*])`,
   /[@\\](?<only>htmlonly|latexonly|manonly|rtfonly|xmlonly|docbookonly)\b[\s\S]*?[@\\]end\k<only>\b/.source,
   /[@\\](?<drop>callgraph|callergraph|hidecallgraph|hidecallergraph|showinitializer|hideinitializer)\b|[@\\]anchor\s+\S+/.source,
   /(?<tag><\/?[a-zA-Z][a-zA-Z0-9]*(?:\s(?:[^<>"']|"[^"]*"|'[^']*')*)?\/?>)/.source,
