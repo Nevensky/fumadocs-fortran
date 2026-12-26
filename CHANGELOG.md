@@ -41,6 +41,9 @@ A site made with the Get started of 0.9.1 needs no other change. Another may:
   [Get started](https://nevensky.github.io/fumadocs-fortran/docs/get-started/#source) has it. Take the command
   `fumadocs-mdx`, which 16 no longer has, out of the scripts in `package.json`, `postinstall` first, or `npm ci` fails.
   The alias of the `.source` folder in `tsconfig.json` goes too.
+- **`codeLinks` with a very large reference.** The build takes more memory than on 16: with all of stdlib, 16 GB are too
+  few. Leave `codeLinks` out there, as
+  [Large references](https://nevensky.github.io/fumadocs-fortran/docs/guides/large-references/#memory) says.
 - **Another Fumadocs site in the same npm workspace.** npm gives both one copy of fumadocs-fortran, which reads one
   `fumadocs-core`. Take both to 17 together, or the build of one of them stops.
 
