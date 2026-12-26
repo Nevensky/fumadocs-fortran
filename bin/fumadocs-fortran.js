@@ -4,5 +4,12 @@
 
 import { main } from '../src/cli/index.js';
 
+// a reader that has seen enough, as grep -q, closes the pipe: the run goes on to its end, for the files that it writes
+for (const stream of [process.stdout, process.stderr]) {
+  stream.on('error', (e) => {
+    if (e.code !== 'EPIPE') throw e;
+  });
+}
+
 // exitCode rather than exit(): a large write to a pipe must finish first
 process.exitCode = await main(process.argv.slice(2));
