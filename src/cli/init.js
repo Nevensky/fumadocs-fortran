@@ -304,6 +304,14 @@ function printSite(io, out, site, { math, graphs, languages }, shown) {
     say(io, `warning: ${dir} has fumadocs-core ${core.version}, older than ${FUMADOCS_CORE_MIN}, the oldest the `
       + 'generated pages are checked with: update fumadocs-core and fumadocs-ui');
   }
+  if (!site.told.contentDir) {
+    say(io, `warning: init cannot tell the docs' folder from ${shown(path.join(site.dir, site.mdxFile))}: check `
+      + 'output.dir');
+  }
+  if (!site.told.docsRoute) {
+    say(io, `warning: init cannot tell the docs' route from ${shown(path.join(site.dir, site.loaderFile))}: check `
+      + 'output.baseUrl');
+  }
   if (!site.api) {
     say(io, `warning: ${dir} has no source.config.ts, and no lib/source.ts that uses fumadocs-mdx/macro: the edits `
       + "name the template's files");

@@ -555,6 +555,22 @@ export default async function ({ ok, eq, here, out }) {
   const plan = makePlan({ project, site: found.site, root: t1 });
   eq(configText(plan), text1, 'configText(makePlan(…)) is what init writes');
 
+  // ---- a site that computes its folder and its route: the template's, and a warning for each
+  const tu = tree({ src: modern, docs: site }, {
+    'docs/source.config.ts': "export const docs = defineDocs({ dir: 'content/' + version });\n",
+    'docs/lib/source.ts': 'export const source = loader({ baseUrl: `/${version}` });\n' });
+  const ru = await run(tu, 'init');
+  eq([ru.code, ...ru.stderr.trimEnd().split('\n')], [0,
+    "fumadocs-fortran: warning: init cannot tell the docs' folder from docs/source.config.ts: check output.dir",
+    "fumadocs-fortran: warning: init cannot tell the docs' route from docs/lib/source.ts: check output.baseUrl"],
+  'a folder and a route that init cannot tell: a warning for each');
+  ok(ru.stdout.includes('\n  output: docs/content/docs/api at /docs/api\n'), `with the template's: ${ru.stdout}`);
+  const tn = tree({ src: modern }, { 'docs/package.json': '{ "dependencies": { "fumadocs-mdx": "16.0.0" } }' });
+  eq((await run(tn, 'init')).stderr.trimEnd().split('\n'), ['docs depends on no fumadocs-core',
+    'docs has no source.config.ts, and no lib/source.ts that uses fumadocs-mdx/macro: the edits name '
+      + "the template's files"].map((s) => `fumadocs-fortran: warning: ${s}`),
+  'a site with neither file: no warning for its folder and route');
+
   // ---- a site with fumadocs-feynman, whose plugin draws the feynman blocks: the config keeps their language
   const tf = tree({ src: modern, docs: site });
   const pkgF = JSON.parse(read(tf, 'docs/package.json'));
@@ -823,6 +839,7 @@ export default async function ({ ok, eq, here, out }) {
     ['/manual', '- plugins: [icons()],', '+ plugins: [icons(), fortranPlugin()],'], "a loader's options in a constant: read there");
   // whatever form the docs' loader has, the blog's beside it is another
   const itself = ['+ plugins: [fortranPlugin()],'];
+  const note = ["note add fortranPlugin() to the loader's plugins"];
   const after = ['- plugins: [icons()],', '+ plugins: [icons(), fortranPlugin()],'];
   const blogOf = loaderOf('blog', '/blog', plugins);
   for (const [text, place, lines] of [
@@ -837,8 +854,10 @@ export default async function ({ ok, eq, here, out }) {
     [loaderOf('source', '/manual', `  url: (s) => \`\${s ? \`{ \${s}\` : ''}\`,\n${plugins}`) + blogOf,
       'source = loader({ … })', after],
     [loaderOf('source', '/manual', `  /*\n${plugins}  */\n`), 'loader({ … })', itself],
-    [loaderOf('source', '/manual', '  plugins: [icons()] as LoaderPlugin[],\n'), 'loader({ … })',
-      ["note add fortranPlugin() to the loader's plugins"]],
+    [loaderOf('source', '/manual', '  plugins: [icons()] as LoaderPlugin[],\n'), 'loader({ … })', note],
+    [`${blogOf}export const source = dynamicLoader(docs.dynamicSource(), {\n  baseUrl: '/manual',\n${plugins}});\n`,
+      'source = dynamicLoader(…, { … })', after],
+    [`export const source = loader<Config>({\n  baseUrl: '/manual',\n${plugins}});\n`, 'loader({ … })', after],
     // another name for the loader, and other objects that have options of the same names
     [`const menu = { baseUrl: '/old', plugins: [a()] };\n${loaderOf('docsSource', '/manual', '')}`, 'loader({ … })', itself],
     ["export const source = loader(docs.toFumadocsSource(), {\n  i18n: { baseUrl: '/old', plugins: [a()] },\n"
@@ -851,7 +870,7 @@ export default async function ({ ok, eq, here, out }) {
       + `  source: b,\n${plugins}};\nexport const source = loader(options);\n`, 'loader({ … })', after],
     ["export const source = loader(({\n  i18n: { baseUrl: '/old', plugins: [a()] },\n  baseUrl: '/manual',\n}));\n",
       'loader({ … })', itself],
-    // of several constants the one that the call names, and else the object with the most of a loader's options
+    // of several constants the one that the call names, in the block that it is in or around that
     ...[[`const forDocs: Options = {\n  baseUrl: '/manual',\n${plugins}};\n`, after],
       ["const base = { baseUrl: '/manual' };\nconst forDocs = { ...base, source: b };\n", itself]].map(([own, lines]) => [
       "const forBlog = {\n  baseUrl: '/blog',\n  source: b,\n  plugins: [b()],\n};\nexport const blog = loader(forBlog);\n"
@@ -861,8 +880,37 @@ export default async function ({ ok, eq, here, out }) {
       + 'export const source = loader(own());\n', 'loader({ … })', itself],
     [`const menu = () => ({ baseUrl: '/old', plugins: [a()] });\nconst own = () => ({\n  baseUrl: '/manual',\n  source: b,\n${plugins}`
       + '});\nexport const source = loader(own());\n', 'loader({ … })', after],
-    ["const auth = create({\n  plugins: [a()],\n});\nexport const source = loader(b, { baseUrl: '/manual', ...more });\n",
-      'loader(…, { … })', itself],
+    ["function getBlog() {\n  const options = { baseUrl: '/blog', plugins: [b()] };\n  return loader(options);\n}\n"
+      + `const options = {\n  baseUrl: '/manual',\n${plugins}};\nexport const source = loader(options);\n`,
+    'source = loader({ … })', after],
+    ["const options = { baseUrl: '/blog', plugins: [b()] };\nexport const blog = loader(options);\n"
+      + `const getDocs = () => {\n  const options = {\n  baseUrl: '/manual',\n${plugins}};\n  return loader(options);\n};\n`
+      + 'export const source = getDocs();\n', 'source = loader({ … })', after],
+    // what a function of the file returns, whatever its form, and not a constant that has more of a loader's options
+    ...[(own) => `function own() {\n  return ${own}\n}`,
+      (own) => `async function own(a: A): Promise<Options> {\n  const all = ${own}\n  return all\n}`,
+      (own) => `const own = (): Options<A, B> => (${own});`, (own) => `const own = async (a) => (${own}) as Options`,
+      (own) => `const own = function () {\n  if (!a) {\n    return { baseUrl: '/old' };\n  }\n  return ${own};\n};`,
+      (own) => `const all: Options = ${own};\nconst own: (a: A) => Options = a => all;`]
+      .map((form) => ["const forBlog = { baseUrl: '/blog', source: b, plugins: [b()] };\nexport const blog = loader(forBlog);\n"
+        + form(`{\n  baseUrl: '/manual',\n  url(s) {\n    return { baseUrl: '/old' };\n  },\n${plugins}}`)
+        + '\nexport const source = loader(await own());\n', 'source = loader({ … })', after]),
+    // the last that sets an option, in the object itself or in one that it spreads
+    ...["{ ...base, ...own }", "{\n  baseUrl: '/old',\n  plugins: [a()],\n  ...own,\n}", '{ ...more, ...{ ...base, ...own } }']
+      .map((all) => ["const base = {\n  baseUrl: '/old',\n  plugins: [a()],\n};\nconst own = {\n  baseUrl: '/manual',\n"
+        + `${plugins}};\nexport const source = loader(${all});\n`, 'loader({ … })', after]),
+    [`const base = {\n  baseUrl: '/old',\n${plugins}};\nconst own = { ...base, baseUrl: '/manual' };\n`
+      + 'export const source = loader(own);\n', 'loader({ … })', after],
+    // a note where the file does not tell the plugins: one that it spreads after them can set them too
+    ...['...more', '...(dev && { plugins: [a()] })', "...(dev ? base : {})", '...all.docs', '...merge(base)', "'plugins': [a()]",
+      '...itself', '...same(base)'].map((other) => ["const itself = { ...itself };\nconst all = { docs: base };\n"
+      + `const same = (all) => all;\nexport const source = loader(b, {\n  baseUrl: '/manual',\n${plugins}  ${other},\n});\n`,
+      'loader(…, { … })', note]),
+    ["const getDocs = () => {\n  const route = '/manual';\n  return loader({ baseUrl: route });\n};\n"
+      + "const old = () => {\n  const route = '/old';\n};\nconst route = '/old';\nexport const source = getDocs();\n",
+    'loader({ … })', itself],
+    [`const create = (options) => loader({\n  baseUrl: '/manual',\n  ...options,\n});\nconst options = {\n${plugins}};\n`
+      + "export const source = create({ plugins: [a()] });\n", 'loader({ … })', note],
     [`const own = {\n  icon: (name) => <b>{name}, isn't it</b>,\n  baseUrl: '/manual',\n${plugins}};\n`
       + 'export const source = loader(own);\n', 'loader({ … })', after],
     // a type after the options, also with a comma in it
@@ -883,23 +931,32 @@ export default async function ({ ok, eq, here, out }) {
     // plugins in an object that init cannot read, and a type of the loader itself
     ...['  plugins,\n} satisfies Options', '  plugins() { return [icons()]; },\n} as Options',
       "  ['plugins']: [],\n  plugins,\n}"].map((own) =>
-      [`export const source = loader(docs.toFumadocsSource(), {\n  baseUrl: '/manual',\n${own});\n`, 'loader(…, { … })',
-        ["note add fortranPlugin() to the loader's plugins"]]),
+      [`export const source = loader(docs.toFumadocsSource(), {\n  baseUrl: '/manual',\n${own});\n`, 'loader(…, { … })', note]),
     [`${blogOf}${loaderOf('source: LoaderOutput<Config>', '/manual', plugins)}`, 'source = loader({ … })', after],
   ]) {
     const found = siteOf({ 'lib/source.ts': text });
     eq([found.docsRoute, ...siteEdits(found, bare)[1].lines.slice(1).map((l) => `${l.op} ${l.text.trim()}`)],
       ['/manual', `@ ${place}`, ...lines], `the docs' loader: ${text}`);
   }
+  // and where it does not tell the loader's options, or which of its loaders is the docs'
+  for (const [text, route, place] of [["export const source = loader(own());\n", '/docs', 'loader({ … })'],
+    [`${blogOf}${loaderOf('docs', '/manual', plugins)}`, '/blog', 'loader({ … })']]) {
+    const found = siteOf({ 'lib/source.ts': text });
+    eq([found.docsRoute, found.told.docsRoute, ...siteEdits(found, bare)[1].lines.slice(1).map((l) => `${l.op} ${l.text.trim()}`)],
+      [route, false, `@ ${place}`, ...note], `a loader that init cannot tell: ${text}`);
+  }
   const hidden = siteOf({ 'lib/source.ts': "// import { fortranPlugin }\nexport const source = loader({\n"
     + "  // baseUrl: '/old', plugins: [fortranPlugin()],\n  baseUrl: '/manual',\n});\n" });
   eq([hidden.docsRoute, siteEdits(hidden, bare)[1].lines.map((l) => l.op)], ['/manual', ['+', '@', '+']],
     'a route and the plugin in a comment are none');
   // a route from a constant: of the loader's file, or imported from a file beside it, by way of the folder's index too
-  const routeOf = (before, files, own = 'baseUrl') => siteOf({
-    'lib/source.ts': `${before}\nexport const source = loader({ ${own} });\n`,
-    ...Object.fromEntries(Object.entries(files).map(([name, text]) => [`lib/${name}.ts`, `${text}\n`])),
-  }).docsRoute;
+  const routeOf = (before, files, own = 'baseUrl') => {
+    const { docsRoute, told } = siteOf({
+      'lib/source.ts': `${before}\nexport const source = loader({ ${own} });\n`,
+      ...Object.fromEntries(Object.entries(files).map(([name, text]) => [`lib/${name}.ts`, `${text}\n`])),
+    });
+    return told.docsRoute ? docsRoute : `not told: ${docsRoute}`;
+  };
   const [rss, shown] = ["const baseUrl = 'https://example.com';", "export const baseUrl = '/manual';"];
   eq([
     ["const baseUrl = '/manual';", {}], ['const baseUrl = `/manual`;', {}], ['', {}, 'baseUrl: `/manual`'],
@@ -911,13 +968,26 @@ export default async function ({ ok, eq, here, out }) {
       { old: "export const baseUrl = '/old';", shared: "// const baseUrl = '/old';\nexport const baseUrl: string = '/manual';" }],
     ...['as string', '!', "?? '/docs'", "|| '/docs'"].map((more) => ["const route = '/manual';", {}, `baseUrl: route ${more}`]),
     ["const route = '/manual';", {}, "\n  ['plugins']: [],\n  baseUrl: route // ours\n"],
-  ].map((args) => routeOf(...args)), Array(13).fill('/manual'), 'the route of a constant');
+    ["const route = '/manual' as const\nfunction old(baseUrl) {\n  const route = '/old'\n  return route + baseUrl\n}\n", {},
+      'baseUrl: route'],
+    ["const route: Route = '/manual' // ours", {}, 'baseUrl: route'], ['', {}, "...more, baseUrl: '/manual' as Route"],
+  ].map((args) => routeOf(...args)), Array(16).fill('/manual'), 'the route of a constant');
   // a value that init cannot tell, whatever the files beside it have by that name
   eq([
     ['const baseUrl = `${base}/manual`;', {}], ['', {}, 'baseUrl: `${base}/manual`'],
     ["const baseUrl = base ?? '/manual';", { rss, shared: shown }], ["import { baseUrl } from '@/config';", { rss, blog: shown }],
     ['const create = (baseUrl) => loader({ baseUrl });', { rss, blog: shown }],
-  ].map((args) => routeOf(...args)), Array(5).fill('/docs'), "a route that init cannot tell: the template's");
+    // the first part of a value, in the option, in a constant and in an imported one
+    ...["'/manual' + '/v2'", "'/manual'.concat(v)", "'/manual' === v ? a : b", "'/manual' as string + v"].flatMap((sum) => [
+      ['', {}, `baseUrl: ${sum}`], [`const baseUrl = ${sum};`, {}],
+      ["import { baseUrl } from './shared';", { shared: `export const baseUrl = ${sum}` }]]),
+    ["const baseUrl = '/manual'\n  + '/v2'\n", {}], ...['route + v', "route! + '/v2'", 'join(route, v)', 'route as string + v']
+      .map((sum) => ["const route = '/manual';", {}, `baseUrl: ${sum}`]),
+    // options of another file, beside those of another loader and others that no loader has
+    ["import { own } from './own';\nconst forBlog = { baseUrl: '/blog', source: b, plugins: [] };\n"
+      + 'export const blog = loader(forBlog);', {}, '...own()'], ["const menu = { baseUrl: '/old', source: 'a', plugins: [] };", {}, '...own()'],
+  ].map((args) => routeOf(...args)), Array(24).fill('not told: /docs'), "a route that init cannot tell: the template's");
+  eq(routeOf('', {}, "baseUrl: '/manual', ...more"), 'not told: /manual', 'a route that a spread after it can set too');
   const half = "import { fortranPlugin } from 'fumadocs-fortran/source';\nexport const source = loader({});\n";
   eq(siteEdits(siteOf({ 'lib/source.ts': half }), bare)[1].lines.map((l) => l.op), ['@', '+'],
     'the import is there: the plugin alone');
@@ -937,13 +1007,17 @@ export default async function ({ ok, eq, here, out }) {
   for (const [text, dir, place] of [
     ["const dir = './content/new/';\nexport const docs = defineDocs({ dir });\n", 'content/new', 'defineDocs({ docs: { … } })'],
     ["const NEW = 'content/new';\nexport const docs = defineDocs({ dir: NEW });\n", 'content/new', 'defineDocs({ docs: { … } })'],
-    ['export const docs = defineDocs({ dir: `${root}/new` });\n', 'content/docs', 'defineDocs({ docs: { … } })'],
+    ...['dir: `${root}/new`', "dir: 'content/' + 'new'", "dir: 'content/new', ...own", '...own'].map((own) =>
+      [`export const docs = defineDocs({ ${own} });\n`, 'not told', 'defineDocs({ docs: { … } })']),
+    ['export const docs = defineDocs();\n', 'content/docs', 'defineDocs({ docs: { … } })'],
+    ["const own = { dir: 'content/new' };\nexport const docs = defineDocs({ dir: 'content/old', ...own });\n", 'content/new',
+      'defineDocs({ docs: { … } })'],
+    ["export const docs = defineDocs<Config>({ dir: 'content/new' });\n", 'content/new', 'defineDocs({ docs: { … } })'],
     ...["root + '/new'", "root !== '' ? root : 'new'"].map((dir) => [
-      `const root = 'content';\nexport const docs = defineDocs({ dir: ${dir} });\n`, 'content/docs',
-      'defineDocs({ docs: { … } })']),
+      `const root = 'content';\nexport const docs = defineDocs({ dir: ${dir} });\n`, 'not told', 'defineDocs({ docs: { … } })']),
     ["export const docs = defineDocs({ dir: './' });\n", '', 'defineDocs({ docs: { … } })'],
     [`${docsOf('blog', 'content/blog')}export const docs = defineDocs({\n  dir: join(\n    root,\n    'new',\n  ),\n});\n`,
-      'content/docs', 'docs = defineDocs({ docs: { … } })'],
+      'not told', 'docs = defineDocs({ docs: { … } })'],
     [`${docsOf('docs', 'content/api')}${docsOf('guide', 'content/docs')}`, 'content/docs',
       "defineDocs({ dir: 'content/docs', docs: { … } })"],
     [`const of = (dir) => defineDocs({ dir, docs: { schema } });\n${docsOf('docs', 'content/new')}`, 'content/new',
@@ -960,7 +1034,8 @@ export default async function ({ ok, eq, here, out }) {
       "defineCollections({ dir: 'content/new', … })"],
   ]) {
     const found = siteOf({ 'source.config.ts': text });
-    eq([found.contentDir, siteEdits(found, bare)[0].lines.find((l) => l.op === '@').text], [dir, place], `the docs collection: ${text}`);
+    eq([found.told.contentDir ? found.contentDir : 'not told', siteEdits(found, bare)[0].lines.find((l) => l.op === '@').text],
+      [dir, place], `the docs collection: ${text}`);
   }
 
   // a long file with many objects beside the loader's, and a template string that does not close

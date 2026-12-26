@@ -616,6 +616,8 @@ The messages on standard error, after `fumadocs-fortran: `, with the parts that 
 | `warning: DIR holds files the generator did not write: give output.dir another folder before generating, as generate would write its pages in among them` | `init`'s output folder holds other files. |
 | `warning: SITE depends on no fumadocs-core` | A site without fumadocs-core. |
 | `warning: SITE has fumadocs-core VERSION, older than 16.18.4, the oldest the generated pages are checked with: update fumadocs-core and fumadocs-ui` | An older fumadocs-core. |
+| `warning: init cannot tell the docs' folder from FILE: check output.dir` | The docs collection's `dir` is no string that `init` can read there. `output.dir` can be in the template's folder, `content/docs`. |
+| `warning: init cannot tell the docs' route from FILE: check output.baseUrl` | The same of the `baseUrl` of the site's `loader`, and of the template's `/docs`. |
 | `warning: SITE has no source.config.ts, and no lib/source.ts that uses fumadocs-mdx/macro: the edits name the template's files` | A site whose MDX configuration `init` does not find. |
 | `warning: ROUTE has no page folders (with an index.html) but COUNT pages written as name.html: trim-export takes an export built with trailingSlash: true` | An export built without `trailingSlash: true`, which `trim-export` leaves alone. |
 

@@ -15,7 +15,7 @@ import { FORD_DEFAULTS, fordSettings, readFordFile } from '../config/ford.js';
 import { discover, readText, toPosix } from '../source/files.js';
 import { resolveForm } from '../source/form.js';
 import { HAS_CPP, lineCount } from '../source/command.js';
-import { callsOf, codeOf, constant, docsOf, entryOf, givenOf, loaderOf, uncommented } from './code.js';
+import { callsOf, codeOf, constant, docsOf, entryOf, givenOf, loaderOf, tells, uncommented } from './code.js';
 
 /**
  * The HPC guards: the cpp names of OpenMP, OpenACC, MPI and CUDA builds. Those the sources test go into the config's
@@ -306,9 +306,10 @@ const firstFile = (dir, names) => names.find((n) => isFile(path.join(dir, n))) ?
  * @returns {object|null} `dir`; `packages`: name → `{ spec, version }` of those of PACKAGES it depends on (`version`
  *   the installed one, else the one its range starts at, else null); `api`: `config` (source.config.ts) or `macro`
  *   (lib/source.ts with fumadocs-mdx/macro), or null; `mdxFile`, the file that defines the docs collection;
- *   `sourceConfig`, its source.config.ts; `loaderFile`, the one that calls loader(); `contentDir`; `docsRoute`;
- *   `files`: the components, the global stylesheet and the root layout (each relative to the site, the template's name
- *   when the site has none); `scripts`, package.json's
+ *   `sourceConfig`, its source.config.ts; `loaderFile`, the one that calls loader(); `contentDir` and `docsRoute`, and
+ *   in `told` whether the two files tell them, as the template's stand for them otherwise; `files`: the components, the
+ *   global stylesheet and the root layout (each relative to the site, the template's name when the site has none);
+ *   `scripts`, package.json's
  */
 export function readSite(dir, top = dir) {
   const pkg = readJson(path.join(dir, 'package.json'));
@@ -334,10 +335,11 @@ export function readSite(dir, top = dir) {
     : ['defineCollections', 'defineDocs'].findLastIndex((name) => callsOf(codeOf(text ?? ''), name).length) + 1);
   const api = sourceConfig && (!macro || rank(configText) > rank(loaderText)) ? 'config' : macro ? 'macro' : null;
   const mdxFile = api === 'config' ? sourceConfig : api && loaderFile;
-  const contentDir = docsOf((api === 'macro' ? loaderText : configText) ?? '').dir ?? 'content/docs';
+  const docs = docsOf((api === 'macro' ? loaderText : configText) ?? '');
   // the docs' loader's baseUrl: a string, or a constant of the loader's file, or one that it imports from a file beside
   // it (lib/shared.ts)
-  const base = givenOf(loaderText ?? '', entryOf(loaderOf(codeOf(loaderText ?? '')).entries, 'baseUrl'));
+  const { entries } = loaderOf(codeOf(loaderText ?? ''));
+  const base = givenOf(loaderText ?? '', entryOf(entries, 'baseUrl'));
   let docsRoute = base.string;
   const from = base.name && docsRoute === null
     ? new RegExp(`\\bimport\\b[^;'"]*\\b${base.name}\\b[^;'"]*\\bfrom\\s*['"]([^'"\\n]*)`).exec(uncommented(loaderText))
@@ -365,8 +367,10 @@ export function readSite(dir, top = dir) {
     mdxFile,
     sourceConfig,
     loaderFile,
-    contentDir,
+    contentDir: docs.dir ?? 'content/docs',
     docsRoute: docsRoute ?? '/docs',
+    told: { contentDir: !api || (docs.told && docs.dir !== undefined),
+      docsRoute: loaderText === null || (!!docsRoute && tells(entries, 'baseUrl')) },
     files: {
       components: firstFile(dir, ['components/mdx.tsx', 'src/components/mdx.tsx', 'mdx-components.tsx',
         'src/mdx-components.tsx', 'components/mdx.jsx', 'src/components/mdx.jsx']) ?? 'components/mdx.tsx',

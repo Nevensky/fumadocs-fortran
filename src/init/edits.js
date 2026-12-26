@@ -5,7 +5,7 @@
 // done, and a line Get started changes is shown as it is there and as it becomes.
 
 import path from 'node:path';
-import { codeOf, configOf, docsOf, endOf, entriesOf, entryOf, loaderOf, maySet, uncommented } from './code.js';
+import { codeOf, configOf, docsOf, endOf, entriesOf, entryOf, loaderOf, maySet, tells, uncommented } from './code.js';
 import { readFile } from './detect.js';
 
 /**
@@ -65,7 +65,7 @@ function replaced(text, code, entries, entry, [from, to], value) {
   const start = text.lastIndexOf('\n', entry.at) + 1;
   const end = entry.end + /^.*/.exec(text.slice(entry.end))[0].length;
   const other = (e) => e !== entry && ['schema', 'mdxOptions'].includes(e.name) && e.at < end && e.end > start;
-  if (/\S/.test(code.slice(start, entry.at)) || entries.some(other) || entries.close < end) return null;
+  if (/\S/.test(code.slice(start, entry.at)) || entries.some(other) || entry.close < end) return null;
   const lines = (op, s) => s.split(/\r?\n/).map((line) => ({ op, text: line }));
   return [...lines('-', text.slice(start, end)), ...lines('+', text.slice(start, from) + value + text.slice(to, end))];
 }
@@ -163,13 +163,14 @@ function loaderEdits(text) {
   const imports = [importOf(code, ['fortranPlugin'], 'fumadocs-fortran/source')].filter(Boolean);
   const { place, entries } = loaderOf(code);
   const plugins = entryOf(entries, 'plugins');
-  // a list on one line, with the plugin after its own; a note for one in another form
+  // a list on one line, with the plugin after its own; a note for one in another form, or where the file does not tell
   const [from, to] = [plugins?.value, plugins?.end];
   const list = code[from] === '[' && endOf(code, from + 1) === to - 1 ? text.slice(from + 1, to - 1) : null;
   const given = `[${[list?.trim().replace(/,$/, ''), 'fortranPlugin()'].filter(Boolean).join(', ')}]`;
-  const lines = !plugins ? [{ op: '+', text: `${indentOf(text, entries, '  ')}plugins: ${given},` }]
-    : (list === null || list.includes('\n') ? null : replaced(text, code, entries, plugins, [from, to], given))
-      ?? [{ op: 'note', text: "add fortranPlugin() to the loader's plugins" }];
+  const lines = (!tells(entries, 'plugins') || list?.includes('\n') ? null
+    : !plugins ? [{ op: '+', text: `${indentOf(text, entries, '  ')}plugins: ${given},` }]
+      : list !== null && replaced(text, code, entries, plugins, [from, to], given))
+    || [{ op: 'note', text: "add fortranPlugin() to the loader's plugins" }];
   return { imports, body: [{ op: '@', text: place }, ...lines] };
 }
 

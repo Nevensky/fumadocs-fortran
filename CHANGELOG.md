@@ -39,6 +39,11 @@ the components' props, so pin the version you use. The model that `dump` prints 
   `pageSchema`.
 - **`init` on a site whose `loader` gets its source first.** `init` reads the site's route in `loader(source, { … })`,
   as recent Fumadocs templates write it. There it took the route for `/docs`, whatever `baseUrl` said.
+- **`init` on a site that computes its options.** `init` took the first part of a route or a folder for the whole, as in
+  `baseUrl: '/docs' + version`. Where `loader` gets its options from a function or from several objects, it could print
+  those of another loader. It reads those of the file's constants and functions, and of several objects the last that
+  sets an option counts, as in JavaScript. Where the files do not tell the route or the folder, a warning says so, and
+  where they do not tell the `loader`'s plugins, a note does.
 - **A `remarkFortran` in a function for `remarkPlugins`.** `withFortran` moves it to the front and gives it the `api`,
   as it does one in a list. A plugin that the function put before it missed the code blocks that `{!file!}` and
   `<auto-fortran>` bring in, and the build stopped at a language that only that plugin draws. A plugin that writes
