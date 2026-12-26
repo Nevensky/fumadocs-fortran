@@ -103,6 +103,10 @@ the components' props, so pin the version you use. The model that `dump` prints 
   `@note … @endnote` on one line is a note. A note with no end marker ends at the next marker, too, and one in another
   is a callout in it. One that is indented in a list item stays in the item with what follows it, which was shown as
   code.
+- **Links to FORD's pages.** In a doc comment, a link to `../page/specs/solver.html`, as FORD's output needs it, leads
+  to the converted page, as `|page|/specs/solver.html` does. It led nowhere. A link whose address goes over a line's end
+  is a link, as in FORD, and an HTML tag that does so is a tag. Both showed as text. The id that an author gives a
+  heading, as in `## Solver {#solve}`, is its anchor on a converted page, where it showed in the title.
 - **Code that did not show as code.** A fenced block may open on the line of its list item's marker, as in
   ```` - ```fortran ````. Its marks showed as text, and what followed could be read as code, also by `check --render`
   and by `<auto-fortran>`. Preprocessor lines at the margin no longer end the block of an item. In FORD's style, code

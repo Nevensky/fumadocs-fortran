@@ -229,6 +229,22 @@ export function headingText(s) {
   return e < text.length && (e === 0 || /\s/.test(text[e - 1]) || !/^\s/.test(s)) ? text.slice(0, e).trim() : text;
 }
 
+// Python-Markdown's attributes at the end of a heading, such as {#id} or {: #id .class}, their braces escaped or not;
+// {a, b} is text
+const HEADING_ATTRS = /(?<=[ \t])\\?\{[ \t]*(?=[:#.])([^{}]*?)\\?\}$/;
+
+/**
+ * A heading's text and the id that its attributes give it, if any. The text is without these, and that of an ATX
+ * heading without the hashes that may close it.
+ */
+export function headingParts(s, { atx = true } = {}) {
+  const bare = atx ? headingText : (t) => t.trim();
+  const text = bare(s);
+  const attrs = HEADING_ATTRS.exec(text);
+  if (!attrs) return { text };
+  return { text: bare(` ${text.slice(0, attrs.index)}`), id: /(?:^:?|\s)#([\w.:-]+)(?!\S)/.exec(attrs[1])?.[1] };
+}
+
 /** A table's row with each `|` in its code as `\|`, which GFM keeps in the cell. */
 const cellCode = (line) => codeSpans(line).reduceRight((l, [a, b]) => l.slice(0, a)
   + l.slice(a, b).replace(/\\?\|/g, '\\|') + l.slice(b), line);
@@ -415,7 +431,7 @@ export function safeMarkdown(md, opts = {}) {
     // them, three hyphens are a rule and the rest is text
     if (para >= 0 && UNDERLINE.test(line)) {
       if (para === out.length - 1) {
-        const text = out.pop().trim();
+        const { text } = headingParts(out.pop(), { atx: false });
         meta.pop();
         boxes.pop();
         heading(text);
@@ -454,11 +470,11 @@ export function safeMarkdown(md, opts = {}) {
     const atx = HEADING.exec(line);
     const tagged = HTML_HEADING.exec(line);
     if (atx || (tagged && !tagged[3].trim())) {
-      heading(inline(atx ? headingText(atx[2]) : tagged[2].trim(), tags));
+      heading(inline(atx ? headingParts(atx[2]).text : tagged[2].trim(), tags));
       continue;
     }
     const inner = INNER_HEADING.exec(line);
-    if (inner) line = `${inner[1]}**${headingText(inner[2])}**`;
+    if (inner) line = `${inner[1]}**${headingParts(inner[2]).text}**`;
     html.read(i);
     // a formula or a text line below one that stands left of the text of their list item moves into it
     const moved = items.length && ind < column() && line.trim()

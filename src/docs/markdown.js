@@ -357,13 +357,13 @@ const INLINE_TAG = new RegExp('<(/?)(a|abbr|b|cite|code|del|dfn|em|i|ins|kbd|mar
 const TAGS_ALONE = /^(?:(?:[-*+]|\d{1,9}[.)])\s+)*(?:<\/?[a-z][^<>]*>\s*)+$/i;
 
 /**
- * The parts of a paragraph that stand on one line, as [start, end) ranges of its joined lines: its code spans, and the
- * inline elements of HTML with a tag on a line of nothing but tags.
+ * The parts of a paragraph that stand on one line, as [start, end) ranges of its joined lines: its code spans, the tags
+ * of inline HTML, and its elements with a tag on a line of nothing but tags.
  */
 function oneLiners(texts) {
   const all = texts.join(' ');
   const spans = codeSpans(all);
-  if (!texts.some((t) => TAGS_ALONE.test(t))) return spans;
+  if (!texts.some((t) => TAGS_ALONE.test(t) || /<[^<>]*$/.test(t))) return spans;
   const lone = [];
   let at = 0;
   for (const t of texts) {
@@ -374,6 +374,7 @@ function oneLiners(texts) {
   const elements = [];
   for (const m of all.matchAll(INLINE_TAG)) {
     if (inSpan(spans, m.index)) continue;
+    elements.push([m.index, m.index + m[0].length]);
     const name = m[2].toLowerCase();
     if (!m[1]) {
       open.push([name, m.index]);
@@ -409,10 +410,46 @@ function breakPre(lines) {
   });
 }
 
+// a line that ends within the address of a link, a line with nothing but more of it, and the end of one
+const ADDRESS = /(?:(?<!\\)\]\([ \t]*|\b(?:href|src)\s*=\s*["'])[^\s()<>"'`]+$/i;
+const MORE_ADDRESS = /^[^\s()<>"'`]+$/;
+const ADDRESS_END = /^[^\s()<>"'`]+(?=[ \t]*\)|[ \t]*["'])/;
+
+/**
+ * The lines, with the address of a link that goes over several of them on one, as FORD makes the link and a browser
+ * drops the line's end in it; `origins`, a number for each line, are those of the lines returned. The address stays as
+ * written on a line with a backtick that pairs with none there: code may open at it.
+ */
+export function joinAddresses(written, origins = []) {
+  if (!written.some((l) => ADDRESS.test(l))) return { lines: written, origins };
+  const code = codeLines(written);
+  const lines = [];
+  const from = [];
+  let table = false;
+  for (let i = 0, next; i < written.length; i = next) {
+    let line = written[i];
+    next = i + 1;
+    table = line.trim() !== '' && (table || (line.includes('|') && TABLE_DELIM.test(written[next] ?? '')));
+    // a further line of the paragraph, without the marks of its quote, which it may leave out
+    const text = (k) => (k < written.length && !code[k] && depthOf(written[k]) <= depthOf(line)
+      ? written[k].slice(lead(written[k]).length).trim() : '');
+    while (!code[i] && !table && ADDRESS.test(line) && escapeTicks(line) === line) {
+      let end = next;
+      while (MORE_ADDRESS.test(text(end))) end++;
+      if (!ADDRESS_END.test(text(end))) break;
+      for (; next <= end; next++) line += text(next);
+    }
+    lines.push(line);
+    from.push(origins[i]);
+  }
+  return { lines, origins: from };
+}
+
 /**
  * The lines, with each code span that goes over several of them put on one, a blank for each line's end: what makes a
- * doc safe reads it line by line. So is an inline element of HTML with a tag on a line of its own, which MDX would take
- * for a block. A span or an element ends with its paragraph. What follows a <pre> block goes on a line of its own.
+ * doc safe reads it line by line. So is an HTML tag within the text, and an element with a tag on a line of its own,
+ * which MDX would take for a block. A span or an element ends with its paragraph. What follows a <pre> block goes on a
+ * line of its own.
  */
 export function joinSpans(written) {
   if (!written.some((l) => /[`<]/.test(l))) return written;

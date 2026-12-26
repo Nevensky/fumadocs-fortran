@@ -13,7 +13,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { dedent, renderDoc } from '../docs/index.js';
-import { codeLines, codeSpans, inSpan } from '../docs/markdown.js';
+import { codeLines, codeSpans, inSpan, joinAddresses } from '../docs/markdown.js';
 import { toPosix } from '../source/files.js';
 import { escapeText, safeInline, yamlString } from './mdx.js';
 
@@ -515,10 +515,11 @@ export function buildGuides(pages, options = {}) {
     const pageDir = path.dirname(page.abs);
     const report = (line, message) => note({ code: 'link-unresolved', severity: 'warning', file, line, message });
     // ---- the includes: from md_base_dir, as FORD reads them, else from the page's folder
-    const expanded = expandIncludes(page.body, page.start, (f) => {
+    const whole = expandIncludes(page.body, page.start, (f) => {
       const text = include(f);
       return typeof text === 'string' ? text : read(path.resolve(pageDir, f));
     });
+    const expanded = joinAddresses(whole.lines, whole.origins);
     // ---- the relative links: to a page, its URL; to a file of pages.dir, copied with the page; FORD's one folder up
     const mediaUrl = (rest, suffix, line, written) => {
       if (!media?.files.has(rest)) {

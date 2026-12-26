@@ -6,7 +6,7 @@
 
 import path from 'node:path';
 import { LINK_FALLBACK, LINK_KINDS, LINK_RANK, renderDoc } from '../docs/index.js';
-import { fencedLines, RULE } from '../docs/markdown.js';
+import { fencedLines, joinAddresses, RULE } from '../docs/markdown.js';
 import { externalIndex } from '../model/external.js';
 import { splitTop } from '../parse/text.js';
 import { apart, graphModel, nearest } from './graphs.js';
@@ -1582,7 +1582,8 @@ export function buildPages(ir, opts = {}) {
    * the converted page's URL, when pages.dir is set; and Python-Markdown's abbreviation definitions (`*[API]: …`),
    * which FORD's page does not show, are left out.
    */
-  function introLines(lines) {
+  function introLines(written) {
+    const { lines } = joinAddresses(written);
     const fenced = fencedLines(lines);
     return lines.flatMap((line, i) => {
       if (fenced[i]) return line;

@@ -1136,11 +1136,12 @@ export default async function ({ ok, eq, here, out }) {
     const intro = 'See [Workflow](page/contributing/Workflow.html), [CoC](./page/coc.html#x) and '
       + '<a href="page/a.html">A</a>.\n\n![Logo](media/logo.png), ![Gone](media/gone.png) and ![Alias](|media|/logo.png)\n\n'
       + '*[API]: Application Programming Interface\n\n```\n*[kept]: in code\n```\n\n- ~~~\n  *[listed]: too\n  ~~~\n\n'
-      + '*[ABI]: Application Binary Interface';
+      + '*[ABI]: Application Binary Interface\n\nThe [style](page/contributing/\nStyle.html#names).';
     const ovOf = (more) => buildPages(mir, { ...media, ...more, intro }).pages.find((x) => x.path === 'index.mdx').mdx;
     const ov = ovOf({ pages: { dir: 'doc', media: 'doc/media' } });
     ok(ov.includes('See [Workflow](/docs/guide/contributing/Workflow), [CoC](/docs/guide/coc#x) and '
-      + '[A](/docs/guide/a).') && ov.includes('![Logo](./media/logo.png), *Gone* and ![Alias](./media/logo.png)'),
+      + '[A](/docs/guide/a).') && ov.includes('The [style](/docs/guide/contributing/Style#names).')
+      && ov.includes('![Logo](./media/logo.png), *Gone* and ![Alias](./media/logo.png)'),
     `the introduction's page/ links are the converted pages', and its media/ images are kept: ${ov}`);
     ok(!/Application (?:Programming|Binary) Interface/.test(ov) && ov.includes('*[kept]: in code')
       && ov.includes('*[listed]: too'), 'its abbreviation definitions are left out, but in code');

@@ -8,12 +8,12 @@
 // Doxygen and LAPACK text is not Markdown, so it is escaped as plain text: `B(LDB,*)` must not become emphasis.
 
 import {
-  escapeText, safeMarkdown, plainText, inlineCode, stripHtmlComments, codeLang, fenceInfo, headingText, mdLink, htmlTag,
-  resolveTags, tidy, decodeRefs,
+  escapeText, safeMarkdown, plainText, inlineCode, stripHtmlComments, codeLang, fenceInfo, headingParts, headingText,
+  mdLink, htmlTag, resolveTags, tidy, decodeRefs,
 } from '../emit/mdx.js';
 import {
   HEADING, HTML_HEADING, LIST_ITEM, RULE, TABLE_DELIM, blockTags, codeLines, codeSpans, columns, detab, escapeTicks,
-  fenceAt, fenceOf, fencedLines, inSpan, joinSpans, textStart,
+  fenceAt, fenceOf, fencedLines, inSpan, joinAddresses, joinSpans, textStart,
 } from './markdown.js';
 import { extractMath, restoreMath, mathAsText, cleanControls } from './math-spans.js';
 
@@ -296,7 +296,7 @@ function renderFord(lines, opts) {
     }
     break;
   }
-  let rest = joinSpans(lines.slice(i));
+  let rest = joinSpans(joinAddresses(lines.slice(i)).lines);
   while (rest.length && !rest[0].trim()) rest.shift();
   if (opts.aliases) rest = fordAliases(rest, opts.aliases, opts.diag);
   if (opts.ns) rest = namespaceLabels(rest, opts.ns);
@@ -308,10 +308,12 @@ function renderFord(lines, opts) {
   const text = (s) => {
     if (!ids) return conv(s);
     const lifted = liftHeadings(s);
+    // an id made of a heading's text makes way for one that the author gives, below it too
+    for (const h of lifted.heads) if (h.id) h.id = uniqueId(h.id, ids);
     return conv(lifted.text).replace(HEADING_MARK, (m, k) => {
       const h = lifted.heads[Number(k)];
       const inner = conv(h.text).replace(/\s*\n\s*/g, ' ').trim();
-      return `${'#'.repeat(h.depth)} ${inner} [#${uniqueId(headingSlug(plainText(inner)), ids)}]`;
+      return `${'#'.repeat(h.depth)} ${inner} [#${h.id ?? uniqueId(headingSlug(plainText(inner)), ids)}]`;
     });
   };
   // a note's callout stands where the note does, in its list item for one
@@ -444,15 +446,21 @@ function fordLinks(s, opts) {
 /** A resolver's answer as a URL, or null (Doxygen's \ref, \see and \copydoc). */
 const urlOf = (r) => (typeof r === 'string' ? r : r?.url ?? null);
 
+/** A link from an entity's page to one of page_dir's: FORD's output has both one folder down, the latter in `page`. */
+const UP_TO_PAGE = /(\]\(\s*<?|\bhref\s*=\s*["'])\.\.\/+page(?=\/[^\s)"'<>]*\.html)/g;
+
 /**
  * FORD's |name| aliases, outside code. FORD's `|page|/a/b.html` becomes the page's URL, `<page>/a/b` (and
- * `|page|/a/index.html` the folder's, `<page>/a`). A name that is no alias stays as written, and is reported
- * (alias-unknown) when it reads as a name, outside a table row.
+ * `|page|/a/index.html` the folder's, `<page>/a`), and so does a link to `../page/a/b.html`. A name that is no alias
+ * stays as written, and is reported (alias-unknown) when it reads as a name, outside a table row.
  */
 function fordAliases(lines, aliases, diag) {
   const code = codeLines(lines);
-  return lines.map((l, i) => {
-    if (code[i] || !l.includes('|')) return l;
+  return lines.map((line, i) => {
+    if (code[i]) return line;
+    const l = aliases.page === undefined ? line
+      : line.replace(UP_TO_PAGE, (m, open, at) => (inSpan(codeSpans(line), at) ? m : `${open}|page|`));
+    if (!l.includes('|')) return l;
     const spans = codeSpans(l);
     const row = /^\s*\||\|\s*$/.test(l);
     return l.replace(/(?<!\\)\|([^ |][^|]*?)\|(\/[^\s|)"'<>]*?\.html(?![\w/-]))?/g, (m, name, html, at) => {
@@ -475,7 +483,7 @@ const HEADING_MARK = /^(\d+)$/gm;
 /**
  * The text with each heading outside code (ATX, `# Title`, setext, a paragraph of one line underlined with `===` or
  * `---`, and an <h2> alone on its line) put out as a mark on a line of its own, between blank lines; `heads` holds
- * their depths and texts.
+ * their depths, their texts and the ids that the author gives them.
  */
 function liftHeadings(md) {
   const lines = md.split('\n');
@@ -483,8 +491,8 @@ function liftHeadings(md) {
   const out = [];
   const heads = [];
   let para = 0; // the lines of the open paragraph: a setext underline makes one line a heading
-  const lift = (depth, text) => {
-    heads.push({ depth, text });
+  const lift = (depth, { text, id }) => {
+    heads.push({ depth, text, id });
     out.push('', `${heads.length - 1}`, '');
     para = 0;
   };
@@ -497,17 +505,18 @@ function liftHeadings(md) {
     }
     const atx = columns(l) < 4 ? HEADING.exec(l) : null;
     if (atx && headingText(atx[2])) {
-      lift(atx[1].length, headingText(atx[2]));
+      lift(atx[1].length, headingParts(atx[2]));
       continue;
     }
     const tagged = HTML_HEADING.exec(l);
     if (tagged && !tagged[3].trim() && columns(l) < 4) {
-      lift(Number(tagged[1]), tagged[2].trim());
+      const id = /^[^>]*\sid\s*=\s*["']?([\w.:-]+)(?=["'\s>])/i.exec(l)?.[1];
+      lift(Number(tagged[1]), { text: tagged[2].trim(), id });
       continue;
     }
     const under = /^ {0,3}(=+|-+)[ \t]*$/.exec(l);
     if (under && para === 1) {
-      lift(under[1][0] === '=' ? 1 : 2, out.pop().trim());
+      lift(under[1][0] === '=' ? 1 : 2, headingParts(out.pop(), { atx: false }));
       continue;
     }
     out.push(l);

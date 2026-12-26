@@ -526,6 +526,106 @@ Call `solve(a,
 Call `solve(a, b_x*c*d)` first, \`then
 - a\` b
 
+==== a link's address over two lines or more is one, outside code
+([Solver](https://example.org/a.html#
+solve-a-system)), <a href="https://example.org/b.html#
+part">B</a> and [C](https://example.org/
+c/
+d.html "D"), [E](https://example.org/e#
+f) too.
+
+> [G](https://example.org/g#
+> h) and [L](https://example.org/l#
+m)
+>> [N](https://example.org/n#
+> o)
+
+- `[I](https://example.org/i#
+  j)`
+
+        [K](https://example.org/k#
+        l)
+---- page
+([Solver](https://example.org/a.html#solve-a-system)), [B](https://example.org/b.html#part) and [C](https://example.org/c/d.html "D"), [E](https://example.org/e#f) too.
+
+> [G](https://example.org/g#h) and [L](https://example.org/l#m)
+>> [N](https://example.org/n#o)
+
+- `[I](https://example.org/i# j)`
+
+    ```text
+    [K](https://example.org/k#
+    l)
+    ```
+
+==== an address that nothing ends is text, as is one that a paragraph, an item, a quote, code or a row ends
+See x[1](a,
+b and [C](https://example.org/c#
+
+d) and [E](https://example.org/e#
+- f)
+
+See [2\](a,
+b) and [G](https://example.org/g#
+> h)
+
+    [I](https://example.org/i#
+j) and
+
+a | b
+- | -
+c | [K](https://example.org/k#
+l) | d
+---- page
+See x[1](a,
+b and [C](https://example.org/c#
+
+d) and [E](https://example.org/e#
+- f)
+
+See [2\](a,
+b) and [G](https://example.org/g#
+> h)
+
+```text
+[I](https://example.org/i#
+```
+j) and
+
+a | b
+- | -
+c | [K](https://example.org/k#
+l) | d
+
+==== the attributes of a heading do not show, other braces do
+## One {#one}
+### Two ## {: #two .wide }
+Three {.wide}
+=====
+- # Four {#four}
+
+## Five {n, m} and {#five} go
+---- page
+**One**
+
+**Two**
+
+**Three**
+
+- **Four**
+
+**Five \{n, m\} and \{#five\} go**
+
+==== an HTML tag over two lines
+See <a href="https://example.org/a"
+title="A">the page</a>, <span
+class="x">a span</span> and <b
+class="y">bold</b>, not a <b and
+c.
+---- page
+See [the page](https://example.org/a), <span className="x">a span</span> and <b className="y">bold</b>, not a &lt;b and
+c.
+
 ==== odd backticks in two cells, items or paragraphs of a line open no code span, and tags in one are code
 <table>
 <tr><td>set `a'</td><td>set `b'</td></tr>

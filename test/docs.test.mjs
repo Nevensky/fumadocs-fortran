@@ -399,6 +399,14 @@ export default async function ({ ok, eq, out }) {
       renderDoc(block('## Modules', 'before'), { headings: { ids } }).body, [...ids]],
     ['## Modules [#modules_1]', '## Modules [#modules_2]', ['modules', 'modules_1', 'modules_2']],
     'ids taken on the page are kept apart, and the docs of one page share them');
+    // as FORD 7.0.13 has them, but that a repeated id gets a number and that {a, b} stays
+    const named = ['## Own {#Own_Id}', '### solve', '### Closed ## {: #closed .x }', 'Below {#solve}', '---', 'In C#', '---', '### Set {a, b}',
+      '### Ten {.x}', '<h3 class="x" id="html">Tag</h3>', '### Again {#Own_Id}', '### `code {#c}`', '### An odd one {#a]b}',
+      '<h3 id="a]b">Tag</h3>'].join('\n\n').replace(/\n\n---/g, '\n---');
+    eq(renderDoc(block(named, 'before'), { headings: true }).body.split('\n\n'), ['## Own [#Own_Id]', '### solve [#solve_1]',
+      '### Closed [#closed]', '## Below [#solve]', '## In C# [#in-c]', '### Set \\{a, b\\} [#set-a-b]', '### Ten [#ten]', '### Tag [#html]',
+      '### Again [#Own_Id_1]', '### `code {#c}` [#code-c]', '### An odd one [#an-odd-one]', '### Tag [#tag]'],
+    'a heading has the id that its attributes give it, which one made of a text makes way for, and does not show them');
     eq(renderDoc(block('Text.\n\n@note\n# In a note\n@endnote', 'before'), { headings: true }).body,
       'Text.\n\n<Callout type="info" title="Note">\n\n**In a note**\n\n</Callout>', 'a note\'s heading stays bold');
   }
