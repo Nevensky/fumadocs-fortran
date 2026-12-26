@@ -37,10 +37,10 @@ export interface FortranMdxOptions {
    * The folders generate wrote, a folder or a list, relative to the current folder, whose inventories the site's own
    * pages use: [[links]] to their entities, FORD's |aliases|, {!file!} includes and <auto-fortran entity="…" /> embeds
    * (remarkFortran, of fumadocs-fortran/remark, with `{ api }`). It goes first among fumadocs' remark plugins, after
-   * fumadocs-mdx's remarkInclude and before remarkHeading, so that the table of contents, the heading ids, images and
-   * the search records see what it puts in; a remarkFortran in the site's own remarkPlugins list, with its own
-   * options (aliases, root), moves there too, and gets this `api` unless it names its own. remarkPlugins then becomes
-   * a function form, which places the rest of the list where applyMdxPreset places a list.
+   * fumadocs-mdx's remarkInclude and before remarkHeading, so that the table of contents, the heading ids, images, the
+   * search records and the site's own plugins see what it puts in; a remarkFortran in the site's own remarkPlugins, a
+   * list or a function form, with its own options (aliases, root), moves there too, and gets this `api` unless it
+   * names its own. A list then becomes a function form, which places the rest of it where applyMdxPreset places one.
    */
   api?: string | readonly string[];
   /**

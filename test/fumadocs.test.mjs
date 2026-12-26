@@ -7,7 +7,7 @@
 // withFortran with fumadocs-core itself, through fumadocs-mdx's applyMdxPreset and MDX, where those can be imported,
 // as in the docs site's node_modules. What cannot run is skipped with one line.
 import { createRequire } from 'node:module';
-import { composeMdx, remarkFortranSearch, wrapSchema } from '../fumadocs/compose.js';
+import { composeMdx, remarkFortranCodeLinks, remarkFortranSearch, wrapSchema } from '../fumadocs/compose.js';
 import { katexMacros } from '../src/docs/math.js';
 import { remarkFortran } from '../remark/index.js';
 
@@ -175,13 +175,39 @@ export default async function ({ ok, eq }) {
     const alone = compose({ remarkPlugins: [mine, F] }).remarkPlugins(remarkDefaults());
     ok(same(alone, [F, remarkGfm, mine, S, remarkStructure]) && JSON.stringify(optionsOf(alone)) === '{}',
       "without api, the site's own remarkFortran moves first all the same");
-    // a function form: remarkFortran before what it makes, unless that has one
+    // a function form: remarkFortran before what it makes, with the options of one it makes, which moves there too, so
+    // that a plugin the site puts first sees the code blocks of an embed or an include
     const fn = compose({ api: 'a', remarkPlugins: (v) => [...v, mine] });
     ok(same(fn.remarkPlugins(remarkDefaults()), [F, remarkGfm, S, remarkStructure, mine]), 'a function form: remarkFortran before what it makes');
-    const theirs = compose({ api: 'a', remarkPlugins: (v) => [[F, { root: 'x' }], ...v] }).remarkPlugins(remarkDefaults());
-    ok(same(theirs, [F, remarkGfm, S, remarkStructure]) && optionsOf(theirs).root === 'x', 'a function form with its own: that one');
+    const theirs = compose({ api: 'a', remarkPlugins: (v) => [mine, [F, { root: 'x' }], ...v] }).remarkPlugins(remarkDefaults());
+    ok(same(theirs, [F, mine, remarkGfm, S, remarkStructure]), 'a function form with its own: that one, moved first');
+    eq(optionsOf(theirs), { api: 'a', root: 'x' }, "with its own options over api's, as in a list");
+    const without = compose({ remarkPlugins: (v) => [mine, [F, { api: 'b' }], ...v] }).remarkPlugins(remarkDefaults());
+    ok(same(without, [F, mine, remarkGfm, S, remarkStructure]) && optionsOf(without).api === 'b', 'and without api all the same');
+    ok(same(compose({ remarkPlugins: (v) => [mine, ...v] }).remarkPlugins(remarkDefaults()), [mine, remarkGfm, S, remarkStructure]),
+      'a function form without one, and no api: as it makes it');
+    const last = compose({ codeLinks: true, remarkPlugins: (v) => [...v, [F, { api: 'b' }]] }).remarkPlugins(remarkDefaults());
+    ok(same(last, [F, remarkGfm, remarkFortranCodeLinks, S, remarkStructure]), 'before the plugins of codeLinks and the search levels too');
+    const given = remarkDefaults();
+    ok(same(compose({ api: 'a', remarkPlugins: (v) => v }).remarkPlugins(given), [F, remarkGfm, S, remarkStructure])
+      && same(given, [remarkGfm, remarkStructure]), "a function form that gives fumadocs' list back: that list stays as it was");
+    eq(compose({ api: 'a', remarkPlugins: () => 'x' }).remarkPlugins(remarkDefaults()), 'x', 'a function form that makes no list: what it makes');
+    // two of the site's own, as options put together from two places can have: neither's options are lost
+    const two = [[F, { api: 'b', root: 'x', aliases: { a: 1, b: 1 } }], mine, [F, { root: 'y', aliases: { b: 2 } }]];
+    eq([two, (v) => [...two, ...v]].map((remarkPlugins) => {
+      const both = compose({ api: 'a', remarkPlugins }).remarkPlugins(remarkDefaults());
+      return [names(both).filter((p) => p === F).length, optionsOf(both)];
+    }), Array(2).fill([1, { api: 'b', root: 'y', aliases: { a: 1, b: 2 } }]),
+    "two remarkFortran of the site's own, in a list or a function form: one, the later one's options over the earlier one's");
+    eq(optionsOf(compose({ api: 'a', remarkPlugins: [[F, { aliases: 'x' }]] }).remarkPlugins(remarkDefaults())), { api: 'a', aliases: 'x' },
+      'aliases that are no object stay as given, for remarkFortran to refuse');
+    eq(optionsOf(compose({ remarkPlugins: [[F, { aliases: { a: 1 } }], [F, { aliases: 'x' }]] }).remarkPlugins(remarkDefaults())), { aliases: 'x' },
+      'also beside an object');
     const twice = compose({ ...compose({ api: 'a' }), api: 'b' }).remarkPlugins(remarkDefaults());
     ok(same(twice, [F, remarkGfm, S, remarkStructure]) && optionsOf(twice).api === 'a', 'withFortran twice: remarkFortran once, as first given');
+    const again = compose({ ...compose({ remarkPlugins: (v) => [mine, [F, { root: 'x' }], ...v] }), api: 'b' }).remarkPlugins(remarkDefaults());
+    ok(same(again, [F, mine, remarkGfm, S, remarkStructure]), "withFortran twice, with the site's own in the first call's function form: once");
+    eq(optionsOf(again), { api: 'b', root: 'x' }, "and with the second call's api");
     // without remark-structure: the site's list before the export of valueToExport, which applyMdxPreset puts last
     const exportValues = function exportValues() {};
     ok(same(compose({ api: 'a', remarkStructureOptions: false, valueToExport: ['x'], remarkPlugins: [mine] }).remarkPlugins([remarkGfm, exportValues]),
@@ -212,8 +238,8 @@ export default async function ({ ok, eq }) {
       Array(3).fill("withFortran: search must be 'full', 'arguments' or 'entities'"), 'a search level of no name');
     eq([3, '', ['a', ''], { api: 'a' }].map((api) => throws(() => compose({ api }))),
       Array(4).fill('withFortran: api must be a folder or a list of folders, those generate wrote'), 'an api of no folders');
-    ok(/with preset 'minimal', remarkPlugins must be a list/.test(throws(() => compose({ preset: 'minimal', api: 'a', remarkPlugins: (v) => v }))),
-      "preset 'minimal' with api and a remark function");
+    eq([{ api: 'a' }, {}].map((o) => throws(() => compose({ ...o, preset: 'minimal', remarkPlugins: (v) => v }))),
+      Array(2).fill("withFortran: with preset 'minimal', remarkPlugins must be a list"), "preset 'minimal' with a remark function, with api or without");
     ok(/remarkPlugins must be a list or a function/.test(throws(() => compose({ api: 'a', remarkStructureOptions: false, remarkPlugins: 'x' }))),
       'a remarkPlugins that is neither, where remarkFortran goes first');
   }

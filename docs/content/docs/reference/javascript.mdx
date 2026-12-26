@@ -299,7 +299,18 @@ function remarkFortran(options?: RemarkFortranOptions): (tree: object, file: obj
 It reads `[[links]]`, FORD's `|aliases|`, `{!file!}` lines and `<auto-fortran entity="…" />` elements in a site's
 own pages. [Use entries in your pages](/docs/guides/embed) shows each. [`withFortran`](#withfortran)'s `api` places it
 first among Fumadocs' remark plugins, before `remarkHeading`, where it must run. A `remarkFortran` in the site's own
-list moves there too.
+`remarkPlugins`, a list or a function, moves there too, so that the site's other plugins see the code blocks it puts in.
+
+A plugin of the site that writes `[[links]]` or `<auto-fortran>` elements has to run before it. Put that one in front of
+what `withFortran` makes:
+
+```ts title="lib/source.ts"
+const fortran = withFortran({ api: 'content/docs/api' });
+const mdxOptions = applyMdxPreset({
+  ...fortran,
+  remarkPlugins: (defaults) => [myPlugin, ...fortran.remarkPlugins(defaults)],
+});
+```
 
 | `RemarkFortranOptions` | Type | Default | Meaning |
 | --- | --- | --- | --- |

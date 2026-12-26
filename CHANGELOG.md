@@ -33,6 +33,12 @@ the components' props, so pin the version you use. The model that `dump` prints 
   `pageSchema`.
 - **`init` on a site whose `loader` gets its source first.** `init` reads the site's route in `loader(source, { … })`,
   as recent Fumadocs templates write it. There it took the route for `/docs`, whatever `baseUrl` said.
+- **A `remarkFortran` in a function for `remarkPlugins`.** `withFortran` moves it to the front and gives it the `api`,
+  as it does one in a list. A plugin that the function put before it missed the code blocks that `{!file!}` and
+  `<auto-fortran>` bring in, and the build stopped at a language that only that plugin draws. A plugin that writes
+  `[[links]]` or `<auto-fortran>` elements has to run before `remarkFortran`: put it in front of what `withFortran`
+  makes, as [`remarkFortran`](https://nevensky.github.io/fumadocs-fortran/docs/reference/javascript/#remarkfortran)
+  shows.
 - **Titled code blocks in doc comments.** A fenced block with words after its language, such as
   ```` ```fortran title="solve.f90" ````, is a code block with that title in Doxygen's and LAPACK's style too. Its
   fences and lines were text, and what stood between it and the next block was code. FORD's form with the words in

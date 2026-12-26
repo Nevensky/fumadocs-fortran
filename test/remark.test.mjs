@@ -173,6 +173,36 @@ export default async function ({ ok, eq, here, out }) {
       [true, SITE, API, 1], "the site's own remarkFortran moves first, with its options over withFortran's api");
   }
 
+  // ---- a function form of remarkPlugins: the site's own remarkFortran moves first there too, so that what it puts in is
+  // seen by fumadocs' plugins and by the site's, such as one that draws a language's code blocks (fumadocs-feynman's
+  // remarkFeynman), which stop the build when they reach fumadocs' code blocks
+  {
+    const root = path.join(out, 'remark-function');
+    fs.mkdirSync(root, { recursive: true });
+    fs.writeFileSync(path.join(root, 'drawing.md'), '## A drawing [#drawing]\n\n```drawing\na -> b\n```\n');
+    const element = (name, attributes = []) => ({ type: 'mdxJsxFlowElement', name, attributes, children: [] });
+    const draw = () => (tree) => {
+      tree.children = tree.children.map((n) => (n.type === 'code' && n.lang === 'drawing' ? element('Drawing') : n));
+    };
+    const fortran = [remarkFortran, { root }];
+    const page = path.relative(SITE, path.join(root, 'page.mdx'));
+    const made = (remarkPlugins, value) => compile(real.withFortran({ api: API, graphs: true, remarkPlugins }), value, { page });
+    const drawn = await made((v) => [draw, fortran, ...v], '{!drawing.md!}\n\nSee [[solve]].\n');
+    eq([toc(drawn), hrefs(drawn), String(drawn).includes('Drawing')], [['#drawing'], ['/docs/api/linalg#solve'], true],
+      "a function form with remarkFortran after a plugin that draws a code block: an included file's block is drawn, and "
+        + "withFortran's api gives the links");
+    const embed = '## Guide [#guide]\n\n{!drawing.md!}\n\n<auto-fortran entity="linalg::solve" />\n';
+    eq(String(await made((v) => [draw, ...v, fortran], embed)), String(await made((v) => [fortran, draw, ...v], embed)),
+      'with remarkFortran last, the page that it gives first: heading ids, table of contents, graph and records');
+    // a plugin that writes what remarkFortran reads goes in front of what withFortran's remarkPlugins make
+    const writes = () => (tree) => {
+      tree.children.push(element('auto-fortran', [{ type: 'mdxJsxAttribute', name: 'entity', value: 'norm2' }]));
+    };
+    const options = real.withFortran({ api: API });
+    eq(toc(await compile({ ...options, remarkPlugins: (v) => [writes, ...options.remarkPlugins(v)] }, 'Text.\n')), ['#norm2'],
+      "a plugin in front of what withFortran's remarkPlugins make runs before remarkFortran");
+  }
+
   // ---- [[links]] and |aliases|
   {
     const file = await compile(own({ aliases: { gh: 'https://github.com/team', url: '/docs/v2' } }), [
