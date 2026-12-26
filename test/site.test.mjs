@@ -149,6 +149,37 @@ export default async function ({ ok, eq, here, out }) {
       "check-links finds an llms file's links that lost the base path or lead to no page, and no other project's");
   }
 
+  // ---- check-links on the page actions' Markdown URL where two of the scripts that Next.js writes a page's payload
+  // into share it: a cut inside the URL, or inside the prop's name, is no problem, and a URL to another page's copy
+  // still is one
+  {
+    const root = path.join(out, 'site-actions-export');
+    fs.rmSync(root, { recursive: true, force: true });
+    const write = (file, text) => {
+      fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+      fs.writeFileSync(path.join(root, file), text);
+    };
+    write('index.html', '');
+    write('_next/static/chunks/a.js', '{get url(){return u("/fumadocs-ui/dist/layouts/shared/page-actions.js")},'
+      + 'env:{BASE_URL:"/my-docs/"}}');
+    const prop = (page) => `null,{"markdownUrl":"/llms.mdx/docs/${page}/content.md"}`;
+    const scripts = (chunks) => chunks
+      .map((chunk) => `<script>self.__next_f.push(${JSON.stringify([1, chunk])})</script>`).join('');
+    const pages = { whole: 'whole', url: 'url', name: 'name', other: 'whole' };
+    for (const [page, copy] of Object.entries(pages)) {
+      const text = prop(copy);
+      const at = page === 'whole' ? text.length : page === 'name' ? 10 : text.indexOf(`/${copy}/`) + 3;
+      write(`docs/${page}/index.html`, `<body>${scripts([text.slice(0, at), text.slice(at)])}</body>`);
+      write(`llms.mdx/docs/${page}/content.md`, '');
+    }
+    const r = spawnSync(process.execPath, [path.join(docs, 'scripts', 'check-links.mjs'), root, '/my-docs'],
+      { encoding: 'utf8' });
+    const said = `${r.stdout}${r.stderr}`.split('\n').filter((l) => l.startsWith('page actions'));
+    eq(said, ["page actions' Markdown URL to another page's copy (/my-docs/llms.mdx/docs/other/content.md or "
+      + '/my-docs/llms.mdx/docs/other.md expected): /my-docs/llms.mdx/docs/whole/content.md  [docs/other/index.html]'],
+    "check-links reads a page action's Markdown URL that two scripts of the payload share");
+  }
+
   // a section of a page: its heading's line (an explicit [#id] after it, and a step's number before it, are left out
   // of the match) and what follows, up to the next heading as deep or deeper
   const sectionOf = (text, heading) => {
