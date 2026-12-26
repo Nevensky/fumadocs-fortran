@@ -22,6 +22,16 @@ const hasPlugin = (list, plugin) => Array.isArray(list) && list.some((entry) => 
 const usable = (p) => typeof p === 'function' || (Array.isArray(p) && typeof p[0] === 'function');
 
 /**
+ * Where a list has fumadocs' plugin `name`, or -1: the function that `plugins` has, else one of that name, as the list
+ * is from another copy of fumadocs-core where a site's node_modules has two.
+ */
+function placeOf(list, plugins, name) {
+  const find = (is) => list.findIndex((entry) => typeof pluginOf(entry) === 'function' && is(pluginOf(entry)));
+  const at = find((plugin) => plugin === plugins[name]);
+  return at < 0 ? find((plugin) => plugin.name === name) : at;
+}
+
+/**
  * The MDX options of withFortran: `options` as fumadocs-mdx's applyMdxPreset takes them, with `math`, `graphs`,
  * `grammars`, `search`, `api` and `codeLinks`, and `plugins`, from fumadocs-core/mdx-plugins: { rehypeCode,
  * rehypeCodeDefaultOptions, remarkMdxMermaid, remarkStructure, remarkStructureDefaultOptions }. A later fumadocs-core
@@ -140,7 +150,7 @@ function firstFortran(out, api, plugins, minimal) {
   return {
     ...out,
     remarkPlugins: (fumadocs) => {
-      let at = fumadocs.findIndex((e) => pluginOf(e) === plugins.remarkStructure);
+      let at = placeOf(fumadocs, plugins, 'remarkStructure');
       if (at < 0) at = exported ? fumadocs.length - 1 : fumadocs.length;
       return [...first, ...fumadocs.slice(0, at), ...theirs, ...fumadocs.slice(at)];
     },
@@ -172,7 +182,7 @@ function addLast(own, entry, plugins) {
     return (list) => {
       const made = own(list);
       if (!Array.isArray(made) || hasPlugin(made, entry[0])) return made;
-      const at = made.findIndex((item) => pluginOf(item) === plugins.remarkStructure);
+      const at = placeOf(made, plugins, 'remarkStructure');
       return at < 0 ? [...made, entry] : [...made.slice(0, at), entry, ...made.slice(at)];
     };
   }
@@ -190,7 +200,7 @@ function addRemark(own, extra, plugins, minimal) {
     if (minimal) throw new TypeError("withFortran: with preset 'minimal', remarkPlugins must be a list");
     return (list) => {
       const add = extra.filter((p) => !hasPlugin(list, pluginOf(p)));
-      const at = list.findIndex((entry) => pluginOf(entry) === plugins.remarkStructure);
+      const at = placeOf(list, plugins, 'remarkStructure');
       return own(at < 0 ? [...list, ...add] : [...list.slice(0, at), ...add, ...list.slice(at)]);
     };
   }
@@ -208,14 +218,13 @@ function addRemark(own, extra, plugins, minimal) {
  */
 function addKatex(own, katex, plugins, minimal) {
   const [plugin] = katex;
-  const isCode = (entry) => pluginOf(entry) === plugins.rehypeCode;
   if (typeof own === 'function') {
     if (minimal) throw new TypeError("withFortran: with preset 'minimal', rehypePlugins must be a list");
     return (fumadocs) => {
       const made = own(fumadocs);
       if (!Array.isArray(made)) return made;
       const { first, rest } = takePlugin(made, plugin, 'macros', katex);
-      const places = [made.findIndex((entry) => pluginOf(entry) === plugin), rest.findIndex(isCode)];
+      const places = [made.findIndex((entry) => pluginOf(entry) === plugin), placeOf(rest, plugins, 'rehypeCode')];
       const [at = 0] = places.filter((i) => i >= 0).sort((a, b) => a - b);
       return [...rest.slice(0, at), ...first, ...rest.slice(at)];
     };
@@ -225,7 +234,7 @@ function addKatex(own, katex, plugins, minimal) {
   const { first, rest } = takePlugin(list, plugin, 'macros', katex);
   if (minimal) return [...first, ...rest];
   return (fumadocs) => {
-    const at = fumadocs.findIndex(isCode) + 1;
+    const at = placeOf(fumadocs, plugins, 'rehypeCode') + 1;
     return [...first, ...fumadocs.slice(0, at), ...rest.filter(Boolean), ...fumadocs.slice(at)];
   };
 }

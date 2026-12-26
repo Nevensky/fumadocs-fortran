@@ -2,11 +2,16 @@
 // with the package in its node_modules, as npm installs it, beside a stand-in for fumadocs-core:
 // - a fumadocs-core/mdx-plugins without a name that withFortran uses, each in turn: the module loads, and the options
 //   do without what the name is for;
+// - two copies of fumadocs-core, the package's and the site's: the plugins go to their places among the site's, which
+//   have other functions of the same names (stand-ins, and fumadocs-core itself through applyMdxPreset and MDX, where
+//   those can be imported);
 // - the plugin that takes the place of fumadocs-core's remarkMdxMermaid, against that one where it can be imported;
 // - fortranPageSchema in a site's own bundle, which takes nothing else of the package (where esbuild can be imported).
 import fs from 'node:fs';
 import path from 'node:path';
+import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
+import { composeMdx } from '../fumadocs/compose.js';
 import { remarkMermaid } from '../remark/mermaid.js';
 
 const optional = async (spec) => {
@@ -118,6 +123,79 @@ export default async function ({ ok, eq, here, out }) {
   // Turbopack and webpack stop a build at a member that a namespace lacks, where it is named
   ok(!/\bfumadocs\.\w/.test(fs.readFileSync(path.join(root, 'fumadocs/mdx.js'), 'utf8').replace(/^\/\/.*$/gm, '')),
     'fumadocs/mdx.js hands over the namespace whole, and names no member of it');
+
+  // ---------------------------------------------------------------- two copies of fumadocs-core
+  {
+    // the plugins of one copy; another's are other functions of the same names
+    const copy = () => ({ remarkStructure: function remarkStructure() {}, rehypeCode: function rehypeCode() {} });
+    const ours = copy();
+    const site = copy();
+    const remarkGfm = function remarkGfm() {};
+    const rehypeToc = function rehypeToc() {};
+    const mine = function mine() {};
+    const last = function last() {};
+    const math = { remarkMath: function remarkMath() {}, rehypeKatex: function rehypeKatex() {} };
+    const remark = (options, list) => composeMdx(options, ours).remarkPlugins(list).map(nameOf);
+    const rehype = (options, list) => composeMdx({ math, ...options }, ours).rehypePlugins(list).map(nameOf);
+    const theirs = [remarkGfm, [site.remarkStructure, {}], last];
+    eq(remark({ api: 'a', remarkPlugins: [mine] }, theirs),
+      ['remarkFortran', 'remarkGfm', 'mine', 'remarkFortranFences', 'remarkFortranSearch', 'remarkStructure', 'last'],
+      "api and a list: the site's plugins and the search levels before the other copy's remark-structure");
+    eq(remark({ remarkPlugins: (list) => [mine, ...list] }, theirs),
+      ['mine', 'remarkGfm', 'remarkFortranFences', 'remarkFortranSearch', 'remarkStructure', 'last'],
+      'a function: the search levels before it');
+    eq(remark({ math, remarkStructureOptions: false, remarkPlugins: (list) => [...list, mine] }, theirs),
+      ['remarkGfm', 'remarkMath', 'remarkFortranFences', 'remarkStructure', 'last', 'mine'],
+      'and the plugins that go into the list it is given');
+    const code = [[site.rehypeCode, {}], rehypeToc];
+    eq(rehype({ rehypePlugins: [mine] }, code), ['rehypeKatex', 'rehypeCode', 'mine', 'rehypeToc'],
+      "maths and a list: the site's plugins after the other copy's rehypeCode");
+    eq(rehype({ rehypePlugins: (list) => [mine, ...list] }, code), ['mine', 'rehypeKatex', 'rehypeCode', 'rehypeToc'],
+      'a function: KaTeX right before it');
+    // the function itself where the list has it: a plugin of the site's own can have its name
+    eq(remark({ api: 'a', remarkPlugins: [mine] }, [[site.remarkStructure, {}], remarkGfm, ours.remarkStructure]),
+      ['remarkFortran', 'remarkStructure', 'remarkGfm', 'mine', 'remarkFortranFences', 'remarkFortranSearch',
+        'remarkStructure'],
+      "the package's copy of remark-structure in the list, after another of its name: that one counts");
+    eq(rehype({ rehypePlugins: (list) => list }, [site.rehypeCode, mine, ours.rehypeCode]),
+      ['rehypeCode', 'mine', 'rehypeKatex', 'rehypeCode'], 'and of rehypeCode');
+    // fumadocs-core has none, and an entry of the list is none either
+    const { remarkPlugins } = composeMdx({ remarkPlugins: (list) => [undefined, ...list] }, {});
+    eq(remarkPlugins([remarkGfm]).map((entry) => entry && nameOf(entry)),
+      [undefined, 'remarkGfm', 'remarkFortranFences', 'remarkFortranSearch'],
+      'without remarkStructure, an undefined entry is not that one');
+  }
+  {
+    const preset = await optional('fumadocs-mdx/config');
+    const mdx = await optional('@mdx-js/mdx');
+    const core = await optional('fumadocs-core/mdx-plugins');
+    if (!preset || !mdx || !core) {
+      console.log('two copies of fumadocs-core skipped: fumadocs-core, fumadocs-mdx or @mdx-js/mdx is not installed');
+    } else {
+      eq([core.remarkStructure.name, core.rehypeCode.name], ['remarkStructure', 'rehypeCode'],
+        "the names that fumadocs-core's functions have");
+      // the package with a copy of fumadocs-core of its own; its other packages are this repository's
+      const { dir, url } = site('two-copies', {});
+      const installed = path.dirname(createRequire(import.meta.url).resolve('fumadocs-core/package.json'));
+      const second = 'node_modules/fumadocs-fortran/node_modules/fumadocs-core';
+      fs.cpSync(installed, path.join(dir, second), { recursive: true });
+      const { withFortran } = await import(url('fumadocs-fortran/fumadocs/mdx.js'));
+      const page = ['## solve [#solve]', '', 'Solves it.', '', '<FortranArgs>', '<FortranArg name="x" type="real">', '',
+        'The solution.', '', '</FortranArg>', '</FortranArgs>', ''].join('\n');
+      const records = async (options) => {
+        const processor = await preset.applyMdxPreset(withFortran({ rehypeCodeOptions: false, ...options }))('runtime');
+        const data = { frontmatter: { title: 'm' }, unstable_runtimeOutputs: true };
+        const file = await mdx.compile({ value: page, path: 'page.mdx', data }, processor);
+        return file.data.structuredData.contents.map((record) => record.content);
+      };
+      const forms = [[], (list) => list];
+      eq(await Promise.all(forms.map((remarkPlugins) => records({ api: 'api', remarkPlugins }))),
+        Array(2).fill(['Solves it.', 'The solution.']),
+        "two copies, the records at the level full, with the site's plugins in a list and a function");
+      eq(await Promise.all(forms.map((remarkPlugins) => records({ api: 'api', search: 'entities', remarkPlugins }))),
+        Array(2).fill(['Solves it.']), 'and at the level entities, without the argument');
+    }
+  }
 
   // ---------------------------------------------------------------- the graphs without fumadocs-core's plugin
   {
