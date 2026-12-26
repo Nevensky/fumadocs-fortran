@@ -320,9 +320,9 @@ export function configOf(text) {
  * The docs collection of a file, the `{ … }` of `docs` in a defineDocs or, without defineDocs, a defineCollections of
  * type 'doc': `options`, its own, as readerOf reads them; `compiler`, the string that they set; `uses` and `names`,
  * what finds a word in them and in the call, as configOf has them; `place`, the call as the edits name it; `dir`, its
- * folder; `told`, whether the files tell that; `isRead`, whether the docs' loader reads one of the file; and `rank`,
- * which is the higher of two files' for the one that has the docs. The options are null, and `dir` undefined, when the
- * file has several and no sign which one it is.
+ * folder; `told`, whether the files tell that; `isRead`, whether the docs' loader reads one of the file, null where
+ * they do not tell; and `rank`, which is the higher of two files' for the one that has the docs. The options are null,
+ * and `dir` undefined, when the file has several and no sign which one it is.
  *
  * It is the collection that the docs' loader reads: `reads`, as loaderOf gives it, tells that of constants, which are
  * those of the loader's own file with `own`. Of several such, and of all where it reads none, it is the one named docs
@@ -332,19 +332,28 @@ export function configOf(text) {
  * loader, as with a function of the site's own that makes one: another module can hold the docs'.
  */
 export function docsOf(text, reads, own) {
-  const { plain, optionsOf, placesOf, usesOf } = readerOf(codeOf(text));
+  const { plain, valueOf, optionsOf, placesOf, usesOf } = readerOf(codeOf(text));
+  // the names that another file imports a constant by: those that this one exports it as, or something made of it, as
+  // docs.toFumadocsSource()
+  const exported = [...linksOf(text).filter((l) => l.kind === 'export' && !l.from),
+    ...[...plain.matchAll(/\bexport\s+(?:(default)|const|(?:async\s+)?function)\s+([\w$]+)/g)]
+      .map(([, as, name]) => ({ name, as: as ?? name }))];
+  const exportsOf = (constants) => exported.filter(({ name }) => constants.includes(name) || constants
+    .some((constant) => placesOf(valueOf(name, plain.length) ?? [0, 0], constant, [constant]).length)).map((l) => l.as);
   const calls = (name, folder) => callsOf(plain, name).map(([open, close]) => {
     const options = optionsOf([open + 1, close - 1]);
     const entry = entryOf(options, 'dir');
     const { string } = givenOf(text, entry);
     // const docs = …, or const { docs, meta } = …, and not the { docs: blog } of another collection
-    const left = /\b(?:const|let|var)\s+([\w$]+|\{[^{}=]*\})[^=;]*=\s*\w+\s*$/.exec(plain.slice(0, open))?.[1];
+    const [, out, left] = /(\bexport\s+)?\b(?:const|let|var)\s+([\w$]+|\{[^{}=]*\})[^=;]*=\s*\w+\s*$/
+      .exec(plain.slice(0, open)) ?? [];
     const constants = left?.match(/[\w$]+(?=\s*(?:[,}]|$))/g) ?? [];
+    const names = own ? constants : [...(out ? constants : []), ...exportsOf(constants)];
     return {
       range: [open, close],
       options,
       constants,
-      isRead: reads && constants.length ? reads(constants, own) : null,
+      isRead: reads && constants.length ? reads(names, own) : null,
       type: givenOf(text, entryOf(options, 'type')).string,
       given: entry && /^.*$/.exec(text.slice(entry.at, entry.end).trimEnd())?.[0],
       dir: entry ? (string || undefined)?.replace(/^\.\//, '').replace(/\/+$/, '') : folder,
@@ -390,7 +399,7 @@ export function docsOf(text, reads, own) {
     place,
     dir: docs?.dir,
     told: sure && docs.told,
-    isRead: read.length > 0,
+    isRead: read.length > 0 || (list.some((c) => c.isRead === null) ? null : false),
     rank: read.length ? 4 : docs?.dir === 'content/docs' ? 3 : defined.length ? 2 : others.length ? 1 : 0,
   };
 }

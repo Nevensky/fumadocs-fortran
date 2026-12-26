@@ -1541,10 +1541,15 @@ docs/lib/source.ts: the loader's plugin
       'content/handbook'],
     [{ 'lib/collections.ts': collections, 'lib/source.ts': inModule(own), 'source.config.ts': docsOf('docs', 'content/docs') },
       'lib/collections.ts', 'content/handbook'],
+    // two of one module, and one where a spread can give the loader another source
+    [{ 'lib/collections.ts': collections, 'lib/source.ts': reading('multiple({ blog, docs })', "import { blog, docs } from './collections';") },
+      'lib/collections.ts', 'not told'],
+    [{ 'lib/collections.ts': inMacro(docsOf('docs', 'content/handbook')), 'lib/source.ts': reading('docs, ...more', own) },
+      'lib/collections.ts', 'content/handbook'],
     // but what init cannot tell: a module that it does not find, or without the macro API; the loader's of two sources;
     // one of two modules; and the other of two with that name
     ...[{}, { 'lib/collections.ts': "export * from './docs';\n", 'lib/docs.ts': collections },
-      { 'lib/collections.ts': '// fumadocs-mdx/macro\nexport const docs = cms();\n' }]
+      { 'lib/collections.ts': "// import { defineDocs } from 'fumadocs-mdx/macro';\nexport const docs = cms();\n" }]
       .map((files) => [{ 'lib/source.ts': inModule(own), ...files }, null, 'not told']),
     [{ 'lib/collections.ts': collections, 'lib/source.ts': `${inMacro(docsOf('blog', 'content/blog'))}${own}\n${
       reading('multiple({ blog, docs })', '')}` }, 'lib/source.ts', 'not told'],
@@ -1552,6 +1557,23 @@ docs/lib/source.ts: the loader's plugin
       reading('multiple({ a, b })', "import { a } from './a';\nimport { b } from './b';") }, null, 'not told'],
     [{ 'lib/blog.ts': collections, 'lib/source.ts': inModule("import { docs } from './cms';\nimport { docs as blog } from './blog';") },
       null, 'not told'],
+    // a module that has a blog's collection alone, and the docs from another module; one that exports several by other
+    // names, or what it makes of them
+    ...["export { docs } from './docs';\n", "export * from './docs';\n", "import { docs } from './docs';\nexport { docs };\n",
+      "import { cms } from './cms';\nexport const docs = cms();\n"].map((docs) => [{ 'lib/source.ts': inModule(own),
+      'lib/collections/index.ts': docs + inMacro(docsOf('blog', 'content/blog')), 'lib/collections/docs.ts': collections }, null,
+    'not told']),
+    ...[['docs', 'export { docs as blog, guide as docs };\n'], ['blog', 'export const docs = guide.toFumadocsSource();\n'],
+      ['blog', 'export function docs() {\n  return guide;\n}\n'], ['blog', 'export { blog, guide as docs };\n'],
+      ['docs', 'export default guide;\n', "import { default as docs } from './collections';"]].map(([blog, end, text = own]) => [{
+      'lib/collections.ts': inMacro(docsOf(blog, 'content/blog'), docsOf('guide', 'content/handbook')).replaceAll('export ', '') + end,
+      'lib/source.ts': inModule(text) }, 'lib/collections.ts', 'content/handbook']),
+    // React Router's template has its @/ in app/
+    [{ 'app/lib/collections.ts': collections, 'app/lib/source.ts': inModule("import { docs } from '@/lib/collections';") },
+      'app/lib/collections.ts', 'content/handbook'],
+    // a source.config.ts that only sets options for all collections has none of the docs'
+    ...['', "import docs from './collections';", "import { docs } from 'our-docs';"].map((text) => [{ 'source.config.ts': shared,
+      'lib/source.ts': text ? inModule(text) : 'export const source = make();\n' }, null, 'not told']),
     // of the loader's own file, a collection that it does not read, as a blog's beside docs from elsewhere, or beside a
     // member with its name; one alone where it does not tell what it reads
     [{ 'lib/source.ts': inMacro(docsOf('blog', 'content/blog'), reading('cms', "import { cms } from './cms';")) }, 'lib/source.ts',
@@ -1577,6 +1599,15 @@ docs/lib/source.ts: the loader's plugin
     eq([found.api, found.mdxFile, found.told.contentDir ? found.contentDir : 'not told'], [file && 'macro', file, dir],
       `the file that has the docs: ${JSON.stringify(files)}`);
   }
+  // a loader that reads a collection of source.config.ts and one of a module: a guess
+  const mixed = siteOf({ 'source.config.ts': docsOf('docs', 'content/docs'), 'lib/collections.ts': inMacro(docsOf('guide', 'content/guide')),
+    'lib/source.ts': reading('multiple({ docs, guide })', "import { docs } from '@/.source';\nimport { guide } from './collections';") });
+  eq([mixed.mdxFile, mixed.contentDir, mixed.told.contentDir], ['source.config.ts', 'content/docs', false],
+    'the docs of a loader that reads both a source.config.ts and a module');
+  eq(siteEdits(siteOf({ 'source.config.ts': shared, 'lib/source.ts': inModule("import docs from './collections';") }), bare)
+    .slice(0, 3).map((e) => [e.file, e.about]), [[null, 'the docs collection, in a file that init does not find: its page schema'],
+    ['lib/source.ts', "the loader's plugin"], ['source.config.ts', 'the MDX options of all collections']],
+  'the edits of a site whose docs init does not find, beside a source.config.ts with options');
   const elsewhere = siteOf({ 'lib/collections.ts': collections.replace('    schema: docs',
     '    mdxOptions: applyMdxPreset({ of: [a] }),\n$&'),
   'lib/source.ts': `${own}\n${loaderOf('source', '/docs', `  source: docs.toFumadocsSource(),\n${plugins}`)}` });

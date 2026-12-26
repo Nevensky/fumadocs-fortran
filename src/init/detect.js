@@ -299,10 +299,10 @@ function installedVersion(dir, name, top) {
 /** The first of some files of a folder that exists, as written (relative to it), or null. */
 const firstFile = (dir, names) => names.find((n) => isFile(path.join(dir, n))) ?? null;
 
-/** The file that a file of a site imports as `from`: by its path, or by the site's @/; null for any other. */
+/** The file that a file of a site imports as `from`: by its path, or by the site's @/, its app/ in React Router's. */
 function moduleFile(dir, file, from) {
   const bases = /^\.\.?(?:\/|$)/.test(from) ? [path.resolve(path.dirname(file), from)]
-    : /^[@~]\//.test(from) ? ['', 'src'].map((d) => path.join(dir, d, from.slice(2))) : [];
+    : /^[@~]\//.test(from) ? ['', 'src', 'app'].map((d) => path.join(dir, d, from.slice(2))) : [];
   const names = ['.ts', '.tsx', '.mts', '.js', '.jsx', '.mjs'].map((ext) => (base) => base + ext);
   return bases.map((base) => base.replace(/\.[cm]?[jt]sx?$/, ''))
     .flatMap((base) => [...names.map((name) => name(base)), ...names.map((name) => name(path.join(base, 'index')))])
@@ -342,14 +342,17 @@ function exportedString(dir, file, name, seen) {
 const isMacro = (text) => /['"]fumadocs-mdx\/macro['"]/.test(uncommented(text ?? ''));
 
 /**
- * The module, as lib/collections.ts, that a site's loader's file imports the docs collection from: `{ file, docs }`,
- * docs as docsOf gives them; null for none, and for several. `text`: the file's; `reads`: what loaderOf gives of it.
+ * The module, as lib/collections.ts, that a site's loader's file imports the docs collection from: `{ file, docs,
+ * names }`, docs as docsOf gives them, names those that it imports from there; null for none, as for one that gets it
+ * from another module and has a blog's, and for several. `text`: the file's; `reads`: what loaderOf gives of it.
  */
 function docsModule(dir, file, text, reads) {
-  const files = linksOf(text).filter((l) => l.kind === 'import' && l.from && reads && reads([l.as], true) !== false)
-    .map((l) => moduleFile(dir, file, l.from));
-  const [found, another] = [...new Set(files)].map((f) => ({ file: f, text: f && readFile(f) }))
-    .filter((m) => isMacro(m.text)).map((m) => ({ file: m.file, docs: docsOf(m.text, reads, false) }));
+  const links = linksOf(text).filter((l) => l.kind === 'import' && l.from && reads && reads([l.as], true) !== false)
+    .map((l) => ({ name: l.name, file: moduleFile(dir, file, l.from) }));
+  const [found, another] = [...new Set(links.map((l) => l.file))].map((f) => ({ file: f, text: f && readFile(f) }))
+    .filter((m) => isMacro(m.text)).map((m) => ({ file: m.file, docs: docsOf(m.text, reads, false),
+      names: links.filter((l) => l.file === m.file).map((l) => l.name) }))
+    .filter((m) => m.docs.isRead !== false);
   return found && !another ? found : null;
 }
 
@@ -389,11 +392,15 @@ export function readSite(dir, top = dir) {
   // a defineDocs, others, none; of two alike they are in lib/source.ts, whose loader reads its own. Where it does not,
   // they are in the module with the macro API that it imports them from
   const macro = isMacro(loaderText);
-  const [inConfig, inLoader] = [configText, loaderText].map((text, i) => docsOf(text ?? '', reads, i === 1));
   const inModule = loaderFile ? docsModule(dir, path.join(dir, loaderFile), loaderText, reads) : null;
-  const [api, mdxFile, docs] = inModule && !inLoader.isRead
+  // source.config.ts has none of the names that the loader imports from that module
+  const others = reads && ((names) => reads(names.filter((name) => !inModule?.names.includes(name)), false));
+  const [inConfig, inLoader] = [docsOf(configText ?? '', others, false), docsOf(loaderText ?? '', reads, true)];
+  const several = [inConfig.isRead, inLoader.isRead, inModule].filter(Boolean).length > 1;
+  const [api, mdxFile, docs] = inModule && !several
     ? ['macro', toPosix(path.relative(dir, inModule.file)), inModule.docs]
-    : sourceConfig && (!macro || inConfig.rank > inLoader.rank) ? ['config', sourceConfig, inConfig]
+    : sourceConfig && (macro ? inConfig.rank > inLoader.rank : inConfig.rank || !loaderFile)
+      ? ['config', sourceConfig, inConfig]
       : macro ? ['macro', loaderFile, inLoader] : [null, null, inConfig];
   // the docs' loader's baseUrl: a string, or a constant of the loader's file, or one that it imports (lib/shared.ts)
   const base = givenOf(loaderText ?? '', entryOf(options, 'baseUrl'));
@@ -407,8 +414,7 @@ export function readSite(dir, top = dir) {
     loaderFile,
     contentDir: docs.dir ?? 'content/docs',
     docsRoute: docsRoute ?? '/docs',
-    told: { contentDir: api ? docs.told && docs.dir !== undefined && !(inLoader.isRead && (inConfig.isRead || inModule))
-      : !loaderFile,
+    told: { contentDir: api ? docs.told && docs.dir !== undefined && !several : !loaderFile,
       docsRoute: loaderText === null || (!!docsRoute && tells(options, 'baseUrl')) },
     files: {
       components: firstFile(dir, ['components/mdx.tsx', 'src/components/mdx.tsx', 'mdx-components.tsx',

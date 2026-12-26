@@ -306,8 +306,8 @@ export function siteEdits(site, options) {
   const { docs, config } = docsIn(site);
   const apart = configText !== null && fromConfig(docs, config);
   const collection = collectionEdits(mdxText ?? '', options, { docs, config, only: apart ? 'schema' : undefined });
-  const about = mdxFile ? `the docs collection's page schema${apart ? '' : ' and MDX options'}`
-    : 'the docs collection, in a file that init does not find: its page schema and MDX options';
+  const about = `the docs collection${mdxFile ? "'s" : ', in a file that init does not find: its'} page schema${
+    apart ? '' : ' and MDX options'}`;
   const loaderText = read(site.loaderFile);
   const loader = loaderEdits(loaderText ?? '');
   if (mdxFile === loaderFile) {
