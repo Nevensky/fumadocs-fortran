@@ -17,9 +17,10 @@ can pass GitHub Pages' 1 GB. For sources over 200,000 lines, `init` points here.
 After its count line, `generate` prints `split N pages into M parts` when a page splits, and the level it chose:
 `search: LEVEL (N MB of index projected)`.
 
-A reference of stdlib's size stays over 8 MB at every level: stdlib's index is 21.41 MB at `entities`, and all of
-LAPACK's 17.10 MB. `generate` then says so:
-`search: entities (24 MB of index projected; no level is within 8 MB)`.
+A reference of stdlib's size stays over 8 MB at every level: stdlib's index is 15.7 MB at `entities`, and all of
+LAPACK's 12.6 MB. `generate` then says so:
+`search: entities (24 MB of index projected; no level is within 8 MB)`. From `fumadocs-core` 16.20 on, the index is a
+third smaller than projected.
 
 ### Split pages [#split]
 

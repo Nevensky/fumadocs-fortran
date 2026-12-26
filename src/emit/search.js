@@ -26,6 +26,8 @@ export const SEARCH_BUDGET = 8_000_000;
  * for each byte of its URLs (its page's, and its own, with the anchor of the heading it stands under). A fit to
  * fumadocs-core 16.19.4's createSearchAPI('advanced') export over generated references of 0.1 to 30 MB of index,
  * within 1.3% from 2 MB up; its records, at the full level, within 1% of those the docs site's remark-structure gives.
+ * From 16.20.0 on, the export of the same records takes about two thirds of it (15.7 of 23.6 MB for stdlib with
+ * 17.0.7), and `auto` keeps the older one within the budget.
  */
 export const INDEX_COST = Object.freeze({ index: 32_000, record: 306, heading: 205, content: 3.88, url: 4.26 });
 

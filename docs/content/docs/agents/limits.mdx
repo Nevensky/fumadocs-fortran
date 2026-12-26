@@ -58,7 +58,7 @@ From GitHub, `package-lock.json` records the commit npm fetched, and `npm ci` in
 | A page of one entity, an index page | the page budget | `output.split` | stays whole, and is reported (page-over-budget, info) |
 | An index page's Summary column | 2,000 entities on the page | fixed | the tables are `\| Name \| Kind \|` |
 | An index row's summary | 160 characters | fixed | cut, ending in … |
-| Search index, projected | 8,000,000 bytes of fumadocs' static index | [`output.search`](/docs/reference/configuration#output-search): `auto` | the next level down: `full`, `arguments`, then `entities`, which `auto` takes when none fits |
+| Search index, projected | 8,000,000 bytes of fumadocs' static index, as `fumadocs-core` 16.19 writes it; from 16.20 on, it is a third smaller | [`output.search`](/docs/reference/configuration#output-search): `auto` | the next level down: `full`, `arguments`, then `entities`, which `auto` takes when none fits |
 | A graph | 40 nodes, `… N more` among them | [`output.graphs`](/docs/reference/configuration#output-graphs): `{ maxNodes }`; FORD's `graph_maxnodes` | routines from outside the project go first, the farthest first, then the farthest of the rest |
 | The overview's graph | 80 modules, submodules and programs, or `maxNodes` when set | `output.graphs` | no graph |
 | A source block | 400 lines of the entity | [`output.sourceMaxLines`](/docs/reference/configuration#output-sourcemaxlines), `--source-max-lines N` | no source block |
