@@ -64,6 +64,11 @@ declare global {
 It draws each diagram in Fumadocs' fonts and colours, for the light and dark themes
 ([Mermaid](/docs/reference/components#mermaid)).
 
+[fumadocs-feynman](https://nevensky.github.io/fumadocs-feynman/docs/installation#with-fumadocs-fortran), which draws
+Feynman diagrams, works with the package. Give `withFortran` its `remarkFeynman` in `remarkPlugins`, and add its
+`Feynman` component beside `Mermaid`. With [`output.languages`](/docs/reference/cli#languages) (unreleased), doc
+comments keep their `feynman` blocks for it.
+
 ## Import KaTeX's stylesheet [#stylesheets]
 
 Import it in the root layout, before the site's own:
