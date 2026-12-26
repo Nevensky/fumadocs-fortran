@@ -92,6 +92,9 @@ export default async function ({ ok, eq, out }) {
   const ruled = doxygen('\\brief Ruled.\n\\details\n~~~~ Title ~~~~\nText.\n~~~~~~~~~~~~~~~').body;
   ok(ruled.includes(' Title ') && ruled.includes(' Text. ') && !ruled.includes('```'),
     `a line ruled at both ends opens no fence: ${ruled}`);
+  eq(['printing ~~~', '~~~ rules'].map((title) => doxygen(`\\brief Tildes.\n\\details\n~~~cpp title="${title}"\n\\param x\n~~~`).body),
+    ['printing ~~~', '~~~ rules'].map((title) => `Tildes.\n\n\`\`\`cpp title="${title}"\n\\param x\n\`\`\``),
+    'but one with tildes in its title does');
   const ticks = '~~~cpp title="uses `std::vector`"\nstd::vector<int> v;\n~~~';
   eq(doxygen(`\\brief Ticks.\n\\details\n${ticks}`).body, `Ticks.\n\n${ticks}`,
     'words with a backtick keep the tildes: MDX reads no such fence of backticks');
@@ -128,8 +131,8 @@ export default async function ({ ok, eq, out }) {
   eq(['The energy is\n$$E = m c^2$$\nin full.', '\\brief The energy is \\f[ E = m c^2 \\f] in full.'].map((text) =>
     ['katex', 'code'].map((math) => plainText(renderDoc(block(text), { math }).summary))),
   Array(2).fill(Array(2).fill('The energy is E = m c^2 in full.')), 'a formula in a summary, as code without its language');
-  eq(['``a\nb`` c', '`a\nb` c', '  ```latex\n  x\n  ``` c', 'a ```b\nc``` d'].map((md) => plainText(md)),
-    ['a b c', 'a b c', 'x c', 'a b c d'], 'a code span over two lines keeps both; a fenced block loses its first alone');
+  eq(['``a\nb`` c', '`a\nb` c', '  ```latex\n  x\n  ``` c', 'a ```b\nc``` d', '```a ` b\nc``` d'].map((md) => plainText(md)),
+    ['a b c', 'a b c', 'x c', 'a b c d', 'a ` b c d'], 'a code span over two lines keeps both; a fenced block loses its first alone');
 
   // ---- HTML: phrasing tags pair within their paragraph, block elements stand as blocks, the rest is text
   eq(safeMarkdown('Valid when a<b and b>c holds.'), 'Valid when a&lt;b and b>c holds.', 'a comparison is not a tag');

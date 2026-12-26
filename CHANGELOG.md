@@ -33,18 +33,20 @@ the components' props, so pin the version you use. The model that `dump` prints 
   their options given to `withFortran`. It printed a second `mdxOptions`, which would have replaced the first. For
   options in another form it prints a note alone. It says where the docs still lack fumadocs-feynman's plugin.
 - **`init` on a site with other collections.** The edits it prints and the `output` it writes are those of the docs,
-  also where a blog's collection and loader come first. It finds the docs collection in `lib/source.ts` beside a
-  `source.config.ts` that has a blog's, or only sets options for all collections. A `schema` with other options on its
-  line is wrapped alone, one that goes on over more lines gets a note, and a new one comes with the import of
-  `pageSchema`.
+  also where a blog's collection and loader come first. The docs collection is the one that the site's `loader` reads,
+  or else the one named `docs` for `content/docs`. It can be in `lib/source.ts` beside a `source.config.ts` that has a
+  blog's, or only sets options for all collections. A `schema` with other options on its line is wrapped alone, one that
+  goes on over more lines gets a note, and a new one comes with the import of `pageSchema`.
 - **`init` on a site whose `loader` gets its source first.** `init` reads the site's route in `loader(source, { … })`,
-  as recent Fumadocs templates write it. There it took the route for `/docs`, whatever `baseUrl` said.
+  as recent Fumadocs templates write it. There it took the route for `/docs`, whatever `baseUrl` said. A `baseUrl` that
+  the file imports has the value that its own module gives it. It had that of any file beside it with a constant of the
+  same name.
 - **`init` on a site that computes its options.** `init` took the first part of a route or a folder for the whole, as in
   `baseUrl: '/docs' + version`. Where `loader` gets its options from a function or from several objects, it could print
   those of another loader. It reads those of the file's constants and functions, and of several objects the last that
-  sets an option counts, as in JavaScript. Where the files do not tell the route or the folder, a warning says so. Where
-  they do not tell the `loader`'s plugins, or the docs collection's schema or MDX options, a note stands in place of the
-  lines.
+  sets an option counts, as in JavaScript. Where the files do not tell the route or the folder, as with a function that
+  returns one of two objects, a warning says so. Where they do not tell the `loader`'s plugins, or the docs collection's
+  schema or MDX options, a note stands in place of the lines.
 - **A `remarkFortran` in a function for `remarkPlugins`.** `withFortran` moves it to the front and gives it the `api`,
   as it does one in a list. A plugin that the function put before it missed the code blocks that `{!file!}` and
   `<auto-fortran>` bring in, and the build stopped at a language that only that plugin draws. A plugin that writes

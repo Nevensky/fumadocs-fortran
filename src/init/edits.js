@@ -6,7 +6,7 @@
 
 import path from 'node:path';
 import {
-  callsOf, codeOf, configOf, docsOf, endOf, entriesOf, entryOf, loaderOf, sets, uncommented, untyped,
+  codeOf, configOf, docsOf, endOf, entriesOf, entryOf, loaderOf, sets, uncommented, untyped,
 } from './code.js';
 import { readFile } from './detect.js';
 
@@ -43,18 +43,25 @@ const objectOf = (options) => (options.length ? `{ ${options.join(', ')} }` : ''
 const fromConfig = (docs, config) => sets(docs.options, 'mdxOptions') === false
   && sets(config.options, 'mdxOptions') !== false;
 
+/** What the files of a site, as readSite gives it, have for the docs: `docs`, their collection, and `config`. */
+function docsIn(site) {
+  const read = (file) => (file && readFile(path.join(site.dir, file))) ?? '';
+  const { reads } = loaderOf(codeOf(read(site.loaderFile)));
+  return { docs: docsOf(read(site.mdxFile), reads, site.mdxFile === site.loaderFile),
+    config: configOf(read(site.sourceConfig)) };
+}
+
 /** Whether the MDX options that the docs take in a site, as readSite gives it, name `name`; false if no file tells. */
 export function docsName(site, name) {
-  const read = (file) => (file && readFile(path.join(site.dir, file))) ?? '';
-  const [docs, config] = [docsOf(read(site.mdxFile)), configOf(read(site.sourceConfig))];
+  const { docs, config } = docsIn(site);
   return !!(fromConfig(docs, config) ? config : docs).uses('mdxOptions', name);
 }
 
 /**
  * Whether the site has the call of an edit already: in the option `key` of `own`, as docsOf, configOf or loaderOf gives
- * it, or anywhere in the file where that does not tell the option.
+ * it, or where that does not tell the option, anywhere in what it is read from; what a blog has beside it is not that.
  */
-const isDone = (own, key, call, code) => own.uses(key, call) ?? callsOf(untyped(code), call).length > 0;
+const isDone = (own, key, call) => own.uses(key, call) ?? own.names(call);
 
 /** The indentation of a line to add to an object: that of its first option, on a line of its own, or else `none`. */
 const indentOf = (text, [first], none) =>
@@ -116,8 +123,8 @@ function presetEdit(text, code, entries, own, global) {
 function collectionEdits(text, options, { docs, config, only }) {
   const code = codeOf(text);
   const global = fromConfig(docs, config);
-  const schemaDone = only === 'options' || isDone(docs, 'schema', 'fortranPageSchema', code);
-  const optionsDone = only === 'schema' || isDone(global ? config : docs, 'mdxOptions', 'withFortran', code);
+  const schemaDone = only === 'options' || isDone(docs, 'schema', 'fortranPageSchema');
+  const optionsDone = only === 'schema' || isDone(global ? config : docs, 'mdxOptions', 'withFortran');
   if (schemaDone && optionsDone) return { imports: [], math: [], body: [] };
   const { place, options: entries } = docs;
   const add = (line) => [{ op: '+', text: `${indentOf(text, entries, '    ')}${line},` }];
@@ -172,7 +179,7 @@ function collectionEdits(text, options, { docs, config, only }) {
 function loaderEdits(text) {
   const code = codeOf(text);
   const loader = loaderOf(code);
-  if (isDone(loader, 'plugins', 'fortranPlugin', code)) return { imports: [], body: [] };
+  if (isDone(loader, 'plugins', 'fortranPlugin')) return { imports: [], body: [] };
   const imports = [importOf(code, ['fortranPlugin'], 'fumadocs-fortran/source')].filter(Boolean);
   const { place, options: entries } = loader;
   const plugins = entryOf(entries, 'plugins');
@@ -244,7 +251,7 @@ export function siteEdits(site, options) {
   const mdxText = read(site.mdxFile);
   // beside the macro API, source.config.ts can have the MDX options
   const configText = site.sourceConfig === site.mdxFile ? null : read(site.sourceConfig);
-  const [docs, config] = [docsOf(mdxText ?? ''), configOf(configText ?? mdxText ?? '')];
+  const { docs, config } = docsIn(site);
   const apart = configText !== null && fromConfig(docs, config);
   const collection = collectionEdits(mdxText ?? '', options, { docs, config, only: apart ? 'schema' : undefined });
   const about = `the docs collection's page schema${apart ? '' : ' and MDX options'}`;

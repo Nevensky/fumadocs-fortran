@@ -794,8 +794,8 @@ export function plainText(md) {
       }
       if (close < 0) { s += md.slice(k, j); k = j; continue; }
       let text = md.slice(j, close);
-      // a fenced block, as maths shown as code is, without the language after its marks
-      if (run > 2 && !md.slice(md.lastIndexOf('\n', k) + 1, k).trim()) text = text.replace(/^.*\n/, '');
+      // a fenced block, as maths shown as code is, without the language after its marks, which has no backtick
+      if (run > 2 && !md.slice(md.lastIndexOf('\n', k) + 1, k).trim()) text = text.replace(/^[^`\n]*\n/, '');
       keep.push(text.replace(/\s+/g, ' ').trim());
       s += `\uE020${keep.length - 1}\uE021`;
       k = close + run;

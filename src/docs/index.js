@@ -532,7 +532,7 @@ const MIDLINE = /\s+(?=[@\\](?:see|sa|returns?|note|warning|param|pre|post|li)\b
 const DROPPED = /^[@\\](callgraph|callergraph|hidecallgraph|hidecallergraph|showinitializer|hideinitializer|showrefby|hiderefby|showrefs|hiderefs|nosubgrouping|showinlinesource|hideinlinesource|privatesection|protectedsection|publicsection|anchor\s+\S+|image\s+(?:latex|rtf|docbook|xml)\b.*)\s*$/;
 
 // a fence of a Doxygen comment, which reads Markdown too; a line ruled at both ends, ~~~ Title ~~~, is text
-const FENCE = /^(`{3,}(?!.*`)|~{3,}(?!.*~~~))(.*)$/;
+const FENCE = /^(`{3,}(?!.*`)|~{3,}(?!.*~~~$))(.*)$/;
 
 /** The fenced block that opens at lines[i]: what follows its marks, and the line that closes it; null for none. */
 function fenceAt(lines, i) {
