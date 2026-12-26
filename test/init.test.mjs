@@ -1516,6 +1516,9 @@ docs/lib/source.ts: the loader's plugin
     // a defineCollections that the loader reads before the defineDocs of another
     [inMacro(docsOf('blog', 'content/blog'), each('docs', 'content/handbook', ''), reading('docs', '')), shared, 'lib/source.ts',
       'content/handbook'],
+    // and the defineDocs where the loader reads both
+    [inMacro(docsOf('docs', 'content/handbook'), each('blog', 'content/blog', ''), reading('multiple({ docs, blog })', '')), shared,
+      'lib/source.ts', 'content/handbook'],
     [inMacro(), docsOf('blog', 'content/docs') + each('own', 'content/handbook', '') + reading('own'), 'source.config.ts', 'content/docs'],
   ]) {
     const found = siteOf({ 'lib/source.ts': source, 'source.config.ts': text });
@@ -1605,7 +1608,7 @@ docs/lib/source.ts: the loader's plugin
     eq(edits.at(-1).lines.map((l) => l.text), [own, "import 'katex/dist/katex.css';"].filter(Boolean),
       `KaTeX's stylesheet in ${root}`);
   }
-  for (const file of ['app/[lang]/layout.tsx', 'src/app/[lang]/layout.tsx', 'src/app/[locale]/layout.tsx']) {
+  for (const file of ['app', 'src/app'].flatMap((dir) => ['lang', 'locale'].map((name) => `${dir}/[${name}]/layout.tsx`))) {
     const edit = siteEdits(siteOf({ [file]: "import '../global.css';\n" }), showing).at(-1);
     eq([edit.file, edit.missing, edit.lines[0].text], [file, false, "before import '../global.css';"],
       `and in the root layout of a site with languages, ${file}`);

@@ -63,6 +63,8 @@ export default async function ({ ok, eq }) {
     const [lf, crlf] = ['\n', '\r\n'].map((end) => render(lines.join(end)));
     eq([crlf.text, crlf.lineClasses], [lf.text, lf.lineClasses], "Windows' line ends: the same marks and text");
     eq(lf.lineClasses, [['highlighted'], ['diff', 'add'], ['fdf-directive', 'fdf-kind-omp'], []], 'and those of each line');
+    // without a notation, no transformer has joined the lines with \n before the directives' one reads them
+    eq(render('!$\r\nx = 1').lineClasses, [['fdf-directive', 'fdf-kind-omp'], []], 'a line of a lone !$ before \\r\\n is one');
   }
 
   // ---- directive lines

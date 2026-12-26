@@ -75,6 +75,8 @@ applyMdxPreset(withFortran({
   remarkImageOptions: { onError(error) { throw error; } },
   remarkNpmOptions: { packageManagers: [{ name: 'npm', command: (command) => command }] },
   remarkStructureOptions: { filterElement: (node) => node.name === 'Card' },
+  recmaPlugins: [() => (tree) => { tree.comments = []; }],
+  remarkRehypeOptions: { handlers: { mine: (state, node) => state.all(node) } },
 }));
 applyMdxPreset(withFortran<Options>({
   api: 'a',
