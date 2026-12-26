@@ -64,8 +64,8 @@ Each decision was taken as recommended, and the rest of the plan assumes it. The
   the docs site uses Pele, which draws them at build time, and `style.css` gives Pele's graphs the theme's colours.
   Library routines are coloured by library, from the registry and from what names tell (MPI, OpenMP, OpenACC, CUDA,
   coarray collectives, BLAS); the `graphs.classify` option takes the registry's place. There is no Graphviz.
-- **Dependencies:** none at runtime, and no fumadocs peer dependency. The package works with fumadocs-core 16.18.4 and
-  later, the version fumadocs-feynman's site uses.
+- **Dependencies:** none at runtime; fumadocs-core, React and Pele are optional peers. The package works with
+  fumadocs-core 16.18.4 and later, whichever highlighter it has: Shiki up to 16, Highlights from 17 on.
 - **Hover cards** are HTML and CSS only: no script and no React UI library. So are the cards in which badges and
   pills say what they mean, from one meaning per term in `style.css`.
 - **Source code:** each entity's own lines sit in a collapsed "Source code in …" block, with their line numbers and a
@@ -124,7 +124,8 @@ site build: fumadocs-mdx (GFM, remark-math, remarkFortran, rehypeCode + fortranR
 ```
 
 Everything before the site build runs in Node as pure functions, cached by content hash, so `--watch` reparses only the
-files that changed. No module the site imports pulls in fumadocs or Shiki.
+files that changed. Of the modules a site imports, `./mdx` imports fumadocs-core, and `./remark` loads its Markdown
+writer. None imports a highlighter.
 
 ## 3. Parser
 
@@ -271,9 +272,10 @@ and throws the whole file away when the value does not parse; here, at worst, th
 - HTML in a doc becomes JSX that MDX parses and React hydrates: a phrasing tag pairs with its end tag within its
   paragraph, a block element stands as a block (end tags HTML lets an author leave out are added, and a table's
   `<tbody>`), `<a href>` becomes a Markdown link, and anything that does not pair (`a<b and b>c`) is text. Lists nest 4
-  columns a level, as in Python-Markdown; a code block names a language Shiki has (anything else is `text`, since the
-  build fails on it); an image a site cannot import (a relative path, FORD's `|media|`) is its alt text; footnotes and
-  link definitions are namespaced per doc; `import` and `export` at the start of any line are neutralised.
+  columns a level, as in Python-Markdown; a code block names a language that Shiki and Highlights both have (anything
+  else is `text`, since the build fails on it); an image a site cannot import (a relative path, FORD's `|media|`) is
+  its alt text; footnotes and link definitions are namespaced per doc; `import` and `export` at the start of any line
+  are neutralised.
 - Headings inside doc bodies (93 in json-fortran, 206 in stdlib) become bold paragraphs, so they do not break the page
   outline.
 - HTML is whitelisted and normalised: `<br>` becomes `<br />`, comments and `\htmlonly` are dropped. A paragraph that
@@ -350,8 +352,8 @@ render only under React Server Components and have no `getText()`.
 
 Entity sections contain no sub-headings, so fumadocs' own `<include>…#solve</include>` embeds exactly one entity
 (checked in fumadocs-core 16.19.4). `<auto-fortran>` is shorthand for it. Each entity has:
-- its signature in an `f90` or `f77` fence. These are Shiki's own language IDs, so the pages build even on a site
-  without our grammar pack;
+- its signature in an `f90` or `f77` fence. Shiki and Highlights both know these names, so the pages build even on a
+  site without our grammar pack;
 - its summary and body;
 - an argument table in the manner of fumadocs' TypeTable: name, type (kind and type names link and carry a hover
   card), shape, intent and attributes in each row, each pill and shape saying what it means on hover, and the full
@@ -515,8 +517,10 @@ shows as "?gesv (s d c z; ds zc)", with the variant actually called highlighted.
     the registry so they cannot drift;
   - `fortran-fypp`.
 - **Helpers** in `./shiki`:
-  - `fortranRehypeCode(base)` returns `{...base, langs, transformers}` for `applyMdxPreset({ rehypeCodeOptions })`. It
-    never uses `langAlias`, which rebuilds the highlighter.
+  - `fortranRehypeCode(base)` returns `{...base, langs, transformers}` for `applyMdxPreset({ rehypeCodeOptions })`. For
+    Shiki it leaves out `langAlias`, which rebuilds the highlighter. For Highlights, which takes no TextMate grammar,
+    it leaves out ours: `langAlias` names the lexer of each of our IDs, and `transformerFortranSyntax()` colours what
+    the lexers do not.
   - `transformerFortranNotation()` makes `! [!code highlight]` and the other notations work; Shiki's transformers do not
     know `!` comments.
   - `transformerFortranDirectives()` adds a line class, so directives stand out in every theme.
@@ -603,17 +607,17 @@ style.css scripts/ test/ docs/ examples/
 The bin and the data folders (registry, grammars) are the only departures from fumadocs-feynman's layout; a generator
 needs them.
 
-**Peer dependencies:** only an optional `react` ≥18. There is deliberately no fumadocs peer, since the package imports
-neither fumadocs nor Shiki at runtime. A `^16.19` peer would make `npm install` fail on sites still on 16.18.4, such
-as fumadocs-feynman's.
+**Peer dependencies:** `fumadocs-core` ≥16.18.4, `react` ≥18 and `pele` ≥1.13, each optional. No range has an upper
+end, since one would make `npm install` fail on a site with the next major version. The code tells versions of fumadocs
+apart by what they export, not by a number.
 
-Sites need fumadocs-core 16.18.4 or later and fumadocs-mdx 15, with either UI variant. The target tarball size is 2 MB
-or less (the registry is about 1 MB). Distribution is decision 4.
+Sites need fumadocs-core 16.18.4 or later and the fumadocs-mdx that takes it, 15.5 or later, with either UI variant.
+The target tarball size is 2 MB or less (the registry is about 1 MB). Distribution is decision 4.
 
 ## 12. Documentation site
 
 `docs/` mirrors fumadocs-feynman's site and uses every feature of the plugin:
-- Next 16, fumadocs-core/ui 16.19 (aliased to Base UI), the fumadocs-mdx 15 macro API and Tailwind 4;
+- Next 16, fumadocs-core/ui 17, the fumadocs-mdx 16 macro API and Tailwind 4;
 - a static export to nevensky.github.io/fumadocs-fortran, deployed by `docs.yml`;
 - llms.txt, OG images and Markdown copies;
 - `check-pages`, extended to render every page.
@@ -675,7 +679,7 @@ or less (the registry is about 1 MB). Distribution is decision 4.
   component (not yet: it needs React in that job).
 - **Site:** drift check, `check-pages` with rendering, static export and internal links. A weekly external link check
   tolerates 403 responses from intel.com and mpich.org.
-- **Canary** (weekly): the showcase built against fumadocs 16.18.4 and against the latest release.
+- **Canary** (weekly): the showcase built against fumadocs 16.18.4, the last 16 and the latest release.
 - **Grammars:** scope snapshots on both regex engines, plus load-order and no-cascade tests.
 - **Privacy:** private code used in acceptance tests stays on the maintainer's machine. Nothing derived from it is
   committed or published.
