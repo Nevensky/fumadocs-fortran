@@ -1304,6 +1304,15 @@ export default async function ({ ok, eq, here, out }) {
     const found = siteOf({ 'lib/source.ts': source, 'source.config.ts': text });
     eq([found.mdxFile, found.contentDir], [file, dir], `the file that has the docs: ${source}, and in source.config.ts ${text}`);
   }
+  // the files of the templates for other frameworks: React Router's, TanStack Start's and Waku's
+  for (const files of [['app/lib/source.ts', 'app/components/mdx.tsx', 'app/app.css'],
+    ['src/lib/source.ts', 'src/components/mdx.tsx', 'src/styles/app.css'],
+    ['src/lib/source.ts', 'src/components/mdx.tsx', 'src/styles/globals.css']]) {
+    const [source, components, sheet] = files;
+    const found = siteOf({ [source]: macro, [components]: '...defaultMdxComponents,\n', [sheet]: "@import 'tailwindcss';\n" });
+    eq([found.api, found.contentDir, ...siteEdits(found, bare).map((e) => e.file)], ['macro', 'content/handbook', ...files],
+      `the files of a site with ${sheet}`);
+  }
   // what a comment in the other files names is not there
   const other = siteOf({ 'components/mdx.tsx': '// fortranComponents, Mermaid\n',
     'app/global.css': "/*\n@import 'fumadocs-fortran/style.css';\n*/\n", 'app/layout.tsx': "// import 'katex/dist/katex.css';\n" });

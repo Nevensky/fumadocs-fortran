@@ -109,6 +109,9 @@ search dialog of its own, and say what no build reports.
   lacked `math` and `graphs`, so the site's build stopped. It prints that line with the options that the call lacks, and
   their imports. An option that the call sets, or that the site's own plugins stand for, is left alone. Where the file
   does not tell the call's options, a note says so.
+- **`init` on a React Router, TanStack Start or Waku site.** `init` finds the loader, the components and the stylesheet
+  where Fumadocs' templates for these have them. It warned that a React Router site has no `lib/source.ts`, and named
+  `app/global.css` for all three.
 - **A `remarkFortran` in a function for `remarkPlugins`.** `withFortran` moves it to the front and gives it the `api`,
   as it does one in a list. A plugin that the function put before it missed the code blocks that `{!file!}` and
   `<auto-fortran>` bring in, and the build stopped at a language that only that plugin draws. A plugin that writes

@@ -323,8 +323,9 @@ export function readSite(dir, top = dir) {
   }
   const sourceConfig = firstFile(dir, ['source.config.ts', 'source.config.mts', 'source.config.js',
     'source.config.mjs']);
+  // here and in `files`, the places of Fumadocs' templates: Next.js's, then React Router's, TanStack Start's and Waku's
   const loaderFile = firstFile(dir, ['lib/source.ts', 'src/lib/source.ts', 'lib/source.tsx', 'src/lib/source.tsx',
-    'lib/source.js', 'src/lib/source.js']);
+    'lib/source.js', 'src/lib/source.js', 'app/lib/source.ts']);
   const loaderText = loaderFile ? readFile(path.join(dir, loaderFile)) : null;
   const configText = sourceConfig ? readFile(path.join(dir, sourceConfig)) : null;
   // beside a lib/source.ts with the macro API, a source.config.ts can hold other collections, or only the MDX options
@@ -372,9 +373,11 @@ export function readSite(dir, top = dir) {
       docsRoute: loaderText === null || (!!docsRoute && tells(options, 'baseUrl')) },
     files: {
       components: firstFile(dir, ['components/mdx.tsx', 'src/components/mdx.tsx', 'mdx-components.tsx',
-        'src/mdx-components.tsx', 'components/mdx.jsx', 'src/components/mdx.jsx']) ?? 'components/mdx.tsx',
+        'src/mdx-components.tsx', 'components/mdx.jsx', 'src/components/mdx.jsx', 'app/components/mdx.tsx'])
+        ?? 'components/mdx.tsx',
       css: firstFile(dir, ['app/global.css', 'src/app/global.css', 'app/globals.css', 'src/app/globals.css',
-        'styles/global.css', 'styles/globals.css']) ?? 'app/global.css',
+        'styles/global.css', 'styles/globals.css', 'app/app.css', 'src/styles/app.css', 'src/styles/globals.css'])
+        ?? 'app/global.css',
       layout: firstFile(dir, ['app/layout.tsx', 'src/app/layout.tsx', 'app/layout.jsx', 'src/app/layout.jsx'])
         ?? 'app/layout.tsx',
     },
