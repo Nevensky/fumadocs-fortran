@@ -77,16 +77,15 @@ case "$cmd" in
     docker rm -f "$NAME" >/dev/null 2>&1 || true
     prepare "$@"
     echo "fdf-docs: http://localhost:$PORT/docs (Ctrl-C, or scripts/docs.sh stop, ends it)"
-    # The watchers poll, because the host's file events do not reach every container, and where they do (OrbStack)
-    # Turbopack still misses new files: Turbopack's through DOCS_POLL (read by docs/next.config.mjs), fumadocs-mdx's
-    # (chokidar) through CHOKIDAR_*. Turbopack's polling prints a few harmless "watch error ... NotFound" lines, for
-    # paths the module resolver looked for.
+    # Turbopack polls (DOCS_POLL, read by docs/next.config.mjs), because the host's file events do not reach every
+    # container, and where they do (OrbStack) it still misses new files. It watches the pages for fumadocs-mdx too. Its
+    # polling prints a few harmless "watch error ... NotFound" lines, for paths the module resolver looked for.
     # The install runs before this container, so the port opens only when the server is about to answer.
     # npm run dev runs package.json's dev script, next dev --disable-source-maps, so that the two cannot drift apart:
     # with source maps, the Showcase's large pages run the server out of memory (Large references, #dev-memory).
     case "$POLL" in
-      '' | *[!0-9]* | 0) set -- "$@" -e DOCS_POLL=0 -e CHOKIDAR_USEPOLLING=0 ;;
-      *) set -- "$@" -e DOCS_POLL="$POLL" -e CHOKIDAR_USEPOLLING=1 -e CHOKIDAR_INTERVAL="$POLL" ;;
+      '' | *[!0-9]* | 0) set -- "$@" -e DOCS_POLL=0 ;;
+      *) set -- "$@" -e DOCS_POLL="$POLL" ;;
     esac
     exec "$@" --name "$NAME" -p "127.0.0.1:$PORT:3000" \
       "$IMAGE" npm run dev -- --hostname 0.0.0.0 --port 3000
