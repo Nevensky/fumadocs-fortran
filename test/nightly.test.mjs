@@ -224,11 +224,22 @@ export default async function ({ ok, eq, here, out }) {
       .every((line) => canary.includes(`\n          ${line}\n`)), 'each leg installs its own versions, by its alias');
   ok(/matrix\.leg == 'latest' \}\}\n\s+run: node test\/run\.mjs site\n/.test(canary),
     "the latest leg runs the site's tests");
+  // each pull request runs them all with the site's Fumadocs, and the integration's with the last 16
+  const [, last16] = legs;
+  const ci = fs.readFileSync(path.join(repo, '.github/workflows/ci.yml'), 'utf8');
+  ok(ci.includes(`npm install --no-save fumadocs-core@${last16.core} "fumadocs-ui@${last16.alias}${last16.ui}" `
+    + `fumadocs-mdx@${last16.mdx})\n          node test/run.mjs fumadocs remark types\n`), "CI's Docs job has the last 16's versions");
   const limits = fs.readFileSync(path.join(repo, 'docs/content/docs/agents/limits.mdx'), 'utf8').split('\n');
   eq(legs.filter(({ leg, core, mdx }) => {
     const rows = limits.filter((line) => line.endsWith(`| the canary's ${leg} leg, weekly |`)).join('\n');
     return !rows.includes(core) || !rows.includes(mdx);
   }), [], "Limits' table has each leg's versions");
+  // a contributor installs the Shiki job's packages into the top folder, whose fumadocs-core a site built there gives
+  // the package (docs/scripts/link-package.mjs): with another major than the site's, the build stops
+  const shikiJob = fs.readFileSync(path.join(repo, '.github/workflows/ci.yml'), 'utf8').split('\n  shiki:\n')[1] ?? '';
+  const site = JSON.parse(fs.readFileSync(path.join(repo, 'docs/package.json'), 'utf8')).dependencies['fumadocs-core'];
+  eq(/\sfumadocs-core@(\d+)\./.exec(shikiJob)?.[1], site.split('.')[0],
+    "the fumadocs-core of ci.yml's Shiki job has the site's major");
 
   // ---------------------------------------------------------------- check-external.mjs: the URLs
 

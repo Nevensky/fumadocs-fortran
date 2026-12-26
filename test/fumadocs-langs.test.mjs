@@ -1,9 +1,9 @@
 // The languages of code blocks: the list of src/emit/code-langs.js, which holds what the generator may write, the
 // Fortran names, and remarkFortranFences (fumadocs/compose.js), which withFortran adds. With the fumadocs-core that is
 // installed, each language goes through its rehypeCode, so that a version that lacks one, or that takes the colours of
-// directives away, fails here before a site meets it (canary.yml runs this with the oldest version supported and with
-// the latest), and pages with Fortran blocks through fumadocs-mdx's preset and MDX. What cannot run is skipped with one
-// line.
+// directives, the notations or the links away, fails here before a site meets it (canary.yml runs this with the oldest
+// version supported and with the latest), and pages with Fortran blocks through fumadocs-mdx's preset and MDX. What
+// cannot run is skipped with one line.
 import fs from 'node:fs';
 import path from 'node:path';
 import { remarkFortranFences } from '../fumadocs/compose.js';
@@ -79,17 +79,18 @@ export default async function ({ ok, eq, out }) {
     'the same with withFortran, and the ids of the grammars');
   // a highlighter that takes neither the grammars nor transformerFortranSyntax's tokens stops nothing: the block has
   // that highlighter's own colours, one for a whole directive, and nothing else would tell of the loss
-  {
-    const tree = { type: 'root', children: [pre('f90', '!$omp parallel private(i) ! c\n#:if k == 4\n')] };
+  for (const [lang, code, ...words] of [['f90', '!$omp parallel private(i) ! c\n#:if k == 4\n', 'parallel', 'private', '! c', '4'],
+    ['f77', 'C$OMP PARALLEL PRIVATE(I)\nD     X = Y\n      X = 4\n', 'PARALLEL', 'PRIVATE', 'D     X = Y', '4']]) {
+    const tree = { type: 'root', children: [pre(lang, code)] };
     await core.rehypeCode(withFortran().rehypeCodeOptions)(tree, { data: {} });
     const styles = {};
     (function visit({ tagName, properties, children = [] }) {
       if (tagName === 'span' && children[0]?.type === 'text') styles[children[0].value.trim()] = properties.style;
       children.forEach(visit);
     })(tree);
-    const found = ['parallel', 'private', '! c', '4'].map((word) => styles[word]);
+    const found = words.map((word) => styles[word]);
     ok(new Set(found.filter(Boolean)).size === 4,
-      `the parts of a directive and of fypp have their colours: ${JSON.stringify(found)}`);
+      `${lang}: the parts of a directive and of fypp have their colours: ${JSON.stringify(found)}`);
   }
 
   // ---------------------------------------------------------------- pages of a site, through fumadocs-mdx's preset
@@ -101,7 +102,7 @@ export default async function ({ ok, eq, out }) {
   }
   const folder = path.join(out, 'fumadocs-langs');
   fs.mkdirSync(folder, { recursive: true });
-  const options = await config.applyMdxPreset(withFortran())('bundler');
+  const options = await config.applyMdxPreset(withFortran({ codeLinks: true }))('bundler');
   // as fumadocs-mdx's loader has it, <include> before the preset's plugins
   const remarkPlugins = [config.remarkInclude, ...options.remarkPlugins];
   const processor = mdx.createProcessor({ ...options, remarkPlugins });
@@ -125,6 +126,10 @@ export default async function ({ ok, eq, out }) {
   for (const name of files) fs.writeFileSync(path.join(folder, name), code(path.extname(name).slice(1)));
   eq(await lacking(Object.fromEntries(files.map((name) => [name, `<include>./${name}</include>`]))), [],
     'the files that a page cannot include, by their extension');
+  // the other hooks of the transformers, which a highlighter could leave out without a word too
+  const marked = await compile('```f90\ncall dgemm(a) ! [!code highlight]\n!$omp barrier\n```');
+  eq(['[!code', ' highlighted', 'fdf-directive', 'fdf-code-link'].map((part) => marked.includes(part)), [false, true, true, true],
+    'a notation marks its line, a directive has its tint and codeLinks links a library routine');
   ok(/^stopped: .*pyton/is.test(await compile('```pyton\nx\n```')),
     "a misspelt language stops the build, as Fumadocs' own error");
 }

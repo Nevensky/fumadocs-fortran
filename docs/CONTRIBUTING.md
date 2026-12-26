@@ -51,7 +51,7 @@ names, and so do you.
 
 | Command | What it checks | CI job |
 | --- | --- | --- |
-| `npm test` | [test/run.mjs](https://github.com/Nevensky/fumadocs-fortran/blob/main/test/run.mjs): the parser's checks, then each `test/*.test.mjs`. A failing run keeps its scratch folder under `test/out` and prints its path. | Tests, on Node.js 18, 20, 22, 24 and 26 |
+| `npm test` | [test/run.mjs](https://github.com/Nevensky/fumadocs-fortran/blob/main/test/run.mjs): the parser's checks, then each `test/*.test.mjs`. A failing run keeps its scratch folder under `test/out` and prints its path. | Tests, on Node.js 18, 20, 22, 24 and 26; Docs, with the site's packages |
 | `node test/run.mjs remark site` | the parser's checks, then only the test files whose names hold a word given | — |
 | `npm run test:registry` | the HPC registry in `registry/`: counts, size, known entries, links, sources and notices, with no network | Tests |
 | `node bin/fumadocs-fortran.js check --render --config docs/showcase.config.mjs` | the committed Showcase: its files are what `examples/modern` gives, and each page renders | Tests |
@@ -61,8 +61,9 @@ names, and so do you.
 
 With `react`, `react-dom`, `@mdx-js/mdx`, `remark-gfm` and `remark-math` installed, as CI installs them, `npm test`
 also runs the rendering and MDX checks. With `typescript`, it checks the declarations as a strict site uses them. The
-site's checks need its `node_modules`, which `scripts/docs.sh` keeps in a Docker volume. The parser gate runs on the
-fetched codes:
+site's checks and those with a real Fumadocs need the site's `node_modules`, which `scripts/docs.sh` keeps in a Docker
+volume. The Docs job runs these with the site's Fumadocs, and those of the integration with the last 16 too. The parser
+gate runs on the fetched codes:
 
 ```bash
 scripts/fetch-corpus.sh
