@@ -53,15 +53,17 @@ export function scopeOf(tokens, text) {
 }
 
 /**
- * The packages that FUMADOCS_CORE lists (default: fumadocs-core) whose rehypeCode highlights with Shiki, as in fumadocs
- * 16, or for false with Highlights, as in 17. Those that are not installed are skipped.
+ * The packages that FUMADOCS_CORE lists whose rehypeCode highlights with Shiki, as in fumadocs 16, or for false with
+ * Highlights, as in 17. Without FUMADOCS_CORE, that is fumadocs-core, where it is installed.
  */
 export async function fumadocsCores(shiki = true) {
   const found = [];
   for (const pkg of (process.env.FUMADOCS_CORE ?? 'fumadocs-core').split(/[\s,]+/).filter(Boolean)) {
     const { rehypeCodeDefaultOptions } = await import(`${pkg}/mdx-plugins/rehype-code`).catch(() => ({}));
-    if (!rehypeCodeDefaultOptions) console.log(`  (skipped: ${pkg} is not installed)`);
-    else if (SHIKI_ENGINES.has(rehypeCodeDefaultOptions.engine) === shiki) found.push(pkg);
+    if (rehypeCodeDefaultOptions) {
+      if (SHIKI_ENGINES.has(rehypeCodeDefaultOptions.engine) === shiki) found.push(pkg);
+    } else if (process.env.FUMADOCS_CORE) throw new Error(`FUMADOCS_CORE: ${pkg} is not installed`);
+    else console.log(`  (skipped: ${pkg} is not installed)`);
   }
   return found;
 }
