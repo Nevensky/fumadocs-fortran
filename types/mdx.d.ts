@@ -59,12 +59,13 @@ export interface FortranMdxOptions {
 /**
  * The MDX options for fumadocs-mdx's applyMdxPreset (a collection's mdxOptions) or defineConfig's mdxOptions: the
  * site's own options, with the Fortran grammars (for Shiki, fumadocs 16's highlighter) and transformers added to
- * fumadocs' code blocks (rehypeCodeOptions, on fumadocs' defaults), the components' text, rather than their tags, in
- * the search records (the filterElement of remarkStructureOptions), as much of it as each page's search level keeps (a
- * remark plugin right before remark-structure, in remarkPlugins), and, on request, maths, graphs, remarkFortran for the
- * site's own pages (`api`, first in remarkPlugins) and links in their Fortran code blocks (`codeLinks`). It throws a
- * TypeError for a `search` other than the three levels, for an `api` that is neither a folder nor a list of folders,
- * and for a `codeLinks` other than true or false.
+ * fumadocs' code blocks (rehypeCodeOptions, on fumadocs' defaults), a Fortran block's language in lower case, F90 as
+ * f90 (a remark plugin, in remarkPlugins), the components' text, rather than their tags, in the search records (the
+ * filterElement of remarkStructureOptions), as much of it as each page's search level keeps (a remark plugin right
+ * before remark-structure), and, on request, maths, graphs, remarkFortran for the site's own pages (`api`, first in
+ * remarkPlugins) and links in their Fortran code blocks (`codeLinks`). It throws a TypeError for a `search` other than
+ * the three levels, for an `api` that is neither a folder nor a list of folders, and for a `codeLinks` other than true
+ * or false.
  */
 export declare function withFortran<T extends object = {}>(
   options?: T & FortranMdxOptions & OwnPlugins<T>,

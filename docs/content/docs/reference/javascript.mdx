@@ -227,7 +227,7 @@ Of the site's options, it sets these:
 | --- | --- |
 | `rehypeCodeOptions` | Fumadocs' `rehypeCodeDefaultOptions` with the site's own over them, through [`fortranRehypeCode`](#fortranrehypecode), for the highlighter that these defaults are for; and with `codeLinks` [`transformerFortranLinks`](#transformerfortranlinks). |
 | `remarkStructureOptions` | A `filterElement` that gives the search records the text of the `Fortran…` components, not their tags, and keeps other elements as the site's own filter does, or else Fumadocs' default. |
-| `remarkPlugins` | `remarkFortran` first, with `api`. remark-math and `remarkMdxMermaid` after the site's own list, or in the one its function gets, with `math` and `graphs`, and with `codeLinks` a plugin that rebuilds a page when its references change. The search levels' plugin right before remark-structure. |
+| `remarkPlugins` | `remarkFortran` first, with `api`. remark-math and `remarkMdxMermaid` after the site's own list, or in the one its function gets, with `math` and `graphs`, and with `codeLinks` a plugin that rebuilds a page when its references change. Right before remark-structure, a plugin that writes the languages of Fortran blocks in lower case (unreleased), and the search levels'. |
 | `rehypePlugins` | rehype-katex before `rehypeCode`, with `math`, so that KaTeX sets a maths block: in Fumadocs' list, or in what the site's function makes of it. A rehype-katex of the site's own moves there, its options over those of `math`. |
 
 `rehypeCodeOptions: false` and `remarkStructureOptions: false` stay `false`. A `TypeError` names an option of the

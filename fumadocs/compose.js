@@ -74,7 +74,7 @@ export function composeMdx(options = {}, plugins = {}) {
 
   // Fortran code blocks: the grammars and the transformers, on fumadocs' options, as rehypeCode merges the ones it is
   // given over its defaults and would otherwise lose its own transformers; with codeLinks, the links' transformer after
-  // them, and the remark plugin it needs
+  // them, and the remark plugin it needs; and the remark plugin of the blocks' languages
   if (rest.rehypeCodeOptions !== false) {
     // fumadocs 16 highlights with Shiki, and its defaults name one of Shiki's engines. 17 highlights with Highlights,
     // on which a TextMate grammar stops the build, and its defaults name none. So the grammars go in only where one of
@@ -93,6 +93,7 @@ export function composeMdx(options = {}, plugins = {}) {
       out.rehypeCodeOptions = { ...code, transformers: [...code.transformers, links] };
       out.remarkPlugins = addRemark(out.remarkPlugins, [[remarkFortranCodeLinks, { api: folders }]], plugins, false);
     }
+    out.remarkPlugins = addLast(out.remarkPlugins, [remarkFortranFences], plugins);
   }
   // search: the components' text in the records, not their tags; the other elements as the site's filter, or
   // fumadocs' default, has them; and the records of the components by each page's search level
@@ -104,7 +105,7 @@ export function composeMdx(options = {}, plugins = {}) {
       ...own,
       filterElement: (node) => !FORTRAN_ELEMENT.test(node.name ?? '') && keep(node),
     };
-    out.remarkPlugins = addSearch(out.remarkPlugins, [remarkFortranSearch, { level: search ?? 'full' }], plugins);
+    out.remarkPlugins = addLast(out.remarkPlugins, [remarkFortranSearch, { level: search ?? 'full' }], plugins);
   }
   return firstFortran(out, api, plugins, false);
 }
@@ -167,11 +168,11 @@ function takePlugin(list, plugin, key, entry) {
 }
 
 /**
- * The remark plugins with the search levels' plugin right before remark-structure, after the site's own plugins and
- * those withFortran adds: at the end of a list, which applyMdxPreset places before remarkStructure, and into what a
- * function form makes of fumadocs' list.
+ * The remark plugins with one of withFortran's, that of the blocks' languages or of the search levels, right before
+ * remark-structure, after the site's own plugins and those added before: at the end of a list, which applyMdxPreset
+ * places before remarkStructure, and into what a function form makes of fumadocs' list.
  */
-function addSearch(own, entry, plugins) {
+function addLast(own, entry, plugins) {
   if (typeof own === 'function') {
     return (list) => {
       const made = own(list);
@@ -231,6 +232,20 @@ function addKatex(own, katex, plugins, minimal) {
   return (fumadocs) => {
     const at = fumadocs.findIndex(isCode) + 1;
     return [...first, ...fumadocs.slice(0, at), ...rest.filter(Boolean), ...fumadocs.slice(at)];
+  };
+}
+
+// ---------------------------------------------------------------- the languages of code blocks
+
+/**
+ * The remark plugin of the code blocks' languages, after the site's plugins: it writes a Fortran block's in lower case.
+ * <include>./solver.F90</include> names its block after the file's extension, and fumadocs' rehypeCode stops the build
+ * on F90 in 16, and on FYPP in 17.
+ */
+export function remarkFortranFences() {
+  return function visit(node) {
+    if (node.type === 'code' && isFortran(node.lang)) node.lang = node.lang.toLowerCase();
+    for (const child of node.children ?? []) visit(child);
   };
 }
 

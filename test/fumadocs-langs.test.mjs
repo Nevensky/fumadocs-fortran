@@ -1,7 +1,11 @@
-// The languages of code blocks: the list of src/emit/code-langs.js, which holds what the generator may write, and the
-// Fortran names. With the fumadocs-core that is installed, each goes through its rehypeCode, so that a version that
-// lacks one fails here before a site meets it (canary.yml runs this with the oldest version supported and with the
-// latest). Without it, that part is skipped with one line.
+// The languages of code blocks: the list of src/emit/code-langs.js, which holds what the generator may write, the
+// Fortran names, and remarkFortranFences (fumadocs/compose.js), which withFortran adds. With the fumadocs-core that is
+// installed, each language goes through its rehypeCode, so that a version that lacks one fails here before a site meets
+// it (canary.yml runs this with the oldest version supported and with the latest), and pages with Fortran blocks
+// through fumadocs-mdx's preset and MDX. What cannot run is skipped with one line.
+import fs from 'node:fs';
+import path from 'node:path';
+import { remarkFortranFences } from '../fumadocs/compose.js';
 import { CODE_LANGS } from '../src/emit/code-langs.js';
 import { codeLang } from '../src/emit/mdx.js';
 import { free, fixed } from '../shiki/grammars.js';
@@ -23,7 +27,7 @@ const element = (tagName, properties, child) => ({ type: 'element', tagName, pro
 const pre = (lang) => element('pre', {},
   element('code', { className: [`language-${lang}`] }, { type: 'text', value: 'x\n' }));
 
-export default async function ({ ok, eq }) {
+export default async function ({ ok, eq, out }) {
   // ---------------------------------------------------------------- the list, and the generator
   const common = ['f90', 'f77', 'mermaid', 'json', 'toml', 'bash', 'python', 'c', 'cpp'];
   ok(CODE_LANGS.size > 300 && common.every((l) => CODE_LANGS.has(l)),
@@ -33,6 +37,22 @@ export default async function ({ ok, eq }) {
   eq(codeLang('logo', { languages: ['logo'] }), 'logo', 'unless output.languages names it');
   eq(FREE_IDS.map((l) => codeLang(l)), FREE_IDS.map(() => 'f90'), 'every free-form id is f90 in a doc comment');
   eq(FIXED_IDS.map((l) => codeLang(l)), FIXED_IDS.map(() => 'f77'), 'every fixed-form id is f77');
+
+  // ---------------------------------------------------------------- the plugin that withFortran adds
+  {
+    const written = [...FREE_IDS, 'Fortran', 'F90', 'FYPP', ...FIXED_IDS, 'Fortran-Fixed', 'F', 'F77'];
+    const others = ['JS', 'Python', 'Pyton', 'F#', '', null];
+    const blocks = [...written, ...others].map((lang) => ({ type: 'code', lang, value: 'X' }));
+    // inline code, and a node of a plugin's own
+    const rest = [{ type: 'inlineCode', value: 'X{:F90}' }, { type: 'snippet', lang: 'F90' }];
+    const before = JSON.stringify(rest);
+    const list = { type: 'list', children: [...blocks.slice(1), ...rest] };
+    remarkFortranFences()({ type: 'root', children: [blocks[0], list] });
+    eq(blocks.map((b) => b.lang), [...written.map((l) => l.toLowerCase()), ...others],
+      "a Fortran block's language goes into lower case, in a list too; another language stays as it is");
+    eq([blocks[0], JSON.stringify(rest)], [{ type: 'code', lang: 'fortran', value: 'X' }, before],
+      'and nothing else changes');
+  }
 
   // ---------------------------------------------------------------- the installed fumadocs-core
   const core = await optional('fumadocs-core/mdx-plugins');
@@ -56,4 +76,40 @@ export default async function ({ ok, eq }) {
     'languages the generator writes that the installed fumadocs-core refuses');
   eq(await refused([...PLAIN, ...CODE_LANGS, ...FREE_IDS, ...FIXED_IDS], withFortran().rehypeCodeOptions), [],
     'the same with withFortran, and the ids of the grammars');
+
+  // ---------------------------------------------------------------- pages of a site, through fumadocs-mdx's preset
+  const config = await optional('fumadocs-mdx/config');
+  const mdx = await optional('@mdx-js/mdx');
+  if (!config || !mdx) {
+    console.log('  (no page was compiled: fumadocs-mdx or @mdx-js/mdx is not installed)');
+    return;
+  }
+  const folder = path.join(out, 'fumadocs-langs');
+  fs.mkdirSync(folder, { recursive: true });
+  const options = await config.applyMdxPreset(withFortran())('bundler');
+  // as fumadocs-mdx's loader has it, <include> before the preset's plugins
+  const remarkPlugins = [config.remarkInclude, ...options.remarkPlugins];
+  const processor = mdx.createProcessor({ ...options, remarkPlugins });
+  const file = path.join(folder, 'page.mdx');
+  const compile = (value) => processor.process({ value, path: file, data: { frontmatter: {} } })
+    .then(String, (e) => `stopped: ${e.message}`);
+  const code = (id) => (FIXED_IDS.includes(id.toLowerCase()) ? 'C$OMP PARALLEL\n      X = 1\n'
+    : '!$omp parallel\nx = 1\n');
+  const lacking = async (pages) => {
+    const lost = [];
+    for (const [name, page] of Object.entries(pages)) {
+      if (!(await compile(page)).includes('fdf-directive')) lost.push(name);
+    }
+    return lost;
+  };
+  const ids = [...FREE_IDS, ...FIXED_IDS, 'Fortran', 'F90', 'FYPP', 'F77', 'FOR'];
+  eq(await lacking(Object.fromEntries(ids.map((id) => [id, `\`\`\`${id}\n${code(id)}\`\`\``]))), [],
+    'the Fortran ids, also in capitals, whose blocks do not build with their directive lines');
+  // <include> names the block of a file after its extension
+  const files = ['solver.f90', 'solver.F90', 'mesh.fypp', 'mesh.FYPP', 'dscal.f', 'dscal.F', 'dscal.FOR'];
+  for (const name of files) fs.writeFileSync(path.join(folder, name), code(path.extname(name).slice(1)));
+  eq(await lacking(Object.fromEntries(files.map((name) => [name, `<include>./${name}</include>`]))), [],
+    'the files that a page cannot include, by their extension');
+  ok(/^stopped: .*pyton/is.test(await compile('```pyton\nx\n```')),
+    "a misspelt language stops the build, as Fumadocs' own error");
 }

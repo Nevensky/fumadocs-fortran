@@ -74,6 +74,9 @@ the components' props, so pin the version you use. The model that `dump` prints 
   `soy`, `tasl`, `wenyan` and `文言`. For a site on 16,
   [`output.languages`](https://nevensky.github.io/fumadocs-fortran/docs/reference/cli/#languages) keeps one of them,
   with its colours. A block in `fortran-fixed` becomes `f77`, with its own, where it became `text`.
+- **Included files with capitals in their extension.** `<include>./solver.F90</include>` names its code block after the
+  file. Fumadocs 16 has no language `F90`, and 17 no `FYPP`, so the site's build stopped. `withFortran` writes the
+  language of each Fortran block in lower case, that of a ```` ```F90 ```` fence too.
 - **Summaries without code.** A code block, `\verbatim` included, ends a `\brief`, whose summary, on the overview and in
   a page's description, held the block's lines. In FORD's style, the summary of a comment that opens with a block is its
   first text. It was the block, where that has `~~~` marks, or the half after a blank line in it. A module's page then
