@@ -74,6 +74,9 @@ search dialog of its own, and say what no build reports.
 - **Vite's dev server on Fumadocs MDX 16.** In a React Router or TanStack Start site, the browser loads `lib/source.ts`
   too, and with it the MDX plugins that `fumadocs-fortran/mdx` imports. The dev server stopped every docs page there:
   `Module "node:url" has been externalized for browser compatibility`. The browser gets the module without them.
+- **Graphs on React Router and TanStack Start.** There the browser renders a page again, and measures a graph's labels
+  with its own fonts, a fraction of a pixel off. In the dev server, React no longer reports that for each page with a
+  graph: `A tree hydrated but some attributes of the server rendered HTML didn't match the client properties`.
 - **The letters of a page made for `props`.** From Fumadocs 16.19 on, `getPage(slugs, { props })` makes the page's data
   again. Its table of contents had lost the letters that `fortranPlugin` gives each entry. A table that comes to
   `fortranToc` a second time no longer gets a second letter either.

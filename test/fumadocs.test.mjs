@@ -718,6 +718,17 @@ export default async function ({ ok, eq }) {
     ok(/^<div class="fdf-mermaid fdf-mermaid-two not-prose"><div class="fdf-mermaid-wide"><svg[\s\S]*<div class="fdf-mermaid-narrow"><svg/.test(two),
       'narrow: a second layout for a narrow column');
     ok((two.match(/<svg/g) ?? []).length === 2, 'two diagrams, no more');
+    // a browser measures the labels with its own fonts, so its drawing is not the server's to the last digit
+    const quiet = [];
+    const Seen = (props) => {
+      const el = Mermaid(props);
+      for (const { props: p } of [el, ...[el.props.children ?? []].flat()]) {
+        if (p.dangerouslySetInnerHTML) quiet.push(p.suppressHydrationWarning);
+      }
+      return el;
+    };
+    html(h('div', null, h(Seen, { chart }), h(Seen, { chart: wide, narrow: 320 })));
+    eq(quiet, [true, true, true], 'React warns of no diagram where a page renders in the browser too');
     const bad = html(h(Mermaid, { chart: 'this is <not> a diagram' }));
     eq(bad, '<figure class="fdf-mermaid-code not-prose"><figcaption>Mermaid</figcaption><pre><code>this is &lt;not&gt; a diagram</code></pre></figure>',
       'a diagram Pele cannot draw: its code');
