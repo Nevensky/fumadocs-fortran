@@ -100,9 +100,9 @@ which a site with the generated pages imports already.
 
 ### The colours of 16 on Fumadocs 17 [#shiki-on-17]
 
-On 17 too, a site that installs `shiki` can highlight with it and the package's grammars, as on 16:
+A site on 17 that installs `shiki` can highlight with it and the package's grammars:
 
-```ts title="lib/source.ts"
+```ts title="lib/shiki.ts"
 import { createShikiHighlighter } from 'fumadocs-core/highlight/shiki';
 import { rehypeCodeFromHighlighter } from 'fumadocs-core/mdx-plugins/rehype-code.core';
 import { fortranLanguages, transformerFortranDirectives, transformerFortranNotation } from 'fumadocs-fortran/shiki';
@@ -118,20 +118,30 @@ const shiki = createShikiHighlighter(
   { themes: { light: 'github-light', dark: 'github-dark' }, defaultColor: false, tokenizeTimeLimit: 0 },
 );
 
+export const rehypeShiki = () => rehypeCodeFromHighlighter(({ transformers }) => shiki.override({
+  transformers: [...transformers, transformerFortranNotation(), transformerFortranDirectives()],
+}), { tokens: 'html' });
+```
+
+```ts title="lib/source.ts"
+import { rehypeShiki } from './shiki';
+
 // in defineDocs({ docs: { … } })
 mdxOptions: applyMdxPreset(withFortran({
   rehypeCodeOptions: false,
-  rehypePlugins: (defaults) => [
-    () => rehypeCodeFromHighlighter(({ transformers }) => shiki.override({
-      transformers: [...transformers, transformerFortranNotation(), transformerFortranDirectives()],
-    }), { tokens: 'html' }),
-    ...defaults,
-  ],
+  rehypePlugins: (defaults) => [rehypeShiki, ...defaults],
 })),
 ```
 
 All code then has Shiki's colours, and the build takes longer. A fence in a language that Shiki lacks is plain text and
-stops no build.
+stops no build. In place of `codeLinks`, which throws here, add a transformer:
+
+```ts
+// from fumadocs-fortran/shiki and node:fs; its routines option links library routines too
+transformerFortranLinks({
+  inventories: [JSON.parse(readFileSync('content/docs/api/.fumadocs-fortran.json', 'utf8'))],
+}),
+```
 
 ## Use with Shiki
 
