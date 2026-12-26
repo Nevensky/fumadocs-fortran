@@ -393,6 +393,45 @@ export default async function ({ ok, eq, here, out }) {
       + 'entity="linalg::solve" />', 'an embed without its entity');
   }
 
+  // ---- a page that fails has its dependencies too, and under Next.js (NEXT_RUNTIME) what the page lacks is one of them:
+  // Next.js keeps a page's result between builds, and compiles it again once that is there. Vite's dev server stops the
+  // page at a file that is not there.
+  {
+    const site = path.join(out, 'remark-later');
+    fs.mkdirSync(path.join(site, 'api', 'folder'), { recursive: true });
+    fs.writeFileSync(path.join(site, 'api', MANIFEST), JSON.stringify({ generator: 'fumadocs-fortran', version: '0.9.0', baseUrl: '/api',
+      files: ['m.mdx'], inventory: { version: 1, aliases: {}, entities: [{ ref: 'm::f', kind: 'function', name: 'f', url: '/api/m#f',
+        file: 'm.mdx', anchor: '' }] } }));
+    const depsOf = async (value, folder = 'api', options = {}) => {
+      const deps = new Set();
+      await failure(async () => mdx.compile({ value, path: path.join(site, 'page.mdx'), data: { frontmatter: {},
+        _compiler: { addDependency: (p) => deps.add(path.relative(site, p).split(path.sep).join('/')) } } },
+      await preset.applyMdxPreset(real.withFortran({ api: path.join(site, folder), ...options }))('runtime')));
+      return [...deps];
+    };
+    const lacking = async () => [await depsOf('<auto-fortran entity="nope" />\n'), await depsOf('<auto-fortran entity="f" />\n'),
+      await depsOf('{!later.md!}\n'), await depsOf('See [[f]].\n', 'none'),
+      await depsOf('```fortran\ncall f()\n```\n', 'none', { codeLinks: true })];
+    const manifest = `api/${MANIFEST}`;
+    const [cwd, runtime] = [process.cwd(), process.env.NEXT_RUNTIME];
+    process.chdir(site);
+    try {
+      delete process.env.NEXT_RUNTIME;
+      eq(await lacking(), [[manifest], [manifest], [], [], []], 'a page that fails depends on the manifest it read');
+      process.env.NEXT_RUNTIME = 'nodejs';
+      eq(await lacking(), [[manifest], [manifest, 'api/m.mdx'], ['later.md'], ...Array(2).fill([`none/${MANIFEST}`])],
+        'under Next.js also on a generated page, an included file and a reference that are not there: links in text and in code');
+      // Turbopack stops the whole build at a folder, a path through a file, a name too long and a path outside its root
+      eq([await depsOf(`{!api!}\n\n{!api/${MANIFEST}/part.md!}\n\n{!${'x'.repeat(400)}.md!}\n`),
+        await depsOf('{!../later.md!}\n', 'api', { remarkPlugins: [[remarkFortran, { root: out }]] })], [[], []],
+      'on none that Turbopack would stop at');
+    } finally {
+      process.chdir(cwd);
+      if (runtime === undefined) delete process.env.NEXT_RUNTIME;
+      else process.env.NEXT_RUNTIME = runtime;
+    }
+  }
+
   // ---- after fumadocs-mdx's remarkInclude, which comes first: an included page's links and embeds get the same
   const include = await optional('fumadocs-core/mdx-plugins/remark-include');
   if (!include?.remarkInclude) console.log("checks after fumadocs' remarkInclude skipped: fumadocs-core has none");

@@ -37,6 +37,25 @@ const stampOf = (file) => {
   }
 };
 
+// Whether a page may depend on `file`. A folder and a path through a file stop Turbopack's whole build. A file that is
+// not there yet: under Next.js, whose command sets NEXT_RUNTIME. It keeps compiled pages between builds, and compiles
+// this one again once the file is there. Only in the site's folder, though, as Turbopack stops at a path outside its
+// root. Vite's dev server looks for such a file as for an import, and stops the page.
+const canDependOn = (file) => {
+  try {
+    return fs.statSync(file).isFile();
+  } catch (e) {
+    return e.code === 'ENOENT' && process.env.NEXT_RUNTIME !== undefined && isUnder(process.cwd(), file);
+  }
+};
+
+/** Makes the page of the vfile `page` depend on `files`: its bundler compiles it again when one of them changes. */
+export function dependOn(page, files) {
+  const compiler = page?.data?._compiler;
+  if (typeof compiler?.addDependency !== 'function') return;
+  for (const file of files) if (canDependOn(file)) compiler.addDependency(file);
+}
+
 /** Whether `file`, an absolute path, is under the folder `dir` (not the folder itself). */
 export const isUnder = (dir, file) => file.startsWith(dir.endsWith(path.sep) ? dir : dir + path.sep);
 
@@ -55,7 +74,7 @@ export function readInventory(folder) {
 }
 
 function load(folder, manifest, stamp) {
-  const empty = (problem) => ({ folder, manifest, exists: stamp !== null, baseUrl: '', aliases: {}, entities: [],
+  const empty = (problem) => ({ folder, manifest, baseUrl: '', aliases: {}, entities: [],
     byName: new Map(), byRef: new Map(), problem });
   if (stamp === null) return empty('it has no manifest (.fumadocs-fortran.json): run fumadocs-fortran generate');
   let data;
@@ -99,7 +118,7 @@ function load(folder, manifest, stamp) {
     put(byRef, e.lref, e);
   }
   return {
-    folder, manifest, exists: true, baseUrl, aliases, entities, byName, byRef,
+    folder, manifest, baseUrl, aliases, entities, byName, byRef,
     problem: entities.length ? '' : 'its inventory is empty',
   };
 }

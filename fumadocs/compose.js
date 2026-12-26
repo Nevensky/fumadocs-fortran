@@ -6,7 +6,7 @@ import { fortranRehypeCode, transformerFortranLinks } from '../shiki/index.js';
 import { isFortran, SHIKI_ENGINES } from '../shiki/syntax.js';
 import { katexMacros } from '../src/docs/math.js';
 import { remarkFortran } from '../remark/index.js';
-import { readInventory } from '../remark/inventory.js';
+import { dependOn, readInventory } from '../remark/inventory.js';
 import { remarkMermaid } from '../remark/mermaid.js';
 import { SEARCH_LEVELS, isObject } from './schema.js';
 
@@ -299,12 +299,7 @@ export function remarkFortranCodeLinks({ api = [] } = {}) {
   return async (tree, file) => {
     if (!hasFortranCode(tree)) return;
     await loadLibrary();
-    const compiler = file?.data?._compiler;
-    if (typeof compiler?.addDependency !== 'function') return;
-    for (const folder of api) {
-      const inventory = readInventory(folder);
-      if (inventory.exists) compiler.addDependency(inventory.manifest);
-    }
+    dependOn(file, api.map((folder) => readInventory(folder).manifest));
   };
 }
 

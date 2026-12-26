@@ -25,7 +25,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { addIncludeSyntax } from './syntax.js';
 import {
-  findEntities, findLink, fordKind, isUnder, LINK_KINDS, readInventory, readText, sectionOf,
+  dependOn, findEntities, findLink, fordKind, isUnder, LINK_KINDS, readInventory, readText, sectionOf,
 } from './inventory.js';
 
 const OPTIONS = new Set(['api', 'aliases', 'root']);
@@ -69,11 +69,14 @@ export function remarkFortran(options = {}) {
         + 'processor.use(remarkFortran, options)');
     }
     const page = new Page(processor, file, settings, await loadStringifier());
-    page.includes(tree, page.dir, page.self ? [realOf(page.self)] : [], TOP);
-    page.embeds(tree, TOP);
-    page.text(tree, false, TOP);
-    const add = file.data?._compiler?.addDependency;
-    if (typeof add === 'function') for (const dep of page.deps) add.call(file.data._compiler, dep);
+    try {
+      page.includes(tree, page.dir, page.self ? [realOf(page.self)] : [], TOP);
+      page.embeds(tree, TOP);
+      page.text(tree, false, TOP);
+    } finally {
+      // of a page that fails too, which a bundler that keeps the failure compiles again once a file of it changes
+      dependOn(file, page.deps);
+    }
   };
 }
 
@@ -128,6 +131,7 @@ class Page {
     const cwd = file.cwd ?? process.cwd();
     this.self = file.path ? path.resolve(cwd, file.path) : null;
     this.dir = this.self ? path.dirname(this.self) : path.resolve(cwd);
+    // the files that the page is made of, there or not
     this.deps = new Set();
     // the nodes of generated sections, which the passes after the embed leave as they are
     this.generated = new WeakSet();
@@ -173,7 +177,7 @@ class Page {
   inventories() {
     if (!this.found) {
       this.found = this.settings.folders.map(readInventory);
-      for (const inv of this.found) if (inv.exists) this.deps.add(inv.manifest);
+      for (const inv of this.found) this.deps.add(inv.manifest);
     }
     return this.found;
   }
@@ -253,6 +257,7 @@ class Page {
     const outside = () => keep(`${this.shown(target)} is not under the root, ${this.shown(root)}`,
       'include-outside-root');
     if (!isUnder(root, target)) return outside();
+    this.deps.add(target);
     let text;
     let real;
     try {
@@ -264,7 +269,6 @@ class Page {
     // through a symbolic link, the file itself must be under the root too
     if (!isUnder(realRoot(root), real)) return outside();
     if (stack.includes(real)) return keep(`${this.shown(target)} includes itself`, 'include-cycle');
-    this.deps.add(target);
     const source = stripFrontMatter(text.replace(/^\uFEFF/, ''));
     const tree = this.parse(source, `${written}: ${this.shown(target)}`, node, origin);
     prepare(tree, true);
@@ -334,12 +338,12 @@ class Page {
       fail(`${shown}: the inventory of ${this.shown(inventory.folder)} gives ${entity.ref} no file in its folder`,
         'auto-fortran-stale');
     }
+    this.deps.add(target);
     const text = readText(target);
     if (text === null) {
       fail(`${shown}: ${this.shown(target)}, which holds ${entity.ref}, cannot be read: generate the reference again`,
         'auto-fortran-stale');
     }
-    this.deps.add(target);
     // a unit is its page: its URL has no anchor, and its section is the page's head
     const hash = entity.url.includes('#') ? entity.url.slice(entity.url.indexOf('#') + 1) : '';
     const anchor = hash ? entity.anchor || hash : '';

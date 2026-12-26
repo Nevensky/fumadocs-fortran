@@ -343,7 +343,7 @@ const mdxOptions = applyMdxPreset({
 | --- | --- | --- | --- |
 | `api?` | `string \| readonly string[]` | none | The folders `generate` wrote, relative to the current folder. A name is looked up in them in order, and the first that has it wins. |
 | `aliases?` | `Readonly<Record<string, string>>` | none | The site's own aliases, over those of the references' manifests. |
-| `root?` | `string` | the current folder | The folder `{!file!}` reads from: a file outside it is not read. |
+| `root?` | `string` | the current folder | The folder `{!file!}` reads from: a file outside it is not read. Next.js's build stops at a file above the site's folder, unless `turbopack.root` in `next.config.mjs` holds it. |
 
 An embed it cannot resolve fails the build, with the page and the entity. An unresolved link or include is a warning
 on the page's file. A `TypeError` names an unknown option, or one of the wrong type.

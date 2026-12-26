@@ -64,6 +64,10 @@ search dialog of its own, and say what no build reports.
 - **The letters of a page made for `props`.** From Fumadocs 16.20 on, `getPage(slugs, { props })` makes the page's data
   again. Its table of contents had lost the letters that `fortranPlugin` gives each entry. A table that comes to
   `fortranToc` a second time no longer gets a second letter either.
+- **A page whose include, embed or reference was missing.** Next.js keeps compiled pages between builds, and `next dev`
+  while it runs. A page compiled before the file was there kept its text without the include, its name without a link or
+  its error, until the page itself changed. It is compiled again once the file is there, as are the links of
+  `codeLinks`.
 - **`check --render` with pnpm or Yarn.** It finds `@mdx-js/mdx` and `remark-gfm` also through `fumadocs-mdx` and
   `fumadocs-core`, which depend on them. It exited with 2 where the site's own `package.json` does not name them: with
   Yarn's Plug'n'Play, and with pnpm when run without pnpm's launcher.
