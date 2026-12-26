@@ -19,9 +19,9 @@ html {
   --color-fd-ring: #737373;
 }
 
-/* The skip links, hidden until they have keyboard focus, then shown at the top left: fumadocs-ui's on docs pages
-   (Skip to Content, to #nd-page), which stays hidden on its own, and the home and 404 pages' own
-   (components/skip-link.tsx) */
+/* The skip links, hidden until they have keyboard focus, then shown at the top left: the home and 404 pages' own
+   (components/skip-link.tsx), and the docs pages' (Skip to Content, to #nd-page) of older fumadocs-ui releases, such as
+   16.18.4, which stays hidden on its own; later ones' is no .sr-only, and shows itself */
 a.sr-only:is([href='#nd-page'], [data-skip-link]):focus-visible {
   position: fixed;
   inset-block-start: 0.5rem;

@@ -40,7 +40,7 @@ const docs = defineDocs({
   dir: 'content/docs',
   docs: {
     // keep the fumadocs defaults (a collection-level mdxOptions replaces them, applyMdxPreset keeps them) and add
-    // fumadocs-fortran's (withFortran): the Fortran grammars in the code blocks, the components' text rather than their
+    // fumadocs-fortran's (withFortran): the colours of directives and fypp, the components' text rather than their
     // tags in the search records, $…$ and $$…$$ maths, set by KaTeX before the code blocks with the package's macros,
     // ```mermaid diagrams, remarkFortran (first among fumadocs' remark plugins) with the showcases' references (api):
     // [[links]], |aliases|, {!file!} and <auto-fortran> in the site's own pages, and links in the site's own Fortran
@@ -48,8 +48,7 @@ const docs = defineDocs({
     // OpenACC at their default pages; and the site's own: the included files' titles dropped, and steps. remarkSteps
     // makes the headings written `## 1. Title [#id]` a list of numbered steps, and drops the number from the heading;
     // the explicit id is needed, as these plugins run after remarkHeading, which would otherwise slug the heading with
-    // its number (1-title). An mdx block's tags take their colours from Shiki's tsx grammar, which is loaded with the
-    // first tsx block of a build process: loaded up front, it gives every build the same colours.
+    // its number (1-title).
     mdxOptions: applyMdxPreset(
       withFortran({
         math: { remarkMath, rehypeKatex },
@@ -57,7 +56,6 @@ const docs = defineDocs({
         api: showcases,
         codeLinks: true,
         remarkPlugins: [remarkDropTitles, remarkSteps],
-        rehypeCodeOptions: { langs: ['tsx'] },
       }),
     ),
     // generated API pages say what each heading is (fortran.toc), for the kind letters in the table of contents

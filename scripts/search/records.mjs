@@ -2,7 +2,7 @@
 // under fumadocs' defaults. docs/lib/source.ts is bundled with esbuild, with fumadocs-mdx's defineDocs macro replaced
 // by one that keeps the options it is given. A page is compiled as fumadocs-mdx compiles the pages of a collection,
 // whose outputs are functions of the page's props (unstable_runtimeOutputs), up to the remark stage, where
-// remark-structure writes the records: the rehype plugins (KaTeX, Shiki) leave them alone. They are then read with
+// remark-structure writes the records: the rehype plugins (KaTeX, rehypeCode) leave them alone. They are then read with
 // fumadocs-mdx's own runtime, as createFromSource reads page.data.structuredData for the static index. remark-image is
 // left out, both ways: fumadocs leaves images out of the records anyway, and with it a page's code would import each
 // image (from the public folder of the current directory, or from beside the page), which Node cannot run, and would
@@ -34,7 +34,7 @@ export async function loadSite({ docs, out }) {
     "export { kept } from 'fumadocs-mdx/macro';",
     "export { compile, run } from '@mdx-js/mdx';",
     "export * as runtime from 'react/jsx-runtime';",
-    "export { server } from 'fumadocs-mdx/runtime/server';",
+    "export { doc } from 'fumadocs-mdx/runtime/macro';",
     "export { remarkImage, remarkStructure } from 'fumadocs-core/mdx-plugins';",
     "export { createSearchAPI } from 'fumadocs-core/search/server';",
   ].join('\n'));
@@ -94,7 +94,7 @@ export async function loadSite({ docs, out }) {
         ...sets[which], rehypePlugins: [], outputFormat: 'function-body', development: false,
       }));
       const exports = await m.run(code, { ...m.runtime, baseUrl });
-      const [page] = await m.server().doc('docs', '', { 'page.mdx': exports });
+      const { entries: [page] } = await m.doc({ base: '', entries: { 'page.mdx': { frontmatter: {}, ...exports } } });
       return page.structuredData;
     },
   };

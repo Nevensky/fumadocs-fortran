@@ -286,6 +286,9 @@ export default async function ({ ok, eq, here, out }) {
   ok(generated.includes(calls) && home.includes(calls), 'the sample has the call graph, collapsed, as the generated entry');
   ok(/<FortranSource[^>]*>\s*\{code\}\s*<\/FortranSource>/.test(home),
     'the sample has a source block that opens to the code');
+  const lit = ['...noTimeLimit,', "lang: 'f90',",
+    'transformers: [transformerFortranSyntax(), transformerFortranDirectives()],'].join('\n    ');
+  ok(home.includes(lit), "its code has the directives' colours and marks, whichever highlighter fumadocs has");
   const intro = read('docs/content/docs/index.mdx');
   ok(['hover card', 'graphs', 'block that opens', 'table of contents'].every((w) => intro.includes(w)),
     "the Introduction's list of what a page holds names the rows' cards, the graphs, the source and the kind letters");
@@ -337,7 +340,7 @@ export default async function ({ ok, eq, here, out }) {
   const routes = fs.readdirSync(path.join(docs, 'app', 'api'), { recursive: true })
     .map((p) => p.split(path.sep).join('/')).filter((p) => /(^|\/)route\.[jt]sx?$/.test(p)).sort();
   eq(routes, ['search.json/route.ts'], "the site's routes under app/api: the search index's alone, named search.json");
-  ok(read('docs/components/search.tsx').includes('staticClient({ from: `${basePath}/api/search.json` })'),
+  ok(read('docs/components/search.tsx').includes('useStaticSearch({ from: `${basePath}/api/search.json` })'),
     'the search dialog fetches the index from ${basePath}/api/search.json');
 
   // ---- the IR's schema at its $id: the build, once the checks pass (prebuild), copies schema/ir-1.json into the site's
@@ -372,6 +375,10 @@ export default async function ({ ok, eq, here, out }) {
   eq(refused, `x.json: its $id, https://example.org/schema/x.json, is not a file under the site's address, ${homepage}`,
     "copy-schema refuses a schema whose $id is not under the site's address");
 
+  // the packages that the checks below need are the site's own: without one, they are skipped
+  const { dependencies, devDependencies } = JSON.parse(read('docs/package.json'));
+  eq(['esbuild', 'pele', 'react', 'react-dom'].filter((p) => !{ ...dependencies, ...devDependencies }[p]), [],
+    "the site's package.json names each package that the checks of its code need");
   const need = createRequire(path.join(docs, 'package.json'));
   let esbuild;
   try {

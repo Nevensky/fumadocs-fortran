@@ -150,6 +150,8 @@ search dialog of its own, and say what no build reports.
 - **Examples in the form that Fumadocs' templates have.** The JavaScript API page defines the docs collection with
   `fumadocs-mdx/macro`, the one way in `fumadocs-mdx` 16, and calls `loader` with the source first. It names the older
   forms, and where they still work.
+- **A documentation site on Fumadocs 17.** Its code blocks and its generated pages have the colours that a site on 17
+  gets. A weekly run builds the site on 16.18.4 too.
 
 ## 0.9.1 (2026-12-11)
 
