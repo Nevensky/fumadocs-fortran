@@ -87,6 +87,9 @@ export function fortranRehypeCode(base = {}, options = {}) {
   };
 }
 
+// a block has the line ends of its page, which Git for Windows writes as \r\n
+const LINE_END = /\r?\n/;
+
 // ---------------------------------------------------------------- notations
 
 // Shiki's notation transformers, which fumadocs uses, do not know ! comments; this one reads the same notations
@@ -160,7 +163,7 @@ export function transformerFortranNotation() {
       const marks = []; // { notation, at: the index of the line in kept }
       let pending = []; // from comment lines removed, for the next line kept
       let changed = false;
-      for (const line of code.split('\n')) {
+      for (const line of code.split(LINE_END)) {
         const read = readNotations(line, fixedForm);
         if (read) changed = true;
         if (read?.standalone) {
@@ -231,7 +234,7 @@ export function transformerFortranDirectives(options = {}) {
     name: 'fumadocs-fortran:directives',
     code(node) {
       if (!isFortran(this.options?.lang)) return;
-      const source = this.source.split('\n');
+      const source = this.source.split(LINE_END);
       const lines = node.children.filter((c) => c.type === 'element');
       lines.forEach((line, i) => {
         const found = directive(source[i] ?? '');

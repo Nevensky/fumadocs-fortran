@@ -143,6 +143,9 @@ search dialog of its own, and say what no build reports.
   Node.js 23 to 25, Fortran in upper case lost its colours late in a long build too. V8 no longer matches both cases
   there where an expression asks for them with `(?i:…)`, as Shiki's JavaScript engine does for a grammar's `(?i)`. The
   grammars name both cases instead.
+- **Code blocks with Windows' line ends.** A comment line that holds a notation alone, such as `! [!code ++]`, marked
+  itself and stayed in the block as an empty comment. It goes, and the line after it has the mark, as with other line
+  ends.
 - **Titled code blocks in doc comments.** A fenced block with words after its language, such as
   ```` ```fortran title="solve.f90" ````, is a code block with that title in Doxygen's and LAPACK's style too. Its
   fences and lines were text, and what stood between it and the next block was code. FORD's form with the words in

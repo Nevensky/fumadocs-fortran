@@ -55,6 +55,13 @@ export default async function ({ ok, eq }) {
     ok(textOf(py).includes('[!code highlight]'), 'other languages are left to the transformers that know them');
   }
 
+  {
+    const lines = ['x = 1 ! [!code highlight]', '! [!code ++]', 'y = 2', '!$', 'z = 3'];
+    const [lf, crlf] = ['\n', '\r\n'].map((end) => render(lines.join(end)));
+    eq([crlf.text, crlf.lineClasses], [lf.text, lf.lineClasses], "Windows' line ends: the same marks and text");
+    eq(lf.lineClasses, [['highlighted'], ['diff', 'add'], ['fdf-directive', 'fdf-kind-omp'], []], 'and those of each line');
+  }
+
   // ---- directive lines
   {
     const code = [
