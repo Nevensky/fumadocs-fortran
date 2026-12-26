@@ -160,8 +160,8 @@ If the site has MDX options of its own, pass them to `withFortran`:
 <Accordion title="Deep dive: what these lines do">
 
 - `fortranPageSchema` keeps the `fortran` field of a generated page's front matter, which Fumadocs' page schema drops.
-- `withFortran` gives the code blocks the Fortran grammars, which mark OpenMP, OpenACC and other directive lines. It
-  gives the search index the text of the reference's components rather than their tags.
+- `withFortran` highlights the Fortran in code blocks and marks OpenMP, OpenACC and other directive lines. It gives the
+  search index the text of the reference's components rather than their tags.
 - `applyMdxPreset` keeps Fumadocs' own MDX plugins, which a collection's `mdxOptions` would replace.
 - `fortranPlugin` gives each entry of a page's table of contents the letter of its kind, such as `s` for a subroutine.
   It gives each page in the sidebar the letters of its kind, such as `mod` for a module.

@@ -55,7 +55,7 @@ names, and so do you.
 | `node test/run.mjs remark site` | the parser's checks, then only the test files whose names hold a word given | — |
 | `npm run test:registry` | the HPC registry in `registry/`: counts, size, known entries, links, sources and notices, with no network | Tests |
 | `node bin/fumadocs-fortran.js check --render --config docs/showcase.config.mjs` | the committed Showcase: its files are what `examples/modern` gives, and each page renders | Tests |
-| `npm run test:shiki` | the grammars and transformers in `shiki/`, with Shiki, tm-grammars and `fumadocs-core` at the Shiki job's versions: that the grammars are what `scripts/build-grammars.mjs` writes, their scopes, what the transformers colour on Fumadocs 17 and the code-block links. `FUMADOCS_CORE` lists the installed copies of `fumadocs-core` to test | Shiki grammars |
+| `npm run test:shiki` | the grammars and transformers in `shiki/`, with Shiki, tm-grammars and `fumadocs-core` at the Shiki job's versions: that the grammars are what `scripts/build-grammars.mjs` writes, their scopes, what the transformers colour on Fumadocs 17, the code-block links and Highlighting's recipe for the colours of 16 on 17. `FUMADOCS_CORE` lists the installed copies of `fumadocs-core` to test | Shiki grammars |
 | `node scripts/gate.mjs` | the parser against the public codes that `scripts/fetch-corpus.sh` fetches into `.corpus/` | Parser gate |
 | `npm run --prefix docs check` | the documentation's five checks ([what they hold](#what-the-checks-hold-the-pages-to)) | Docs |
 
