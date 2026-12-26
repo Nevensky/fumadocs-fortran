@@ -54,23 +54,23 @@ const show = (code, given = {}, column = 1) => (colour(code, given) ?? tokensOf(
 // lines, and what the transformer makes of them, in one block
 const FREE = [
   ['x = f(1) ! a', 'name:x|operator: =|function: f|bracket:(|number:1|bracket:)|comment: ! a'],
-  ['!$omp do collapse(4) &', 'cpp:!$omp|keyword: do|function: collapse|bracket:(|number:4|bracket:)|operator: &'],
-  ['!$omp& private(i) ! c', 'cpp:!$omp|operator:&|function: private|bracket:(|name:i|bracket:)|comment: ! c'],
-  ['!$acc loop if(.true.)', 'cpp:!$acc|keyword: loop|function: if|bracket:(|constant:.true.|bracket:)'],
-  ['!$ n = 1', 'cpp:!$|name: n|operator: =|number: 1'],
-  ['!dir$ ivdep', 'cpp:!dir$|keyword: ivdep'],
+  ['!$omp do collapse(4) &', 'keyword:!$omp|keyword: do|function: collapse|bracket:(|number:4|bracket:)|operator: &'],
+  ['!$omp& private(i) ! c', 'keyword:!$omp|operator:&|function: private|bracket:(|name:i|bracket:)|comment: ! c'],
+  ['!$acc loop if(.true.)', 'keyword:!$acc|keyword: loop|function: if|bracket:(|constant:.true.|bracket:)'],
+  ['!$ n = 1', 'keyword:!$|name: n|operator: =|number: 1'],
+  ['!dir$ ivdep', 'keyword:!dir$|keyword: ivdep'],
   ['x = 1 !$omp text', 'name:x|operator: =|number: 1|comment: !$omp text'],
-  ["#:if not A == 'b'", "cpp:#:if|keyword: not|name: A |operator:==|string: 'b'"],
+  ["#:if not A == 'b'", "keyword:#:if|keyword: not|name: A |operator:==|string: 'b'"],
   ['call f_${k}$(x)', 'keyword:call|function: f_|bracket:${|name:k|bracket:}$|bracket:(|name:x|bracket:)'],
-  ['#{if A}#call g', 'bracket:#{|cpp:if|name: A|bracket:}#|keyword:call|name: g'],
+  ['#{if A}#call g', 'bracket:#{|keyword:if|name: A|bracket:}#|keyword:call|name: g'],
   // in a comment or a string, fypp's braces and names have its colour
   ["s = '${k}$' ! ${k}$", "name:s|operator: =|string: '${k}$'|comment: ! ${k}$"],
-  ['! #{if A}#', 'comment:! #{|cpp:if|comment: A}#'],
-  ['!$omp do private(${k}$)', 'cpp:!$omp|keyword: do|function: private|bracket:(${|name:k|bracket:}$)'],
+  ['! #{if A}#', 'comment:! #{|keyword:if|comment: A}#'],
+  ['!$omp do private(${k}$)', 'keyword:!$omp|keyword: do|function: private|bracket:(${|name:k|bracket:}$)'],
 ];
 const FIXED = [
-  ['c$omp parallel', 'cpp:c$omp|keyword: parallel'],
-  ['C$    X = 1', 'cpp:C$|name:    X|operator: =|number: 1'],
+  ['c$omp parallel', 'keyword:c$omp|keyword: parallel'],
+  ['C$    X = 1', 'keyword:C$|name:    X|operator: =|number: 1'],
   ['D     X = 1', 'comment:D     X = 1'],
   ['      X = 1', 'name:      X|operator: =|number: 1'],
   ['      X = ${K}$', 'name:      X|operator: =|operator: $|operator:{|name:K|operator:}|operator:$'],
@@ -84,9 +84,9 @@ export default async function ({ ok, eq }) {
       eq(made.filter((line, i) => line !== lines[i][1]), [], `${lang}: lines with other colours`);
     }
   }
-  eq(show('!$omp parallel\n#:if A', { options: { directives: false } }), ['comment:!$omp parallel', 'cpp:#:if|name: A'],
+  eq(show('!$omp parallel\n#:if A', { options: { directives: false } }), ['comment:!$omp parallel', 'keyword:#:if|name: A'],
     'directives: false');
-  eq(show('!$omp parallel\n#:if A', { options: { fypp: false } }), ['cpp:!$omp|keyword: parallel', 'cpp:#:if A'],
+  eq(show('!$omp parallel\n#:if A', { options: { fypp: false } }), ['keyword:!$omp|keyword: parallel', 'cpp:#:if A'],
     'fypp: false');
   eq(show('#:set A = &\n  & not B')[1], 'operator:  &|keyword: not|name: B', 'a directive of fypp goes on after an &');
   eq(show('#:set A = &\n!$omp parallel\n& ${x}$')[2], show('& ${x}$')[0], 'until a line that is a directive');
@@ -125,14 +125,14 @@ export default async function ({ ok, eq }) {
     const sentinels = [...compilerSentinels.map((s) => `!${s}`), '!$omp', '!$acc', '!$cuf', '!@cuf', '!$'];
     eq(sentinels.flatMap((s) => [s, s.toUpperCase()]).filter((s) => !partsOf(`${s} x`, false, {}, []).length), [],
       'sentinels that the quick look at a line misses');
-    // themes that give a preprocessor line, whose colour the sentinels have, another kind's
+    // a theme that gives keywords another kind's colour
     const themed = (kind) => (...given) => ({
       tokens: codeToTokens(...given).tokens.map((line) => line.map((token) => (
-        token.htmlStyle === LOOKS.cpp.htmlStyle ? { ...token, htmlStyle: { ...LOOKS[kind].htmlStyle } } : token))),
+        token.htmlStyle === LOOKS.keyword.htmlStyle ? { ...token, htmlStyle: { ...LOOKS[kind].htmlStyle } } : token))),
     });
-    eq(['name', 'operator'].map((kind) => show('!$omp& do', { context: { codeToTokens: themed(kind) } })[0]),
-      ['keyword:!$omp|operator:&|keyword: do', 'operator:!$omp&|keyword: do'],
-      "a keyword's colour in place of none, and one token for two of one colour");
+    eq(['cpp', 'operator'].map((kind) => show('!$omp& do', { context: { codeToTokens: themed(kind) } })[0]),
+      ['cpp:!$omp|operator:&|cpp: do', 'operator:!$omp&|operator: do'],
+      "a sentinel has a keyword's colour, and two of one colour are one token");
   }
 
   // ---------------------------------------------------------------- whatever the highlighter does, the build goes on

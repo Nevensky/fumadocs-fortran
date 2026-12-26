@@ -217,15 +217,14 @@ function prepare(lines, fixedForm, options) {
 // ---------------------------------------------------------------- colours
 
 // The theme's colours come from the highlighter itself: a sample's tokens, by their text, say how a kind of token looks
-const SAMPLE = "      call f(1, 'a') ! c\n      x = y + .true.\n#if a";
+const SAMPLE = "      call f(1, 'a') ! c\n      x = y + .true.";
 const LOOKS = {
   call: 'keyword', f: 'function', 1: 'number', "'a'": 'string', '! c': 'comment', x: 'name', '+': 'operator',
-  '(': 'bracket', '.true.': 'constant', '#if a': 'sentinel', '#if': 'sentinel',
+  '(': 'bracket', '.true.': 'constant',
 };
 // what a scope of the two grammars is, the first that fits; any other is a name
 const KINDS = [
-  [/^keyword\.control\.directive/, 'sentinel'],
-  [/^keyword\.(?:other|operator\.word)/, 'keyword'],
+  [/^keyword\.(?:control\.directive|other|operator\.word)/, 'keyword'],
   [/^(?:entity|support\.function)/, 'function'],
   [/^string/, 'string'],
   [/^constant\.numeric/, 'number'],
@@ -253,8 +252,6 @@ function looksOf(sample) {
     // kinds that look the same share one object, so that their tokens join
     looks[kind] = Object.values(looks).find((other) => JSON.stringify(other) === JSON.stringify(look)) ?? look;
   }
-  // some highlighters leave cpp lines plain
-  if (!looks.sentinel || looks.sentinel === looks.name) looks.sentinel = looks.keyword;
   return looks;
 }
 
