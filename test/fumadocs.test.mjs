@@ -387,6 +387,17 @@ export default async function ({ ok, eq }) {
       eq((await Promise.all([{ title: 'm', fortran }, { fortran }].map((v) => said(wants, v)))),
         [{ title: 'm', fortran }, ['Required title']], 'a base that wants the field gets it');
     }
+    // and one that has a rule about the field: of its kinds, or of what else a generated page has to have
+    for (const path of [['fortran', 'kind'], ['fortran'], ['title'], []]) {
+      const limits = (v) => (v.fortran?.kind === 'program' ? issue('No programs', path) : strictly({ title: v.title }));
+      eq(await Promise.all([limits, async (v) => limits(v)].flatMap((validate) => [{ kind: 'program' }, { kind: 'module' }]
+        .map((f) => said(validate, { title: 'm', fortran: f })))), [1, 2].flatMap(() => [[['No programs', ...path].join(' ')],
+        { title: 'm', fortran: { kind: 'module' } }]), `a base's own rule about the field holds, told of ${path.join('.') || 'the page'}`);
+    }
+    // an issue without a path, which Standard Schema allows
+    const no = { issues: [{ message: 'No' }] };
+    eq(await wrapSchema({ '~standard': { version: 1, vendor: 'stand-in', validate: () => no } })['~standard'].validate({ fortran }), no,
+      'an issue that has no path is told as it is');
     eq(schema['~standard'].validate({ title: 'm', fortran: { toc: [] } }), issue('Expected an object of anchors and kinds', ['fortran', 'toc']), 'a toc that is no object');
     eq(schema['~standard'].validate({ title: 'm', fortran: { kind: 3 } }), issue('Expected a string', ['fortran', 'kind']), 'a kind that is no string');
     eq(schema['~standard'].validate({ title: 'm', fortran: { toc: { a: 1 } } }), issue('Expected a string', ['fortran', 'toc', 'a']), 'a kind in toc that is no string');

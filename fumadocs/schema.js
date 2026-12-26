@@ -30,6 +30,10 @@ function readFortran(data) {
 /** What `fn` makes of a schema's result, which can be a promise. */
 const after = (result, fn) => (typeof result?.then === 'function' ? result.then(fn) : fn(result));
 
+/** The path of an issue, whose entries are keys or objects that hold one, and the issue as one string. */
+const pathOf = ({ path }) => (path ?? []).map((p) => p?.key ?? p);
+const said = (issue) => JSON.stringify([issue.message, ...pathOf(issue).map(String)]);
+
 /**
  * A Standard Schema that validates as `base` does and keeps the `fortran` field, which a schema such as fumadocs'
  * pageSchema drops and a strict one refuses. `base` is a Standard Schema (Zod, Valibot, ArkType, …), or a function of
@@ -54,11 +58,17 @@ export function wrapSchema(base) {
       validate(value, ...rest) {
         const own = readFortran(value);
         const { fortran, ...others } = isObject(value) ? value : {};
-        return after(std.validate(value, ...rest), (result) => {
+        const ask = (page, fn) => after(std.validate(page, ...rest), fn);
+        return ask(value, (result) => {
           if (!result.issues || fortran === undefined) return merge(result, own);
-          // a schema that takes no other keys refuses the field: what it says without it, unless it wants the field
-          return after(std.validate(others, ...rest), (again) => (
-            merge((again.issues ?? []).some(({ path }) => (path?.[0]?.key ?? path?.[0]) === 'fortran') ? result : again, own)));
+          // a schema that takes no other keys refuses the field, and says the same of one without a value. What else it
+          // says of the page comes from a rule of its own about the field, which holds
+          return ask({ ...value, fortran: undefined }, ({ issues = [] }) => {
+            const without = new Set(issues.map(said));
+            if (!result.issues.every((issue) => without.has(said(issue)))) return merge(result, own);
+            // what it says of the page without the field, unless it wants the field
+            return ask(others, (again) => merge(again.issues?.some((i) => pathOf(i)[0] === 'fortran') ? result : again, own));
+          });
         });
       },
     },
