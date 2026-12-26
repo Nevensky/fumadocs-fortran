@@ -9,10 +9,14 @@ html {
   scrollbar-gutter: stable;
 }
 
-/* a long path or address in the text breaks on a phone, where the layout cuts off what is wider than the screen; the
+/* a long path, address or message breaks on a phone, where the layout cuts off what is wider than the screen; the
    stylesheet above does so for the generated pages */
 .prose {
   overflow-wrap: break-word;
+}
+
+.prose :is(h2, h3, h4) {
+  overflow-wrap: anywhere;
 }
 
 /* Light mode: fumadocs' neutral theme gives muted text #737373, 4.35:1 on its #f5f5f5 background, and focus rings

@@ -206,6 +206,8 @@ search dialog of its own, and say what no build reports.
 - **A documentation site on Fumadocs 17.** Its code blocks and its generated pages have the colours that a site on 17
   gets. A weekly run builds the site on 16.18.4 too.
 
+- **Files from above the site.** Troubleshooting has the message with which Next.js stops at a page that includes one,
+  and the setting with which it reads the file.
 ## 0.9.1 (2026-12-11)
 
 Corrects the links that library cards have to Intel oneMKL and to GCC's libgomp manual; the rest of the package is as in

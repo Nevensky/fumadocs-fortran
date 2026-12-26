@@ -225,6 +225,12 @@ development server's old types in `docs/.next/dev`. Delete them, and build again
 rm -rf docs/.next/dev
 ```
 
+### webpack loader path FILE is outside configured roots [#outside-root]
+
+A page includes a file from above the site with `<include>` or `{!file!}`, and Turbopack reads only under its root, the
+site's folder by default. Make the project's folder the root in `docs/next.config.mjs`:
+`turbopack: { root: path.resolve('..') }`, with `import path from 'node:path'`.
+
 ### Failed to fetch Inter from Google Fonts [#font]
 
 The template's layout fetches the Inter font from `fonts.googleapis.com` when the site is built. A first build without

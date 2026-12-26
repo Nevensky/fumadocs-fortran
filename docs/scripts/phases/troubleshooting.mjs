@@ -59,6 +59,8 @@ const ENTRIES = {
   // development server's types left, on a site with one of them (--scaffold 16.3.9)
   'route-types': { message: true, outside: 'this test up to create-fumadocs-app 16.3.9, whose template has Next.js '
     + '16.4.6 (phase large-references)' },
+  // the heading's FILE stands for the file's path, which the message has in quotation marks
+  'outside-root': { message: true, pattern: /webpack loader path "[^"]+" is outside configured roots/ },
   font: { message: true, outside: 'a build of the tutorial\'s site with no network (docker run --network none), '
     + 'run by hand for the Troubleshooting page' },
   // no run here can be made to run out of memory as a reader's build does
@@ -453,7 +455,7 @@ export default {
         'with FUMADOCS_FORTRAN_WATCH=poll, --watch does not say it polls');
     }
 
-    // ---- building: the sidebar's meta.json, the search route
+    // ---- building: the sidebar's meta.json, a file from above the site, the search route
     {
       const meta = 'docs/content/docs/meta.json';
       ctx.write(meta, '{ "pages": ["index"] }\n');
@@ -467,6 +469,21 @@ export default {
       fs.rmSync(path.join(ctx.project, meta));
       ctx.expect(b1.code === 0 && b2.code === 0 && without === 0 && withIt > 0,
         `"API reference" in the first page's sidebar: ${without} without the folder in meta.json, ${withIt} with it`);
+
+      // the setting as the entry writes it
+      const root = /`(turbopack: [^`]+)`/.exec(page.text)?.[1];
+      ctx.write('notes.md', 'Notes of the project.\n');
+      ctx.write('docs/content/docs/notes.mdx', '---\ntitle: Notes\n---\n\n<include>../../../notes.md</include>\n');
+      const o1 = ctx.build({ label: 'a page that includes a file from above the site', allowFail: true });
+      const undo = ctx.seed('docs/next.config.mjs', (t) => `import path from 'node:path';\n${
+        t.replace('const config = {', `const config = {\n  ${root},`)}`);
+      const o2 = ctx.build({ label: 'the same page, with Turbopack\'s root' });
+      ctx.expect(o1.code !== 0 && ENTRIES['outside-root'].pattern.test(o1.out),
+        'a file from above the site did not stop the build');
+      ctx.expect(o2.code === 0 && (ctx.outHtml('/docs/notes') ?? '').includes('Notes of the project.'),
+        `with ${root}, the page lacks the file from above the site`);
+      undo();
+      for (const f of ['notes.md', 'docs/content/docs/notes.mdx']) fs.rmSync(path.join(ctx.project, f));
 
       // the template's route, whose path the message gives
       ctx.seed('docs/app/api/search/route.ts', (t) => t.replace('export const revalidate = false;\n', '')
