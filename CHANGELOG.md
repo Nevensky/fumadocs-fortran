@@ -64,6 +64,9 @@ search dialog of its own, and say what no build reports.
 - **The letters of a page made for `props`.** From Fumadocs 16.20 on, `getPage(slugs, { props })` makes the page's data
   again. Its table of contents had lost the letters that `fortranPlugin` gives each entry. A table that comes to
   `fortranToc` a second time no longer gets a second letter either.
+- **`check --render` with pnpm or Yarn.** It finds `@mdx-js/mdx` and `remark-gfm` also through `fumadocs-mdx` and
+  `fumadocs-core`, which depend on them. It exited with 2 where the site's own `package.json` does not name them: with
+  Yarn's Plug'n'Play, and with pnpm when run without pnpm's launcher.
 - **A page listed twice in the sidebar.** `fortranPlugin` puts a run of more than 60 generated pages into range folders.
   A page of such a run was listed there and in the folder that claims it too, whose `meta.json` gives it as `pagesIndex`
   or among its `pages`. It is in that folder alone, as Fumadocs has it. Runs are cut in the finished sidebar, so those

@@ -4,8 +4,8 @@
 // fumadocs-ui's Callout, Cards and Card and for Mermaid, which each ```mermaid block becomes, as fumadocs-core's
 // remarkMdxMermaid makes it. Every package comes from the site's folder, the nearest one with a package.json above the
 // output folder, as the site imports them: in Get started's layout the working folder is the project's top folder,
-// which has none of them. The components are the site's own fumadocs-fortran/react, or this package's where the site
-// has none.
+// which has none of them. Where the site has no @mdx-js/mdx or remark-gfm of its own, they are Fumadocs'. The
+// components are the site's own fumadocs-fortran/react, or this package's where the site has none.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -16,6 +16,13 @@ import { remarkMermaid } from '../../remark/mermaid.js';
 /** What rendering imports from the site's folder, each with the package that has it. */
 const NEEDED = [['react', 'react'], ['react/jsx-runtime', 'react'], ['react-dom/server', 'react-dom'],
   ['@mdx-js/mdx', '@mdx-js/mdx'], ['remark-gfm', 'remark-gfm']];
+
+/**
+ * Those of them that are dependencies of FUMADOCS, so that a site need not name them in its package.json: pnpm and Yarn
+ * then keep them where only FUMADOCS find them.
+ */
+const THROUGH_FUMADOCS = ['@mdx-js/mdx', 'remark-gfm'];
+const FUMADOCS = ['fumadocs-mdx', 'fumadocs-core'];
 
 /** This package's components, for a site that does not have the package. */
 const OWN_COMPONENTS = fileURLToPath(new URL('../../react/index.js', import.meta.url));
@@ -158,8 +165,9 @@ function quietly(fn) {
 /**
  * Loads what renders the pages, from a folder: React, react-dom/server, @mdx-js/mdx and remark-gfm, which it needs;
  * remark-math, which it takes where it is there; and the components, the folder's fumadocs-fortran/react, else this
- * package's. Throws a RenderSetupError naming the packages it needs that cannot be found from there, or when one
- * cannot be imported, or when the components would import another copy of React than the folder's.
+ * package's. Where the folder itself has no @mdx-js/mdx or remark-gfm, they are Fumadocs'. Throws a RenderSetupError
+ * naming the packages it needs that cannot be found from there, or when one cannot be imported, or when the components
+ * would import another copy of React than the folder's.
  * @param {string} dir the folder to import from: the site's (siteFolder), or the output folder where there is none
  * @returns {Promise<{ math: boolean, render: (page: { path: string, mdx: string }) => Promise<string> }>} `math`:
  *   whether remark-math is there; `render` compiles, evaluates and renders a page (its absolute `path` and its text)
@@ -167,12 +175,21 @@ function quietly(fn) {
  */
 export async function loadRenderer(dir) {
   const need = createRequire(path.join(path.resolve(dir), 'package.json'));
-  const find = (spec) => {
+  const resolve = (spec, from) => {
     try {
-      return need.resolve(spec);
+      return from.resolve(spec);
     } catch {
       return null;
     }
+  };
+  const fumadocs = FUMADOCS.map((name) => resolve(`${name}/package.json`, need)).filter(Boolean)
+    .map((file) => createRequire(file));
+  const find = (spec) => {
+    for (const from of THROUGH_FUMADOCS.includes(spec) ? [need, ...fumadocs] : [need]) {
+      const file = resolve(spec, from);
+      if (file) return file;
+    }
+    return null;
   };
   const missing = [...new Set(NEEDED.filter(([spec]) => !find(spec)).map(([, pkg]) => pkg))];
   if (missing.length) throw new RenderSetupError(`${and(missing)} cannot be found from ${dir}`, { dir, missing });
