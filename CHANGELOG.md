@@ -143,6 +143,8 @@ search dialog of its own, and say what no build reports.
   Node.js 23 to 25, Fortran in upper case lost its colours late in a long build too. V8 no longer matches both cases
   there where an expression asks for them with `(?i:…)`, as Shiki's JavaScript engine does for a grammar's `(?i)`. The
   grammars name both cases instead.
+- **fypp in a unit's name.** In a code block on Fumadocs 16, all lines of `module m_${k}$` had the colour of plain text,
+  and so had those of a program or submodule. They have their own.
 - **Code blocks with Windows' line ends.** A comment line that holds a notation alone, such as `! [!code ++]`, marked
   itself and stayed in the block as an empty comment. It goes, and the line after it has the mark, as with other line
   ends.

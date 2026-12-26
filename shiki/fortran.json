@@ -3571,7 +3571,7 @@
           },
           "patterns": [
             {
-              "begin": "\\G",
+              "begin": "(?!\\b[Ee][Nn][Dd](?:\\s*[\\n!;]|\\s*[Mm][Oo][Dd][Uu][Ll][Ee]\\b))",
               "end": "(?=\\b[Ee][Nn][Dd](?:\\s*[\\n!;]|\\s*[Mm][Oo][Dd][Uu][Ll][Ee]\\b))",
               "name": "meta.block.specification.module.fortran",
               "patterns": [
@@ -4665,7 +4665,7 @@
           },
           "patterns": [
             {
-              "begin": "\\G",
+              "begin": "(?!\\b[Ee][Nn][Dd](?:\\s*[\\n!;]|\\s*[Pp][Rr][Oo][Gg][Rr][Aa][Mm]\\b))",
               "end": "(?=\\b[Ee][Nn][Dd](?:\\s*[\\n!;]|\\s*[Pp][Rr][Oo][Gg][Rr][Aa][Mm]\\b))",
               "name": "meta.block.specification.program.fortran",
               "patterns": [
@@ -5105,7 +5105,7 @@
           },
           "patterns": [
             {
-              "begin": "\\G",
+              "begin": "(?!\\b[Ee][Nn][Dd](?:\\s*[\\n!;]|\\s*[Ss][Uu][Bb][Mm][Oo][Dd][Uu][Ll][Ee]\\b))",
               "end": "(?=\\b[Ee][Nn][Dd](?:\\s*[\\n!;]|\\s*[Ss][Uu][Bb][Mm][Oo][Dd][Uu][Ll][Ee]\\b))",
               "name": "meta.block.specification.submodule.fortran",
               "patterns": [
