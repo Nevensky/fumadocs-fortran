@@ -202,7 +202,7 @@ script's first lines list its options.
 | Headings | Sentence case, without code font. A step of a procedure is a heading that names its result, `## 1. Create the site [#create-the-site]`, which remarkSteps numbers: it needs its explicit id. |
 | Lines | Prose lines of at most 120 characters, front matter included. A description of at most 107 characters, quoted when it holds ': '. |
 | Shell blocks | One command each, without a `$` prompt. Commands run from the project's top folder, or the block's first comment says where. |
-| Code | Code first, the reason in a code comment. An edit to a file of up to 25 lines shows the whole file with `[!code ++]` marks, and a longer one a `diff` block. |
+| Code | Code first, the reason in a code comment. An edit to a file of up to 25 lines shows the whole file with `[!code ++]` marks. A longer file, or one that differs between the templates of supported Fumadocs releases, gets a `diff` block, whose other lines are the same in each of them. |
 | Output | Quoted only where the reader compares it, such as the count line of `generate`; the tests check each quote. Placeholders are in capitals, such as `OWNER`. |
 | Facts | One home for each fact, which other pages link to with at most a clause of context. What the code lists is generated or checked against the code. |
 | Links | `/docs/…` inside the site, and absolute addresses in the README and this file. The first mention of an outside tool is a link, and an acronym is spelled out at its first use on a page. |

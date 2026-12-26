@@ -143,7 +143,6 @@ Give the docs collection the package's page schema and MDX options, and the load
 +    schema: fortranPageSchema(pageSchema),
 +    mdxOptions: applyMdxPreset(withFortran()),
 @@
-   source: docs.toFumadocsSource(),
 -  plugins: [],
 +  plugins: [fortranPlugin()],
  });

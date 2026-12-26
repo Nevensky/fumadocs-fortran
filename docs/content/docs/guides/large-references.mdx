@@ -101,8 +101,9 @@ it off in the sidebar; links in the text and the previous and next links still p
 
 ## 4. Give the table of contents its column from the first paint [#toc-column]
 
-Fumadocs gives the table of contents its column once the table arrives, after the article, so a long page shifts as
-it loads. A hidden element with the table's class, ahead of the page, gives the column from the start:
+Skip this step with `fumadocs-ui` 17.0.7 or later, which reserves the column itself. An older one, or
+`@fumadocs/radix-ui`, gives the table of contents its column once the table arrives, after the article, so a long
+page shifts as it loads. A hidden element with the table's class, ahead of the page, gives the column from the start:
 
 ```diff title="docs/app/docs/[[...slug]]/page.tsx"
    return (
@@ -125,7 +126,7 @@ Below the `xl` breakpoint the element does nothing. On a site with `fumadocs-mdx
 npm run --prefix docs build
 ```
 
-`docs/out/api/` holds `search.json` alone, and each page of the reference has the hidden element ahead of its article.
+`docs/out/api/` holds `search.json` alone, and the hidden element, where you added it, comes ahead of each article.
 
 ## Build with less memory [#memory]
 

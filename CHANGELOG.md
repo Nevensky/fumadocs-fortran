@@ -132,6 +132,13 @@ search dialog of its own, and say what no build reports.
   lacked a `~~~` block, or showed all that follows as code. With `output.math: 'code'`, the word "latex" stood before a
   display formula in a summary. A `\details` begins a paragraph, also after the text of a `\pre` or a `\par`.
 
+### Documentation
+
+- **Guides for the templates of Fumadocs 16 and 17.** The edits of Get started, Add maths and graphs and Publish on
+  GitHub Pages fit the files of `create-fumadocs-app` 16.3.37, whose sites have Fumadocs 17, as well as those of
+  16.3.19. The site's address goes into the docs pages' metadata, not into the root layout's, which the later template
+  has already. Large references names the releases of `fumadocs-ui` that need its hidden element.
+
 ## 0.9.1 (2026-12-11)
 
 Corrects the links that library cards have to Intel oneMKL and to GCC's libgomp manual; the rest of the package is as in

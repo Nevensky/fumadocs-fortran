@@ -122,19 +122,13 @@ links from `lib/source.ts`:
 
 Open Graph images need the site's absolute address, which the workflow gives as `NEXT_PUBLIC_SITE_URL`:
 
-```diff title="docs/app/layout.tsx"
- import { Inter } from 'next/font/google';
-+import type { Metadata } from 'next';
- import { Provider } from '@/components/provider';
-@@
- const inter = Inter({
-   subsets: ['latin'],
- });
-+
-+export const metadata: Metadata = {
-+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000'),
-+};
+```diff title="docs/app/docs/[[...slug]]/page.tsx"
+   return {
++    metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000'),
+     title: page.data.title,
 ```
+
+For images on other pages, set `metadataBase` in the `metadata` of the root layout too.
 
 The template's Open in GitHub link misses the site's `docs/` folder, and a generated page has no file to edit. With
 `gitConfig` set as in [Name the site](/docs/get-started#name-the-site), change the link:
