@@ -1392,14 +1392,15 @@ docs/lib/source.ts: the loader's plugin
     [each('docs', 'content/docs', '') + each('api', 'content/api', '') + meta, reading('create(api, meta)'), 'content/api',
       "defineCollections({ dir: 'content/api', … })"],
     // of several that it reads, and of all where it reads none, the one named docs for content/docs; one with only the
-    // name or the folder is a guess
+    // name or the folder is a guess, but not one alone. One alone with neither can be a blog's
     [docsOf('docs', 'content/docs') + api, reading('multiple({ api, docs })'), 'content/docs', ofDocs],
     [guide + api, reading('multiple({ api, guide })', "import { api, guide } from '@/.source';"), 'not told', ofDocs],
     [docsOf('docs', 'content/api') + guide, reading('multiple({ docs, guide })', "import { docs, guide } from '@/.source';"),
       'not told', ofDocs],
     ...['create()', 'own.toFumadocsSource()'].flatMap((value) => [[guide + api, reading(value), 'not told', ofDocs],
-      [docsOf('docs', 'content/docs') + api, reading(value), 'content/docs', ofDocs], [api, reading(value), 'content/api',
-        'defineDocs({ docs: { … } })']]),
+      [docsOf('docs', 'content/docs') + api, reading(value), 'content/docs', ofDocs],
+      ...[['docs', 'content/api'], ['guide', 'content/docs'], ['api', 'content/api', 'not told']].map(([name, dir, told = dir]) =>
+        [docsOf(name, dir), reading(value), told, 'defineDocs({ docs: { … } })'])]),
     // a loader whose source its file does not tell reads nothing
     [guide + api, 'export const source = loader(own);\n', 'content/docs', ofDocs],
     // nor does one of two, or one whose source a spread can set, but a guess is not told there

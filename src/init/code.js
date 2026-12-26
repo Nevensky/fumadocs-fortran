@@ -326,10 +326,11 @@ export function configOf(text) {
  *
  * It is the collection that the docs' loader reads: `reads`, as loaderOf gives it, tells that of constants, which are
  * those of the loader's own file with `own`. Of several such, and of all where it reads none, it is the one named docs
- * for content/docs, and so is one alone in the loader's file that this does not read. Else one with that folder or that
- * name is a guess, which is told only where the site has no loader that tells what it reads and no other has the other
- * of the two. A defineCollections alone in the loader's file that has neither can be a blog's where the file shows no
- * loader, as with a function of the site's own that makes one: another module can hold the docs'.
+ * for content/docs, and so is one alone in the loader's file that this does not read. One alone in another file that it
+ * does not read has that folder or that name: any other can be a blog's, beside docs from elsewhere. Else one with
+ * that folder or that name is a guess, which is told only where the site has no loader that tells what it reads and no
+ * other has the other of the two. A defineCollections alone in the loader's file that has neither can be a blog's where
+ * the file shows no loader, as with a function of the site's own that makes one: another module can hold the docs'.
  */
 export function docsOf(text, reads, own) {
   const { plain, valueOf, optionsOf, placesOf, usesOf } = readerOf(codeOf(text));
@@ -370,7 +371,8 @@ export function docsOf(text, reads, own) {
   const list = read.length ? read : all;
   const inDocs = list.filter((c) => c.dir === 'content/docs');
   const named = list.filter((c) => c.constants.includes('docs'));
-  const alone = list.length === 1 && !(own && (reads ? list[0].isRead === false : !defined.length));
+  const alone = list.length === 1 && !(list[0].isRead === false ? own || !(inDocs.length || named.length)
+    : own && !reads && !defined.length);
   const [both] = alone ? list : inDocs.filter((c) => named.includes(c));
   const docs = both ?? inDocs[0] ?? named[0];
   const sure = !!both || (!reads && !inDocs.length !== !named.length);
