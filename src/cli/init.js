@@ -19,7 +19,7 @@ import {
   CACHE_ENTRY, CONFIG_FILE, addIgnore, addScripts, configText, dirsText, fordReport, makePlan, number, shellWord,
   shownPath, summaryLines, writeFile,
 } from '../init/write.js';
-import { siteEdits } from '../init/edits.js';
+import { docsName, siteEdits } from '../init/edits.js';
 
 /** The documentation site's address, for the guides init names. */
 const HOMEPAGE = JSON.parse(fs.readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).homepage
@@ -293,7 +293,10 @@ function printSite(io, out, site, { math, graphs, languages }, shown) {
   out(wrapped(graphs ? 'graphs: pele'
     : 'graphs: no pele, so the config leaves the graphs out; Add maths and graphs adds it', '  ', '    '));
   if (languages.includes('feynman')) {
-    out(wrapped("diagrams: fumadocs-feynman, so the config keeps the doc comments' feynman blocks", '  ', '    '));
+    const drawn = docsName(site, 'remarkFeynman');
+    out(wrapped(`diagrams: fumadocs-feynman, so the config keeps the doc comments' feynman blocks${drawn ? ''
+      : '; give withFortran its remarkFeynman in remarkPlugins, and add its Feynman to the components, or a page with '
+        + 'one stops the build'}`, '  ', '    '));
   }
   const core = site.packages['fumadocs-core'];
   if (!core) say(io, `warning: ${dir} depends on no fumadocs-core`);

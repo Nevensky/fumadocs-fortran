@@ -22,6 +22,17 @@ the components' props, so pin the version you use. The model that `dump` prints 
 - **A function for `remarkPlugins` type-checks.** In a strict project, TypeScript refused
   `withFortran({ remarkPlugins: (defaults) => [myPlugin, ...defaults] })`, and `next build` stopped with it. `defaults`
   is now typed, alone and beside `api`, `math` and the other options, and so it is for `rehypePlugins`.
+- **`init` on a site that has MDX options.** Where the docs collection sets `mdxOptions: applyMdxPreset({ … })`, or
+  `defineConfig` sets `mdxOptions: { … }`, as fumadocs-feynman's `init` writes them, `init` prints those lines with
+  their options given to `withFortran`. It printed a second `mdxOptions`, which would have replaced the first. For
+  options in another form it prints a note alone. It says where the docs still lack fumadocs-feynman's plugin.
+- **`init` on a site with other collections.** The edits it prints and the `output` it writes are those of the docs,
+  also where a blog's collection and loader come first. It finds the docs collection in `lib/source.ts` beside a
+  `source.config.ts` that has a blog's, or only sets options for all collections. A `schema` with other options on its
+  line is wrapped alone, one that goes on over more lines gets a note, and a new one comes with the import of
+  `pageSchema`.
+- **`init` on a site whose `loader` gets its source first.** `init` reads the site's route in `loader(source, { … })`,
+  as recent Fumadocs templates write it. There it took the route for `/docs`, whatever `baseUrl` said.
 - **Titled code blocks in doc comments.** A fenced block with words after its language, such as
   ```` ```fortran title="solve.f90" ````, is a code block with that title in Doxygen's and LAPACK's style too. Its
   fences and lines were text, and what stood between it and the next block was code. FORD's form with the words in
