@@ -58,6 +58,7 @@ const FREE = [
   ['!$omp& private(i) ! c', 'keyword:!$omp|operator:&|function: private|bracket:(|name:i|bracket:)|comment: ! c'],
   ['!$acc loop if(.true.)', 'keyword:!$acc|keyword: loop|function: if|bracket:(|constant:.true.|bracket:)'],
   ['!$ n = 1', 'keyword:!$|name: n|operator: =|number: 1'],
+  ['do i = 1', 'keyword:do|name: i|operator: =|number: 1'], // a d in column 1 is a comment in fixed form alone
   ['!dir$ ivdep', 'keyword:!dir$|keyword: ivdep'],
   ['x = 1 !$omp text', 'name:x|operator: =|number: 1|comment: !$omp text'],
   ["#:if not A == 'b'", "keyword:#:if|keyword: not|name: A |operator:==|string: 'b'"],
@@ -67,11 +68,17 @@ const FREE = [
   ["s = '${k}$' ! ${k}$", "name:s|operator: =|string: '${k}$'|comment: ! ${k}$"],
   ['! #{if A}#', 'comment:! #{|keyword:if|comment: A}#'],
   ['!$omp do private(${k}$)', 'keyword:!$omp|keyword: do|function: private|bracket:(${|name:k|bracket:}$)'],
+  // after a line of fypp's the quick look at a line is not taken
+  ["#:if defined('B')", "keyword:#:if|function: defined|name:(|string:'B'|name:)"],
+  // free form has no column 72
+  [`!$omp do${' '.repeat(70)}schedule(static)`, `keyword:!$omp|keyword: do|function:${' '.repeat(70)}schedule|bracket:(|keyword:static|bracket:)`],
+  ['#! a', 'comment:#! a'],
 ];
 const FIXED = [
   ['c$omp parallel', 'keyword:c$omp|keyword: parallel'],
   ['C$    X = 1', 'keyword:C$|name:    X|operator: =|number: 1'],
   ['D     X = 1', 'comment:D     X = 1'],
+  ['d     x = 1', 'comment:d     x = 1'],
   ['      X = 1', 'name:      X|operator: =|number: 1'],
   ['      X = ${K}$', 'name:      X|operator: =|operator: $|operator:{|name:K|operator:}|operator:$'],
 ];
@@ -101,6 +108,9 @@ export default async function ({ ok, eq }) {
     'function:ABCD|bracket:(|number:1|bracket:)|comment: ! c',
     'name:ABCD|comment:(1) ! c',
   ], 'code that goes past column 72, where no name is cut in two');
+  eq(show(`      X =${'AFUNC(1),'.repeat(16)}`, { lang: 'f77', options: { fixedLineLength: false } }),
+    [`name:      X|operator: =${'|function:AFUNC|bracket:(|number:1|bracket:)|operator:,'.repeat(16)}`],
+    'a line without blanks');
   eq(show(`      X = 1${' '.repeat(29)}+ 2`, { lang: 'f77', options: { fixedLineLength: 40 } }),
     [`name:      X|operator: =|number: 1|comment:${' '.repeat(29)}+ 2`], 'a limit before column 72');
   eq(show(`      X = 1${' + F(1)'.repeat(60)}`, { lang: 'f77', options: { fixedLineLength: false } }),

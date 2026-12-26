@@ -594,6 +594,10 @@ export default async function ({ ok, eq }) {
     eq(shape(sixty.children), ['API reference', '--- Modules', ...modules(60), '--- Programs', 'prog'], 'a run of 60: nothing changes');
     eq(shape(api(tree(reference(list), { sidebar: { group: 50 } })).children).slice(2, 5), ['m00–m04 (50)', 'm05–m09 (50)', 'm10–m12 (30)'],
       'sidebar: { group: 50 }: folders of 50');
+    eq(shape(api(tree(reference(list), { sidebar: { group: 65 } })).children).slice(2, 5), ['m00–m06 (65)', 'm0–m1 (65)', '--- Programs'],
+      'a run of two full folders: no empty third');
+    eq(shape(api(tree(reference(modules(70, (i) => `${i % 2 ? 'M' : 'm'}${String(i).padStart(3, '0')}`)))).children).slice(2, 4),
+      ['m00–M05 (60)', 'm060–M069 (10)'], "a folder's name: the first letters that differ in more than their case");
     eq(shape(api(tree(reference(list), { sidebar: { group: 0 } })).children).length, 134, 'group: 0 keeps the run whole');
     eq(shape(api(tree(reference(list), { sidebar: false })).children).length, 134, 'sidebar: false leaves the sidebar as it is');
     // another entry ends a run: a page written by hand, here among 140 modules
