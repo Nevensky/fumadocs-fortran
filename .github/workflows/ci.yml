@@ -212,12 +212,18 @@ jobs:
           NEXT_PUBLIC_BASE_PATH: /fumadocs-fortran
       # every test beside a real Fumadocs, which the Tests job has none of: the site's, on Highlights, then those of the
       # integration beside the last on Shiki, as the canary's leg for it installs that; also when the build failed, so
-      # that a failure says whether the integration's own checks pass
+      # that a failure says whether the integration's own checks pass. A check whose package is not installed prints
+      # "… skipped: …" and passes; here such a line fails the step. A shell with a name has pipefail
       - name: Run the tests with the site's Fumadocs
         if: ${{ !cancelled() }}
-        run: npm test
+        shell: bash
+        run: |
+          npm test | tee "$RUNNER_TEMP/tests.log"
+          ! grep ' skipped: ' "$RUNNER_TEMP/tests.log"
       - name: Run the Fumadocs integration's tests with the last Fumadocs on Shiki
         if: ${{ !cancelled() }}
+        shell: bash
         run: |
           (cd docs && npm install --no-save fumadocs-core@16.20.6 "fumadocs-ui@npm:@fumadocs/base-ui@16.20.6" fumadocs-mdx@16.1.7)
-          node test/run.mjs fumadocs remark types
+          node test/run.mjs fumadocs remark types | tee "$RUNNER_TEMP/tests.log"
+          ! grep ' skipped: ' "$RUNNER_TEMP/tests.log"

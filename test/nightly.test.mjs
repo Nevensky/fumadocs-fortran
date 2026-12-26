@@ -224,11 +224,15 @@ export default async function ({ ok, eq, here, out }) {
       .every((line) => canary.includes(`\n          ${line}\n`)), 'each leg installs its own versions, by its alias');
   ok(/matrix\.leg == 'latest' \}\}\n\s+run: node test\/run\.mjs site\n/.test(canary),
     "the latest leg runs the site's tests");
-  // each pull request runs them all with the site's Fumadocs, and the integration's with the last 16
+  // each pull request runs them all with the site's Fumadocs, and the integration's with the last 16: a step whose last
+  // command prints that it skipped a check fails
   const [, last16] = legs;
   const ci = fs.readFileSync(path.join(repo, '.github/workflows/ci.yml'), 'utf8');
-  ok(ci.includes(`npm install --no-save fumadocs-core@${last16.core} "fumadocs-ui@${last16.alias}${last16.ui}" `
-    + `fumadocs-mdx@${last16.mdx})\n          node test/run.mjs fumadocs remark types\n`), "CI's Docs job has the last 16's versions");
+  const runs = (...commands) => ci.includes(`        shell: bash\n        run: |\n          ${commands.join('\n          ')} | tee `
+    + `"$RUNNER_TEMP/tests.log"\n          ! grep ' skipped: ' "$RUNNER_TEMP/tests.log"\n`);
+  ok(runs('npm test'), "CI's Docs job runs every test with the site's Fumadocs, and none may be skipped");
+  ok(runs(`(cd docs && npm install --no-save fumadocs-core@${last16.core} "fumadocs-ui@${last16.alias}${last16.ui}" `
+    + `fumadocs-mdx@${last16.mdx})`, 'node test/run.mjs fumadocs remark types'), "and the integration's with the last 16's");
   const limits = fs.readFileSync(path.join(repo, 'docs/content/docs/agents/limits.mdx'), 'utf8').split('\n');
   eq(legs.filter(({ leg, core, mdx }) => {
     const rows = limits.filter((line) => line.endsWith(`| the canary's ${leg} leg, weekly |`)).join('\n');
