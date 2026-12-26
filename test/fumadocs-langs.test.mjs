@@ -1,8 +1,9 @@
 // The languages of code blocks: the list of src/emit/code-langs.js, which holds what the generator may write, the
 // Fortran names, and remarkFortranFences (fumadocs/compose.js), which withFortran adds. With the fumadocs-core that is
-// installed, each language goes through its rehypeCode, so that a version that lacks one fails here before a site meets
-// it (canary.yml runs this with the oldest version supported and with the latest), and pages with Fortran blocks
-// through fumadocs-mdx's preset and MDX. What cannot run is skipped with one line.
+// installed, each language goes through its rehypeCode, so that a version that lacks one, or that takes the colours of
+// directives away, fails here before a site meets it (canary.yml runs this with the oldest version supported and with
+// the latest), and pages with Fortran blocks through fumadocs-mdx's preset and MDX. What cannot run is skipped with one
+// line.
 import fs from 'node:fs';
 import path from 'node:path';
 import { remarkFortranFences } from '../fumadocs/compose.js';
@@ -24,8 +25,8 @@ const FIXED_IDS = [fixed.name, ...fixed.aliases];
 const SHIKI_ONLY = ['closure-templates', 'fsl', 'jison', 'jssm', 'logo', 'nar', 'narrat', 'polar', 'rel', 'soy', 'tasl',
   'wenyan', '文言'];
 const element = (tagName, properties, child) => ({ type: 'element', tagName, properties, children: [child] });
-const pre = (lang) => element('pre', {},
-  element('code', { className: [`language-${lang}`] }, { type: 'text', value: 'x\n' }));
+const pre = (lang, value = 'x\n') => element('pre', {},
+  element('code', { className: [`language-${lang}`] }, { type: 'text', value }));
 
 export default async function ({ ok, eq, out }) {
   // ---------------------------------------------------------------- the list, and the generator
@@ -76,6 +77,20 @@ export default async function ({ ok, eq, out }) {
     'languages the generator writes that the installed fumadocs-core refuses');
   eq(await refused([...PLAIN, ...CODE_LANGS, ...FREE_IDS, ...FIXED_IDS], withFortran().rehypeCodeOptions), [],
     'the same with withFortran, and the ids of the grammars');
+  // a highlighter that takes neither the grammars nor transformerFortranSyntax's tokens stops nothing: the block has
+  // that highlighter's own colours, one for a whole directive, and nothing else would tell of the loss
+  {
+    const tree = { type: 'root', children: [pre('f90', '!$omp parallel private(i) ! c\n#:if k == 4\n')] };
+    await core.rehypeCode(withFortran().rehypeCodeOptions)(tree, { data: {} });
+    const styles = {};
+    (function visit({ tagName, properties, children = [] }) {
+      if (tagName === 'span' && children[0]?.type === 'text') styles[children[0].value.trim()] = properties.style;
+      children.forEach(visit);
+    })(tree);
+    const found = ['parallel', 'private', '! c', '4'].map((word) => styles[word]);
+    ok(new Set(found.filter(Boolean)).size === 4,
+      `the parts of a directive and of fypp have their colours: ${JSON.stringify(found)}`);
+  }
 
   // ---------------------------------------------------------------- pages of a site, through fumadocs-mdx's preset
   const config = await optional('fumadocs-mdx/config');
