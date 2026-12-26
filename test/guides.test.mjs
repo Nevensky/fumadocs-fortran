@@ -232,7 +232,8 @@ export default async function ({ ok, eq, out }) {
     'Up two: [x](../../x.html). Media: [m](../media/x.png). Other: [o](../search.html).', '',
     'Source: [file](../sourcefile/m.f90.html). Missing: [g](../module/gone.html).', '',
     '## Привет мир', '', '## 你好 世界', '', '## Ünïcödé - Straße', '', '## Example', '', '## Example', '', '## Example', '',
-    '## x_1', '', '## x_1', '', 'Repeats: [two](#example_1), [three](#example_2) and [x](#x_2).', ''].join('\n'));
+    '## x_1', '', '## x_1', '', 'Repeats: [two](#example_1), [three](#example_2) and [x](#x_2).', '',
+    'Write `[x](../lists/modules.html)` to link, as [y](../lists/modules.html) does.', ''].join('\n'));
   const fb = await buildOutputs({ root: fl, sources: ['src'], out: 'api', baseUrl: '/docs/api',
     pages: { dir: 'doc', out: 'guide', baseUrl: '/docs/guide' } });
   const notes = fb.files.get('guide/index.mdx') ?? '';
@@ -246,6 +247,7 @@ export default async function ({ ok, eq, out }) {
   ok(notes.includes('See [a](#a-b) and [log](#add_log_file-open-a-file-and-add-its-unit-to-self-log_units).')
     && [...notes.matchAll(/\]\(#([^)]+)\)/g)].every((m) => anchors.includes(m[1])), 'so the page\'s links to them resolve');
   ok(notes.includes('The [modules](/docs/api) and [procedures](/docs/api#p).'), 'FORD\'s lists lead to the overview');
+  ok(notes.includes('Write `[x](../lists/modules.html)` to link, as [y](/docs/api) does.'), 'a link in code stays as written');
   eq(fb.diagnostics.map(lines), [
     'doc/index.md:13 warning link-unresolved: ../../x.html links to nothing: it leads out of FORD\'s output folder',
     'doc/index.md:13 warning link-unresolved: ../media/x.png links to nothing: pages.media is not set',

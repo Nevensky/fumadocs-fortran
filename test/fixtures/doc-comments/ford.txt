@@ -1,0 +1,2949 @@
+Doc comments and the Markdown that they become, read by test/doc-markdown.test.mjs. A case is a line of four equals
+signs with what it shows, the comment, the page's text under `---- page` and, in some, the summary, the arguments'
+docs or the result's.
+
+==== a title with tildes opens a code block, whose lines stay as they are
+Prints.
+
+~~~fortran title="printing ~~~"
+@note [[printer]] prints
+~~~
+After [[printer]].
+---- page
+Prints.
+
+~~~f90 title="printing ~~~"
+@note [[printer]] prints
+~~~
+After `printer`.
+---- summary
+Prints.
+
+==== text after an end marker on its line stands after the note
+Solves.
+
+@note one
+two @endnote three
+four
+---- page
+Solves.
+
+<Callout type="info" title="Note">
+
+one
+two
+
+</Callout>
+
+three
+four
+
+==== a note on one line
+@warning one @endwarning two
+
+three
+---- page
+<Callout type="warn" title="Warning">
+
+one
+
+</Callout>
+
+two
+
+three
+---- summary
+two
+
+==== the next marker ends a note with no end marker of its own
+@note one
+@warning two
+three
+
+four
+---- page
+<Callout type="info" title="Note">
+
+one
+
+</Callout>
+
+<Callout type="warn" title="Warning">
+
+two
+three
+
+</Callout>
+
+four
+---- summary
+four
+
+==== a note in a note, where each has its end marker
+@note one
+
+@todo two
+@endtodo
+
+three
+@endnote
+four
+---- page
+<Callout type="info" title="Note">
+
+one
+
+<Callout type="info" title="To do">
+
+two
+
+</Callout>
+
+three
+
+</Callout>
+
+four
+
+==== a note in a list item stays in it, as does what follows it, and the steps go on
+1. one
+
+    @note
+    - a
+    - b
+    @endnote
+
+    more of one
+
+2. two
+
+    @warning c
+    d
+
+    more of two
+
+        code
+    - e
+
+        @todo f
+
+            code
+        @endtodo g
+
+3. three
+---- page
+1. one
+
+   <Callout type="info" title="Note">
+
+   - a
+   - b
+
+   </Callout>
+
+    more of one
+
+2. two
+
+   <Callout type="warn" title="Warning">
+
+   c
+   d
+
+   </Callout>
+
+    more of two
+
+    ```text
+    code
+    ```
+    - e
+
+      <Callout type="info" title="To do">
+
+      f
+
+      ```text
+      code
+      ```
+
+      </Callout>
+
+        g
+
+3. three
+
+==== a note between items at the margin parts the list
+- a
+@note b @endnote
+- c
+---- page
+- a
+
+<Callout type="info" title="Note">
+
+b
+
+</Callout>
+
+- c
+
+==== a note in an HTML element
+<div>
+@note a
+@endnote
+</div>
+---- page
+<div>
+
+<Callout type="info" title="Note">
+
+a
+
+</Callout>
+
+</div>
+
+==== an end marker with no note is text
+a @endnote b
+@note c
+@endbug
+
+d
+---- page
+a @endnote b
+
+<Callout type="info" title="Note">
+
+c
+@endbug
+
+</Callout>
+
+d
+
+==== markers in a code span or a fenced block are text
+@note one `@endnote` two
+```
+
+@endnote
+```
+
+three
+---- page
+<Callout type="info" title="Note">
+
+one `@endnote` two
+```
+
+@endnote
+```
+
+</Callout>
+
+three
+
+==== text after a note is no code, however far in it stands; after a blank line it is, and a note in code is text
+a
+    @note b
+    @endnote
+    [[c]]
+    @warning d @endwarning [[e]]
+
+    [[f]]
+    @note g
+---- page
+a
+
+<Callout type="info" title="Note">
+
+b
+
+</Callout>
+
+    `c`
+
+<Callout type="warn" title="Warning">
+
+d
+
+</Callout>
+
+    `e`
+
+```text
+[[f]]
+@note g
+```
+
+==== a <pre> block keeps its markers, [[links]] and |aliases|
+<pre>
+@note a
+
+[[b]] and |c|
+</pre>
+d
+---- page
+```text
+@note a
+
+[[b]] and |c|
+```
+d
+
+==== lists in a note and after it keep their levels
+@note
+  - a
+    - b
+  - c
+@endnote
+
+  - d
+      - e
+---- page
+<Callout type="info" title="Note">
+
+- a
+  - b
+- c
+
+</Callout>
+
+  - d
+      - e
+
+==== the summary passes over a callout
+@note Slow.
+@endnote
+
+Solves it.
+
+More.
+---- page
+<Callout type="info" title="Note">
+
+Slow.
+
+</Callout>
+
+Solves it.
+
+More.
+---- summary
+Solves it.
+
+==== but takes its text where the comment holds nothing else
+@note Slow.
+@endnote
+---- page
+<Callout type="info" title="Note">
+
+Slow.
+
+</Callout>
+---- summary
+Slow.
+
+==== the summary passes over an HTML list, not over a paragraph that starts with a tag
+<ul>
+<li>a</li>
+</ul>
+
+<b>Solves</b> it.
+---- page
+<ul>
+
+<li>a</li>
+
+</ul>
+
+<b>Solves</b> it.
+---- summary
+<b>Solves</b> it.
+
+==== the summary passes over a list, and takes its first item where the comment holds nothing else
+1. Form it.
+2. Solve it.
+
+See the guide.
+---- page
+1. Form it.
+2. Solve it.
+
+See the guide.
+---- summary
+See the guide.
+
+==== a comment that is a list
+- solves
+  it
+  - a
+
+- scales
+---- page
+- solves
+  it
+  - a
+
+- scales
+---- summary
+solves
+  it
+
+==== the summary passes over a rule, a title and images
+***
+
+[![Build](https://x.org/b.svg)](https://x.org)
+![Logo](/logo.png)
+
+<b class="t">Purpose</b>
+
+__Method__
+
+Solves.
+---- page
+***
+
+[![Build](https://x.org/b.svg)](https://x.org)
+![Logo](/logo.png)
+
+<b className="t">Purpose</b>
+
+__Method__
+
+Solves.
+---- summary
+Solves.
+
+==== a comment that is an HTML list has no summary
+<ul>
+<li>a
+
+<p>b</p></li>
+</ul>
+---- page
+<ul>
+
+<li>
+
+a
+
+b
+
+</li>
+
+</ul>
+---- summary
+
+
+==== a fence on a list marker's own line
+- ```fortran
+  x = 1
+  ```
+1. ~~~
+y
+~~~
+- - ```
+    z
+    ```
+*  ~~~
+   u
+- <pre>w</pre>
+---- page
+- ```f90
+  x = 1
+  ```
+1. ~~~
+   y
+   ~~~
+- - ```
+    z
+    ```
+*  \~~~
+   u
+- ```text
+  w
+  ```
+
+==== marks after a list marker that nothing closes open no code, and the maths and links below them stay
+- ``` opens code
+- ~~~ too, with tildes
+- $x$ is maths
+
+[[a]] is a link
+---- page
+- \`\`\` opens code
+- \~~~ too, with tildes
+- $x$ is maths
+
+`a` is a link
+
+==== a formula at the margin belongs to the item above it
+- a
+\[ x \]
+b
+
+- c
+---- page
+- a
+  $$
+  x
+  $$
+  b
+
+- c
+
+==== what follows a formula on its line is text
+$$ x $$ - a $$ y $$ ~~~ T ~~~ $$ z $$ 1. b $$ x $$ import c
+---- page
+$$
+x
+$$
+\- a
+$$
+y
+$$
+\~~~ T ~~~
+$$
+z
+$$
+1\. b
+$$
+x
+$$
+&#105;mport c
+
+==== delimiters with nothing between them are text
+Call \(\) and \[\].
+---- page
+Call \(\) and \[\].
+
+==== a code span over two lines, and backticks that open none
+Call `solve(a,
+  b_x*c*d)` first, `then
+- a` b
+---- page
+Call `solve(a, b_x*c*d)` first, \`then
+- a\` b
+
+==== odd backticks in two cells, items or paragraphs of a line open no code span, and tags in one are code
+<table>
+<tr><td>set `a'</td><td>set `b'</td></tr>
+</table>
+<ul><li>`c'</li><li>`d'</li></ul>
+<p>Set `e'</p>
+then `f'.
+
+Use `<td>g</td>` or `</td>`.
+---- page
+<table>
+
+<tbody>
+
+<tr><td>set \`a'</td><td>set \`b'</td></tr>
+
+</tbody>
+
+</table>
+
+<ul><li>\`c'</li><li>\`d'</li></ul>
+
+Set \`e'
+
+then \`f'.
+
+Use `<td>g</td>` or `</td>`.
+
+==== odd backticks in rows, items, cells and headings open no code span
+<table>
+<tr><td>`a'</td></tr>
+<tr><td>`b'</td></tr>
+</table>
+
+<ul>
+<li>`c'
+<li>`d'
+</ul>
+
+e | f
+---|---
+`g' | 1
+`h' | 2
+
+The `i' case
+===
+`j' one
+***
+`k' two
+---- page
+<table>
+
+<tbody>
+
+<tr><td>\`a'</td></tr>
+
+<tr><td>\`b'</td></tr>
+
+</tbody>
+
+</table>
+
+<ul>
+
+<li>\`c' </li>
+
+<li>
+
+\`d'
+
+</li>
+
+</ul>
+
+e | f
+---|---
+\`g' | 1
+\`h' | 2
+
+**The \`i' case**
+
+\`j' one
+***
+\`k' two
+
+==== a line of its own is a heading above === or ---; of more lines, the rest is text or a rule
+One
+---
+two
+
+Three
+four
+---
+five
+
+Six
+seven
+===
+
+eight
+nine
+--
+ten
+---- page
+**One**
+
+two
+
+Three
+four
+
+---
+five
+
+Six
+seven
+\===
+
+eight
+nine
+\--
+ten
+
+==== HTML headings, each alone on its line and outside code
+<h2 class="x">The *method* &amp; more</h2>
+LU.
+<H3>C#</H3>
+- a
+<h4></h4>
+b <h4>c</h4>
+
+    <h5>d</h5>
+---- page
+**The *method* &amp; more**
+
+LU.
+
+**C#**
+
+- a
+
+b &lt;h4>c&lt;/h4>
+
+```text
+<h5>d</h5>
+```
+
+==== a rule between paragraphs
+a
+
+- - -
+
+    code
+---- page
+a
+
+- - -
+
+```text
+code
+```
+
+==== a line of tildes and a title opens no fence
+~~~ Title ~~~
+text $x$ and [[a]]
+---- page
+\~~~ Title ~~~
+text $x$ and `a`
+
+==== a footnote keeps its paragraphs, lists and code
+a[^1]
+
+[^1]: one
+
+    two <ul><li>x</ul> y
+
+        z = 1
+
+b
+---- page
+a[^1]
+
+[^1]: one
+
+    two
+
+    <ul><li>x</li></ul>
+
+    y
+
+    ```text
+    z = 1
+    ```
+
+b
+
+==== a [[link]] in code stays as written
+[[a]] `[[b]]` ``x`[[c]]``
+
+    [[d]]
+
+``````
+[[e]]
+``````
+---- page
+`a` `[[b]]` ``x`[[c]]``
+
+```text
+[[d]]
+```
+
+``````
+[[e]]
+``````
+
+==== an indented HTML table
+Solves.
+
+  <table>
+    <tr>
+      <td>a</td>
+
+        <td>b</td>
+    </tr>
+  </table>
+
+    code
+---- page
+Solves.
+
+<table>
+
+<tbody>
+
+<tr>
+
+<td>a</td>
+
+<td>b</td>
+
+</tr>
+
+</tbody>
+
+</table>
+
+```text
+code
+```
+
+==== an HTML list in a list
+<ul>
+  <li>a
+    <ul>
+      <li>b</li>
+    </ul>
+  </li>
+</ul>
+---- page
+<ul>
+
+<li>
+
+a
+
+<ul>
+
+<li>b</li>
+
+</ul>
+
+</li>
+
+</ul>
+
+==== items with no end tag, each on its line
+<ul>
+<li>a
+<li>b
+<li>c
+</ul>
+---- page
+<ul>
+
+<li>a </li>
+
+<li>b </li>
+
+<li>
+
+c
+
+</li>
+
+</ul>
+
+==== HTML in a list item
+- a
+  <ul>
+  <li>x
+  <li>y
+  </ul>
+- b <div>z</div> c
+---- page
+- a
+
+  <ul>
+
+  <li>x </li>
+
+  <li>
+
+  y
+
+  </li>
+
+  </ul>
+
+- b
+
+  <div>z</div>
+
+  c
+
+==== tags that open in one item and close in another are text
+- a <ul>
+- b </ul>
+---- page
+- a &lt;ul&gt;
+- b &lt;/ul&gt;
+
+==== bold, emphasis or a link around a block element or a paragraph
+<b>a<ul><li>b</li></ul></b> <i>c<p>d</i>
+- <a href="https://x.org"><div>e</div></a>
+---- page
+<b>
+
+a
+
+<ul><li>b</li></ul>
+
+</b>
+
+<i>
+
+c
+
+d
+
+</i>
+
+- <a href="https://x.org">
+
+  <div>e</div>
+
+  </a>
+
+==== a tag that closes in the block element it opened outside, or in a heading, is left off
+<b>a<ul><li>b</b></li></ul>
+
+# <i>c<div>d</div></i>
+---- page
+a
+
+<ul><li>b</li></ul>
+
+**<i>cd</i>**
+
+==== a paragraph or a rule in an item on one line
+<ul><li><p>x</li><li>a<hr>b</ul>
+---- page
+<ul>
+
+<li>
+
+x
+
+</li>
+
+<li>
+
+a
+
+<hr />
+
+b
+
+</li>
+
+</ul>
+
+==== what follows a tag on its line opens no fence, list or ES statement
+</ul>import x
+
+</ul>~~~ T ~~~
+
+<div>
+a</div>- b
+---- page
+&#105;mport x
+
+\~~~ T ~~~
+
+<div>
+
+a
+
+</div>
+
+\- b
+
+==== an end tag alone on its line, before a block element
+<span>x
+</span><ul><li>a</li></ul>
+---- page
+<span>x </span>
+
+<ul><li>a</li></ul>
+
+==== blanks between the parts of a table
+<table> <tr> <td> a </td> <td>b</td> </tr> </table>
+---- page
+<table><tbody><tr><td> a </td><td>b</td></tr></tbody></table>
+
+==== an end marker ends the notes in its own
+@note a
+@warning b
+@endnote
+c
+@endwarning d
+
+e
+---- page
+<Callout type="info" title="Note">
+
+a
+
+<Callout type="warn" title="Warning">
+
+b
+
+</Callout>
+
+</Callout>
+
+c
+@endwarning d
+
+e
+
+==== the lines of a note may stand left of its marker
+  @note a
+b and c
+---- page
+<Callout type="info" title="Note">
+
+a
+b and c
+
+</Callout>
+
+==== a note ends a fence that nothing closes
+```
+x = 1
+
+@note a
+---- page
+```
+x = 1
+```
+
+<Callout type="info" title="Note">
+
+a
+
+</Callout>
+
+==== a note in a list item, indented with tabs
+1. a
+
+	@note
+	1. b
+
+		c
+
+	2. d
+	@endnote
+
+2. e
+---- page
+1. a
+
+   <Callout type="info" title="Note">
+
+   1. b
+
+       c
+
+   2. d
+
+   </Callout>
+
+2. e
+
+==== code below a heading, a rule and a block of code, with no blank line between
+### A
+    [[a]]
+
+B
+===
+    [[b]]
+<h4>C</h4>
+    [[c]]
+***
+    [[d]]
+~~~
+e
+~~~
+    [[e]]
+---- page
+**A**
+
+```text
+[[a]]
+```
+
+**B**
+
+```text
+[[b]]
+```
+
+**C**
+
+```text
+[[c]]
+```
+***
+```text
+[[d]]
+```
+~~~
+e
+~~~
+```text
+[[e]]
+```
+
+==== code below a list item that opens with a fence belongs to the item
+- ```
+  x
+  ```
+
+    see [[a]]
+
+        [[b]]
+---- page
+- ```
+  x
+  ```
+
+    see `a`
+
+    ```text
+    [[b]]
+    ```
+
+==== a heading of two marks or more needs no blank after them
+##NAME
+    f(x)
+
+###SEE ALSO###
+#ifdef X
+
+a ##b
+---- page
+**NAME**
+
+```text
+f(x)
+```
+
+**SEE ALSO**
+
+#ifdef X
+
+a ##b
+
+==== a heading in a list item
+- a
+
+    ### B
+
+        c
+
+    D
+    ---
+
+    e
+
+- f
+---- page
+- a
+
+  **B**
+
+    ```text
+    c
+    ```
+
+  **D**
+
+    e
+
+- f
+
+==== tags of block elements named in a text open no element
+Writes the <table> header:
+
+    call open('table') ! [[a]]
+
+and ends it with </table>.
+
+<div>
+
+    see [[b]]
+</div>
+---- page
+Writes the &lt;table&gt; header:
+
+```text
+call open('table') ! [[a]]
+```
+
+and ends it with &lt;/table&gt;.
+
+<div>
+
+    see `b`
+
+</div>
+
+==== a | in the code of a table's row stays in its cell
+| a \| b | c |
+|---|---|
+| `--list=d|e` | f |
+| ``{g|h} ` i|j`` | `k\|l` |
+
+`m|n`
+---- page
+| a \| b | c |
+|---|---|
+| `--list=d\|e` | f |
+| ``{g\|h} ` i\|j`` | `k\|l` |
+
+`m|n`
+
+==== a backtick that opens no code pairs with none of a link, a heading, a row, a note or a quote
+The `a' is
+read by [[b]].
+
+The ` mark
+## The ` title
+The ` mark
+@note The ` mark
+@endnote
+The ` mark
+> The ` quote
+
+The ` mark:
+| ` | c |
+|---|---|
+| d | ` |
+
+| e | f |
+|---|---|
+| ` | g |
+h ` | i
+---- page
+The \`a' is
+read by `b`.
+
+The \` mark
+
+**The \` title**
+
+The \` mark
+
+<Callout type="info" title="Note">
+
+The \` mark
+
+</Callout>
+
+The \` mark
+> The \` quote
+
+The \` mark:
+| \` | c |
+|---|---|
+| d | \` |
+
+| e | f |
+|---|---|
+| \` | g |
+h \` | i
+
+==== nor with one of another item or row, with maths between them
+- `n' is the order \(n\)
+- `m' is the number \(m\)
+
+a | b
+--|--
+`x' | $x^2$
+`y' | $y^2$
+---- page
+- \`n' is the order $n$
+- \`m' is the number $m$
+
+a | b
+--|--
+\`x' | $x^2$
+\`y' | $y^2$
+
+==== a [[link]] in a code span over two lines stays as written
+Use `call x
+[[a]]` and [[b]]
+---- page
+Use `call x [[a]]` and `b`
+
+==== a tag of bold, emphasis or a link alone on its line
+<b>
+a</b> b
+<i>c
+</i> d <a href="https://x.org">
+e
+</a>
+- <b>f
+  </b>
+> <i>
+> g</i> h
+---- page
+<b> a</b> b
+<i>c
+</i> d [ e ](https://x.org)
+- <b>f </b>
+> <i> g</i> h
+
+==== the summary ends at a list, a table or a quote below it, and is a quote's text without its marks
+The kinds:
+- a
+- b
+---- page
+The kinds:
+- a
+- b
+---- summary
+The kinds:
+
+==== a table below the summary
+The kinds:
+| a | b |
+|---|---|
+| c | d |
+---- page
+The kinds:
+| a | b |
+|---|---|
+| c | d |
+---- summary
+The kinds:
+
+==== a quote below the summary
+Said:
+> a
+---- page
+Said:
+> a
+---- summary
+Said:
+
+==== a quote that opens the comment
+> a
+> b
+
+c
+---- page
+> a
+> b
+
+c
+---- summary
+a
+b
+
+==== a tag in a code span is no element, for the summary too
+The `<table>` tag.
+
+a
+---- page
+The `<table>` tag.
+
+a
+---- summary
+The `<table>` tag.
+
+==== a line below the summary that opens with a number other than 1 is text
+Made in
+1984. It holds
+1. a
+2. b
+---- page
+Made in
+1984. It holds
+1. a
+2. b
+---- summary
+Made in
+1984. It holds
+
+==== the summary of a man page
+##NAME
+    solve(3f) - [LA] solves a system of <n> equations
+    (LICENSE:PD)
+
+##SYNOPSIS
+
+    call solve(a, b)
+
+##DESCRIPTION
+The system is dense.
+---- page
+**NAME**
+
+```text
+solve(3f) - [LA] solves a system of <n> equations
+(LICENSE:PD)
+```
+
+**SYNOPSIS**
+
+```text
+call solve(a, b)
+```
+
+**DESCRIPTION**
+
+The system is dense.
+---- summary
+\[LA\] solves a system of &lt;n&gt; equations
+(LICENSE:PD)
+
+==== a man page whose text is not indented
+### Name
+  solve - solves *a* system
+
+It is dense.
+---- page
+**Name**
+
+  solve - solves *a* system
+
+It is dense.
+---- summary
+solves *a* system
+
+==== indented text in an open HTML element is no code, in capitals and with attributes too
+<UL CLASS="steps">
+
+    <li>[[one]]</li>
+
+</UL>
+
+    code [[a]]
+
+<ol>
+
+    <li>two</li>
+
+</ol>
+
+<dl>
+
+    <dt>three</dt>
+
+</dl>
+
+<blockquote>
+
+    [[four]]
+
+</blockquote>
+
+<Center>
+
+    five
+
+</Center>
+
+<table>
+
+    <tr><td>six</td></tr>
+
+</table>
+
+<div>
+
+    seven</div>
+
+    code [[b]]
+---- page
+<ul className="steps">
+
+<li>`one`</li>
+
+</ul>
+
+```text
+code [[a]]
+```
+
+<ol>
+
+<li>two</li>
+
+</ol>
+
+<dl>
+
+<dt>three</dt>
+
+</dl>
+
+<blockquote>
+
+    `four`
+
+</blockquote>
+
+<div>
+
+    five
+
+</div>
+
+<table>
+
+<tbody>
+
+<tr><td>six</td></tr>
+
+</tbody>
+
+</table>
+
+<div>
+
+seven
+
+</div>
+
+```text
+code [[b]]
+```
+
+==== an HTML list in an item with no end tag, and the text after it
+<ul>
+<li>one
+<ul>
+
+    <li>two</li>
+
+</ul>
+
+    three
+
+</ul>
+
+<ol>
+<li>one
+<ol>
+
+    <li>two</li>
+
+</ol>
+
+    three
+
+</ol>
+
+<div>
+<div>
+
+    four
+
+</div>
+
+    five
+
+</div>
+
+    code
+---- page
+<ul>
+
+<li>
+
+one
+
+<ul>
+
+<li>two</li>
+
+</ul>
+
+    three
+
+</li>
+
+</ul>
+
+<ol>
+
+<li>
+
+one
+
+<ol>
+
+<li>two</li>
+
+</ol>
+
+    three
+
+</li>
+
+</ol>
+
+<div>
+
+<div>
+
+    four
+
+</div>
+
+    five
+
+</div>
+
+```text
+code
+```
+
+==== a start tag with no end tag below holds nothing, nor does a tag in code
+Use a `<div>` here,
+
+    code [[a]]
+
+and `</div>` there.
+
+<ul>
+
+    code [[b]]
+---- page
+Use a `<div>` here,
+
+```text
+code [[a]]
+```
+
+and `</div>` there.
+
+<ul>
+
+```text
+code [[b]]
+```
+
+</ul>
+
+==== code by the level of the item above it, and by the margin after the list
+- a
+    - b
+
+        text [[c]]
+
+            code [[d]]
+
+    text [[e]]
+
+        code [[f]]
+
+text
+
+    code [[g]]
+---- page
+- a
+    - b
+
+        text `c`
+
+        ```text
+        code [[d]]
+        ```
+
+    text `e`
+
+    ```text
+    code [[f]]
+    ```
+
+text
+
+```text
+code [[g]]
+```
+---- summary
+text
+
+==== a rule is no list item, and a text line right below an item ends no list
+Text.
+
+- - -
+
+    code [[a]]
+
+  ___
+
+    code [[b]]
+
+- c
+d
+
+    text [[e]]
+
+        code [[f]]
+---- page
+Text.
+
+- - -
+
+```text
+code [[a]]
+```
+
+  ___
+
+```text
+code [[b]]
+```
+
+- c
+d
+
+    text `e`
+
+    ```text
+    code [[f]]
+    ```
+
+==== a fence on a marker's line sets the level
+- ```
+  [[a]]
+  ```
+
+    text [[b]]
+
+        code [[c]]
+---- page
+- ```
+  [[a]]
+  ```
+
+    text `b`
+
+    ```text
+    code [[c]]
+    ```
+
+==== items marked with + and with a number and a bracket, and two markers on a line
++ a
+
+    <ul><li>x</li></ul>
++ b
+
+1) c
+
+    <ul><li>x</li></ul>
+2) d
+
+- - e
+
+    f <ul><li>x</li></ul> g
+---- page
++ a
+
+  <ul><li>x</li></ul>
+
++ b
+
+1) c
+
+   <ul><li>x</li></ul>
+
+2) d
+
+- - e
+
+    f
+
+    <ul><li>x</li></ul>
+
+    g
+---- summary
+a
+
+==== a marker alone, with its text below it
+-
+  text <ul><li>x</li></ul> end
+---- page
+-
+  text
+
+  <ul><li>x</li></ul>
+
+  end
+---- summary
+text
+
+==== a tab counts to the next column of four
+a
+
+	code
+	  more
+
+- b
+	- c <ul><li>x</li></ul> d
+---- page
+a
+
+```text
+code
+  more
+```
+
+- b
+	- c
+
+      <ul><li>x</li></ul>
+
+      d
+
+==== a code span ends with its list item, quote, heading, note or footnote
+- one ` a
++ b ` two
+* c ` three
+
+1. one ` a
+2. b ` two
+
+one ` a
+> b ` two
+
+one ` a
+# b ` two
+
+one ` a
+@Note b ` two
+@endnote ` three
+
+one[^1] ` a
+
+[^1]: b ` two
+---- page
+- one \` a
++ b \` two
+* c \` three
+
+1. one \` a
+2. b \` two
+
+one \` a
+> b \` two
+
+one \` a
+
+**b \` two**
+
+one \` a
+
+<Callout type="info" title="Note">
+
+b \` two
+
+</Callout>
+
+\` three
+
+one[^1] \` a
+
+[^1]: b \` two
+
+==== a code span over two lines keeps its text, and code its lines
+Call `a
+     b`.
+  In `c
+  d` too.
+
+    `code
+    more`
+
+```
+`code
+```
+more` and ```x```.
+---- page
+Call `a b`.
+  In `c d` too.
+
+```text
+`code
+more`
+```
+
+```
+`code
+```
+more\` and ```x```.
+
+==== what follows a formula at the start of a line opens no block
+$$ a $$ + b
+$$ a $$ * b
+$$ a $$ # b
+$$ a $$ > b
+$$ a $$ 1) b
+$$ a $$ ---
+$$ a $$ ===
+$$ a $$ export b
+$$ a $$- b
+$$ a $$import b
+$$ a $$, b
+---- page
+$$
+a
+$$
+\+ b
+$$
+a
+$$
+\* b
+$$
+a
+$$
+\# b
+$$
+a
+$$
+\> b
+$$
+a
+$$
+1\) b
+$$
+a
+$$
+\---
+$$
+a
+$$
+\===
+$$
+a
+$$
+&#101;xport b
+$$
+a
+$$
+\- b
+$$
+a
+$$
+&#105;mport b
+$$
+a
+$$
+, b
+
+==== a fence needs a blank after its marker, closes at one as long, and may name its language anyhow
+-```
+a
+
+````{.C#}
+```
+b
+`````
+
+~~~ c~d
+e
+~~~
+
+``` {.F# .numberLines}
+f
+```
+---- page
+-\`\`\`
+a
+
+````c#
+```
+b
+`````
+
+~~~text
+e
+~~~
+
+```f#
+f
+```
+
+==== notes in capitals, and the words that only start like a marker
+@NOTE one
+@EndNote two
+
+@bug three
+@endbug
+
+@history four
+@endhistory five
+
+@notes six
+\@note seven (@note eight)
+---- page
+<Callout type="info" title="Note">
+
+one
+
+</Callout>
+
+two
+
+<Callout type="error" title="Bug">
+
+three
+
+</Callout>
+
+<Callout type="info" title="History">
+
+four
+
+</Callout>
+
+five
+
+@notes six
+\@note seven (@note eight)
+
+==== an end marker ends the note of its kind, and the notes in it
+@note one
+@warning two
+@endnote
+three
+@endwarning
+
+@note four
+@note five
+@endnote
+six
+@endnote
+seven
+---- page
+<Callout type="info" title="Note">
+
+one
+
+<Callout type="warn" title="Warning">
+
+two
+
+</Callout>
+
+</Callout>
+
+three
+@endwarning
+
+<Callout type="info" title="Note">
+
+four
+
+<Callout type="info" title="Note">
+
+five
+
+</Callout>
+
+six
+
+</Callout>
+
+seven
+
+==== a note with text left of its marker
+  @note one
+two
+
+      code
+  @endnote
+---- page
+<Callout type="info" title="Note">
+
+one
+two
+
+```text
+code
+```
+
+</Callout>
+
+==== the summary passes over headings and over a list in a note
+@note
+<ul>
+<li>one
+
+two</li>
+</ul>
+
+three
+@endnote
+
+# First
+## Second
+Four.
+---- page
+<Callout type="info" title="Note">
+
+<ul>
+
+<li>
+
+one
+
+two
+
+</li>
+
+</ul>
+
+three
+
+</Callout>
+
+**First**
+
+**Second**
+
+Four.
+---- summary
+Four.
+
+==== an HTML list whose text holds a list keeps the summary below it
+<ul>
+<li>one
+<ul>
+
+two
+
+</ul>
+
+three
+
+</ul>
+
+Four.
+---- page
+<ul>
+
+<li>
+
+one
+
+<ul>
+
+two
+
+</ul>
+
+three
+
+</li>
+
+</ul>
+
+Four.
+---- summary
+Four.
+
+==== HTML in an item of an item moves to its column
+- - a <ul><li>x</li></ul>
+  - b
+
+- - c
+
+    d <ul><li>x</li></ul>
+---- page
+- - a
+
+    <ul><li>x</li></ul>
+
+  - b
+
+- - c
+
+    d
+
+    <ul><li>x</li></ul>
+
+==== lines below a list item that HTML breaks move into it
+- a <ul><li>x</li></ul> b
+c
+d
+
+- e <ul><li>x</li></ul>
+  ```
+  f
+
+  g
+  ```
+- h
+---- page
+- a
+
+  <ul><li>x</li></ul>
+
+  b
+  c
+  d
+
+- e
+
+  <ul><li>x</li></ul>
+
+  ```
+  f
+
+  g
+  ```
+- h
+
+==== a <pre> on a marker's line, and text after it
+- <pre>a</pre> import b
+- c
+
+text
+
+    - <pre>d</pre>
+---- page
+- ```text
+  a
+  ```
+  &#105;mport b
+- c
+
+text
+
+```text
+- <pre>d</pre>
+```
+
+==== an HTML table in an item, its parts on lines of their own
+- a <table>
+  <tr>
+  <td>b</td>
+  </tr>
+  </table> c
+d
+---- page
+- a
+
+  <table>
+
+  <tbody>
+
+  <tr>
+
+  <td>b</td>
+
+  </tr>
+
+  </tbody>
+
+  </table>
+
+  c
+  d
+
+==== HTML in a table row
+| a | b |
+|---|---|
+| <ul><li>c</li></ul> | d |
+| <p>e | f |
+| <hr> | g |
+---- page
+| a | b |
+|---|---|
+| <ul><li>c</li></ul> | d |
+|  e | f |
+|   | g |
+---- summary
+
+
+==== bold over a line's end around a block element
+a <b><i>b
+</i></b><div>c</div> d
+---- page
+a <b><i>b </i></b>
+
+<div>c</div>
+
+d
+
+==== a fence whose lines stand left of its item
+1. ```
+a
+
+	b
+```
+
+- c
+---- page
+1. ```
+   a
+
+       b
+   ```
+
+- c
+---- summary
+c
+
+==== the summary of a comment that starts with an anchor, a tag in code or code with a tag
+<a name="top"></a>
+
+Writes a `<table>` of values.
+
+More.
+---- page
+<a name="top"></a>
+
+Writes a `<table>` of values.
+
+More.
+---- summary
+Writes a `<table>` of values.
+
+==== the summary passes over code that holds a tag, a list of terms and a table
+```
+<ul>
+```
+
+<dl>
+<dt>one</dt>
+
+<dd>two</dd>
+</dl>
+
+<table>
+<tr>
+
+<td>three</td>
+</tr>
+</table>
+
+Four.
+---- page
+```
+<ul>
+```
+
+<dl>
+
+<dt>one</dt>
+
+<dd>two</dd>
+
+</dl>
+
+<table>
+
+<tbody>
+
+<tr>
+
+<td>three</td>
+
+</tr>
+
+</tbody>
+
+</table>
+
+Four.
+---- summary
+Four.
+
+==== a comment that is a note has its first text outside a list for its summary
+@note
+<ul>
+<li>one
+
+two</li>
+</ul>
+
+three
+@endnote
+---- page
+<Callout type="info" title="Note">
+
+<ul>
+
+<li>
+
+one
+
+two
+
+</li>
+
+</ul>
+
+three
+
+</Callout>
+---- summary
+three
+
+==== [TOC] is left out
+Text.
+
+[TOC]
+
+More.
+---- page
+Text.
+
+More.
+
+==== a word that starts like an end marker ends no note
+@note one
+@endnotes two
+three
+---- page
+<Callout type="info" title="Note">
+
+one
+@endnotes two
+three
+
+</Callout>
+
+==== empty delimiters are text
+One \( \) two \(\) three \[ \] four \[\] five $$ $$ six.
+---- page
+One \( \) two \(\) three \[ \] four \[\] five \$\$ \$\$ six.
+
+==== a title of tildes in a list item, and import at its start
+- ~~~ One ~~~
+- - ~~~ Two ~~~
+1. ~~~ Three ~~~
+- import a
+---- page
+- \~~~ One ~~~
+- - \~~~ Two ~~~
+1. \~~~ Three ~~~
+- import a
+
+==== an HTML list at the margin parts a list, an inline tag does not
+- a
+<ul><li>x</li></ul>
+- b
+<b>c</b>
+- d
+---- page
+- a
+
+<ul><li>x</li></ul>
+
+- b
+<b>c</b>
+- d
+
+==== a formula in an item, and text at the margin after it
+- a
+  $$ x $$
+
+b
+- c $$ y $$ d
+---- page
+- a
+  $$
+  x
+  $$
+
+b
+- c $y$ d
+
+==== text below a list in a list belongs to the item of its column
+- - a
+  - b
+
+  c <ul><li>x</li></ul>
+
+- d <p>e</p>
+---- page
+- - a
+  - b
+
+  c
+
+  <ul><li>x</li></ul>
+
+- d
+
+  e
+
+==== empty cells and a caption
+<table><caption> </caption><tr><th> </th><td>a</td></tr></table>
+---- page
+<table><caption> </caption><tbody><tr><th> </th><td>a</td></tr></tbody></table>
+
+==== a paragraph's tags alone in an item
+- <p>
+
+a
+
+</p>
+- b
+---- page
+-
+
+a
+
+- b
+
+==== a lone run of backticks
+``` a `` b
+
+``` a `` <!-- c --> `` d
+
+```\(x\)`` `\(y\)` \(z\)
+---- page
+\`\`\` a \`\` b
+
+\`\`\` a `` <!-- c --> `` d
+
+\`\`\`$x$\`\` `\(y\)` $z$
+
+==== a heading underlined below a list, and HTML in the next item
+- a
+
+b
+----
+- d <div>e</div> f
+  - g
+---- page
+- a
+
+**b**
+
+- d
+
+  <div>e</div>
+
+  f
+  - g
+
+==== a language with a mark after its name
+``` {.c#x}
+a
+```
+
+``` {.C#}
+c
+```
+---- page
+```c
+a
+```
+
+```c#
+c
+```
+
+==== a fence in indented code, with a line left of it
+Text:
+
+    ```
+  [[a]]
+    ```
+
+    - ```
+
+[[b]]
+
+```
+c
+```
+---- page
+Text:
+
+    ```
+  [[a]]
+    ```
+
+````text
+- ```
+````
+
+`b`
+
+```
+c
+```
+
+==== marks after a list marker that only a later item or block has again are text
+F.
+
+- ``` opens a block, with $x$
+- ~~~ too
+
+```
+x = 1
+```
+
+- a
+- ``` again
+
+```
+y = 2
+```
+end
+---- page
+F.
+
+- \`\`\` opens a block, with $x$
+- \~~~ too
+
+```
+x = 1
+```
+
+- a
+- \`\`\` again
+
+```
+y = 2
+```
+end
+
+==== a line at the margin stays in the code of a list item
+- Example:
+  ```fortran
+  use a
+#ifdef MPI
+  use mpi
+#endif
+  ```
+- next [[z]]
+---- page
+- Example:
+  ```f90
+    use a
+  #ifdef MPI
+    use mpi
+  #endif
+    ```
+- next `z`
+
+==== text below a formula, both further in than code, and code after a fence at the margin
+The equation is
+
+    $$ x = y $$
+    where [[a]] is it.
+
+- b
+
+```
+c
+```
+
+    code [[d]]
+---- page
+The equation is
+
+    $$
+    x = y
+    $$
+    where `a` is it.
+
+- b
+
+```
+c
+```
+
+```text
+code [[d]]
+```
+
+==== what a tag that stands apart leaves of its line is no underline, rule, heading or item
+text
+--- <div>a</div> b
+
+1. <div>c</div>
+text
+=== <hr>
+
+* * * <div>d</div>
+---- page
+text
+\---
+
+<div>a</div>
+
+b
+
+1. <div>c</div>
+
+   text
+   \===
+
+   <hr />
+
+* * * <div>d</div>
+
+==== a marker alone, or a number other than 1, right below a line of text is text
+One
+*
+two
+2. three
+
+    code [[a]]
+
+four
+    *
+      @warning [^1]: five
+---- page
+One
+*
+two
+2. three
+
+```text
+code [[a]]
+```
+
+four
+    *
+
+<Callout type="warn" title="Warning">
+
+[^1]: five
+
+</Callout>
+
+==== a line of <p> or of # alone ends no list item
+- item
+<p>
+    ```
+if (a <b) {x}
+    ```
+
+- item
+#
+    ```
+if (a <b) {x}
+    ```
+after
+---- page
+- item
+
+    ```
+    if (a <b) {x}
+        ```
+
+- item
+
+    ```
+    if (a <b) {x}
+        ```
+after
+
+==== a tag of bold or code alone beside a block, its end tag on the next line
+a <center><tt>
+b</tt> c</center>
+
+<b>d
+</b><div>e</div>
+---- page
+a
+
+<div><code> b</code> c</div>
+
+<b>d </b>
+
+<div>e</div>
+
+==== text, a list and code between two rows go into the cell above them
+<table>
+<tr><td>a</td></tr>
+text
+<tr><td>b</td></tr>
+<ul><li>c</li></ul>
+<tr><td>d</td><td>e</td></tr>
+```
+f
+```
+</table>
+---- page
+<table>
+
+<tbody>
+
+<tr><td>a text </td></tr>
+
+<tr><td>b <ul><li>c</li></ul> </td></tr>
+
+<tr>
+
+<td>d</td>
+
+<td>
+
+e
+```
+f
+```
+
+</td>
+
+</tr>
+
+</tbody>
+
+</table>
+
+==== a note below a marker alone, with a footnote, and below a second item
+Solves.
+
+*
+  @warning
+  [^1]: n
+
+1. one
+2. two
+   @note three
+3. four
+---- page
+Solves.
+
+*
+  <Callout type="warn" title="Warning">
+
+  [^1]: n
+
+  </Callout>
+
+1. one
+2. two
+
+   <Callout type="info" title="Note">
+
+   three
+   3. four
+
+   </Callout>
+
+==== a fence that nothing closes, with odd backticks below it
+Example:
+```fortran
+write (*, '(a)') 'it`s'
+write (*, '(a)') 'it`s'
+
+More.
+---- page
+Example:
+```f90
+write (*, '(a)') 'it`s'
+write (*, '(a)') 'it`s'
+
+More.
+```
+---- summary
+Example:
+
+==== an end tag below a list item that ends no element leaves the item open
+- a
+</table>
+    ```fortran
+x = 1
+    ```
+
+after [[b]]
+---- page
+- a
+
+    ```f90
+    x = 1
+        ```
+
+after `b`
+
+==== what follows a </pre> on its line is a block of its own, with its links, code and notes
+<pre>
+call f(x) ! [[a]]
+</pre> See [[solve]] and `call g(x,
+y)`.
+
+<pre>[[b]]</pre> then [[c]]
+
+- d
+  <pre>[[e]]</pre> <pre>[[f]]</pre> after [[g]]
+
+@note
+<pre>
+x
+</pre> @endnote More.
+---- page
+```text
+call f(x) ! [[a]]
+```
+See `solve` and `call g(x, y)`.
+
+```text
+[[b]]
+```
+then `c`
+
+- d
+  ```text
+  [[e]]
+  ```
+  ```text
+  [[f]]
+  ```
+  after `g`
+
+<Callout type="info" title="Note">
+
+```text
+x
+```
+
+</Callout>
+
+More.
+
+==== an element that nothing closes goes to the end of the comment, past a list
+<div>
+
+- a
+
+  <blockquote>
+  b
+
+  - c
+---- page
+<div>
+
+- a
+
+  <blockquote>
+
+  b
+
+  - c
+
+  </blockquote>
+
+</div>
+
+==== a marker alone has no text for a summary
+-
+
+  text
+---- page
+-
+
+  text
+---- summary
+text
+
+==== a comment that is a table has no summary
+| a | b |
+|---|---|
+| <ul><li>c</li></ul> | d |
+| e | f |
+---- page
+| a | b |
+|---|---|
+| <ul><li>c</li></ul> | d |
+| e | f |
+---- summary
+
+
+==== nor has code in a list, whose next item has
+- ```
+  a
+  ```
+- b
+---- page
+- ```
+  a
+  ```
+- b
+---- summary
+b

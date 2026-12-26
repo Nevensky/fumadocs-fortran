@@ -12,6 +12,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { LINK_FALLBACK, LINK_KINDS, LINK_RANK } from '../src/docs/index.js';
+import { fenceOf } from '../src/docs/markdown.js';
 
 export { LINK_KINDS };
 
@@ -195,12 +196,11 @@ export function sectionOf(text, anchor) {
   for (; i < lines.length; i++) {
     const line = lines[i];
     if (fence) {
-      if (fence.test(line)) fence = null;
+      if (fence.close.test(line)) fence = null;
       continue;
     }
-    const open = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
-    if (open && !(open[1][0] === '`' && open[2].includes('`'))) {
-      fence = new RegExp(`^ {0,3}${open[1][0] === '`' ? '`' : '~'}{${open[1].length},}[ \\t]*$`);
+    fence = fenceOf(line);
+    if (fence) {
       if (start < 0 && !anchor) start = i;
       continue;
     }

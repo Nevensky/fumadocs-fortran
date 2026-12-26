@@ -1,0 +1,1768 @@
+Doc comments and the Markdown that they become, read by test/doc-markdown.test.mjs. A case is a line of four equals
+signs with what it shows, the comment, the page's text under `---- page` and, in some, the summary, the arguments'
+docs or the result's.
+
+==== a title with tildes opens a code block, whose lines stay as they are
+\brief Prints.
+
+~~~cpp title="printing ~~~"
+\param x the number
+~~~
+After.
+---- page
+Prints.
+
+```cpp title="printing ~~~"
+\param x the number
+```
+
+After.
+---- summary
+Prints.
+
+==== code between numbered steps stays in its step, and the numbers go on
+\brief Solves.
+1. first
+\code
+a = 1
+\endcode
+2. second
+   ~~~python
+   b = 1
+   ~~~
+3. third
+---- page
+Solves.
+
+1. first
+
+   ```f90
+   a = 1
+   ```
+
+2. second
+
+   ```python
+   b = 1
+   ```
+
+3. third
+---- summary
+Solves.
+
+==== -# items are numbered, each level on its own
+\brief Solves.
+-# a
+-# b
+   -# c
+   -# d
+-# e
+---- page
+Solves.
+
+1. a
+2. b
+   1. c
+   2. d
+3. e
+
+==== an item one column further in is nested; -, * and + are one list, numbers another
+\brief Solves.
+- a
+ - b
+   * c
+ - d
+* e
++ f
+1. g
+2. h
+- i
+---- page
+Solves.
+
+- a
+  - b
+    - c
+  - d
+- e
+- f
+
+1. g
+2. h
+
+- i
+
+==== a list keeps the number it starts at
+\brief Solves.
+3. c
+4. d
+---- page
+Solves.
+
+3. c
+4. d
+
+==== text below an item, at any column, belongs to it until a blank line; then its column decides
+\brief Solves.
+- a
+carried on
+  - b
+carried on
+
+  more of a
+
+- c
+
+after
+---- page
+Solves.
+
+- a carried on
+
+  - b carried on
+
+  more of a
+
+- c
+
+after
+
+==== a dot alone ends the innermost list, or each
+\brief Solves.
+- a
+  - b
+  .
+  more of a
+- c
+.
+after
+---- page
+Solves.
+
+- a
+
+  - b
+
+  more of a
+
+- c
+
+after
+
+==== \li makes items, with the code below them
+\brief Solves.
+\li a
+\code
+x = 1
+\endcode
+\li b
+
+after
+- c
+  \li d
+  \li e
+- f
+---- page
+Solves.
+
+- a
+
+  ```f90
+  x = 1
+  ```
+
+- b
+
+after
+
+- c
+  - d
+  - e
+- f
+
+==== code and \li on a marker's own line open in its item, another marker is text there
+\brief Solves.
+- \code
+  x = 1
+  \endcode
+- ~~~python
+  y
+  ~~~
+- <pre>z</pre>
+- - 2 K
+- 1. one
+- \li deep
+- \see foo
+---- page
+Solves.
+
+- ```f90
+  x = 1
+  ```
+
+- ```python
+  y
+  ```
+
+- ```text
+  z
+  ```
+
+- \- 2 K
+
+- 1\. one
+
+- deep
+
+**See also:** `foo`
+
+==== \verbatim, a formula and HTML in items
+\brief Solves.
+- a
+\verbatim
+ one
+   two
+\endverbatim
+- b \f[ x \f] c
+\f[ y \f]
+- d <ul><li>e<li>f</ul>
+- g
+---- page
+Solves.
+
+- a
+
+  ```text
+  one
+    two
+  ```
+
+- b $x$ c
+  $$
+  y
+  $$
+
+- d
+
+  <ul><li>e</li><li>f</li></ul>
+
+- g
+
+==== a marker alone is an item, whose text is below it
+\brief Solves.
+
+-
+a
+- b
+-
+
+c
+- d
+---- page
+Solves.
+
+- a
+- b
+
+c
+
+- d
+
+==== no list items: a marker with no blank after it, a dash that starts a line of text on its own, a rule
+\brief Solves.
+-a
+\details b
+-
+c
+
+- - -
+
+***
+d
+---
+e
+---- page
+Solves. -a
+
+b - c
+
+***
+
+***
+
+d
+
+***
+
+e
+
+==== a bold word opens an item as any other does
+\brief Solves.
+- <b>a</b>: x
+- **b**: y
+- \b c z
+---- page
+Solves.
+
+- **a**: x
+- **b**: y
+- **c** z
+
+==== \pre and its kin keep their label before code, a list and HTML, and show nothing where they are empty
+\brief Solves.
+\pre
+\code
+call init()
+\endcode
+\post
+- one
+- two
+
+\invariant n > 0
+\pre
+\post <ul><li>a</li></ul>
+---- page
+Solves.
+
+**Precondition:**
+
+```f90
+call init()
+```
+
+**Postcondition:**
+
+- one
+- two
+
+**Invariant:** n &gt; 0
+
+**Postcondition:**
+
+<ul><li>a</li></ul>
+
+==== code spans of more than one backtick, and over two lines
+\details Use ``x`y`` and `` ` `` and `a
+  b_c*d*`.
+---- page
+Use ``x`y`` and `` ` `` and `a b_c*d*`.
+---- summary
+Use ``x`y`` and `` ` `` and `a b_c*d*`.
+
+==== the word of \b, \c and \e ends at a tag, and keeps a character reference
+\brief Solves.
+\details \b a<br>\c b<sup>2</sup> \c &lt; \c x; \b (c)
+---- page
+Solves.
+
+**a**<br />`b`<sup>2</sup> `<` `x`; **(c)**
+
+==== bold around a list stands around it
+\brief Solves.
+<b>a<ul><li>b</li></ul></b>
+---- page
+Solves.
+
+<b>
+
+a
+
+<ul><li>b</li></ul>
+
+</b>
+
+==== a blank line between the rows of a table
+\brief Solves.
+<table>
+<tr><td>a</td><td>b</td></tr>
+
+<tr><td>c</td><td>d</td></tr>
+</table>
+---- page
+Solves.
+
+<table>
+
+<tbody>
+
+<tr><td>a</td><td>b</td></tr>
+
+<tr><td>c</td><td>d</td></tr>
+
+</tbody>
+
+</table>
+
+==== code between two rows goes into the last cell above it, and code in a cell stays there
+\brief Solves.
+<table>
+<tr><td>a</td><td>b</td></tr>
+\code
+x = 1
+\endcode
+<tr><td>c
+\code
+y = 1
+\endcode
+</td></tr>
+</table>
+---- page
+Solves.
+
+<table>
+
+<tbody>
+
+<tr>
+
+<td>a</td>
+
+<td>
+
+b
+
+```f90
+x = 1
+```
+
+</td>
+
+</tr>
+
+<tr>
+
+<td>
+
+c
+
+```f90
+y = 1
+```
+
+</td>
+
+</tr>
+
+</tbody>
+
+</table>
+
+==== a list ends the brief
+\brief Solves
+- a
+- b
+
+after
+---- page
+Solves
+
+- a
+- b
+
+after
+---- summary
+Solves
+
+==== an HTML list ends it too
+\brief Solves <ul><li>a</li></ul>
+after
+---- page
+Solves
+
+<ul><li>a</li></ul>
+
+after
+---- summary
+Solves
+
+==== an empty \brief takes its text from the \verbatim block
+\brief
+\verbatim
+ Solves A x = b.
+\endverbatim
+\details More.
+---- page
+Solves A x = b.
+
+More.
+---- summary
+Solves A x = b.
+
+==== abbreviations, logical values and numbers do not end the first sentence
+\details By Dr. Smith et al., i.e. Eq. (3) and Fig. 2, e.g. where a .and. B is .TRUE. or .false. as in No. 4, etc. there. More.
+---- page
+By Dr. Smith et al., i.e. Eq. (3) and Fig. 2, e.g. where a .and. B is .TRUE. or .false. as in No. 4, etc. there. More.
+---- summary
+By Dr. Smith et al., i.e. Eq. (3) and Fig. 2, e.g. where a .and. B is .TRUE. or .false. as in No. 4, etc. there.
+
+==== but that of a logical value before a capital does
+\details Returns .TRUE. More of it.
+---- page
+Returns .TRUE. More of it.
+---- summary
+Returns .TRUE.
+
+==== "no.", "p." and "..." end no sentence only before a number, or a small letter
+\details See p. 12, that is, the 2 ... n of it, yes or no. The default is no.
+---- page
+See p. 12, that is, the 2 ... n of it, yes or no. The default is no.
+---- summary
+See p. 12, that is, the 2 ... n of it, yes or no.
+
+==== the full stop of an operator that a module defines ends a sentence only before a capital letter
+\details Computes a .cross. b here. More of it.
+---- page
+Computes a .cross. b here. More of it.
+---- summary
+Computes a .cross. b here.
+
+==== a list that opens the text is no summary, but its first item where nothing else is there
+\details
+- first. It goes on.
+- second
+
+after
+---- page
+- first. It goes on.
+- second
+
+after
+---- summary
+after
+
+==== a list alone
+\details
+- 1.5 times n. It goes on.
+- second
+---- page
+- 1.5 times n. It goes on.
+- second
+---- summary
+1.5 times n.
+
+==== a rule is no summary
+\details
+
+***
+
+Solves. More.
+---- page
+***
+
+Solves. More.
+---- summary
+Solves.
+
+==== a rule below text, after a blank line, after code and after the brief, also one of hyphens alone
+\brief A.
+***
+One.
+***
+Two.
+
+---
+
+\code
+x
+\endcode
+---
+Three.
+---
+Four.
+---- page
+A.
+
+***
+
+One.
+
+***
+
+Two.
+
+***
+
+```f90
+x
+```
+
+***
+
+Three.
+
+***
+
+Four.
+
+==== \li ends at a blank line, where no other \li follows
+\brief Solves.
+\li one
+
+    after
+\li two
+
+\li three
+---- page
+Solves.
+
+- one
+
+after
+
+- two
+- three
+
+==== a nested list that starts at another number than 1 has a blank line above it
+\brief Solves.
+- one
+  2. b
+  3. c
+---- page
+Solves.
+
+- one
+
+  2. b
+  3. c
+
+==== a marker before a command is no item
+\brief Solves.
+- \param n the order
+- \param[in, out] m the size
+---- page
+Solves.
+---- arguments
+n: the order
+m (inout): the size
+
+==== a figure, a \copydoc and what follows \endhtmlonly stay in their item
+\brief Solves.
+- a
+  \image html a.png "Title"
+- b
+  \copydoc solve
+- \htmlonly
+  <b>
+  \endhtmlonly c
+- \htmlonly d \endhtmlonly
+- e
+---- page
+Solves.
+
+- a
+
+  *Title*
+
+- b
+
+  See `solve`.
+
+- c
+
+- e
+
+==== a marker further left than the one above it is in its list, and one right of that opens another
+\brief Solves.
+    - a
+  - b
+   - c
+---- page
+Solves.
+
+- a
+- b
+  - c
+
+==== the text after a dot stays in the item that the dot leaves open, at any column and after a blank line
+\brief Solves.
+- a
+  - b
+  .
+
+more of a
+
+after
+- c
+ .
+more of c
+---- page
+Solves.
+
+- a
+
+  - b
+
+  more of a
+
+after
+
+- c more of c
+
+==== a list of \li ends at a blank line, not at a dot
+\brief Solves.
+\li a
+.
+more of a
+
+.
+after
+---- page
+Solves.
+
+- a more of a
+
+after
+
+==== a dot alone after a blank line ends the lists too, and one that no list is open for shows nothing
+\brief Solves.
+- a
+  - b
+
+  .
+  more of a
+
+.
+after
+.
+it
+---- page
+Solves.
+
+- a
+
+  - b
+
+  more of a
+
+after it
+
+==== a list in an HTML item or cell ends with it
+\brief Solves.
+<ul>
+<li>One:
+- a
+- b
+</li>
+<li>Two:
+  -# c
+<li>Three
+</ul>
+<table>
+<tr><td>
+- d
+</td><td>e</td></tr>
+</table>
+after
+---- page
+Solves.
+
+<ul>
+
+<li>
+
+One:
+
+- a
+- b
+
+</li>
+
+<li>
+
+Two:
+
+1. c
+
+</li>
+
+<li>Three </li>
+
+</ul>
+
+<table>
+
+<tbody>
+
+<tr>
+
+<td>
+
+- d
+
+</td>
+
+<td>e</td>
+
+</tr>
+
+</tbody>
+
+</table>
+
+after
+
+==== an HTML list in an item, with a blank line in it
+\brief Solves.
+1. a
+2. b
+<ul>
+<li>c</li>
+
+<li>d</li>
+</ul>
+3. e
+---- page
+Solves.
+
+1. a
+
+2. b
+
+   <ul>
+
+   <li>c</li>
+
+   <li>d</li>
+
+   </ul>
+
+3. e
+
+==== marks after a list marker that nothing closes open no code, and the maths below them stays
+\brief Solves.
+- ``` opens code
+- \f$ x \f$ is maths
+---- page
+Solves.
+
+- \`\`\` opens code
+- $x$ is maths
+
+==== code that starts or ends in the middle of a line
+\brief Solves.
+\details First \code
+a = 1
+\endcode then
+\verbatim
+ b
+\endverbatim and
+<pre>
+c
+</pre> \param n the order, <pre>d</pre> or \verbatim e \endverbatim
+\param m a \code
+---- page
+Solves.
+
+First
+
+```f90
+a = 1
+```
+
+then
+
+b
+
+and
+
+```text
+c
+```
+---- arguments
+n: the order,
+
+```text
+d
+```
+
+or
+
+e
+m: a \\code
+
+==== the lines below \author and its kin and below \see are theirs, up to a blank line
+\brief Solves.
+\author A. Smith,
+        B. Jones
+\date 2020
+\copyright
+  - (c) A. Smith
+  - (c) B. Jones
+\see dgetrf,
+     dgetrs
+\see
+  - \ref dgecon "the condition number"
+  - https://netlib.org
+
+after
+---- page
+Solves.
+
+after
+
+**See also:** `dgetrf`, `dgetrs`, `dgecon`, [https://netlib.org](https://netlib.org)
+
+<small>Author: A. Smith, B. Jones · Date: 2020 · Copyright: (c) A. Smith; (c) B. Jones</small>
+
+==== the marks of a group show nothing
+\brief Solves.
+@{
+More.
+@}
+---- page
+Solves. More.
+
+==== formulas in \see and in <tt>, and blanks in a code span
+\brief Solves.
+\details <b>a \f[ x \f] b</b> <tt>c \f[ y \f]</tt> and `` ` ``.
+\see \f$ z \f$
+---- page
+Solves.
+
+<b>
+
+a
+$$
+x
+$$
+b
+
+</b>
+
+c
+$$
+y
+$$
+and `` ` ``.
+
+**See also:** $z$
+
+==== words after \c that are operators, or have a full stop after them
+\brief Solves.
+\details Where \c .and., \c .not.; \c .true.) or \c x. are said, or \c .or.<br> \c .f90 files.
+---- page
+Solves.
+
+Where `.and.`, `.not.`; `.true.`) or `x`. are said, or `.or.`<br /> `.f90` files.
+
+==== words between a backtick and a quotation mark are quoted, where they are no code
+\brief Solves.
+\details Set `a' and `b c', then `d' here, not `A' * x`, `'N'`, `it's` or `call f(' ')`.
+<table>
+<tr><td>`e'</td><td>`f'</td></tr>
+</table>
+---- page
+Solves.
+
+Set ‘a’ and ‘b c’, then ‘d’ here, not `A' * x`, `'N'`, `it's` or `call f(' ')`.
+
+<table><tbody><tr><td>‘e’</td><td>‘f’</td></tr></tbody></table>
+
+==== code and commands right after a word, a colon or a tag; not after a backslash, nor in a mail address
+\brief Solves.
+\details Usage:\code
+x = 1
+\endcode or
+<table>
+<tr><td>\code
+y = 2
+\endcode</td><td><pre>z</pre></td></tr>
+</table>
+Write to a@param.org of \\note.\warning slow
+---- page
+Solves.
+
+Usage:
+
+```f90
+x = 1
+```
+
+or
+
+<table>
+
+<tbody>
+
+<tr>
+
+<td>
+
+```f90
+y = 2
+```
+
+</td>
+
+<td>
+
+```text
+z
+```
+
+</td>
+
+</tr>
+
+</tbody>
+
+</table>
+
+Write to a@param.org of \\note.
+
+<Callout type="warn" title="Warning">
+
+slow
+
+</Callout>
+
+==== commands in the middle of a line start their sections, but for the word of a \c and code spans
+\brief Solves. \details Takes \c \param and `a param`. \author Me \todo more \retval 0 done
+---- page
+Solves.
+
+Takes `\param` and `a param`.
+
+<Callout type="info" title="To do">
+
+more
+
+</Callout>
+
+<small>Author: Me</small>
+---- returns
+- `0`: done
+
+==== the values of \retval are a list
+\brief Solves.
+\return the status:
+\retval 0 done
+\retval 1 the matrix is
+  singular
+\retval 2 one of
+  - a
+  - b
+---- page
+Solves.
+---- returns
+the status:
+
+- `0`: done
+- `1`: the matrix is singular
+- `2`: one of
+  - a
+  - b
+
+==== forms of \param
+\brief Solves.
+\param [in] n the order
+\param[in,out]a, b the matrices
+\param[out]
+  x the solution
+\param m
+---- page
+Solves.
+---- arguments
+n (in): the order
+a (inout): the matrices
+b (inout): the matrices
+x (out): the solution
+m:
+
+==== escapes, and a \ref with a title
+\brief Solves.
+\details 5\% of \#1, \@ or @@, \\n and \\param, \<b\>, \&lt;, a\.b \-- \::c and \$.
+
+\# one
+
+1\. See \ref solve "the *solver*".
+---- page
+Solves.
+
+5% of \#1, @ or @, \\n and \\param, \<b\>, \&lt;, a\.b \-\- ::c and \$.
+
+\# one
+
+1\. See the \*solver\*.
+
+==== HTML headings
+\brief Solves.
+<h2>The <i>method</i> &amp; more</h2> LU.
+- a
+  <H3>T</H3>
+  b
+<h4></h4>
+---- page
+Solves.
+
+**The method &amp; more**
+
+LU.
+
+- a
+
+  **T**
+
+  b
+
+==== the full stop of an abbreviation, an operator or a number ends no sentence
+Solves cf. Smith vs. Jones et al. and Prof. Low with Mrs. May, viz. the first; approx. half, resp. all, I.E. most.
+More.
+
+\param x y
+---- page
+Solves cf. Smith vs. Jones et al. and Prof. Low with Mrs. May, viz. the first; approx. half, resp. all, I.E. most. More.
+---- summary
+Solves cf. Smith vs. Jones et al. and Prof. Low with Mrs. May, viz. the first; approx. half, resp. all, I.E. most.
+
+==== nor does that of an operator in capitals, or of a number after Ref., Sec. or p.
+Is true if a .OR. b holds, see Ref. [3], Sec. 2, Chap. 4, Vol. 1 and p. 7 or pp. 8 of it, and Eqs. (4) too.
+More.
+
+\param x y
+---- page
+Is true if a .OR. b holds, see Ref. \[3\], Sec. 2, Chap. 4, Vol. 1 and p. 7 or pp. 8 of it, and Eqs. (4) too. More.
+---- summary
+Is true if a .OR. b holds, see Ref. \[3\], Sec. 2, Chap. 4, Vol. 1 and p. 7 or pp. 8 of it, and Eqs. (4) too.
+
+==== but the full stop of another word, and one before a capital with an accent
+The value is real. 2 of them are used.
+
+\param x y
+---- page
+The value is real. 2 of them are used.
+---- summary
+The value is real.
+
+==== etc. before a capital with an accent ends a sentence
+Takes a, b, etc. Élan is another.
+
+\param x y
+---- page
+Takes a, b, etc. Élan is another.
+---- summary
+Takes a, b, etc.
+
+==== items marked with * and +, -# alone and \arg, and an item with no text
+\brief B.
+
+* a
+*
+* b
+
+-# c
+-#
+-# d
+
+\arg e
+\arg f
+
+3) g
+4) h
+---- page
+B.
+
+- a
+- b
+
+1. c
+2. d
+
+- e
+- f
+
+3. g
+4. h
+
+==== a list whose first item stands further right than the next
+\brief B.
+
+   - a
+ - b
+  - c
+---- page
+B.
+
+- a
+- b
+  - c
+
+==== two markers on a line, and the items of each list
+\brief B.
+
+- - a
+  - b
+- - c
+    more
+
+end
+---- page
+B.
+
+- \- a
+  - b
+- \- c more
+
+end
+
+==== \li items keep to their column, and code at the margin to its item
+\brief B.
+
+\li a
+  \li b
+\li c
+
+  \code
+  x = 1
+\endcode
+
+\li d
+---- page
+B.
+
+- a
+  - b
+- c
+
+```f90
+x = 1
+```
+
+- d
+
+==== \li in an item, and an item after it
+\brief B.
+
+- a
+
+  \li b
+
+- c
+---- page
+B.
+
+- a
+  - b
+- c
+
+==== what stands on a marker's line: a section, code in capitals, \li
+\brief B.
+
+- a
+- \li b
+- @code
+  x = 1
+  @endcode
+  c
+- <PRE>d</PRE>
+- \see z
+---- page
+B.
+
+- a
+
+- b
+
+- ```f90
+  x = 1
+  ```
+
+  c
+
+- ```text
+  d
+  ```
+
+**See also:** `z`
+
+==== a rule right below an item, and after a blank line
+\brief B.
+
+- a
+  ***
+- b
+
+  ---
+
+- c
+---- page
+B.
+
+- a
+
+  ***
+
+- b
+
+  ***
+
+- c
+
+==== an HTML-only block, a figure and a copied doc in an item
+\brief B.
+
+- a
+  \htmlonly <hr> \endhtmlonly b
+- c
+  \image html a.png "Caption"
+- d
+  \copydoc z
+- e
+---- page
+B.
+
+- a b
+
+- c
+
+  *Caption*
+
+- d
+
+  See `z`.
+
+- e
+
+==== an empty \verbatim in an item leaves the list tight
+\brief B.
+
+- a
+  \verbatim
+  \endverbatim
+- b
+---- page
+B.
+
+- a
+- b
+
+==== a label with nothing after it but a section
+\brief B.
+\pre
+\see z
+
+text
+---- page
+B.
+
+text
+
+**See also:** `z`
+
+==== \exception with a name alone
+\brief B.
+\exception E
+---- page
+B.
+
+**Exceptions:**
+
+- `E`
+
+==== a \verbatim block and a header cell in a table, between its rows
+\brief B.
+
+<table>
+<tr><th>a</th></tr>
+\verbatim
+v
+\endverbatim
+<tr><td>b</td></tr>
+</table>
+---- page
+B.
+
+<table>
+
+<tbody>
+
+<tr>
+
+<th>
+
+a
+
+v
+
+</th>
+
+</tr>
+
+<tr><td>b</td></tr>
+
+</tbody>
+
+</table>
+
+==== lists that start at another number, one in the other
+\brief B.
+
+3. a
+   5. b
+   6. c
+4. d
+---- page
+B.
+
+3. a
+
+   5. b
+   6. c
+
+4. d
+
+==== a formula in an item, and what follows it
+\brief B.
+
+- a
+  \f[ x \f]
+- b \f[ y \f] c
+-# \f[ z \f]
+   d
+---- page
+B.
+
+- a
+  $$
+  x
+  $$
+- b $y$ c
+
+1. $$
+   z
+   $$
+   d
+
+==== maths, comments and markup in \verbatim, \dot and \htmlonly on a marker's line stay as written
+\brief B.
+
+- \verbatim
+  \f$x\f$ <!-- a --> $y$
+  \endverbatim
+-# \verbatim
+   \f$x\f$ <!-- a --> $y$
+   \endverbatim
+
+\f$z\f$
+---- page
+B.
+
+- \\f\$x\\f\$ &lt;!-- a --&gt; \$y\$
+
+1. \\f\$x\\f\$ &lt;!-- a --&gt; \$y\$
+
+$z$
+
+==== a command that opens code on one line closes there
+\brief B.
+
+\code x <!-- a --> \endcode
+<!-- b -->
+y
+---- page
+B.
+
+```f90
+x <!-- a -->
+```
+
+y
+
+==== the word of a command and the characters after it
+\brief B.
+
+One \c a<3, \c b), \c x&#60; and \e (c) or \b (d) two.
+
+One <tt>a \f$ x \f$ c</tt> two.
+---- page
+B.
+
+One `a<3`, `b`), `x<` and *(c)* or **(d)** two.
+
+One `a $x$ c` two.
+
+==== bold or emphasis around a formula block or a list
+\brief B.
+
+One <i>a <ul><li>b</ul> c</i> two.
+
+*a \f[x\f] b* two.
+---- page
+B.
+
+One
+
+<i>
+
+a
+
+<ul><li>b</li></ul>
+
+c
+
+</i>
+
+two.
+
+\*a
+$$
+x
+$$
+b\* two.
+
+==== spans of backticks of unequal length
+\brief B.
+
+One ``` a`b two.
+
+One `a ```` two.
+---- page
+B.
+
+One \`\`\` a\`b two.
+
+One \`a \`\`\`\` two.
+
+==== the brief ends at an HTML list, a table or a list of terms
+\brief
+<dl><dt>a<dd>b</dl>
+rest
+---- page
+<dl><dt>a</dt><dd>b</dd></dl>
+
+rest
+---- summary
+rest
+
+==== and goes on where one stands in its line
+\brief one <table><tr><td>x</table>
+rest
+---- page
+one
+
+<table><tbody><tr><td>x</td></tr></tbody></table>
+
+rest
+---- summary
+one
+
+==== a list in capitals ends the brief
+\brief a
+<UL><LI>b</UL>
+c
+---- page
+a
+
+<ul><li>b</li></ul>
+
+c
+---- summary
+a
+
+==== a dot ends the innermost of two lists on a line
+\brief B.
+
+- - a
+.
+end
+---- page
+B.
+
+- \- a
+
+end
+
+==== an empty formula goes
+\brief B.
+
+a \f$ \f$ b \f[ \f] c \f$\f$ d \f[\f] e
+---- page
+B.
+
+a  b  c  d  e
+
+==== a table in a cell of a table
+\brief B.
+
+<table>
+<tr>
+<td>
+<table><tr><td>a</td></tr></table>
+</td>
+</tr>
+</table>
+---- page
+B.
+
+<table><tbody><tr><td> <table><tbody><tr><td>a</td></tr></tbody></table> </td></tr></tbody></table>
+
+==== a list in the item of a list, whose end tags are left out
+\brief B.
+
+<ul>
+<li>
+<ul><li>a</li></ul>
+<li>x
+</ul>
+---- page
+B.
+
+<ul> <li> <ul><li>a</li></ul> </li><li>x </li></ul>
+
+==== links with an address, in the text and in \see
+\brief See [the `LU` page](https://x.org/a_b), a[i](x) and [b](c.md).
+\see [LAPACK](https://x.org), <a href="https://y.org">Y</a>, dgetrf.
+---- page
+See [the `LU` page](https://x.org/a_b), a\[i\](x) and \[b\](c.md).
+
+**See also:** [LAPACK](https://x.org), [Y](https://y.org), `dgetrf`
+
+==== the summary goes on over the full stops of Fig., Eq., Sec. and no.
+See Fig. \ref f, Eq. \f$ a \f$, Sec. A.1 and no. 4 of it. More.
+---- page
+See Fig. `f`, Eq. $a$, Sec. A.1 and no. 4 of it. More.
+---- summary
+See Fig. `f`, Eq. $a$, Sec. A.1 and no. 4 of it.
+
+==== "or no." ends a sentence before a number too
+It is yes or no. 3 values are allowed.
+\param n the size
+---- page
+It is yes or no. 3 values are allowed.
+---- summary
+It is yes or no.
+
+==== the word of a command ends at a formula
+\brief The bound \c n<\f$ y \f$ and \b Note:\f[ x \f] and \c \f$ z \f$.
+---- page
+The bound `n<`$y$ and **Note**:
+$$
+x
+$$
+and $z$.
+
+==== a list, a formula and text between two rows go into the cell above them
+\brief A.
+\details
+<table>
+<tr><td>a</td></tr>
+- x
+- y
+
+<tr><td>b</td></tr>
+\f[ z \f]
+<tr><td>c</td><td>d</td></tr> text
+</table>
+---- page
+A.
+
+<table>
+
+<tbody>
+
+<tr>
+
+<td>
+
+a
+
+- x
+- y
+
+</td>
+
+</tr>
+
+<tr>
+
+<td>
+
+b
+$$
+z
+$$
+
+</td>
+
+</tr>
+
+<tr><td>c</td><td>d text </td></tr>
+
+</tbody>
+
+</table>
+
+==== </p> ends the lists above it
+\brief A.
+\details
+<p>Options:
+- N: none
+- T: transpose
+</p>
+after
+---- page
+A.
+
+Options:
+
+- N: none
+- T: transpose
+
+after
+
+==== a quote ends the brief
+\brief A.
+<blockquote>
+- x
+- y
+</blockquote>
+After.
+---- page
+A.
+
+<blockquote>
+
+- x
+- y
+
+</blockquote>
+
+After.
+---- summary
+A.
+
+==== text after \author, a blank line between, is the page's own
+\brief Solves.
+\param n order
+\author X
+
+More.
+---- page
+Solves.
+
+More.
+
+<small>Author: X</small>
+---- arguments
+n: order
+
+==== a fence after the last marker of a list, closed by none of its lines
+\brief A.
+- a
+- ``` opens a block
+
+```fortran
+x = 1
+```
+end
+---- page
+A.
+
+- a
+- \`\`\` opens a block
+
+```f90
+x = 1
+```
+
+end

@@ -6,6 +6,7 @@
 
 import path from 'node:path';
 import { LINK_FALLBACK, LINK_KINDS, LINK_RANK, renderDoc } from '../docs/index.js';
+import { fencedLines } from '../docs/markdown.js';
 import { externalIndex } from '../model/external.js';
 import { splitTop } from '../parse/text.js';
 import { apart, graphModel, nearest } from './graphs.js';
@@ -716,21 +717,8 @@ export function buildPages(ir, opts = {}) {
     /** A block's lines with its images of the copied media lifted out; code blocks keep theirs. */
     const lines = (list) => {
       if (!active || !Array.isArray(list)) return list;
-      let fence = null;
-      return list.map((line) => {
-        const open = /^ {0,3}(`{3,}|~{3,})/.exec(line);
-        if (fence) {
-          if (open && open[1][0] === fence[0] && open[1].length >= fence.length && !line.slice(open[0].length).trim()) {
-            fence = null;
-          }
-          return line;
-        }
-        if (open) {
-          fence = open[1];
-          return line;
-        }
-        return /!\[|<img\b/i.test(line) ? liftLine(line) : line;
-      });
+      const fenced = fencedLines(list);
+      return list.map((line, i) => (!fenced[i] && /!\[|<img\b/i.test(line) ? liftLine(line) : line));
     };
     return { active, lines, restore };
   };
@@ -1595,23 +1583,13 @@ export function buildPages(ir, opts = {}) {
    * which FORD's page does not show, are left out.
    */
   function introLines(lines) {
-    let fence = null;
-    const out = [];
-    for (const line of lines) {
-      const open = /^ {0,3}(`{3,}|~{3,})/.exec(line);
-      if (fence || open) {
-        if (!fence) fence = open[1];
-        else if (open && open[1][0] === fence[0] && open[1].length >= fence.length && !line.slice(open[0].length).trim()) {
-          fence = null;
-        }
-        out.push(line);
-        continue;
-      }
-      if (/^ {0,3}\*\[[^\]\n]+\]:/.test(line)) continue;
-      out.push(aliases.page === undefined ? line
-        : line.replace(/(\]\(\s*<?|\bhref\s*=\s*["'])(?:\.\/)?page\/(?=[^\s)"'<>]*\.html)/g, '$1|page|/'));
-    }
-    return out;
+    const fenced = fencedLines(lines);
+    return lines.flatMap((line, i) => {
+      if (fenced[i]) return line;
+      if (/^ {0,3}\*\[[^\]\n]+\]:/.test(line)) return [];
+      return aliases.page === undefined ? line
+        : line.replace(/(\]\(\s*<?|\bhref\s*=\s*["'])(?:\.\/)?page\/(?=[^\s)"'<>]*\.html)/g, '$1|page|/');
+    });
   }
 
   /**

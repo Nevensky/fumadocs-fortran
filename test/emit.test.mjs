@@ -1026,7 +1026,8 @@ export default async function ({ ok, eq, here, out }) {
     fs.rmSync(srcroot, { recursive: true, force: true });
     fs.mkdirSync(proj, { recursive: true });
     const put = (file, text) => fs.writeFileSync(file, text);
-    put(path.join(proj, 'inside.f90'), 'subroutine inside()\n  !! {!note.md!} {!../note.md!}\nend subroutine\n');
+    put(path.join(proj, 'inside.f90'), 'subroutine inside()\n  !! {!note.md!} {!../note.md!}\n  !!\n  !! <pre>\n  !! {!note.md!}\n  !! </pre>\n'
+      + '  !!\n  !!     {!note.md!}\nend subroutine\n');
     put(path.join(proj, 'note.md'), 'Read from the root.');
     put(path.join(srcroot, 'note.md'), 'Read from outside.');
     put(path.join(srcroot, 'outside.f90'), 'subroutine outside()\nend subroutine\n');
@@ -1042,6 +1043,8 @@ export default async function ({ ok, eq, here, out }) {
       && all.includes('```f90 lineNumbers=1\nsubroutine kept()\n'), 'a file a #line marker names, only from under the root');
     ok(all.includes('Read from the root.') && !all.includes('Read from outside.'),
       'FORD includes are read from under the root only');
+    ok(all.includes('```text\nRead from the root.\n```\n\n```text\n{!note.md!}\n```'),
+      'and in a <pre> block, as FORD does, but not in indented code');
     // a root of / holds every file (the root and a separator would be //)
     const top = path.join(srcroot, 'top');
     fs.mkdirSync(top, { recursive: true });
@@ -1094,6 +1097,10 @@ export default async function ({ ok, eq, here, out }) {
       '!> ```',
       '!> ![Fenced](|media|/logo.png)',
       '!> ```',
+      '!> - ~~~',
+      '!>   ![Listed](|media|/logo.png)',
+      '!>   ~~~',
+      '!> - ![Shown](|media|/logo.png)',
       'module pics',
       'contains',
       '  !> Plots, as ![Plot](|media|/logo.png "a title") does.',
@@ -1112,6 +1119,8 @@ export default async function ({ ok, eq, here, out }) {
       `|media| from <slug>.mdx is ./media; an image of a copied file is kept, an HTML one as Markdown; another shows its alt text: ${pics}`);
     ok(pics.includes('`![Code](|media|/logo.png)` and [the notes](./media/notes.pdf).')
       && pics.includes('```\n![Fenced](|media|/logo.png)\n```'), 'code keeps its text; a link to a copied file is ./media too');
+    ok(pics.includes('- ~~~\n  ![Listed](|media|/logo.png)\n  ~~~\n- ![Shown](./media/logo.png)'),
+      `code on the line of a list item's marker too, and what follows it is text: ${pics}`);
     ok(pics.includes('Plots, as ![Plot](./media/logo.png "a title") does.'), 'an entity\'s doc, with the image\'s title');
     eq(whole.inventory.aliases, { url: '/docs/api', media: './media' },
       'the inventory\'s |media|: ./media, relative to the manifest\'s folder');
@@ -1126,14 +1135,15 @@ export default async function ({ ok, eq, here, out }) {
     eq(split.inventory.aliases.media, './media', 'and the inventory\'s stays ./media');
     const intro = 'See [Workflow](page/contributing/Workflow.html), [CoC](./page/coc.html#x) and '
       + '<a href="page/a.html">A</a>.\n\n![Logo](media/logo.png), ![Gone](media/gone.png) and ![Alias](|media|/logo.png)\n\n'
-      + '*[API]: Application Programming Interface\n\n```\n*[kept]: in code\n```';
+      + '*[API]: Application Programming Interface\n\n```\n*[kept]: in code\n```\n\n- ~~~\n  *[listed]: too\n  ~~~\n\n'
+      + '*[ABI]: Application Binary Interface';
     const ovOf = (more) => buildPages(mir, { ...media, ...more, intro }).pages.find((x) => x.path === 'index.mdx').mdx;
     const ov = ovOf({ pages: { dir: 'doc', media: 'doc/media' } });
     ok(ov.includes('See [Workflow](/docs/guide/contributing/Workflow), [CoC](/docs/guide/coc#x) and '
       + '[A](/docs/guide/a).') && ov.includes('![Logo](./media/logo.png), *Gone* and ![Alias](./media/logo.png)'),
     `the introduction's page/ links are the converted pages', and its media/ images are kept: ${ov}`);
-    ok(!ov.includes('Application Programming Interface') && ov.includes('*[kept]: in code'),
-      'its abbreviation definitions are left out, but in code');
+    ok(!/Application (?:Programming|Binary) Interface/.test(ov) && ov.includes('*[kept]: in code')
+      && ov.includes('*[listed]: too'), 'its abbreviation definitions are left out, but in code');
     ok(ovOf({}).includes('See [Workflow](page/contributing/Workflow.html), '), 'without pages.dir, a page link stays');
 
     // buildOutputs reads pages.media before the pages and gives buildPages the files it copies (mediaFiles), so an image

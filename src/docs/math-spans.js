@@ -7,14 +7,15 @@
 // code for a site without remark-math (math: 'code'). Spans may cross comment lines, but never a blank line.
 // This module is the generator's own; fumadocs-fortran/math (./math.js) holds the helpers a site needs.
 
+import { fenceAt, fenceOf, spanEnd, textColumns, textStart, spanRoom } from './markdown.js';
 import { normaliseTex } from './math.js';
 
 const IN = ['\uE000', '\uE001'];
 const DISPLAY = ['\uE002', '\uE003'];
+// Doxygen's commands whose blocks hold no maths, also on the line of a list item's marker
+const CODE_COMMAND = new RegExp('^(?:[ \\t]*(?:-#|[-*+]|\\d{1,9}[.)])(?=[ \\t]))*[ \\t]*[@\\\\]'
+  + '(verbatim|code|htmlonly|latexonly|manonly|rtfonly|xmlonly|dot|msc)\\b');
 const PLACEHOLDER = /\uE000(\d+)\uE001|\uE002(\d+)\uE003/g;
-
-/** A line that holds display maths and nothing else: never indented code (safeMarkdown in src/emit/mdx.js). */
-export const DISPLAY_LINE = /^[ \t]*\uE002\d+\uE003[ \t]*$/;
 
 // environments that are maths without delimiters around them, as MathJax (FORD's renderer) reads them: the display
 // environments, and those that only exist in maths (Quantum ESPRESSO writes a bare \begin{array} table); a text
@@ -72,19 +73,31 @@ export function extractMath(text, opts = {}) {
     out += `${a}${spans.length - 1}${b}`;
     i = end;
   };
+  // the end of the code that opens on the line at k, or -1: a fence goes to the line that closes it, or, in FORD's
+  // style, to the end of the text, and Doxygen's blocks to their end mark
+  const codeEnd = (k, line) => {
+    if (fenceOf(line)) {
+      const rows = text.slice(k).split('\n');
+      const fence = fenceAt(rows, 0);
+      if (fence?.end > 0) return k + rows.slice(0, fence.end + 1).join('\n').length;
+      return fence && !opts.doxygen ? n : -1;
+    }
+    const block = opts.doxygen ? CODE_COMMAND.exec(line) : null;
+    if (!block) return -1;
+    const mark = new RegExp(`[@\\\\]end${block[1]}\\b`, 'g');
+    mark.lastIndex = k;
+    return mark.test(text) ? mark.lastIndex : n;
+  };
   let atLineStart = true;
+  let room = 0; // where the paragraph ends that a code span was last read in
   while (i < n) {
     const c = text[i];
     // fenced code and Doxygen's verbatim, code and HTML blocks are left alone
     if (atLineStart) {
-      const rest = text.slice(i, Math.min(n, i + 40));
-      // a CommonMark fence: a backtick fence's info string holds no backtick (inline ```code``` is not a fence)
-      const fm = /^[ \t]*(`{3,}|~{3,})([^\n]*)/.exec(text.slice(i, lineEnd(i)));
-      const fence = fm && !(fm[1][0] === '`' && fm[2].includes('`')) ? fm : null;
-      const block = opts.doxygen ? /^[ \t]*[@\\](verbatim|code|htmlonly|latexonly|manonly|rtfonly|xmlonly|dot|msc)\b/.exec(rest) : null;
+      const line = text.slice(i, lineEnd(i));
       // reStructuredText's `.. math::` block: the lines below it indented deeper (blank lines among them), and any
       // formula on the directive's own line
-      const rst = /^([ \t]*)\.\. math::[ \t]*(.*)$/.exec(text.slice(i, lineEnd(i)));
+      const rst = /^([ \t]*)\.\. math::[ \t]*(.*)$/.exec(line);
       if (rst) {
         const body = rst[2].trim() ? [rst[2]] : [];
         let j = lineEnd(i);
@@ -107,19 +120,8 @@ export function extractMath(text, opts = {}) {
           continue;
         }
       }
-      if (fence || block) {
-        let end;
-        if (fence) {
-          const re = new RegExp(`\\n[ \\t]*${fence[1][0] === '`' ? '`' : '~'}{${fence[1].length},}[ \\t]*(?=\\n|$)`, 'g');
-          re.lastIndex = i + fence[0].length;
-          const m = re.exec(text);
-          end = m ? m.index + m[0].length : n;
-        } else {
-          const re = new RegExp(`[@\\\\]end${block[1]}\\b`, 'g');
-          re.lastIndex = i;
-          const m = re.exec(text);
-          end = m ? m.index + m[0].length : n;
-        }
+      const end = codeEnd(i, line);
+      if (end >= 0) {
         out += text.slice(i, end);
         i = end;
         atLineStart = false;
@@ -139,12 +141,10 @@ export function extractMath(text, opts = {}) {
       if (k > i + 7 && k < paraEnd(i)) { push(text.slice(i + 7, k), false, i, k + 1); continue; }
     }
     if (c === '`') {
-      // inline code: a run of backticks to the same run, within the paragraph
-      let j = i;
-      while (text[j] === '`') j++;
-      const run = text.slice(i, j);
-      const close = text.indexOf(run, j);
-      const end = close >= 0 && close < paraEnd(i) ? close + run.length : j;
+      // inline code: a run of backticks to the next as long, within the paragraph
+      if (i >= room) room = spanRoom(text, lineStart(i));
+      let end = i + spanEnd(text.slice(i, room), 0);
+      if (end < i) for (end = i; text[end] === '`';) end++;
       out += text.slice(i, end);
       i = end;
       continue;
@@ -172,8 +172,10 @@ export function extractMath(text, opts = {}) {
         }
       }
       const d = text[i + 1];
-      if (d === '[' && (k = find('\\]', i + 2, pe)) >= 0) { push(text.slice(i + 2, k), true, i, k + 2); continue; }
-      if (d === '(' && (k = find('\\)', i + 2, pe)) >= 0) { push(text.slice(i + 2, k), false, i, k + 2); continue; }
+      // with nothing between them, \(\) and \[\] are brackets, as in FORD
+      const holds = (to) => to >= 0 && text.slice(i + 2, to).trim() !== '';
+      if (d === '[' && holds(k = find('\\]', i + 2, pe))) { push(text.slice(i + 2, k), true, i, k + 2); continue; }
+      if (d === '(' && holds(k = find('\\)', i + 2, pe))) { push(text.slice(i + 2, k), false, i, k + 2); continue; }
       // any other escape (\$, \\, \_) is kept as it is, with the character it escapes
       out += text.slice(i, i + 2);
       i += 2;
@@ -239,7 +241,7 @@ export function restoreMath(text, spans, mode = 'katex') {
   const rows = tableRows(written);
   const out = written.split('\n').map((l, n) => l.replace(PLACEHOLDER, (m, a, b) => {
     const s = spans[Number(a ?? b)];
-    if (!s) return '';
+    if (!s?.tex.trim()) return '';
     if (a !== undefined) {
       let line = normaliseTex(s.tex, { inline: true }).replace(/\s*\n\s*/g, ' ').trim();
       // on a table row, GFM splits the cell at a `|` before remark-math reads the maths, and inside a code span too
@@ -256,14 +258,15 @@ export function restoreMath(text, spans, mode = 'katex') {
   if (!blocks.length) return out;
   // the text around a display block is broken off, as LaTeX does (an optional group cannot match the empty start of
   // the string in JavaScript, so the ends are tested by position)
-  // (the text broken off after a block starts a line: an `import` or `export` there would be an ES statement)
-  return out.replace(/\n?[ \t]*\uE010(\d+)\uE011[ \t]*\n?((?:import|export)\b)?/g, (whole, k, esm, offset, str) => {
-    const m = esm ? whole.slice(0, -esm.length) : whole;
-    const after = esm ? `&#${esm.charCodeAt(0)};${esm.slice(1)}` : '';
+  const apart = out.replace(/(\uE011[ \t]*)([^\s\uE010][^\n\uE010]*)/g, (m, end, rest) => end + textStart(rest));
+  return apart.replace(/\n?[ \t]*\uE010(\d+)\uE011[ \t]*\n?/g, (m, k, offset, str) => {
     const at = offset + m.indexOf('\uE010');
-    const indent = /^[ \t]*/.exec(str.slice(str.lastIndexOf('\n', at - 1) + 1, at))[0];
-    const start = m.startsWith('\n') ? '\n' : offset === 0 ? '' : '\n';
-    const end = (m.length > 1 && m.endsWith('\n') ? '\n' : offset + m.length === str.length ? '' : `\n${indent}`) + after;
+    const before = str.slice(str.lastIndexOf('\n', at - 1) + 1, at);
+    // on a list item's own line, with nothing but the marker before it, the block opens there
+    const column = /^(?:[ \t]*(?:[-*+]|\d{1,9}[.)])[ \t]+)+$/.test(before) ? textColumns(`${before}$`).at(-1) : 0;
+    const indent = column ? ' '.repeat(column) : /^[ \t]*/.exec(before)[0];
+    const start = column ? m.slice(0, m.indexOf('\uE010')) : m.startsWith('\n') ? '\n' : offset === 0 ? '' : '\n';
+    const end = (m.length > 1 && m.endsWith('\n') ? '\n' : offset + m.length === str.length ? '' : `\n${indent}`);
     const block = blocks[Number(k)];
     let open = '$$';
     let close = '$$';
@@ -274,7 +277,7 @@ export function restoreMath(text, spans, mode = 'katex') {
     }
     // the lines after the first keep the indentation they were written with, but never stand left of the block
     const tex = block.split('\n').map((l, i) => (i === 0 || l.length - l.trimStart().length < indent.length ? indent + l.trimStart() : l));
-    return `${start}${indent}${open}\n${tex.join('\n')}\n${indent}${close}${end}`;
+    return `${start}${column ? '' : indent}${open}\n${tex.join('\n')}\n${indent}${close}${end}`;
   });
 }
 
@@ -330,8 +333,7 @@ function asWrittenInCode(text, spans) {
       else lines[i] = lines[i].replace(PLACEHOLDER, (m, a, b) => spans[Number(a ?? b)]?.src ?? m);
       continue;
     }
-    const f = /^[ \t]*(`{3,}|~{3,})(.*)$/.exec(lines[i]);
-    if (f && !(f[1][0] === '`' && f[2].includes('`'))) close = new RegExp(`^[ \\t]*\\${f[1][0]}{${f[1].length},}[ \\t]*$`);
+    close = fenceOf(lines[i])?.close ?? null;
   }
   return lines.join('\n');
 }

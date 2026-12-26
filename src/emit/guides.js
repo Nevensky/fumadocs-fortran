@@ -12,7 +12,8 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { codeLines, dedent, renderDoc } from '../docs/index.js';
+import { dedent, renderDoc } from '../docs/index.js';
+import { codeLines, codeSpans, inSpan } from '../docs/markdown.js';
 import { toPosix } from '../source/files.js';
 import { escapeText, safeInline, yamlString } from './mdx.js';
 
@@ -368,28 +369,6 @@ function expandIncludes(lines, start, read) {
   visit(lines, (k) => start + k, []);
   return { lines: out, origins };
 }
-
-/** The [start, end) ranges of a line's code spans. */
-function codeSpans(line) {
-  const spans = [];
-  for (let k = 0; k < line.length;) {
-    if (line[k] !== '`') {
-      k++;
-      continue;
-    }
-    let j = k;
-    while (line[j] === '`') j++;
-    const e = line.indexOf(line.slice(k, j), j);
-    if (e < 0) {
-      k = j;
-      continue;
-    }
-    spans.push([k, e + (j - k)]);
-    k = e + (j - k);
-  }
-  return spans;
-}
-const inSpan = (spans, at) => spans.some(([a, b]) => at >= a && at < b);
 
 /**
  * The destinations of a line's Markdown links and images (`[text](url "title")`, `![alt](url)`, `[label]: url`) and

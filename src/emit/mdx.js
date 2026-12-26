@@ -3,7 +3,10 @@
 // a site's build fails on a code block in a language its highlighter lacks. Everything that goes into a generated
 // page passes through one of these functions.
 
-import { DISPLAY_LINE } from '../docs/math-spans.js';
+import {
+  DISPLAY_LINE, HEADING, HTML_HEADING, LIST_ITEM, NO_ITEM, NOTE_PLACE, PRE, RULE, TABLE_DELIM, UNDERLINE, codeSpans,
+  columns, detab, fenceAt, fenceOf, joinSpans, lastPre, openBlocks, spanEnd, textColumns, textStart,
+} from '../docs/markdown.js';
 import { ENTITIES } from './entities.js';
 import { SHIKI_LANGS } from './shiki-langs.js';
 
@@ -55,8 +58,8 @@ export function escapeText(s, { links = true } = {}) {
   }
   out += escapeChars(s.slice(last));
   // a line that would start a heading, a list or a setext underline (quotes and tables are escaped above)
-  out = out.replace(/^(\s*)(#{1,6}(?=\s)|[-+](?=\s)|=+\s*$|-{3,}\s*$)/gm, (m, sp, lead) => `${sp}\\${lead}`);
-  out = out.replace(/^(\s*)(\d+)([.)])(?=\s)/gm, (m, sp, d, p) => `${sp}${d}\\${p}`);
+  out = out.replace(/^(\s*)(#{1,6}(?=\s)|[-+](?=\s|$)|=+\s*$|-{3,}\s*$)/gm, (m, sp, lead) => `${sp}\\${lead}`);
+  out = out.replace(/^(\s*)(\d+)([.)])(?=\s|$)/gm, (m, sp, d, p) => `${sp}${d}\\${p}`);
   return neutraliseESM(out);
 }
 
@@ -91,6 +94,9 @@ export function neutraliseESM(s) {
   return s.replace(/^([ \t]*)(import|export)\b/gm, (m, sp, w) => `${sp}&#${w.charCodeAt(0)};${w.slice(1)}`);
 }
 
+/** A line of text, whose start MDX might read as a module statement or, as in `~~~ Title ~~~`, as a fence. */
+const textLine = (s) => neutraliseESM(s).replace(/^((?:\s*(?:[-*+]|\d{1,9}[.)])(?=\s))*\s*)(?=~{3})/, '$1\\');
+
 // ---------------------------------------------------------------- code blocks
 
 const PLAIN = new Set(['text', 'txt', 'plain', 'plaintext', 'ansi']);
@@ -103,7 +109,7 @@ const PLAIN = new Set(['text', 'txt', 'plain', 'plaintext', 'ansi']);
  */
 export function codeLang(name, { math = 'katex', languages = [] } = {}) {
   let l = String(name ?? '').trim();
-  if (l.startsWith('{')) l = /[{\s]\.([^\s.#}]+)/.exec(l.replace(/"[^"]*"|'[^']*'/g, ''))?.[1] ?? '';
+  if (l.startsWith('{')) l = /[{\s]\.([cf]#(?=[\s.}]|$)|[^\s.#}]+)/i.exec(l.replace(/"[^"]*"|'[^']*'/g, ''))?.[1] ?? '';
   l = l.replace(/^\./, '').toLowerCase();
   if (!l) return '';
   const drawn = languages.find((x) => x.toLowerCase() === l);
@@ -132,34 +138,13 @@ export function fenceInfo(info, opts, none = '') {
 
 // ---------------------------------------------------------------- Markdown
 
-const detab = (l) => l.replace(/^[ \t]+/, (ws) => {
-  let n = 0;
-  for (const c of ws) n = c === '\t' ? n + 4 - (n % 4) : n + 1;
-  return ' '.repeat(n);
-});
-const columns = (l) => {
-  const d = detab(l);
-  return d.length - d.trimStart().length;
-};
-const LIST_ITEM = /^\s*([-*+]|\d{1,9}[.)])(\s|$)/;
-const TABLE_DELIM = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
-const FENCE = /^(\s*)(`{3,}|~{3,})(.*)$/;
-const isFence = (f) => f && !(f[2][0] === '`' && f[3].includes('`'));
-const closer = (marks) => new RegExp(`^\\s*${marks[0] === '`' ? '`' : '~'}{${marks.length},}\\s*$`);
-// a line that starts a block of its own, which no paragraph carries on into
+// a line that starts a block of its own, which no paragraph carries on into; so does a block element of HTML
 const INTERRUPTS = /^\s*(`{3,}|~{3,}|#{1,6}(\s|$)|>)/;
-/**
- * Where a list item's text starts, as MDX reads it: past its marker and the blanks after it (a tab to the next
- * multiple of 4); for an item with no text, one column past its marker.
- */
-const textColumn = (line) => {
-  const m = /^([ \t]*)([-*+]|\d{1,9}[.)])([ \t]*)/.exec(line);
-  let n = columns(m[1]) + m[2].length;
-  if (m[0].length === line.length) return n + 1;
-  for (const c of m[3]) n = c === '\t' ? n + 4 - (n % 4) : n + 1;
-  return n;
-};
-
+// a line of <p> tags, or a heading with no text
+const SHOWS_NOTHING = /^\s*(?:(?:<\/?p(?:\s[^<>]*)?>\s*)+|#{1,6}[#\s]*)$/i;
+const startsBlock = (line) => INTERRUPTS.test(line) || HTML_HEADING.test(line) || htmlTag(line.trimStart())?.block;
+// a heading on the line of a list item's marker or in a quote: what stands before it, and its text
+const INNER_HEADING = /^((?:[ \t]*(?:[-*+]|\d{1,9}[.)]|>)[ \t]+)+)#{1,6}([ \t]+\S.*)$/;
 /**
  * Removes HTML comments from doc lines, as FORD and Doxygen do, leaving code alone. A comment that starts a line
  * leaves a blank line; one that starts mid-line leaves nothing; one at the start of a line that never closes hides
@@ -181,18 +166,18 @@ export function stripHtmlComments(lines) {
       }
       if (block) {
         out.push(line);
-        if (new RegExp(`^\\s*[@\\\\]end${block}\\b`).test(line)) block = null;
+        if (new RegExp(`[@\\\\]end${block}\\b`).test(line)) block = null;
         continue;
       }
-      const f = FENCE.exec(line);
-      if (isFence(f)) {
-        fence = closer(f[2]);
+      const f = fenceAt(lines, i);
+      if (f) {
+        fence = f.close;
         out.push(line);
         continue;
       }
-      const v = /^\s*[@\\](verbatim|code)\b/.exec(line);
+      const v = /^(?:\s*(?:[-*+]|-#|\d{1,9}[.)])(?=\s))*\s*[@\\](verbatim|code)\b/.exec(line);
       if (v) {
-        block = v[1];
+        if (!new RegExp(`[@\\\\]end${v[1]}\\b`).test(line)) block = v[1];
         out.push(line);
         continue;
       }
@@ -213,13 +198,10 @@ export function stripHtmlComments(lines) {
         continue;
       }
       if (line[k] === '`') {
-        let j = k;
-        while (line[j] === '`') j++;
-        const tick = line.slice(k, j);
-        const e = line.indexOf(tick, j);
-        if (e >= 0) { s += line.slice(k, e + tick.length); k = e + tick.length; continue; }
-        s += tick;
-        k = j;
+        let end = spanEnd(line, k);
+        if (end < 0) for (end = k; line[end] === '`';) end++;
+        s += line.slice(k, end);
+        k = end;
         continue;
       }
       if (line.startsWith('<!--', k)) {
@@ -238,29 +220,46 @@ export function stripHtmlComments(lines) {
   return out;
 }
 
+/** The text of an ATX heading, without the hashes that may close it: after a blank, or where none opens it either. */
+export function headingText(s) {
+  const text = s.trim();
+  let e = text.length;
+  while (e > 0 && text[e - 1] === '#') e--;
+  return e < text.length && (e === 0 || /\s/.test(text[e - 1]) || !/^\s/.test(s)) ? text.slice(0, e).trim() : text;
+}
+
+/** A table's row with each `|` in its code as `\|`, which GFM keeps in the cell. */
+const cellCode = (line) => codeSpans(line).reduceRight((l, [a, b]) => l.slice(0, a)
+  + l.slice(a, b).replace(/\\?\|/g, '\\|') + l.slice(b), line);
+
 /**
  * Makes Markdown (FORD's dialect) safe for MDX while keeping it Markdown:
  * - fenced code is kept, its language as Shiki knows it (```fortran becomes ```f90) or as `languages` lists it;
- *   indented code (4 columns past the list level, as Python-Markdown nests lists) and <pre> blocks become fenced code;
+ *   indented code (4 columns past the list level, as Python-Markdown nests lists, after a blank line, a heading, a rule
+ *   or a block of code, and outside the block elements of HTML) and <pre> blocks become fenced code;
  * - in text, `{`, `}` and `$` are escaped, `<` that does not open a known HTML tag becomes &lt;, HTML comments are
  *   dropped, `<https://…>` autolinks become links, headings become bold paragraphs, and `import` and `export` at the
  *   start of a line are neutralised;
- * - HTML tags become JSX that MDX can parse and React can render: a phrasing tag pairs within its paragraph, a block
- *   element stands as a block (end tags HTML lets an author leave out are added, as is a table's <tbody>), and
- *   anything that does not pair is shown as text.
+ * - HTML tags become JSX that MDX can parse and React can render: a phrasing tag pairs within its paragraph, or is
+ *   shown as text; a block element stands as a block, and so do the phrasing tags around it (end tags HTML lets an
+ *   author leave out are added, as is a table's <tbody>); a stray end tag of a block element is dropped.
  * Maths must be lifted out first (extractMath in src/docs/math-spans.js): a `$` that reaches this function is a
  * dollar.
  * @param {string} md
  * @param {{ math?: 'katex'|'code', languages?: string[] }} [opts]
  */
 export function safeMarkdown(md, opts = {}) {
-  const lines = stripHtmlComments(md.replace(/\r/g, '').split('\n'));
+  const lines = joinSpans(stripHtmlComments(md.replace(/\r/g, '').split('\n')));
+  const html = openBlocks(lines);
+  const preEnds = lastPre(lines);
   const out = [];
   const meta = []; // per output line: its kind, for the HTML pass
+  const boxes = []; // per output line: the list item it stands in, if any
   const tags = [];
   const push = (line, kind) => {
     out.push(line);
     meta.push(kind);
+    boxes.push(items[items.length - 1]);
   };
   let fence = null; // the closing pattern of the open code fence
   let marks = ''; // the run of backticks or tildes that opened it, which closes it when the doc does not
@@ -268,99 +267,151 @@ export function safeMarkdown(md, opts = {}) {
   let item = 0; // the text column of the list item it opened in, which MDX ends it with; 0 outside lists
   let para = -1; // where the open paragraph starts in `out` (for setext headings), or -1
   let depth = 0; // the list level the text is in, 4 columns a level as in Python-Markdown (FORD); 0 outside lists
-  // the text columns of the list items open at a line, as MDX reads them: a line left of an item's text ends the item,
-  // unless it carries on the item's paragraph
+  // the list items open at a line, each with the column of its text and the item around it, as MDX reads them: a line
+  // left of an item's text ends the item, unless it carries on the item's paragraph
   const items = [];
+  const column = () => (items.length ? items[items.length - 1].column : 0);
+  const openItems = (columns) => columns.forEach((at) => items.push({ column: at, within: items[items.length - 1] }));
   let table = false;
+  // code opens after `before`: the list items whose markers it holds are open, and code with a line left of the item's
+  // text moves into the item; gives the indentation of the code's fence, and the code's lines (with the line that
+  // closes it, last, if `closed`)
+  const openCode = (before, body, closed) => {
+    const marker = LIST_ITEM.test(before);
+    if (marker) openItems(textColumns(`${before}$`));
+    const indent = marker ? ' '.repeat(column()) : before;
+    const code = closed ? body.slice(0, -1) : body;
+    if (!items.length || !code.some((l) => l.trim() && columns(l) < column())) return { indent, body };
+    return { indent, body: body.map((l) => (l.trim() ? ' '.repeat(columns(indent)) + detab(l) : l)) };
+  };
+  // a heading becomes a bold paragraph, in the list item that is open; one with no text only ends the paragraph
+  const heading = (text) => {
+    push('', 'blank');
+    if (text) push(`${' '.repeat(column())}**${text}**`, 'heading');
+    push('', 'blank');
+    para = -1;
+    table = false;
+  };
   // closes the open fence as far in as it opened, before the blank lines that end it
   const closeFence = () => {
     let at = out.length;
     while (meta[at - 1] === 'fence' && !out[at - 1].trim()) at--;
     out.splice(at, 0, open + marks);
     meta.splice(at, 0, 'fence');
+    boxes.splice(at, 0, undefined);
     fence = null;
   };
+  // whether the next line starts a block, below a rule or a block of code, or does not, though a blank one is above it
+  // in `out`: below a note
+  let starts;
   for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
+    let line = lines[i];
     const ind = columns(line);
-    let cut = false;
     if (fence) {
-      // a line left of the text of the list item the fence opened in ends the item, and the fence with it
-      if (!(item && line.trim() && ind < item)) {
+      // a line left of the text of the list item the fence opened in ends the item, and the fence with it; so does the
+      // place of a note
+      if (!(item && line.trim() && ind < item) && !NOTE_PLACE.test(line)) {
         push(line, 'fence');
         if (fence.test(line)) fence = null;
+        starts = true;
         continue;
       }
       // so the fence's own closer is moved into the item; another line is read after the fence, closed in the item
+      starts = true;
       if (fence.test(line)) {
         push(open + line.trim(), 'fence');
         fence = null;
         continue;
       }
       closeFence();
-      cut = true;
     }
-    const blank = cut || out.length === 0 || out[out.length - 1].trim() === '';
+    const blank = starts ?? (out.length === 0 || out[out.length - 1].trim() === '');
+    starts = undefined;
+    // indented code: 4 columns past the list level, after a blank line, but not in an HTML block
+    const coded = blank && line.trim() !== '' && ind >= 4 * depth + 4 && !html.holds(i);
+    const above = meta[meta.length - 1] ?? 'blank';
+    // whether the line goes on with the paragraph above it though it looks like a list item: not left of the item that
+    // the paragraph stands in
+    const noItem = NO_ITEM.test(line) && ind >= column();
     // a list item sets the level; a line after a blank line that is indented less leaves it
-    if (line.trim() && !(blank && ind >= 4 * depth + 4)) {
-      if (LIST_ITEM.test(line) && ind < 4 * depth + 4) depth = Math.floor(ind / 4) + 1;
+    if (line.trim() && !coded) {
+      const listed = LIST_ITEM.test(line) && !RULE.test(line) && !(para >= 0 && noItem);
+      if (listed && ind < 4 * depth + 4) depth = Math.floor(ind / 4) + 1;
       else if (blank) depth = Math.min(depth, Math.floor(ind / 4));
     }
-    // the list items the line is left of end with it, unless it carries on their paragraph
-    const lazy = /^(text|list)$/.test(meta[meta.length - 1] ?? '') && !LIST_ITEM.test(line) && !INTERRUPTS.test(line);
-    if (line.trim() && !lazy) while (items.length && ind < items[items.length - 1]) items.pop();
-    // a fence as MDX reads it: at any indentation (MDX has no indented code), and a backtick fence's info string
-    // holds no backtick (so a line that opens with inline ```code``` is text)
-    const f = FENCE.exec(line);
-    if (isFence(f)) {
-      fence = closer(f[2]);
-      marks = f[2];
-      open = f[1];
-      item = items.length ? items[items.length - 1] : 0;
-      push(`${f[1]}${f[2]}${fenceInfo(f[3], opts)}`, 'fence');
+    // the list items the line is left of end with it, unless it carries on their paragraph or shows nothing
+    const note = NOTE_PLACE.exec(line);
+    const lazy = !note && /^(text|list|math)$/.test(above) && !LIST_ITEM.test(line) && !startsBlock(line);
+    const shows = line.trim() && !SHOWS_NOTHING.test(line) && !html.stray(i);
+    if (shows && !lazy) while (items.length && ind < column()) items.pop();
+    // the place of a FORD note, whose callout stands in the list item that is open, and never in code
+    if (note) {
+      // a list item whose marker stands alone would end at a blank line
+      if (above !== 'list' || !/^\s*(?:[-*+]|\d{1,9}[.)])\s*$/.test(out.at(-1))) push('', 'blank');
+      push(' '.repeat(column()) + note[1], 'fence');
+      push('', 'blank');
+      starts = false;
+      para = -1;
+      table = false;
+      continue;
+    }
+    // a fence, at any indentation, or on the line of a list item's marker
+    const f = coded && LIST_ITEM.test(line) ? null : fenceAt(lines, i);
+    if (f) {
+      const code = openCode(f.before, lines.slice(i + 1, f.end + 1), true);
+      code.body.forEach((l, k) => { lines[i + 1 + k] = l; });
+      open = code.indent;
+      fence = f.close;
+      marks = f.marks;
+      item = column();
+      push(`${f.before}${f.marks}${fenceInfo(f.info, opts)}`, 'fence');
       para = -1;
       table = false;
       continue;
     }
     // a <pre> block is code
-    const pre = /^(\s*)<pre(?:\s[^>]*)?>(.*)$/i.exec(line);
-    if (pre) {
+    const pre = i <= preEnds ? PRE.exec(line) : null;
+    if (pre && !(coded && LIST_ITEM.test(line))) {
       const body = [pre[2]];
-      let j = i;
-      while (j < lines.length && !/<\/pre\s*>/i.test(body[body.length - 1])) body.push(lines[++j] ?? '');
-      if (j < lines.length) {
-        const last = body.length - 1;
-        const after = body[last].replace(/^[\s\S]*?<\/pre\s*>/i, '').trim();
-        body[last] = body[last].replace(/<\/pre\s*>[\s\S]*$/i, '');
-        if (!body[0].trim()) body.shift();
-        if (body.length && !body[body.length - 1].trim()) body.pop();
-        const text = body.map((l) => l.replace(/<[^>]+>/g, '').replace(/&(lt|gt|amp|quot|#39);/g, (m, e) => ({ lt: '<', gt: '>', amp: '&', quot: '"', '#39': "'" })[e]));
-        let marks = '```';
-        while (text.some((l) => l.includes(marks))) marks += '`';
-        push(`${pre[1]}${marks}text`, 'fence');
-        for (const l of text) push(l, 'fence');
-        push(`${pre[1]}${marks}`, 'fence');
-        if (after) push(neutraliseESM(inline(after, tags)), 'text');
-        i = j;
-        para = -1;
-        table = false;
-        continue;
-      }
-    }
-    // a setext underline (=== or ---) under a paragraph: the whole paragraph is the heading, a bold paragraph here
-    if (para >= 0 && /^\s*(=+|-+)\s*$/.test(line)) {
-      const text = out.splice(para).map((l) => l.trim()).join(' ');
-      meta.splice(para);
-      push(`**${text}**`, 'heading');
+      while (!/<\/pre\s*>/i.test(body[body.length - 1])) body.push(lines[++i]);
+      const last = body.length - 1;
+      body[last] = body[last].replace(/<\/pre\s*>.*$/i, '');
+      if (!body[0].trim()) body.shift();
+      if (body.length && !body[body.length - 1].trim()) body.pop();
+      const text = body.map((l) => l.replace(/<[^>]+>/g, '').replace(/&(lt|gt|amp|quot|#39);/g, (m, e) => ({ lt: '<', gt: '>', amp: '&', quot: '"', '#39': "'" })[e]));
+      let marks = '```';
+      while (text.some((l) => l.includes(marks))) marks += '`';
+      const code = openCode(pre[1], text);
+      push(`${pre[1]}${marks}text`, 'fence');
+      for (const l of code.body) push(l, 'fence');
+      push(`${code.indent}${marks}`, 'fence');
+      starts = true;
       para = -1;
+      table = false;
       continue;
     }
-    // indented code (4 columns past the list level, after a blank line) becomes a fenced block, inside its list
-    // item; a line of display maths alone is maths, not code
-    if (blank && line.trim() && ind >= 4 * depth + 4 && !DISPLAY_LINE.test(line)) {
+    // a setext underline (=== or ---): a line that is a paragraph alone is the heading; below more lines, as FORD reads
+    // them, three hyphens are a rule and the rest is text
+    if (para >= 0 && UNDERLINE.test(line)) {
+      if (para === out.length - 1) {
+        const text = out.pop().trim();
+        meta.pop();
+        boxes.pop();
+        heading(text);
+        continue;
+      }
+      if (!RULE.test(line)) {
+        push(line.replace(/\S.*/, textStart), 'text');
+        continue;
+      }
+      push('', 'blank');
+    }
+    // indented code becomes a fenced block, inside its list item; a line of display maths alone is maths, not code
+    if (coded && !DISPLAY_LINE.test(line)) {
       const cut = 4 * depth + 4;
       const pad = ' '.repeat(4 * depth);
-      const code = (l) => l !== undefined && l.trim() !== '' && columns(l) >= cut && !DISPLAY_LINE.test(l);
+      const code = (l) => l !== undefined && l.trim() !== '' && columns(l) >= cut && !DISPLAY_LINE.test(l)
+        && !NOTE_PLACE.test(l);
       const block = [];
       while (i < lines.length && (code(lines[i]) || (!lines[i].trim() && code(lines[i + 1])))) {
         block.push(lines[i].trim() ? pad + detab(lines[i]).slice(cut) : '');
@@ -376,31 +427,30 @@ export function safeMarkdown(md, opts = {}) {
       table = false;
       continue;
     }
-    // an ATX heading (at any indentation, as MDX reads it) with no text (#, ###, ## ##) only ends the paragraph;
-    // one with text becomes a bold paragraph
-    if (/^[ \t]*#{1,6}(?:[ \t]+#*)?[ \t]*$/.test(line)) {
-      push('', 'blank');
-      para = -1;
+    // an ATX heading (at any indentation, as MDX reads it), and an HTML heading alone on its line
+    const atx = HEADING.exec(line);
+    const tagged = HTML_HEADING.exec(line);
+    if (atx || (tagged && !tagged[3].trim())) {
+      heading(inline(atx ? headingText(atx[2]) : tagged[2].trim(), tags));
       continue;
     }
-    const h = /^[ \t]*#{1,6}[ \t]+(.*)$/.exec(line);
-    if (h) {
-      let text = h[1].trim();
-      let e = text.length;
-      while (e > 0 && text[e - 1] === '#') e--;
-      if (e < text.length && (e === 0 || text[e - 1] === ' ' || text[e - 1] === '\t')) text = text.slice(0, e).trim();
-      push(text ? `**${inline(text, tags)}**` : '', text ? 'heading' : 'blank');
-      para = -1;
-      continue;
-    }
-    const text = neutraliseESM(inline(line, tags));
+    const inner = INNER_HEADING.exec(line);
+    if (inner) line = `${inner[1]}**${headingText(inner[2])}**`;
+    html.read(i);
+    // a formula or a text line below one that stands left of the text of their list item moves into it
+    const moved = items.length && ind < column() && line.trim()
+      && (above === 'math' || (above !== 'blank' && DISPLAY_LINE.test(line)));
     const next = lines[i + 1] ?? '';
-    if (!text.trim()) table = false;
+    if (!line.trim()) table = false;
     else if (!table && line.includes('|') && next.includes('|') && TABLE_DELIM.test(next)) table = true;
-    const kind = !text.trim() ? 'blank' : DISPLAY_LINE.test(text) ? 'math' : table ? 'table' : LIST_ITEM.test(line) ? 'list'
-      : /^\s*>/.test(line) ? 'quote' : TAGS_ONLY.test(text) ? 'flow' : 'text';
+    if (table) line = cellCode(line);
+    const text = (moved ? ' '.repeat(column()) : '') + textLine(inline(moved ? line.trimStart() : line, tags));
+    const listed = LIST_ITEM.test(line) && !(/^(text|list)$/.test(above) && noItem);
+    const kind = !text.trim() ? 'blank' : DISPLAY_LINE.test(text) ? 'math' : table ? 'table' : RULE.test(line) ? 'flow'
+      : listed ? 'list' : /^\s*>/.test(line) ? 'quote' : TAGS_ONLY.test(text) ? 'flow' : 'text';
+    if (kind === 'list') openItems(textColumns(line));
     push(text, kind);
-    if (kind === 'list') items.push(textColumn(line));
+    if (RULE.test(line)) starts = true;
     // paragraph lines, which a setext underline could turn into a heading; a line of nothing but tags is a block
     if (kind !== 'text') para = -1;
     else if (para < 0) para = out.length - 1;
@@ -408,7 +458,7 @@ export function safeMarkdown(md, opts = {}) {
   // as long as the fence that opened it (a shorter run would leave it open, to the end of the page), and as far in: a
   // closer left of a list item's text would end the item and open a fence of its own
   if (fence) push(open + marks, 'fence');
-  return tidy(resolveTags(out, meta, tags)).join('\n');
+  return tidy(resolveTags(out, meta, tags, boxes)).join('\n');
 }
 
 // ---------------------------------------------------------------- HTML
@@ -448,6 +498,8 @@ const ATTR = /\s+([a-zA-Z_:][\w:.-]*)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>
 const MARK = /\uE030(\d+)\uE031/g;
 const TAGS_ONLY = /^\s*(\uE030\d+\uE031\s*)+$/;
 const BREAK = '\uE040';
+// the markers of the list items, or of the footnote, that open at the start of a line
+const MARKERS = /^(?:(?:[ \t]*(?:[-*+]|\d{1,9}[.)])(?=[ \t]|$)[ \t]*)+|[ \t]*\[\^[^\]\s]+\]:[ \t]*)/;
 
 /** The attributes of an HTML tag as JSX: known ones renamed (class to className), the rest (style, on…) dropped. */
 function jsxAttrs(text) {
@@ -482,7 +534,7 @@ export function htmlTag(s) {
   const attrs = m[1] ? '' : jsxAttrs(m[3]);
   const href = /\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/i.exec(m[3]);
   return {
-    src: m[0], name, close: !!m[1], void: isVoid, self: !!m[4] && !isVoid,
+    src: m[0], name, block: BLOCK.has(name), close: !!m[1], void: isVoid, self: !!m[4] && !isVoid,
     jsx: isVoid ? `<${name}${attrs} />` : `<${m[1]}${name}${attrs}${m[4] ? ' /' : ''}>`,
     href: href && !/^\s*javascript:/i.test(href[1] ?? href[2] ?? href[3]) ? (href[1] ?? href[2] ?? href[3]) : null,
     mode: null, pre: [], entry: null,
@@ -497,17 +549,13 @@ function inline(line, tags) {
   while (k < n) {
     const c = line[k];
     if (c === '`') {
-      let j = k;
-      while (line[j] === '`') j++;
-      const tick = line.slice(k, j);
-      const end = line.indexOf(tick, j);
+      const end = spanEnd(line, k);
       if (end >= 0) {
-        out += line.slice(k, end + tick.length);
-        k = end + tick.length;
+        out += line.slice(k, end);
+        k = end;
         continue;
       }
-      out += '\\`'.repeat(tick.length);
-      k = j;
+      for (; line[k] === '`'; k++) out += '\\`';
       continue;
     }
     if (c === '$') {
@@ -576,23 +624,44 @@ export function safeInline(line) {
 // The HTML tags of a doc become JSX that MDX parses and React renders without complaint, or text. A phrasing tag pairs
 // with its end tag within its paragraph (a table cell, a heading); a block element is paired over the whole doc, as
 // a browser builds the tree, and laid out as a block: on its own when it opens and closes in one paragraph, its tags
-// on lines of their own when it spans paragraphs (only at the top level, where MDX can close it).
-export function resolveTags(lines, meta, tags) {
+// on lines of their own when it spans paragraphs, where MDX can close it: `boxes` has the list item that each line
+// stands in, if any, and both tags must stand in the same one, or the end of the doc in it for a tag that none closes.
+export function resolveTags(lines, meta, tags, boxes = []) {
   if (!tags.length) return lines;
   let unit = 0;
   let open = []; // the phrasing tags open in the unit
+  const pairs = []; // the lines of the phrasing elements that go over several
   const stack = []; // the open block elements
   const pairInline = (t) => {
     if (t.self) { t.mode = 'jsx'; return; }
-    if (!t.close) { open.push(t); return; }
+    if (!t.close) {
+      t.within = stack[stack.length - 1];
+      open.push(t);
+      return;
+    }
     const top = open[open.length - 1];
     if (top && top.name === t.name) {
       open.pop();
-      if (t.name === 'a' && top.href !== null && !open.some((o) => o.name === 'a')) {
+      if (top.apart) {
+        // around a block, each stands on a line of its own, and so do the tags of the elements around them; where one
+        // cannot, they are left off
+        const own = top.within === stack[stack.length - 1] && breaks(top.line) && breaks(t.line)
+          && boxes[top.line] === boxes[t.line];
+        top.mode = t.mode = own ? 'jsx' : 'drop';
+        top.own = t.own = own;
+        if (own) for (const e of stack) if (e.unit === unit) e.split = true;
+      } else if (t.name === 'a' && top.href !== null && !open.some((o) => o.name === 'a')) {
         top.mode = 'link-open';
         t.mode = 'link-close';
         t.dest = top.href;
-      } else top.mode = t.mode = 'jsx';
+      } else {
+        top.mode = t.mode = 'jsx';
+        if (top.line < t.line) pairs.push({ line: top.line, endLine: t.line });
+      }
+    } else if (breaks(t.line) && stack.at(-1)?.name === t.name) {
+      // its start tag stands alone on a line of a paragraph above, a block
+      close(stack.pop(), t, false);
+      breakOut();
     } else t.mode = 'text';
   };
   const flush = () => {
@@ -600,23 +669,42 @@ export function resolveTags(lines, meta, tags) {
     open = [];
     unit++;
   };
+  // a block starts or ends here: MDX closes no phrasing tag past the paragraph it opens in
+  const breakOut = () => {
+    for (const o of open) o.apart = true;
+  };
+  // so does a paragraph, a rule or a display formula, which ends the paragraph of the block elements it stands in
+  const breakUp = () => {
+    breakOut();
+    for (const e of stack) if (e.unit === unit) e.split = true;
+  };
   const enter = (name, t, line, synthetic) => {
     const e = { name, t, unit, line, parent: stack[stack.length - 1] ?? null, synthetic, flow: false, same: false };
+    if (e.parent && TABLE_PARTS.has(name)) e.parent.parts = true;
     stack.push(e);
     if (t) t.entry = e;
     return e;
   };
+  // the element's tags are text, where it cannot be laid out as a block
+  const drop = (e) => {
+    e.dropped = true;
+    for (const t of [e.t, e.end]) if (t) t.mode = 'text';
+  };
+  const breaks = (l) => /^(text|flow|list)$/.test(meta[l]);
+  // the list items open at the end of the doc, and what stands in none
+  const last = new Set([undefined]);
+  for (let box = boxes[lines.length - 1]; box; box = box.within) last.add(box);
   // the element e ends at the tag `at` (its own end tag, or implied before it), or at the end of the doc (at = null)
   const close = (e, at, implied) => {
     const endLine = at ? at.line : lines.length;
     e.endLine = endLine;
-    const topLevel = (l) => l >= lines.length || (/^\S|^$/.test(lines[l]) && (meta[l] === 'text' || meta[l] === 'flow'));
-    e.same = at !== null && at.unit === e.unit;
-    if (!e.same && !(topLevel(e.line) && topLevel(endLine))) {
-      // it cannot be laid out as a block here: its tags are text
-      if (e.t) e.t.mode = 'text';
-      else e.dropped = true;
-      if (at && !implied) at.mode = 'text';
+    e.end = implied ? null : at;
+    e.same = at !== null && at.unit === e.unit && !e.split;
+    const laidOut = e.same || (breaks(e.line)
+      && (at ? breaks(endLine) && boxes[e.line] === boxes[endLine] : last.has(boxes[e.line])));
+    // nor is a table without rows one, but a tag that the text names
+    if (!laidOut || (e.name === 'table' && !e.parts)) {
+      drop(e);
       return;
     }
     e.flow = !e.same;
@@ -653,12 +741,39 @@ export function resolveTags(lines, meta, tags) {
     while (stack.length - 1 > at) close(stack.pop(), t, true);
     close(stack.pop(), t, false);
   };
+  // what stands between two rows or cells of a table goes into the cell before it, as in Doxygen, since a table holds
+  // nothing else: the end tags before it are passed over, and the next part of the table ends the cell
+  const passedOver = new Set();
+  const parts = []; // the tags of tables, each with whether something stands between it and the one above
+  let said = false;
+  lines.forEach((line, l) => {
+    if (/^(?:fence|math)$/.test(meta[l])) {
+      said = true;
+      return;
+    }
+    let from = 0;
+    for (const m of line.matchAll(MARK)) {
+      const t = tags[Number(m[1])];
+      const part = t.name === 'table' || TABLE_PARTS.has(t.name);
+      if (line.slice(from, m.index).trim() || !(part || t.name === 'p')) said = true;
+      from = m.index + m[0].length;
+      if (!part) continue;
+      parts.push({ t, said });
+      said = false;
+    }
+    if (line.slice(from).trim()) said = true;
+  });
+  for (let k = parts.length - 2; k >= 0; k--) {
+    const [{ t }, below] = [parts[k], parts[k + 1]];
+    if (t.close && /^t[dhr]$/.test(t.name) && (below.said || passedOver.has(below.t))) passedOver.add(t);
+  }
   let prev = 'blank';
   for (let l = 0; l < lines.length; l++) {
     const kind = meta[l];
-    if (kind !== 'text' || prev === 'heading' || prev === 'flow' || prev === 'table' || prev === 'fence' || prev === 'math' || prev === 'blank') {
-      if (!(kind === 'text' && prev === 'list') && !(kind === 'quote' && prev === 'quote')) flush();
-    }
+    const opens = kind === 'quote' ? prev !== 'quote'
+      : kind !== 'text' || /^(?:heading|flow|table|fence|blank)$/.test(prev);
+    if (kind === 'math') breakUp();
+    else if (opens) flush();
     prev = kind;
     if (kind === 'fence' || kind === 'blank' || kind === 'math') continue;
     for (const tok of lines[l].matchAll(/\uE030(\d+)\uE031|\uE002\d+\uE003|(?<!\\)\|/g)) {
@@ -666,31 +781,44 @@ export function resolveTags(lines, meta, tags) {
         if (kind === 'table') flush();
         continue;
       }
-      if (tok[1] === undefined) { flush(); continue; }
+      if (tok[1] === undefined) { breakUp(); continue; }
       const t = tags[Number(tok[1])];
       t.line = l;
       t.unit = unit;
+      if (passedOver.has(t)) {
+        t.mode = 'drop';
+        continue;
+      }
       if (t.void) {
         // a rule stands on its own; a column belongs in a table
-        if (t.name === 'hr') t.mode = kind === 'text' || kind === 'flow' ? 'jsx' : 'drop';
+        if (t.name === 'hr') t.mode = breaks(l) ? 'jsx' : 'drop';
         else if (t.name === 'col') t.mode = stack.some((e) => e.name === 'table') ? 'jsx' : 'drop';
         else t.mode = 'jsx';
         t.own = t.name === 'hr' && t.mode === 'jsx';
+        if (t.own) breakUp();
         continue;
       }
       if (t.name === 'p') {
         // a paragraph tag is a paragraph break (a <p> inside a paragraph would nest)
-        t.mode = kind === 'text' || kind === 'flow' ? 'break' : 'drop';
+        t.mode = breaks(l) ? 'break' : 'drop';
+        if (t.mode === 'break') breakUp();
         continue;
       }
-      const blockish = BLOCK.has(t.name) || kind === 'flow';
-      if (!blockish || kind === 'list' || kind === 'table') pairInline(t);
+      const blockish = t.block || kind === 'flow';
+      if (!blockish || kind === 'table') pairInline(t);
       else if (kind === 'heading' || kind === 'quote') t.mode = 'drop';
-      else blockTag(t);
+      else {
+        blockTag(t);
+        if (t.mode !== 'drop') breakOut();
+      }
     }
   }
   flush();
   while (stack.length) close(stack.pop(), null, false);
+  // the elements in the order they open, those a browser adds before the one that asks for them; the parts of a table
+  // whose own tags are text are text too
+  const entries = [...new Set(tags.flatMap((t) => [...t.pre.map((p) => p.entry), t.entry]).filter(Boolean))];
+  for (const e of entries) if (TABLE_PARTS.has(e.name) && e.parent?.dropped) drop(e);
 
   // the layout: markers become JSX or text; a block element in a paragraph is broken out of it
   const outer = (e) => e.same && !(e.parent && e.parent.same && e.parent.unit === e.unit && !e.parent.dropped);
@@ -709,39 +837,75 @@ export function resolveTags(lines, meta, tags) {
       case 'link-close': s += `](${mdLink('', t.dest).slice(3, -1)})`; break;
       case 'break': s += BREAK; break;
       case 'drop': s += t.name === 'p' || t.name === 'hr' ? ' ' : ''; break;
-      default: s += escapeChars(t.src);
+      // with no link to its address, which GFM would make of it and of the text after it
+      default: s += escapeChars(t.src).replace(/:(?=\/\/)|(?<=\bwww)\./gi, '\\$&');
     }
     return s;
   };
-  // an element laid out within its paragraph is put on one line: a line of nothing but tags would be a block in MDX,
-  // which interrupts the paragraph
+  // the blanks between two tags of a table that stand in no cell: React takes them for text, which no table may hold
+  const cell = (t) => t.name === 'td' || t.name === 'th' || t.name === 'caption';
+  const between = (all, a, b) => {
+    const [from, to] = [tags[Number(a)], tags[Number(b)]];
+    const part = (t) => (t.name === 'table' || TABLE_PARTS.has(t.name)) && t.mode === 'jsx';
+    const inCell = (cell(from) && !from.close) || (cell(to) && to.close);
+    return part(from) && part(to) && !inCell ? `\uE030${a}\uE031` : all;
+  };
+  // an element laid out within its paragraph is put on one line, and so is a phrasing one with a tag alone on a line: a
+  // line of nothing but tags would be a block in MDX, which interrupts the paragraph. The last goes first, as the line
+  // it ends on may be the first of the next
   const joined = lines.slice();
-  const entries = new Set(tags.map((t) => t.entry).filter(Boolean));
-  for (const e of entries) {
-    if (!outer(e) || e.dropped || !(e.endLine > e.line)) continue;
-    for (let l = e.line + 1; l <= e.endLine && l < lines.length; l++) {
+  const apart = (t) => t.mode === 'break' || t.own || (t.entry && !t.entry.dropped && (t.entry.flow || outer(t.entry)));
+  // whether a line, or a part of it beside what stands apart from its text, holds nothing but tags
+  const bare = (l) => lines[l].slice(MARKERS.exec(lines[l])?.[0].length ?? 0).replace(/^\s*(?:>\s*)+/, '')
+    .replace(MARK, (m, id) => (apart(tags[Number(id)]) ? '\uE002\uE003' : m)).split(/\uE002\d*\uE003/)
+    .some((s) => s.trim() && !s.replace(MARK, (m, id) => (tags[Number(id)].mode === 'text' ? m : '')).trim());
+  const runs = entries.filter((e) => outer(e) && !e.dropped)
+    .concat(pairs.filter((p) => bare(p.line) || bare(p.endLine)));
+  for (const { line, endLine } of runs.sort((a, b) => b.line - a.line)) {
+    for (let l = line + 1; l <= endLine && l < lines.length; l++) {
       if (joined[l] === null) continue;
-      joined[e.line] = `${joined[e.line].trimEnd()} ${joined[l].trim()}`;
+      joined[line] = `${joined[line].trimEnd()} ${joined[l].replace(/^\s*(?:>\s*)+/, '').trim()}`;
       joined[l] = null;
     }
   }
   const result = [];
-  const tails = [];
-  for (const e of entries) if (e.tail) tails.push(e.tail);
+  const indentOf = (box) => ' '.repeat(box?.column ?? 0);
+  const broken = new Set(); // the list items broken by an element, which a line left of their text would end
   for (let l = 0; l < lines.length; l++) {
     if (joined[l] === null) continue;
-    if (meta[l] === 'fence' || !joined[l].includes('\uE030')) { result.push(joined[l]); continue; }
-    const text = joined[l].replace(MARK, (m, id) => render(tags[Number(id)]));
-    if (!text.includes(BREAK)) { result.push(text); continue; }
-    const indent = /^[ \t]*/.exec(lines[l])[0];
-    const pieces = text.split(BREAK);
-    pieces.forEach((p, k) => {
-      if (k > 0) result.push('');
-      if (p.trim()) result.push(indent + neutraliseESM(p.trim()));
+    const pad = indentOf(boxes[l]);
+    // a list item's marker stays before the first piece: alone on its line, it would be an item of its own
+    const marker = meta[l] === 'list' ? MARKERS.exec(joined[l])[0] : '';
+    const rendered = meta[l] === 'fence' ? joined[l] : joined[l].slice(marker.length)
+      .replace(/\uE030(\d+)\uE031[ \t]+(?=\uE030(\d+)\uE031)/g, between)
+      .replace(MARK, (m, id) => render(tags[Number(id)]));
+    const text = marker + (marker ? rendered.trimStart() : rendered);
+    if (!text.includes(BREAK)) {
+      const lazy = broken.has(boxes[l]) && !/^(fence|blank|list)$/.test(meta[l]) && columns(text) < pad.length;
+      // a tag taken off the line may leave it with another start
+      result.push(lazy ? pad + text.trimStart() : text === joined[l] ? text : textLine(text));
+      continue;
+    }
+    broken.add(boxes[l]);
+    let start = marker || pad;
+    text.slice(marker.length).split(BREAK).forEach((p, k) => {
+      if (k > 0 && !(marker && start === marker)) result.push('');
+      const piece = p.trim();
+      if (!piece) return;
+      // what the rest of the line kept from being a rule, an underline, a heading or an item
+      const bared = /^(?:[-*_=#+\s]+|\d{1,9}[.)])$/.test(piece);
+      // an end tag alone on its line would leave the paragraph of its start tag
+      if (k === 0 && !marker && /^(?:<\/[^<>]*>\s*)+$/.test(piece) && result.at(-1)?.trim()) {
+        result.push(`${result.pop()} ${piece}`);
+      } else result.push(start + (k === 0 && !bared ? textLine(piece) : textStart(piece)));
+      start = pad;
     });
+    if (marker && start === marker) result.push(marker.trimEnd());
   }
-  // synthetic end tags of elements left open, top to bottom
-  for (const t of tails.reverse()) result.push('', t.jsx);
+  // the end tags of elements left open, the last opened first
+  for (const e of [...entries].reverse()) {
+    if (e.tail && !e.dropped) result.push('', indentOf(boxes[e.line]) + e.tail.jsx);
+  }
   return result;
 }
 
@@ -755,8 +919,7 @@ export function tidy(lines) {
       if (inFence.test(line)) inFence = null;
       continue;
     }
-    const f = FENCE.exec(line);
-    if (isFence(f)) inFence = closer(f[2]);
+    inFence = fenceOf(line)?.close ?? null;
     if (!line.trim() && (!out.length || !out[out.length - 1].trim())) continue;
     out.push(line);
   }
