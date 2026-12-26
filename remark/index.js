@@ -50,8 +50,18 @@ const isEmbed = (node) => isJsx(node) && node.name === 'auto-fortran';
 // fumadocs-core's stringifier, which its search records and processed Markdown are sliced from the source with: the
 // content put into a page is registered with it as an embedded source. null where fumadocs-core has none.
 let stringifier;
-const loadStringifier = () => (stringifier ??= import('fumadocs-core/mdx-plugins/stringifier').then(
-  (m) => (typeof m.embedSource === 'function' && typeof m.replaceSource === 'function' ? m : null), () => null));
+async function loadStringifier() {
+  if (stringifier === undefined) {
+    // in a try block, where Turbopack and webpack let an import find nothing: elsewhere it stops the site's build
+    try {
+      const m = await import('fumadocs-core/mdx-plugins/stringifier');
+      stringifier = typeof m.embedSource === 'function' && typeof m.replaceSource === 'function' ? m : null;
+    } catch {
+      stringifier = null;
+    }
+  }
+  return stringifier;
+}
 
 /**
  * The remark plugin. `api`: the folders generate wrote, whose manifests hold the inventories, a folder or a list,

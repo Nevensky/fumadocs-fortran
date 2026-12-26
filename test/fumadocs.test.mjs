@@ -132,8 +132,8 @@ export default async function ({ ok, eq }) {
         eq(code.themes, { light: 'a', dark: 'b' }, `${what}: fumadocs' themes`);
       }
     }
-    const none = composeMdx({}, { ...plugins, rehypeCodeDefaultOptions: undefined }).rehypeCodeOptions;
-    eq([none.langs, none.transformers.length], [[], 3], 'defaults that have another name: no grammars');
+    const none = composeMdx({}, { ...plugins, rehypeCodeDefaultOptions: {} }).rehypeCodeOptions;
+    eq([none.langs, none.transformers.length], [[], 3], 'empty defaults: no grammars');
   }
   // maths and graphs
   {
@@ -498,6 +498,13 @@ export default async function ({ ok, eq }) {
     eq([letters(at('api/same.mdx').toc), at('api/none.mdx')], [[1, 1, 0], undefined],
       'nor does the data itself, and none stays none');
     ok(!('dataAt' in storage.read('api/solver_kernels.mdx')), 'a page that cannot be made again is left so');
+    {
+      const dataAt = () => lazyToc(items);
+      const kept = [Object.freeze({ format: 'page', data: lazyToc(items), dataAt }),
+        { format: 'page', data: lazyToc(items), get dataAt() { return dataAt; } }];
+      fortranPlugin().transformStorage({ storage: { getFiles: () => [0, 1], read: (i) => kept[i] } });
+      eq(kept.map(({ data }) => letters(data.toc)), Array(2).fill([1, 1, 0]), 'files that cannot be changed: their own data has the letters');
+    }
     const [a, b] = await Promise.all([asyncPage.load(), asyncPage.load()]);
     eq([loads, a === b, html(a.toc[0].title).includes('fdf-toc-subroutine')], [1, true, true], "an async page's load() gives the letters, and loads once");
 
@@ -516,6 +523,13 @@ export default async function ({ ok, eq }) {
     const odd = { type: 'root', children: ['text', null, { type: 'folder' }] };
     const { folder, root } = plugin.transformPageTree;
     eq(root.call(ctx, folder.call(ctx, structuredClone(odd))), odd, 'entries of no known kind stay as they are');
+    // a loader that hands its storage over in another way
+    const page60 = { type: 'folder', children: Array.from({ length: 61 }, (_, i) => ({ ...node(`p${i}`), $ref: 'api/gtsv.mdx' })) };
+    for (const context of [undefined, {}]) {
+      eq([file.call(context, node('gtsv'), 'api/gtsv.mdx'), folder.call(context, structuredClone(page60)),
+        root.call(context, structuredClone(page60))], [node('gtsv'), page60, page60],
+      `${context ? 'no storage' : 'no context'}: the page tree stays as it is`);
+    }
     // a part of a split unit (sidebar option B): named by its range, under its unit's folder, which has the letter
     files.set('api/big/mean.mdx', { format: 'page', data: { title: 'big: mean to median', fortran: { kind: 'module', part: 'big' } } });
     files.set('api/big/var.mdx', { format: 'page', data: { title: 'big: var', fortran: { kind: 'module', part: 'big' } } });

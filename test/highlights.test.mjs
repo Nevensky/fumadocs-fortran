@@ -2,7 +2,10 @@
 // and what it leaves as the highlighter made it; that a block's text stays and a site's build goes on, whatever the
 // highlighter does; and its time on long lines. test/shiki/syntax.test.mjs runs it on Highlights itself, and holds its
 // reading of the two grammars against Shiki's.
-import { fortranRehypeCode, transformerFortranSyntax } from '../shiki/index.js';
+import {
+  fortranRehypeCode, transformerFortranDirectives, transformerFortranLinks, transformerFortranNotation,
+  transformerFortranSyntax,
+} from '../shiki/index.js';
 import { compilerSentinels, fypp } from '../shiki/grammars.js';
 import { partsOf } from '../shiki/syntax.js';
 
@@ -157,6 +160,15 @@ export default async function ({ ok, eq }) {
       [undefined, undefined, undefined], 'a context without options');
     const plain = changed((lines) => lines.map((line) => line.map(({ content, offset }) => ({ content, offset }))));
     eq(textOf(colour(code, { context: { codeToTokens: plain } })), code, 'tokens without a look');
+    // the other transformers' hooks, given less than Shiki and Highlights give
+    const element = { type: 'element', tagName: 'code', properties: {}, children: [] };
+    const run = (transformer, context) => {
+      transformer.preprocess?.call(context, `${code} ! [!code highlight]`, { lang: 'f90' });
+      return transformer.code.call(context, structuredClone(element));
+    };
+    eq([transformerFortranNotation, transformerFortranDirectives, transformerFortranLinks].map((made) => (
+      [{}, { options: {} }].map((context) => run(made(), context)))),
+    Array(3).fill([undefined, undefined]), 'a context without options or meta');
   }
 
   // ---------------------------------------------------------------- the text stays

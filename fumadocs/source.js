@@ -97,11 +97,12 @@ export function fortranPlugin({ toc = true, sidebar = true } = {}) {
         // getPage(slugs, { props }), in fumadocs-core 16.20 and later, makes the page's data again with it
         const { dataAt } = file;
         if (typeof dataAt !== 'function' || lettered.has(dataAt)) continue;
-        file.dataAt = function dataWithLetters(...args) {
+        // an assignment would stop the build at a file that cannot be changed
+        Reflect.set(file, 'dataAt', function dataWithLetters(...args) {
           const data = dataAt.apply(this, args);
           withLetters(data, kinds);
           return data;
-        };
+        });
         lettered.add(file.dataAt);
       }
     };
@@ -109,7 +110,7 @@ export function fortranPlugin({ toc = true, sidebar = true } = {}) {
   if (sidebar) {
     plugin.transformPageTree = {
       file(node, filePath) {
-        const fortran = filePath ? fortranOf(this.storage?.read(filePath)) : undefined;
+        const fortran = filePath ? fortranOf(this?.storage?.read(filePath)) : undefined;
         if (!fortran) return node;
         if (typeof fortran.part === 'string') {
           const at = typeof node.name === 'string' ? node.name.indexOf(': ') : -1;

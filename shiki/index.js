@@ -154,7 +154,7 @@ export function transformerFortranNotation() {
   return {
     name: 'fumadocs-fortran:notation',
     preprocess(code, options) {
-      if (!isFortran(options.lang) || !code.includes('[!code')) return;
+      if (!this.meta || !isFortran(options.lang) || !code.includes('[!code')) return;
       const fixedForm = isFixedForm(options.lang);
       const kept = [];
       const marks = []; // { notation, at: the index of the line in kept }
@@ -176,7 +176,7 @@ export function transformerFortranNotation() {
       return kept.join('\n');
     },
     code(node) {
-      const marks = this.meta[NOTATION_KEY];
+      const marks = this.meta?.[NOTATION_KEY];
       if (!marks) return;
       const lines = node.children.filter((c) => c.type === 'element');
       for (const { notation, at } of marks) {
@@ -230,7 +230,7 @@ export function transformerFortranDirectives(options = {}) {
   return {
     name: 'fumadocs-fortran:directives',
     code(node) {
-      if (!isFortran(this.options.lang)) return;
+      if (!isFortran(this.options?.lang)) return;
       const source = this.source.split('\n');
       const lines = node.children.filter((c) => c.type === 'element');
       lines.forEach((line, i) => {
@@ -533,7 +533,7 @@ export function transformerFortranLinks(options = {}) {
   return {
     name: 'fumadocs-fortran:links',
     code(node) {
-      const { lang } = this.options;
+      const { lang } = this.options ?? {};
       if (!isFortran(lang)) return;
       const fixedForm = isFixedForm(lang);
       const lines = node.children.filter((c) => c.type === 'element');

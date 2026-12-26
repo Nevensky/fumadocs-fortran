@@ -1,7 +1,7 @@
 // The package in sites whose Fumadocs is not the one it was written for. The sites are made in the run's folder, each
 // with the package in its node_modules, as npm installs it, beside a stand-in for fumadocs-core:
 // - a fumadocs-core/mdx-plugins without a name that withFortran uses, each in turn: the module loads, and the options
-//   do without what the name is for;
+//   do without what the name is for, which the terminal says where a site shows it by no error;
 // - two copies of fumadocs-core, the package's and the site's: the plugins go to their places among the site's, which
 //   have other functions of the same names (stand-ins, and fumadocs-core itself through applyMdxPreset and MDX, where
 //   those can be imported);
@@ -66,15 +66,19 @@ export default async function ({ ok, eq, here, out }) {
     const remarkGfm = function remarkGfm() {};
     const rehypeToc = function rehypeToc() {};
     const mine = function mine() {};
-    // What withFortran makes of all its options with a fumadocs-core that lacks the names of `gone`: the plugins of the
-    // lists, given fumadocs' own, the elements that the search records keep, whether the code blocks have fumadocs'
-    // transformers and the package's, and an option of the site's own
-    const made = async (...gone) => {
-      const names = Object.entries(NAMES).filter(([name]) => !gone.includes(name));
-      const { url } = site(`without-${gone.join('-') || 'nothing'}`, Object.fromEntries(names));
+    // What withFortran makes of all its options with a fumadocs-core that has these names: the plugins of the lists,
+    // given fumadocs' own, the elements that the search records keep, whether the code blocks have fumadocs'
+    // transformers and the package's, and an option of the site's own; and what the terminal shows of two collections
+    let shown = [];
+    const madeOf = async (folder, names) => {
+      const { url } = site(folder, names);
+      const { warn } = console;
+      shown = [];
+      console.warn = (text) => shown.push(text);
       try {
         const theirs = await import(url('fumadocs-core/plugins.js'));
         const { withFortran } = await import(url('fumadocs-fortran/fumadocs/mdx.js'));
+        withFortran();
         const o = withFortran({
           math: { remarkMath, rehypeKatex },
           graphs: true,
@@ -95,8 +99,13 @@ export default async function ({ ok, eq, here, out }) {
         };
       } catch (e) {
         return `${e.name}: ${e.message}`;
+      } finally {
+        console.warn = warn;
       }
     };
+    /** The same with one that lacks the names of `gone`. */
+    const made = (...gone) => madeOf(`without-${gone.join('-') || 'nothing'}`,
+      Object.fromEntries(Object.entries(NAMES).filter(([name]) => !gone.includes(name))));
     const all = {
       remark: ['remarkFortran', 'remarkGfm', 'mine', 'remarkMath', 'remarkMdxMermaid', 'remarkFortranCodeLinks',
         'remarkFortranFences', 'remarkFortranSearch', 'remarkStructure'],
@@ -116,8 +125,16 @@ export default async function ({ ok, eq, here, out }) {
     eq(await made('remarkStructureDefaultOptions'), { ...all, keeps: ['Callout'] },
       'without remarkStructureDefaultOptions: the elements it has had');
     eq(await made('rehypeCode'), { ...all, rehype: plain }, 'without rehypeCode: KaTeX first all the same');
+    eq(shown, [], 'and the terminal shows nothing');
     eq(await made('rehypeCodeDefaultOptions'), { ...all, transformers: [false, true] },
       "without rehypeCodeDefaultOptions: the Fortran transformers and the site's own options");
+    eq([shown.length, /^withFortran: .* no rehypeCodeDefaultOptions, .* \[!code highlight\]/.test(shown[0])], [1, true],
+      'and the terminal says once what the code blocks lose');
+    // as fumadocs-core/mdx-plugins/rehype-code.core has them
+    const { rehypeCodeDefaultOptions } = NAMES;
+    eq(await madeOf('defaults-function', { ...NAMES, rehypeCodeDefaultOptions: `() => (${rehypeCodeDefaultOptions})` }), all,
+      'rehypeCodeDefaultOptions as a function: what it gives');
+    eq(shown, [], 'and nothing is lost');
     eq(await made(...Object.keys(NAMES)), {
       ...all, remark: less(drawn, 'remarkStructure'), rehype: plain, keeps: ['Callout'], transformers: [false, true],
     }, 'without any of them');
@@ -126,11 +143,22 @@ export default async function ({ ok, eq, here, out }) {
   // Turbopack and webpack stop a build at a member that a namespace lacks, where it is named
   ok(!/\bfumadocs\.\w/.test(fs.readFileSync(path.join(root, 'fumadocs/mdx.js'), 'utf8').replace(/^\/\/.*$/gm, '')),
     'fumadocs/mdx.js hands over the namespace whole, and names no member of it');
+  // and at an import() of a module that is not there, unless it stands in a try block
+  const calls = ['fumadocs', 'react', 'remark', 'shiki'].flatMap((dir) => fs.readdirSync(path.join(root, dir))
+    .filter((file) => file.endsWith('.js')).flatMap((file) => {
+      const text = fs.readFileSync(path.join(root, dir, file), 'utf8');
+      return [...text.matchAll(/\bimport\('([^']+)'\)/g)]
+        .map(({ index, 1: name }) => [`${dir}/${file}`, name, /\btry \{[^{}]*$/.test(text.slice(0, index))]);
+    }));
+  eq(calls, [['remark/index.js', 'fumadocs-core/mdx-plugins/stringifier', true]],
+    'each import() of a module by its name stands in a try block');
 
   // ---------------------------------------------------------------- two copies of fumadocs-core
   {
     // the plugins of one copy; another's are other functions of the same names
-    const copy = () => ({ remarkStructure: function remarkStructure() {}, rehypeCode: function rehypeCode() {} });
+    const copy = () => ({
+      remarkStructure: function remarkStructure() {}, rehypeCode: function rehypeCode() {}, rehypeCodeDefaultOptions: {},
+    });
     const ours = copy();
     const site = copy();
     const remarkGfm = function remarkGfm() {};
@@ -163,7 +191,9 @@ export default async function ({ ok, eq, here, out }) {
     eq(rehype({ rehypePlugins: (list) => list }, [site.rehypeCode, mine, ours.rehypeCode]),
       ['rehypeCode', 'mine', 'rehypeKatex', 'rehypeCode'], 'and of rehypeCode');
     // fumadocs-core has none, and an entry of the list is none either
-    const { remarkPlugins } = composeMdx({ remarkPlugins: (list) => [undefined, ...list] }, {});
+    const { remarkPlugins } = composeMdx({ remarkPlugins: (list) => [undefined, ...list] }, {
+      rehypeCodeDefaultOptions: {},
+    });
     eq(remarkPlugins([remarkGfm]).map((entry) => entry && nameOf(entry)),
       [undefined, 'remarkGfm', 'remarkFortranFences', 'remarkFortranSearch'],
       'without remarkStructure, an undefined entry is not that one');
@@ -230,7 +260,7 @@ export default async function ({ ok, eq, here, out }) {
       const value = 'call dgesv(n)';
       await remarkFortranCodeLinks()({ type: 'root', children: [{ type: 'code', lang: 'fortran', value }] }, {});
       const line = element('span', [element('span', [{ type: 'text', value }])]);
-      const links = compose({ codeLinks: true }, {}).rehypeCodeOptions.transformers
+      const links = compose({ codeLinks: true }, { rehypeCodeDefaultOptions: {} }).rehypeCodeOptions.transformers
         .find((t) => t.name === 'fumadocs-fortran:links');
       links.code.call({ options: { lang: 'fortran' }, addClassToHast() {} }, element('code', [line]));
       return line.children.filter((node) => node.tagName === 'a').map((a) => a.properties.title);

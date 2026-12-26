@@ -60,7 +60,8 @@ search dialog of its own, and say what no build reports.
   and `fortranPageSchema` brought the MDX plugins and the grammars into it. It brings the schema alone: the server code
   of a site made with `create-fumadocs-app` 16.3.37 is 2.8 MB, not 8.2 MB.
 - **A later Fumadocs without a plugin that `withFortran` uses.** The site builds without what that plugin is for, and
-  its graphs are drawn all the same. One that was missing stopped every page.
+  its graphs are drawn all the same. One that was missing stopped every page. So did a `fumadocs-core` without the
+  module `mdx-plugins/stringifier`, which `remarkFortran` asks for.
 - **The letters of a page made for `props`.** From Fumadocs 16.20 on, `getPage(slugs, { props })` makes the page's data
   again. Its table of contents had lost the letters that `fortranPlugin` gives each entry. A table that comes to
   `fortranToc` a second time no longer gets a second letter either.

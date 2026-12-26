@@ -84,7 +84,7 @@ export function composeMdx(options = {}, plugins = {}) {
     // fumadocs 16 highlights with Shiki, and its defaults name one of Shiki's engines. 17 highlights with Highlights,
     // on which a TextMate grammar stops the build, and its defaults name none. So the grammars go in only where one of
     // Shiki's is named. The site's own options count for nothing here, as they may still hold the `engine` of a 16
-    const defaults = plugins.rehypeCodeDefaultOptions ?? {};
+    const defaults = codeDefaults(plugins);
     const highlighter = SHIKI_ENGINES.has(defaults.engine) ? 'shiki' : 'highlights';
     const code = fortranRehypeCode({ ...defaults, ...rest.rehypeCodeOptions }, { ...grammars, highlighter });
     out.rehypeCodeOptions = code;
@@ -113,6 +113,23 @@ export function composeMdx(options = {}, plugins = {}) {
     out.remarkPlugins = addLast(out.remarkPlugins, [remarkFortranSearch, { level: search ?? 'full' }], plugins);
   }
   return firstFortran(out, api, plugins, false);
+}
+
+let told = false;
+/**
+ * fumadocs' options of its code blocks: an object, or a function that gives one, as that of
+ * fumadocs-core/mdx-plugins/rehype-code.core. Without them its own transformers are missing from every block, which a
+ * site shows by no error, so the terminal says it.
+ */
+function codeDefaults({ rehypeCodeDefaultOptions: given }) {
+  const defaults = typeof given === 'function' ? given() : given;
+  if (isObject(defaults)) return defaults;
+  if (!told) {
+    console.warn("withFortran: this fumadocs-core has no rehypeCodeDefaultOptions, so the site's code blocks lose what "
+      + "fumadocs' transformers do, such as [!code highlight]: update fumadocs-fortran");
+  }
+  told = true;
+  return {};
 }
 
 /**
