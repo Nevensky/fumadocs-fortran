@@ -3268,6 +3268,166 @@ Text \{c\}.
     ```
 - b
 
+==== code below the text of a step is in the step, though it stands left of that text
+1. First:
+  ```fortran
+  call a()
+  ```
+  and then
+   it goes on
+2. Second:
+  <pre>
+  b
+  </pre>
+ so
+
+    of `two
+    paragraphs`
+3. Third:
+  ```
+c
+  d
+  ```
+  | e | f |
+  |---|---|
+  | 1 | 2 |
+4. Fourth:
+  ```
+  g
+5. Fifth
+---- page
+1. First:
+   ```f90
+   call a()
+   ```
+   and then
+    it goes on
+2. Second:
+   ```text
+   b
+   ```
+   so
+
+    of `two paragraphs`
+3. Third:
+   ```
+   c
+     d
+     ```
+   | e | f |
+   |---|---|
+   | 1 | 2 |
+4. Fourth:
+   ```
+   g
+   ```
+5. Fifth
+
+==== but only right of its marker
+1. a
+   - b
+  ```
+  x
+  ```
+  c
+2. d
+  e
+  ```
+  x
+  ```
+  - f
+
+- g
+```
+x
+```
+ h
+
+    `i
+    j`
+
+- k
+  ```
+  x
+  ```
+l
+
+    `m
+    n`
+---- page
+1. a
+   - b
+   ```
+   x
+   ```
+   c
+2. d
+  e
+   ```
+   x
+   ```
+  - f
+
+- g
+```
+x
+```
+ h
+
+```text
+`i
+j`
+```
+
+- k
+  ```
+  x
+  ```
+l
+
+```text
+`m
+n`
+```
+
+==== and below a blank line only four columns in
+- a
+  ```
+  x
+  ```
+
+ b
+
+    `c
+    d`
+
+- ```
+  x
+  ```
+  e
+
+    `f
+    g`
+---- page
+- a
+  ```
+  x
+  ```
+
+ b
+
+```text
+`c
+d`
+```
+
+- ```
+  x
+  ```
+  e
+
+    `f g`
+
 ==== the lines of a formula in a <pre> stay in its item
 @note
 - one

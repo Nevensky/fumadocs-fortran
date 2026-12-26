@@ -5,7 +5,7 @@
 
 import {
   DISPLAY_LINE, HEADING, HTML_HEADING, LIST_ITEM, NO_ITEM, NOTE_PLACE, PRE, RULE, TABLE_DELIM, UNDERLINE, codeSpans,
-  columns, detab, fenceAt, fenceOf, joinSpans, lastPre, openBlocks, spanEnd, textColumns, textStart,
+  codeEnd, columns, detab, fenceAt, fenceOf, joinSpans, lastPre, openBlocks, spanEnd, textColumns, textStart,
 } from '../docs/markdown.js';
 import { ENTITIES } from './entities.js';
 import { SHIKI_LANGS } from './shiki-langs.js';
@@ -143,6 +143,7 @@ const INTERRUPTS = /^\s*(`{3,}|~{3,}|#{1,6}(\s|$)|>)/;
 // a line of <p> tags, or a heading with no text
 const SHOWS_NOTHING = /^\s*(?:(?:<\/?p(?:\s[^<>]*)?>\s*)+|#{1,6}[#\s]*)$/i;
 const startsBlock = (line) => INTERRUPTS.test(line) || HTML_HEADING.test(line) || htmlTag(line.trimStart())?.block;
+const goesOn = (line) => line?.trim() && !LIST_ITEM.test(line) && !startsBlock(line);
 // a heading on the line of a list item's marker or in a quote: what stands before it, and its text
 const INNER_HEADING = /^((?:[ \t]*(?:[-*+]|\d{1,9}[.)]|>)[ \t]+)+)#{1,6}([ \t]+\S.*)$/;
 /**
@@ -271,14 +272,17 @@ export function safeMarkdown(md, opts = {}) {
   // left of an item's text ends the item, unless it carries on the item's paragraph
   const items = [];
   const column = () => (items.length ? items[items.length - 1].column : 0);
-  const openItems = (columns) => columns.forEach((at) => items.push({ column: at, within: items[items.length - 1] }));
+  const openItems = (line) => textColumns(line).reduce((marker, at) => {
+    items.push({ marker, column: at, within: items[items.length - 1] });
+    return at;
+  }, columns(line));
   let table = false;
   // code opens after `before`: the list items whose markers it holds are open, and code with a line left of the item's
   // text moves into the item; gives the indentation of the code's fence, and the code's lines (with the line that
   // closes it, last, if `below` has the lines after that)
   const openCode = (before, body, below) => {
     const marker = LIST_ITEM.test(before);
-    if (marker) openItems(textColumns(`${before}$`));
+    if (marker) openItems(`${before}$`);
     const indent = marker ? ' '.repeat(column()) : before;
     const code = below ? body.slice(0, -1) : body;
     const left = (l) => l.trim() && columns(l) < column();
@@ -309,11 +313,11 @@ export function safeMarkdown(md, opts = {}) {
   let starts;
   for (let i = 0; i < lines.length; i++) {
     let line = lines[i];
-    const ind = columns(line);
+    const written = columns(line);
     if (fence) {
       // a line left of the text of the list item the fence opened in ends the item, and the fence with it; so does the
       // place of a note
-      if (!(item && line.trim() && ind < item) && !NOTE_PLACE.test(line)) {
+      if (!(item && line.trim() && written < item) && !NOTE_PLACE.test(line)) {
         push(line, 'fence');
         if (fence.test(line)) fence = null;
         starts = true;
@@ -330,9 +334,23 @@ export function safeMarkdown(md, opts = {}) {
     }
     const blank = starts ?? (out.length === 0 || out[out.length - 1].trim() === '');
     starts = undefined;
+    const above = meta[meta.length - 1] ?? 'blank';
+    // code right below the text of a list item is in the item, as is the text right below that code: where it stands
+    // right of the item's marker but left of its text, it moves there
+    const home = /^(text|list|math|fence)$/.test(above) ? items.findLast((e) => e.marker < written) : undefined;
+    if (home && written < home.column && line.trim() && !LIST_ITEM.test(line)) {
+      let end = codeEnd(lines, i);
+      if (end < 0 && above === 'fence') end = i;
+      // the lines of a paragraph, or of a fence that nothing closes
+      if (end === i) while (goesOn(lines[end + 1])) end++;
+      // code with a line left of its fence moves in openCode, and a paragraph's lines need not stand where it starts
+      if (lines.slice(i + 1, end + 1).some((l) => l.trim() && columns(l) < written)) end = i;
+      for (let k = i; k <= end; k++) if (lines[k].trim()) lines[k] = ' '.repeat(home.column - written) + detab(lines[k]);
+      line = lines[i];
+    }
+    const ind = columns(line);
     // indented code: 4 columns past the list level, after a blank line, but not in an HTML block
     const coded = blank && line.trim() !== '' && ind >= 4 * depth + 4 && !html.holds(i);
-    const above = meta[meta.length - 1] ?? 'blank';
     // whether the line goes on with the paragraph above it though it looks like a list item: not left of the item that
     // the paragraph stands in
     const noItem = NO_ITEM.test(line) && ind >= column();
@@ -340,11 +358,11 @@ export function safeMarkdown(md, opts = {}) {
     if (line.trim() && !coded) {
       const listed = LIST_ITEM.test(line) && !RULE.test(line) && !(para >= 0 && noItem);
       if (listed && ind < 4 * depth + 4) depth = Math.floor(ind / 4) + 1;
-      else if (blank) depth = Math.min(depth, Math.floor(ind / 4));
+      else if (blank) depth = Math.min(depth, Math[above === 'fence' && items.length ? 'ceil' : 'floor'](written / 4));
     }
     // the list items the line is left of end with it, unless it carries on their paragraph or shows nothing
     const note = NOTE_PLACE.exec(line);
-    const lazy = !note && /^(text|list|math)$/.test(above) && !LIST_ITEM.test(line) && !startsBlock(line);
+    const lazy = !note && /^(text|list|math)$/.test(above) && goesOn(line);
     const shows = line.trim() && !SHOWS_NOTHING.test(line) && !html.stray(i);
     if (shows && !lazy) while (items.length && ind < column()) items.pop();
     // the place of a FORD note, whose callout stands in the list item that is open, and never in code
@@ -446,14 +464,14 @@ export function safeMarkdown(md, opts = {}) {
     const moved = items.length && ind < column() && line.trim()
       && (above === 'math' || (above !== 'blank' && DISPLAY_LINE.test(line)));
     const next = lines[i + 1] ?? '';
-    if (!line.trim()) table = false;
-    else if (!table && line.includes('|') && next.includes('|') && TABLE_DELIM.test(next)) table = true;
+    if (!line.trim() || LIST_ITEM.test(line)) table = false;
+    if (!table && line.includes('|') && next.includes('|') && TABLE_DELIM.test(next)) table = true;
     if (table) line = cellCode(line);
     const text = (moved ? ' '.repeat(column()) : '') + textLine(inline(moved ? line.trimStart() : line, tags));
     const listed = LIST_ITEM.test(line) && !(/^(text|list)$/.test(above) && noItem);
     const kind = !text.trim() ? 'blank' : DISPLAY_LINE.test(text) ? 'math' : table ? 'table' : RULE.test(line) ? 'flow'
       : listed ? 'list' : /^\s*>/.test(line) ? 'quote' : TAGS_ONLY.test(text) ? 'flow' : 'text';
-    if (kind === 'list') openItems(textColumns(line));
+    if (kind === 'list') openItems(line);
     push(text, kind);
     if (RULE.test(line)) starts = true;
     // paragraph lines, which a setext underline could turn into a heading; a line of nothing but tags is a block

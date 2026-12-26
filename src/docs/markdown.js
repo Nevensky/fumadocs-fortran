@@ -253,6 +253,12 @@ function preEnd(lines, i) {
   return end;
 }
 
+/** The last line of the fence (its first, where nothing closes it) or the <pre> block that opens at lines[i], or -1. */
+export function codeEnd(lines, i) {
+  const fence = fenceAt(lines, i);
+  return fence ? Math.max(fence.end, i) : preEnd(lines, i);
+}
+
 const NEVER_CODE = (line) => NOTE_PLACE.test(line) || DISPLAY_LINE.test(line);
 
 /**
@@ -269,11 +275,13 @@ export function codeLines(lines, { pre = true, below } = {}) {
   let starts = true; // whether a block starts at the line, as after a blank one
   let para = 0; // the lines of the paragraph above it: an underline makes one line a heading
   let from = -1; // how far in the paragraph's text stands, or that of the list item it goes on with
+  let within = false; // whether the line above ends a block of code in a list item
   const level = (line, ind, blank) => {
     const item = LIST_ITEM.test(line) && !RULE.test(line)
       && !(para && NO_ITEM.test(line) && (!depth || ind >= from));
     if (item && ind < 4 * depth + 4) depth = Math.floor(ind / 4) + 1;
-    else if (blank) depth = Math.min(depth, Math.floor(ind / 4));
+    // text right below code in an item is in the item, where it stands right of the marker
+    else if (blank) depth = Math.min(depth, Math[within ? 'ceil' : 'floor'](ind / 4));
   };
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
@@ -290,6 +298,7 @@ export function codeLines(lines, { pre = true, below } = {}) {
       i = end;
       starts = true;
       para = 0;
+      within = ind > 0 || LIST_ITEM.test(line);
       continue;
     }
     if (coded) {
@@ -304,6 +313,7 @@ export function codeLines(lines, { pre = true, below } = {}) {
       continue;
     }
     if (line.trim()) level(line, ind, blank);
+    within = false;
     html.read(i);
     starts = !line.trim() || HEADING.test(line) || RULE.test(line) || HTML_HEADING.exec(line)?.[3].trim() === ''
       || (para === 1 && UNDERLINE.test(line));
