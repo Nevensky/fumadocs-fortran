@@ -207,9 +207,28 @@ export default async function ({ ok, eq, here, out }) {
   ok(nightly.includes("cron: '30 3 * * *'") && nightly.includes("github.event.schedule == '30 3 * * *'"),
     'the corpora run at 03:30 UTC');
   ok(/--max-total 1000000000 --max-page 8000000 \\\n\s+--max-elements 80000/.test(nightly), 'the weekly budgets');
+
+  // the canary's legs: the floor (SPEC §0.5), the last 16 and the latest. Up to 16 fumadocs-ui is Radix UI's, so those
+  // two install @fumadocs/base-ui under its name; 17's is Base UI's own
   const canary = fs.readFileSync(path.join(repo, '.github/workflows/canary.yml'), 'utf8');
-  ok(/leg: floor\n\s+core: 16\.18\.4\n\s+ui: 16\.18\.4\n\s+mdx: 15\.5\.3\n/.test(canary),
-    "the canary's floor: fumadocs-core and fumadocs-ui 16.18.4, fumadocs-mdx 15.5.3 (SPEC §0.5)");
+  const legs = [...canary.matchAll(/^ {10}- leg: (.+)\n((?: {12}\w+: .+\n)+)/gm)].map(([, leg, rest]) => ({ leg,
+    ...Object.fromEntries([...rest.matchAll(/(\w+): '?([^'\n]+)/g)].map(([, key, value]) => [key, value])) }));
+  const alias = 'npm:@fumadocs/base-ui@';
+  eq(legs, [
+    { leg: 'floor', core: '16.18.4', ui: '16.18.4', mdx: '15.5.3', alias },
+    { leg: 'last 16', core: '16.20.6', ui: '16.20.6', mdx: '16.1.7', alias },
+    { leg: 'latest', core: 'latest', ui: 'latest', mdx: 'latest' },
+  ], "the canary's legs");
+  ok(canary.includes('"fumadocs-core@$CORE" "fumadocs-ui@$ALIAS$UI" "fumadocs-mdx@$MDX"')
+    && ['ALIAS: ${{ matrix.alias }}', 'CORE: ${{ matrix.core }}', 'UI: ${{ matrix.ui }}', 'MDX: ${{ matrix.mdx }}']
+      .every((line) => canary.includes(`\n          ${line}\n`)), 'each leg installs its own versions, by its alias');
+  ok(/matrix\.leg == 'latest' \}\}\n\s+run: node test\/run\.mjs site\n/.test(canary),
+    "the latest leg runs the site's tests");
+  const limits = fs.readFileSync(path.join(repo, 'docs/content/docs/agents/limits.mdx'), 'utf8').split('\n');
+  eq(legs.filter(({ leg, core, mdx }) => {
+    const rows = limits.filter((line) => line.endsWith(`| the canary's ${leg} leg, weekly |`)).join('\n');
+    return !rows.includes(core) || !rows.includes(mdx);
+  }), [], "Limits' table has each leg's versions");
 
   // ---------------------------------------------------------------- check-external.mjs: the URLs
 
