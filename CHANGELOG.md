@@ -7,10 +7,13 @@ the components' props, so pin the version you use. The model that `dump` prints 
 
 ## Unreleased
 
+Builds on Fumadocs 17 as well as on 16, from 16.18.4 on, so a site can stay on 16. The generated pages change: after the
+update, run your reference script again and commit what it writes, on 16 too. Where no page of a reference changes, its
+manifest does, which records the version.
+
 ### Upgrading to Fumadocs 17
 
-This release builds on Fumadocs 17 as well as on 16, from 16.18.4 on, so a site can stay on 16. 0.9.1 and older stop the
-build of a site on 17 at every page with a code block:
+0.9.1 and older stop the build of a site on 17 at every page with a code block:
 `WebAssembly.Module.exports(): Argument 0 must be a WebAssembly.Module`.
 
 To take a site from 16 to 17, install the four packages together, in the site's folder. `fumadocs-mdx` 16 needs Node.js
@@ -22,8 +25,7 @@ npm install fumadocs-fortran@latest fumadocs-core@latest fumadocs-ui@latest fuma
 
 npm also installs `fumadocs-core` 17 alone, with no more than a warning, and the site then does not build.
 
-The update of fumadocs-fortran itself changes pages: run your reference script again, and commit what it writes. The
-pages are the same for Fumadocs 16 and 17, as are the package's imports, components and stylesheet.
+The generated pages are the same for Fumadocs 16 and 17, as are the package's imports, components and stylesheet.
 
 A site made with the Get started of 0.9.1 needs no other change. Another may:
 
