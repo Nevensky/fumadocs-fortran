@@ -12,18 +12,11 @@
 // With `api`, the site's own pages get [[links]], |aliases|, {!file!} and <auto-fortran> (fumadocs-fortran/remark).
 // It needs fumadocs-core, which every Fumadocs site has.
 
-import {
-  rehypeCode,
-  rehypeCodeDefaultOptions,
-  remarkMdxMermaid,
-  remarkStructure,
-  remarkStructureDefaultOptions,
-} from 'fumadocs-core/mdx-plugins';
-import { composeMdx, wrapSchema } from './compose.js';
-
-const PLUGINS = {
-  rehypeCode, rehypeCodeDefaultOptions, remarkMdxMermaid, remarkStructure, remarkStructureDefaultOptions,
-};
+// The whole namespace goes to composeMdx, which does without a name that a later fumadocs-core drops. An import of the
+// name would stop every page, and so would fumadocs.NAME, which Turbopack and webpack refuse where there is none.
+import * as fumadocs from 'fumadocs-core/mdx-plugins';
+import { composeMdx } from './compose.js';
+import { wrapSchema } from './schema.js';
 
 /**
  * The MDX options for applyMdxPreset (a collection's mdxOptions) or defineConfig's mdxOptions: the site's own options,
@@ -34,7 +27,7 @@ const PLUGINS = {
  * remarkPlugins moves there too).
  */
 export function withFortran(options = {}) {
-  return composeMdx(options, PLUGINS);
+  return composeMdx(options, fumadocs);
 }
 
 /**

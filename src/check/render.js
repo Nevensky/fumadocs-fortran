@@ -11,6 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { remarkMermaid } from '../../remark/mermaid.js';
 
 /** What rendering imports from the site's folder, each with the package that has it. */
 const NEEDED = [['react', 'react'], ['react/jsx-runtime', 'react'], ['react-dom/server', 'react-dom'],
@@ -119,21 +120,6 @@ function real(file) {
   } catch {
     return file;
   }
-}
-
-/** As fumadocs-core's remarkMdxMermaid: each ```mermaid block becomes <Mermaid chart="…" />. */
-function remarkMermaid() {
-  const visit = (node) => {
-    if (!Array.isArray(node.children)) return;
-    node.children = node.children.map((child) => (child.type === 'code' && child.lang === 'mermaid'
-      ? {
-        type: 'mdxJsxFlowElement', name: 'Mermaid', children: [], position: child.position,
-        attributes: [{ type: 'mdxJsxAttribute', name: 'chart', value: child.value }],
-      }
-      : child));
-    node.children.forEach(visit);
-  };
-  return visit;
 }
 
 /**

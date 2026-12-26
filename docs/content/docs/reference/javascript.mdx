@@ -185,6 +185,9 @@ A model as `dump` writes it, or its JSON text, which the files are built from in
 The MDX options and the page schema of a Fumadocs site's docs collection, for `defineDocs` in `lib/source.ts` or
 `source.config.ts`. It imports `fumadocs-core/mdx-plugins`, which every Fumadocs site has.
 
+A plugin of `fumadocs-core/mdx-plugins` that a later version drops costs [what it is for](/docs/agents/limits#edges),
+not the build.
+
 ### withFortran [#withfortran]
 
 ```ts
@@ -211,7 +214,7 @@ const docs = defineDocs({
 | `FortranMdxOptions` | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `math?` | `{ remarkMath: Pluggable; rehypeKatex: Pluggable }` | none | The default exports of remark-math and rehype-katex, which the site installs, for the pages' `$…$` and `$$…$$`. rehype-katex gets [`katexMacros`](#katexmacros) under the macros of its own options. |
-| `graphs?` | `boolean` | `false` | Fumadocs' `remarkMdxMermaid`, which turns each ` ```mermaid ` block into a [`Mermaid`](#mermaid) element, for the component the site registers. |
+| `graphs?` | `boolean` | `false` | Fumadocs' `remarkMdxMermaid`, or the package's own where there is none, which turns each ` ```mermaid ` block into a [`Mermaid`](#mermaid) element, for the component the site registers. |
 | `grammars?` | `FortranLanguageOptions` | the grammars' | The options of the Fortran grammars, as [`getFortranLanguages`](#getfortranlanguages) takes them. |
 | `search?` | `'full' \| 'arguments' \| 'entities'` | `'full'` | The search level of a page whose front matter gives none. [Large references](/docs/guides/large-references#search) says what each level keeps. |
 | `api?` | `string \| readonly string[]` | none | The folders `generate` wrote, relative to the folder the site builds in, for [`remarkFortran`](#remarkfortran): the site's own pages link and embed their entities. |
@@ -248,6 +251,9 @@ schema, so extend `base` before wrapping it.
 It checks the field as `buildPages` writes it, and a wrong value is an issue at its path, such as `fortran.search`.
 `PageSchema<S>` types `page.data.fortran` as a [`FortranFrontmatter`](/docs/agents/api#buildpages). A `TypeError` names
 a `base` that is no Standard Schema.
+
+Fumadocs MDX 16 validates the front matter in the site's own server bundle. The schema goes into it alone, without the
+MDX plugins and the grammars.
 
 ## fumadocs-fortran/source [#fumadocs-fortran-source]
 

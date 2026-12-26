@@ -8,8 +8,9 @@
 // as in the docs site's node_modules. What cannot run is skipped with one line.
 import { createRequire } from 'node:module';
 import {
-  composeMdx, remarkFortranCodeLinks, remarkFortranFences, remarkFortranSearch, wrapSchema,
+  composeMdx, remarkFortranCodeLinks, remarkFortranFences, remarkFortranSearch,
 } from '../fumadocs/compose.js';
+import { wrapSchema } from '../fumadocs/schema.js';
 import { katexMacros } from '../src/docs/math.js';
 import { remarkFortran } from '../remark/index.js';
 

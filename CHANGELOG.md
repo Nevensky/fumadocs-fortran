@@ -56,6 +56,11 @@ search dialog of its own, and say what no build reports.
 
 ### Fixed
 
+- **The server bundle with Fumadocs MDX 16.** Fumadocs MDX 16 validates front matter in the site's own server bundle,
+  and `fortranPageSchema` brought the MDX plugins and the grammars into it. It brings the schema alone: the server code
+  of a site made with `create-fumadocs-app` 16.3.37 is 2.8 MB, not 8.2 MB.
+- **A later Fumadocs without a plugin that `withFortran` uses.** The site builds without what that plugin is for, and
+  its graphs are drawn all the same. One that was missing stopped every page.
 - **A function for `remarkPlugins` type-checks.** In a strict project, TypeScript refused
   `withFortran({ remarkPlugins: (defaults) => [myPlugin, ...defaults] })`, and `next build` stopped with it. `defaults`
   is now typed, alone and beside `api`, `math` and the other options, and so it is for `rehypePlugins`.

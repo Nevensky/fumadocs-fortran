@@ -7,6 +7,8 @@ import { isFortran, SHIKI_ENGINES } from '../shiki/syntax.js';
 import { katexMacros } from '../src/docs/math.js';
 import { remarkFortran } from '../remark/index.js';
 import { readInventory } from '../remark/inventory.js';
+import { remarkMermaid } from '../remark/mermaid.js';
+import { SEARCH_LEVELS, isObject } from './schema.js';
 
 // The elements of the generated pages' components (FortranArg, FortranBadge, FortranRef, …), whose search records
 // take their text rather than their tags
@@ -15,9 +17,6 @@ const FORTRAN_ELEMENT = /^Fortran[A-Z]/;
 // it as remarkStructureDefaultOptions.filterElement
 const STATIC_TAGS = /^(File|TypeTable|Callout|Card)$/;
 
-/** The search levels of a page, richest first: its front matter's `fortran.search`, or withFortran's `search`. */
-export const SEARCH_LEVELS = ['full', 'arguments', 'entities'];
-
 const pluginOf = (entry) => (Array.isArray(entry) ? entry[0] : entry);
 const hasPlugin = (list, plugin) => Array.isArray(list) && list.some((entry) => pluginOf(entry) === plugin);
 const usable = (p) => typeof p === 'function' || (Array.isArray(p) && typeof p[0] === 'function');
@@ -25,7 +24,8 @@ const usable = (p) => typeof p === 'function' || (Array.isArray(p) && typeof p[0
 /**
  * The MDX options of withFortran: `options` as fumadocs-mdx's applyMdxPreset takes them, with `math`, `graphs`,
  * `grammars`, `search`, `api` and `codeLinks`, and `plugins`, from fumadocs-core/mdx-plugins: { rehypeCode,
- * rehypeCodeDefaultOptions, remarkMdxMermaid, remarkStructure, remarkStructureDefaultOptions }.
+ * rehypeCodeDefaultOptions, remarkMdxMermaid, remarkStructure, remarkStructureDefaultOptions }. A later fumadocs-core
+ * can lack any of them, which costs the pages at most what that one is for.
  */
 export function composeMdx(options = {}, plugins = {}) {
   if (!options || typeof options !== 'object') throw new TypeError('withFortran: options must be an object');
@@ -62,12 +62,7 @@ export function composeMdx(options = {}, plugins = {}) {
     const [plugin, own = {}] = Array.isArray(rehypeKatex) ? rehypeKatex : [rehypeKatex];
     katex = [plugin, { ...own, macros: { ...katexMacros, ...own.macros } }];
   }
-  if (graphs) {
-    if (typeof plugins.remarkMdxMermaid !== 'function') {
-      throw new Error('withFortran: fumadocs-core has no remarkMdxMermaid');
-    }
-    remark.push(plugins.remarkMdxMermaid);
-  }
+  if (graphs) remark.push(plugins.remarkMdxMermaid ?? remarkMermaid);
   if (remark.length) out.remarkPlugins = addRemark(rest.remarkPlugins, remark, plugins, minimal);
   if (katex) out.rehypePlugins = addKatex(rest.rehypePlugins, katex, plugins, minimal);
   if (minimal) return firstFortran(out, api, plugins, true);
@@ -454,59 +449,4 @@ function codeSpan(value) {
   while (v.includes(fence)) fence += '`';
   const pad = v.startsWith('`') || v.endsWith('`') ? ' ' : '';
   return `${fence}${pad}${v}${pad}${fence}`;
-}
-
-// ---------------------------------------------------------------- the page schema
-
-const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
-
-/** The `fortran` field of a page's frontmatter: { value }, or { issues }. */
-function readFortran(data) {
-  if (!isObject(data) || data.fortran === undefined) return { value: undefined };
-  const f = data.fortran;
-  const issue = (message, ...path) => ({ issues: [{ message, path: ['fortran', ...path] }] });
-  if (!isObject(f)) return issue('Expected an object, as fumadocs-fortran writes it');
-  if (f.kind !== undefined && typeof f.kind !== 'string') return issue('Expected a string', 'kind');
-  if (f.toc !== undefined) {
-    if (!isObject(f.toc)) return issue('Expected an object of anchors and kinds', 'toc');
-    for (const [anchor, kind] of Object.entries(f.toc)) {
-      if (typeof kind !== 'string') return issue('Expected a string', 'toc', anchor);
-    }
-  }
-  if (f.search !== undefined && !SEARCH_LEVELS.includes(f.search)) {
-    return issue("Expected 'full', 'arguments' or 'entities'", 'search');
-  }
-  if (f.part !== undefined && typeof f.part !== 'string') return issue('Expected a string', 'part');
-  if (f.split !== undefined && typeof f.split !== 'boolean') return issue('Expected true or false', 'split');
-  return { value: f };
-}
-
-/**
- * A Standard Schema that validates as `base` does and keeps the `fortran` field, which a schema such as fumadocs'
- * pageSchema drops. `base` is a Standard Schema (Zod, Valibot, ArkType, …), or a function of fumadocs-mdx's context
- * that returns one.
- */
-export function wrapSchema(base) {
-  if (typeof base === 'function' && !('~standard' in base)) return (context) => wrapSchema(base(context));
-  const std = base?.['~standard'];
-  if (!std || typeof std.validate !== 'function') {
-    throw new TypeError('fortranPageSchema: give it the schema of your pages, such as pageSchema from '
-      + 'fumadocs-core/source/schema');
-  }
-  const merge = (result, own) => {
-    if (result.issues || own.issues) return { issues: [...(result.issues ?? []), ...(own.issues ?? [])] };
-    if (own.value === undefined || !isObject(result.value)) return result;
-    return { value: { ...result.value, fortran: own.value } };
-  };
-  return {
-    '~standard': {
-      version: 1,
-      vendor: 'fumadocs-fortran',
-      validate(value, ...rest) {
-        const own = readFortran(value);
-        const result = std.validate(value, ...rest);
-        return typeof result?.then === 'function' ? result.then((r) => merge(r, own)) : merge(result, own);
-      },
-    },
-  };
 }
