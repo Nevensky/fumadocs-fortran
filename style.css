@@ -334,12 +334,6 @@
 
 .fdf-arg-doc > :last-child { margin-bottom: 0; }
 
-/* a wide formula scrolls in its place, rather than widening the table */
-.fdf-arg-doc .katex-display {
-  overflow-x: auto;
-  overflow-y: hidden;
-}
-
 .fdf-arg-fields {
   display: flex;
   flex-direction: column;
@@ -1488,6 +1482,24 @@
 .pele .pele-node:is(.fdfAbstract, .fdfExternal) :is(rect, path, polygon, circle, ellipse) {
   stroke-dasharray: 5 3 !important;
 }
+
+/* ---- a phone's screen: wide formulas and long names ---- */
+
+/* fumadocs' layout cuts off what is wider than the screen. A formula scrolls in its place, on the site's own pages too:
+   KaTeX does no more than set it. The padding keeps the top of an exponent, which overflow-y: hidden would cut. These
+   rules are in :where(), so that any of the site's own wins. */
+:where(.katex-display) {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-block: 0.25rem;
+}
+
+/* A Fortran name has no place to break at, and neither has the file beside it. On a page with badges, a card or a graph
+   it breaks where the line ends. In a heading, and in the links to the pages before and after, which fumadocs sets as
+   flex boxes, only anywhere lets it; in a table, anywhere would set a name as a column of letters. */
+:where(article:has(.fdf-badges, .fdf-ref, .fdf-graph)) { overflow-wrap: break-word; }
+
+:where(article:has(.fdf-badges, .fdf-ref, .fdf-graph) :is(h1, h2, h3, h4, h5, h6, a p)) { overflow-wrap: anywhere; }
 
 /* ---- right to left: Fortran reads left to right on any page ---- */
 

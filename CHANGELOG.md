@@ -193,6 +193,9 @@ search dialog of its own, and say what no build reports.
 - **Examples in the form that Fumadocs' templates have.** The JavaScript API page defines the docs collection with
   `fumadocs-mdx/macro`, the one way in `fumadocs-mdx` 16, and calls `loader` with the source first. It names the older
   forms, and where they still work.
+- **Wide formulas and long names on a phone.** A formula wider than the screen was cut off, on the generated pages and
+  on a site's own. It scrolls in its place. A long name in a heading made the page scroll sideways, and it breaks. The
+  rules are in `fumadocs-fortran/style.css`, and a site's own rule for `.katex-display` wins over them.
 - **Images in a static export.** Publish on GitHub Pages sets `images: { unoptimized: true }` in `next.config.mjs`, and
   Move from FORD or Doxygen asks for it. On the site that Get started makes, `next dev` answered 500 at a page with an
   image, such as the logo of a FORD project, and the built page lacked the image. A site that has followed the guides

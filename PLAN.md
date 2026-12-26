@@ -421,6 +421,9 @@ Start a new site makes one first.
   `--pele-*` variables mapped to them for the graphs.
   - Library colour tokens (`--fdf-omp`, `--fdf-mpi`, …) can be overridden by sites.
   - Directive lines get a tint, because theme colours alone do not separate them from keywords.
+  - Two rules reach past the components, for phones, where fumadocs' layout cuts off what is wider than the screen: a
+    display formula scrolls in its place, and a long name breaks on a page with badges, a card or a graph. The formulas
+    and headings of a generated page have no element of the package's around them.
   - No Tailwind `@source` line is needed.
 
 ## 8. HPC layer
