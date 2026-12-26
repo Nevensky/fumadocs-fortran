@@ -392,12 +392,13 @@ export default async function ({ ok, eq }) {
   const html = (node) => renderToStaticMarkup(React.createElement(React.Fragment, null, node));
   {
     const plugin = fortranPlugin();
-    eq([plugin.name, plugin.enforce, typeof plugin.transformStorage, typeof plugin.transformPageTree.file, typeof plugin.transformPageTree.folder],
-      ['fumadocs-fortran', 'pre', 'function', 'function', 'function'], 'a loader plugin that runs first');
+    const kindsOf = (transform) => ['file', 'folder', 'root'].map((name) => typeof transform[name]);
+    eq([plugin.name, plugin.enforce, typeof plugin.transformStorage, ...kindsOf(plugin.transformPageTree)],
+      ['fumadocs-fortran', 'pre', 'function', 'function', 'function', 'function'], 'a loader plugin that runs first');
     eq([fortranPlugin({ toc: false }).transformStorage, fortranPlugin({ sidebar: false }).transformPageTree], [undefined, undefined],
       'toc: false and sidebar: false leave their parts out');
-    eq([typeof fortranPlugin({ sidebar: { group: 0 } }).transformPageTree.file, fortranPlugin({ sidebar: { group: 0 } }).transformPageTree.folder],
-      ['function', undefined], 'sidebar: { group: 0 } keeps the letters and leaves runs whole');
+    eq(kindsOf(fortranPlugin({ sidebar: { group: 0 } }).transformPageTree), ['function', 'undefined', 'undefined'],
+      'sidebar: { group: 0 } keeps the letters and leaves runs whole');
     const groupError = (group) => {
       try {
         fortranPlugin({ sidebar: { group } });
@@ -433,7 +434,20 @@ export default async function ({ ok, eq }) {
         return Promise.resolve(lazyToc(items));
       },
     };
-    const files = new Map([['api/solver_kernels.mdx', { format: 'page', data: page }], ['index.mdx', { format: 'page', data: intro }],
+    // pages whose data getPage(slugs, { props }) makes again, with dataAt: as fumadocs-mdx does, which runs the page
+    // again for the props, eager and async, as a copy, whose toc has its letters, as the same data, and not at all
+    const { load, ...unloaded } = asyncPage;
+    const again = [
+      ['api/eager.mdx', lazyToc(items), () => lazyToc(items)],
+      ['api/async.mdx', { ...unloaded, load }, (params, { data }) => ({ ...data, load: async () => lazyToc(items) })],
+      ['api/copy.mdx', lazyToc(items), (params, { data }) => ({ ...data, title: params.title })],
+      ['api/same.mdx', lazyToc(items), function same() {
+        return this.data;
+      }],
+      ['api/none.mdx', lazyToc(items), () => undefined],
+    ];
+    const files = new Map([...again.map(([path, data, dataAt]) => [path, { format: 'page', data, dataAt }]),
+      ['api/solver_kernels.mdx', { format: 'page', data: page }], ['index.mdx', { format: 'page', data: intro }],
       ['api/gtsv.mdx', { format: 'page', data: asyncPage }], ['api/meta.json', { format: 'meta', data: { pages: [] } }]]);
     const storage = { getFiles: () => [...files.keys()], read: (p) => files.get(p) };
     plugin.transformStorage({ storage });
@@ -445,8 +459,24 @@ export default async function ({ ok, eq }) {
       '<span class="fdf-toc"><span class="fdf-toc-kind fdf-toc-interface" aria-hidden="true">i</span> <span class="fdf-toc-name">operator(+)</span></span>',
       'Types'], 'the entries get their letters, a heading without a kind none');
     ok(intro.toc === items, 'a page without fortran keeps its table of contents');
+    const letters = (list) => list.map((i) => html(i.title).split('fdf-toc-kind').length - 1);
+    const wrapped = () => [Object.getOwnPropertyDescriptor(page, 'toc').get, asyncPage.load,
+      ...again.map(([path]) => storage.read(path).dataAt)];
+    const first = wrapped();
     fortranPlugin().transformStorage({ storage });
-    eq(page.toc.map((i) => html(i.title).split('fdf-toc-kind').length - 1), [1, 1, 0], 'a second loader adds no second letter');
+    eq(letters(page.toc), [1, 1, 0], 'a second loader adds no second letter');
+    ok(wrapped().every((fn, i) => fn === first[i]), 'and nothing of its own to a page that has the letters');
+    const at = (path) => storage.read(path).dataAt({ title: 'copy' }, { props: {}, data: storage.read(path).data });
+    reads = 0;
+    const eager = at('api/eager.mdx');
+    eq([reads, letters(eager.toc), reads], [0, [1, 1, 0], 1],
+      'a page made again for props has its letters, and its table of contents is read when asked for');
+    eq(letters((await at('api/async.mdx').load()).toc), [1, 0, 0], "and so has what an async page's load() then gives");
+    const copy = at('api/copy.mdx');
+    eq([copy.title, letters(copy.toc)], ['copy', [1, 1, 0]], 'a copy of data with letters gets no second ones');
+    eq([letters(at('api/same.mdx').toc), at('api/none.mdx')], [[1, 1, 0], undefined],
+      'nor does the data itself, and none stays none');
+    ok(!('dataAt' in storage.read('api/solver_kernels.mdx')), 'a page that cannot be made again is left so');
     const [a, b] = await Promise.all([asyncPage.load(), asyncPage.load()]);
     eq([loads, a === b, html(a.toc[0].title).includes('fdf-toc-subroutine')], [1, true, true], "an async page's load() gives the letters, and loads once");
 
@@ -461,6 +491,10 @@ export default async function ({ ok, eq }) {
     eq(file.call(ctx, node('solver_kernels', 'Box'), 'api/solver_kernels.mdx').icon, 'Box', 'a page with an icon keeps it');
     eq('icon' in file.call(ctx, node('intro'), 'index.mdx'), false, 'a page without fortran gets none');
     eq('icon' in file.call(ctx, node('x')), false, 'a node without a file gets none');
+    // entries that no page tree has yet
+    const odd = { type: 'root', children: ['text', null, { type: 'folder' }] };
+    const { folder, root } = plugin.transformPageTree;
+    eq(root.call(ctx, folder.call(ctx, structuredClone(odd))), odd, 'entries of no known kind stay as they are');
     // a part of a split unit (sidebar option B): named by its range, under its unit's folder, which has the letter
     files.set('api/big/mean.mdx', { format: 'page', data: { title: 'big: mean to median', fortran: { kind: 'module', part: 'big' } } });
     files.set('api/big/var.mdx', { format: 'page', data: { title: 'big: var', fortran: { kind: 'module', part: 'big' } } });
@@ -522,6 +556,44 @@ export default async function ({ ok, eq }) {
       ['index', ...split, '---Programs---', 'prog'])));
     eq(shape(hand.children), ['API reference', 'm00–m05 (60)', 'm060–m069 (10)', 'Guide', 'n00–n05 (60)', 'n060–n069 (10)', '--- Programs', 'prog'],
       'a page that is not generated ends a run, as a separator does');
+    // pages that another folder claims while the tree is built, after the reference's own folder is done: each is
+    // listed once, where it is without the plugin
+    const meta = (folder, data) => ({ type: 'meta', path: `${folder}meta.json`, data });
+    const claims = {
+      pagesIndex: [meta('work/', { pagesIndex: '../api/m005' })],
+      'a path among its pages': [meta('work/', { pages: ['../api/m005', '...'] })],
+      'the entries of the folder, in two others': [meta('', { pages: ['...api', 'work'] }),
+        meta('work/', { pages: ['...../api'] })],
+    };
+    for (const [how, metas] of Object.entries(claims)) {
+      const files = [...reference(list, [], ['index', '...']), pageFile('work/own.mdx', 'Own'), ...metas];
+      const listed = urls(tree(files).children);
+      eq([listed, new Set(listed).size], [urls(tree(files, { sidebar: false }).children), listed.length],
+        `pages claimed by another folder, ${how}: listed once, in the order without the plugin`);
+      if (how === 'pagesIndex') {
+        eq(shape(api(tree(files)).children), ['API reference', 'm00–m06 (60)', 'm0–m1 (60)', 'm–p (10)'],
+          "and the folders of the reference's own hold the others");
+      }
+    }
+    // the builder deletes $ref, which says what an entry is, before the tree is done; a plugin can make its nodes anew
+    const others = (options, ...plugins) => shape(api(loader({
+      baseUrl: '/docs', source: { files: reference(list) }, plugins: [fortranPlugin(), ...plugins], ...options,
+    }).pageTree).children);
+    eq(others({ pageTree: { noRef: true } }), shape(grouped.children), 'pageTree: { noRef: true }: the same folders');
+    const copies = { folder: (node) => ({ ...node, children: node.children.map((item) => ({ ...item })) }) };
+    eq(others({}, { transformPageTree: copies }), shape(grouped.children),
+      "and beside a plugin that copies a folder's entries");
+    // the letters of a page made again for props, in the versions whose getPage takes them
+    const solver = (title) => ({
+      ...pageFile('', title, { kind: 'module', toc: { solve: 'subroutine' } }).data,
+      toc: [{ title: 'solve', url: '#solve', depth: 3 }],
+    });
+    const dataAt = (_, { props }) => solver(props.title);
+    const file = { type: 'page', path: 'solver.mdx', data: solver('solver'), dataAt };
+    const { data } = loader({ baseUrl: '/docs', source: { files: [file] }, plugins: [fortranPlugin()] })
+      .getPage(['solver'], { props: { title: 'again' } }) ?? {};
+    if (data?.title !== 'again') console.log('getPage(slugs, { props }) skipped: fumadocs-core takes no props there');
+    else ok(html(data.toc[0].title).includes('fdf-toc-subroutine'), 'getPage(slugs, { props }): the letters');
     // names: as many first letters as tell the first and last apart
     const lapack = ['abs', 'cos', 'gbtrf', 'gesv', 'gesvx'];
     eq(shape(api(tree(reference(lapack), { sidebar: { group: 2 } })).children).slice(2, 5), ['a–c (2)', 'gb–ge (2)', 'gesvx (1)'],

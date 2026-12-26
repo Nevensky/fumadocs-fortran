@@ -61,6 +61,13 @@ search dialog of its own, and say what no build reports.
   of a site made with `create-fumadocs-app` 16.3.37 is 2.8 MB, not 8.2 MB.
 - **A later Fumadocs without a plugin that `withFortran` uses.** The site builds without what that plugin is for, and
   its graphs are drawn all the same. One that was missing stopped every page.
+- **The letters of a page made for `props`.** From Fumadocs 16.20 on, `getPage(slugs, { props })` makes the page's data
+  again. Its table of contents had lost the letters that `fortranPlugin` gives each entry. A table that comes to
+  `fortranToc` a second time no longer gets a second letter either.
+- **A page listed twice in the sidebar.** `fortranPlugin` puts a run of more than 60 generated pages into range folders.
+  A page of such a run was listed there and in the folder that claims it too, whose `meta.json` gives it as `pagesIndex`
+  or among its `pages`. It is in that folder alone, as Fumadocs has it. Runs are cut in the finished sidebar, so those
+  of two folders that a `meta.json` puts side by side, as `...a` and `...b`, are one run.
 - **`codeLinks` in a linked package.** Fumadocs MDX 16's loader for Node.js, its Rolldown plugin and Next.js on Bun
   bundle the options of a site, together with a package that is linked into it. Code blocks then lost their links to
   library routines without a word. They have them there too, and a registry that cannot be loaded gives a warning.

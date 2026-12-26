@@ -239,7 +239,8 @@ export declare function FortranVariants(props: FortranVariantsProps): ReactEleme
 export declare function FortranVariant(props: FortranVariantProps): ReactElement | null;
 /**
  * fumadocs' table of contents with a letter for each entity's kind. `kinds` maps anchors (without '#') to kinds, as a
- * generated page's frontmatter `fortran.toc` does; returns a new array, and `toc` itself when `kinds` is undefined.
+ * generated page's frontmatter `fortran.toc` does; returns a new array, and `toc` itself when `kinds` is undefined. An
+ * entry that has its letter keeps it.
  */
 export declare function fortranToc<T extends FortranTocItem>(
   toc: T[],

@@ -278,7 +278,8 @@ export const source = loader({
 
 It reads the `fortran` field of a generated page's front matter, which `fortranPageSchema` keeps:
 
-- each entry of a generated page's table of contents gets its kind's letter: `t` a type, `s` a subroutine;
+- each entry of a generated page's table of contents gets its kind's letter: `t` a type, `s` a subroutine. So it does
+  in the page that `getPage(slugs, { props })` returns, from `fumadocs-core` 16.20 on;
 - each generated page gets its kind's letter in the sidebar unless it has an icon: `mod`, `smod`, `prog`, `bd`, `proc`;
 - a split unit's parts are named by their range: `mean to median`;
 - a run of more than 60 generated pages between separators becomes folders of up to 60, named by range: `a–c`, `gb–ge`.
@@ -290,6 +291,9 @@ It reads the `fortran` field of a generated page's front matter, which `fortranP
 
 Wherever it stands in the list, it runs before every plugin without `enforce: 'pre'`, so an icon plugin such as
 `lucideIconsPlugin` leaves the letters be. A `TypeError` names a `group` that is not a whole number of at least 0.
+
+The runs are those of the finished sidebar. A page that the `meta.json` of another folder claims, as its `pagesIndex` or
+among its `pages`, is in that folder's.
 
 ## fumadocs-fortran/remark [#fumadocs-fortran-remark]
 
@@ -513,8 +517,8 @@ type FortranTocKind =
 ```
 
 Fumadocs' table of contents with the letter of each entry's kind, from `kinds`, as a generated page's `fortran.toc`
-holds them. It returns a new array, or `toc` itself without `kinds`. [`fortranPlugin`](#fortranplugin) applies it to
-every generated page.
+holds them. It returns a new array, or `toc` itself without `kinds`. An entry that has its letter keeps it.
+[`fortranPlugin`](#fortranplugin) applies it to every generated page.
 
 ## fumadocs-fortran/mermaid [#fumadocs-fortran-mermaid]
 

@@ -30,6 +30,7 @@ interface LoaderPlugin {
   transformPageTree?: {
     file?: (this: any, node: any, filePath?: string) => any;
     folder?: (this: any, node: any, folderPath: string, metaPath?: string) => any;
+    root?: (this: any, node: any) => any;
   };
 }
 
