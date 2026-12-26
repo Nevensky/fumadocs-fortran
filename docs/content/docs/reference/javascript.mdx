@@ -183,8 +183,10 @@ A model as `dump` writes it, or its JSON text, which the files are built from in
 
 ## fumadocs-fortran/mdx [#fumadocs-fortran-mdx]
 
-The MDX options and the page schema of a Fumadocs site's docs collection, for `defineDocs` in `lib/source.ts` or
-`source.config.ts`. It imports `fumadocs-core/mdx-plugins`, which every Fumadocs site has.
+The MDX options and the page schema of a Fumadocs site's docs collection, for `defineDocs` of `fumadocs-mdx/macro` in
+`lib/source.ts`. A site on `fumadocs-mdx` 15 can define it in `source.config.ts` instead, with `defineDocs` of
+`fumadocs-mdx/config`, which 16 no longer has. The entry point imports `fumadocs-core/mdx-plugins`, which every Fumadocs
+site has.
 
 A plugin of `fumadocs-core/mdx-plugins` that a later version drops costs [what it is for](/docs/agents/limits#edges),
 not the build.
@@ -199,10 +201,17 @@ function withFortran<T extends object = {}>(
 ): MdxOptions<T>;
 ```
 
-The site's own MDX options with what the generated pages need, for `applyMdxPreset()` or the `mdxOptions` of
-`defineConfig()`. `MdxOptions<T>` is `T` without the options of `FortranMdxOptions`.
+The site's own MDX options with what the generated pages need, for the `applyMdxPreset()` of the docs collection.
+`MdxOptions<T>` is `T` without the options of `FortranMdxOptions`.
 
 ```ts title="lib/source.ts"
+import { defineDocs } from 'fumadocs-mdx/macro';
+import { applyMdxPreset } from 'fumadocs-mdx/config';
+import { pageSchema } from 'fumadocs-core/source/schema';
+import { fortranPageSchema, withFortran } from 'fumadocs-fortran/mdx';
+import remarkMath from 'remark-math';
+import rehypeKatex from 'rehype-katex';
+
 const docs = defineDocs({
   dir: 'content/docs',
   docs: {
@@ -211,6 +220,9 @@ const docs = defineDocs({
   },
 });
 ```
+
+`defineConfig({ mdxOptions: withFortran() })` in `source.config.ts` gives them to every collection that sets no
+`mdxOptions` of its own.
 
 | `FortranMdxOptions` | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -269,14 +281,18 @@ function fortranPlugin(options?: FortranPluginOptions): LoaderPlugin;
 ```
 
 ```ts title="lib/source.ts"
-export const source = loader({
+import { loader } from 'fumadocs-core/source';
+import { fortranPlugin } from 'fumadocs-fortran/source';
+
+export const source = loader(docs.toFumadocsSource(), {
   baseUrl: '/docs',
-  source: docs.toFumadocsSource(),
   plugins: [fortranPlugin()],
 });
 ```
 
-It reads the `fortran` field of a generated page's front matter, which `fortranPageSchema` keeps:
+`loader({ source: docs.toFumadocsSource(), … })`, the form of older sites, takes the same `plugins`.
+
+The plugin reads the `fortran` field of a generated page's front matter, which `fortranPageSchema` keeps:
 
 - each entry of a generated page's table of contents gets its kind's letter: `t` a type, `s` a subroutine. So it does
   in the page that `getPage(slugs, { props })` returns, from `fumadocs-core` 16.20 on;

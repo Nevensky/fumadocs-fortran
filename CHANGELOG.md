@@ -147,6 +147,9 @@ search dialog of its own, and say what no build reports.
   GitHub Pages fit the files of `create-fumadocs-app` 16.3.37, whose sites have Fumadocs 17, as well as those of
   16.3.19. The site's address goes into the docs pages' metadata, not into the root layout's, which the later template
   has already. Large references names the releases of `fumadocs-ui` that need its hidden element.
+- **Examples in the form that Fumadocs' templates have.** The JavaScript API page defines the docs collection with
+  `fumadocs-mdx/macro`, the one way in `fumadocs-mdx` 16, and calls `loader` with the source first. It names the older
+  forms, and where they still work.
 
 ## 0.9.1 (2026-12-11)
 
