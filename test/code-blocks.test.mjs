@@ -74,6 +74,13 @@ export default async function ({ ok, eq, out }) {
   const tridiag = '/docs/api/solver_kernels#solve_tridiag';
   eq(hrefs, ['/docs/api/solver_kernels', tridiag, tridiag], "a block links the inventory's names");
   eq(reads, 1, `the links' index is built once for ${BLOCKS} blocks`);
+  // Highlights takes a fence's language in any letter case; a C in column 1 is a comment in fixed form alone
+  const linked = ['F90', 'F77'].map((lang) => {
+    const node = hastOf('      call solve_tridiag(n)\nC = solve_tridiag(n)');
+    links.code.call({ ...context, options: { lang } }, node);
+    return node.children.map((line) => JSON.stringify(line).includes(tridiag));
+  });
+  eq(linked, [[true, true], [true, false]], 'blocks whose language is in capitals link too, in the form it names');
   inventory = { get entities() { reads++; return entities; } };
   links.code.call(context, hastOf(block(0)));
   eq(reads, 2, 'and again for an inventory read again');

@@ -27,6 +27,15 @@ export interface FortranLanguageOptions {
   fypp?: boolean;
 }
 
+/** The options of fortranRehypeCode: the grammars' own, and the highlighter they are for. */
+export interface FortranRehypeCodeOptions extends FortranLanguageOptions {
+  /**
+   * The highlighter of the site's rehypeCode: `shiki`, which takes the grammars, as in fumadocs 16, or `highlights`, as
+   * in fumadocs 17. Default: the one that fumadocs' rehypeCodeDefaultOptions in `base` tell, or `shiki` without them.
+   */
+  highlighter?: 'shiki' | 'highlights';
+}
+
 /** A Shiki transformer. */
 export interface FortranTransformer {
   name: string;
@@ -49,11 +58,20 @@ export function getFortranLanguages(options?: FortranLanguageOptions): FortranLa
  * fumadocs-core/mdx-plugins) or your own options as `base`, since rehypeCode replaces its default transformers with
  * the ones given. Shiki's `tokenizeTimeLimit` is 0, no limit, unless `base` sets it: a busy machine reaches the default
  * of 500 ms a line, and the rest of the line loses its colours.
+ *
+ * fumadocs 17 highlights with Highlights, which takes no TextMate grammars: there `langs` keeps only the languages made
+ * for it, transformerFortranSyntax, before the other transformers, colours what its own Fortran leaves out, and
+ * `langAlias` names a lexer for the fence names that it does not know.
  */
 export function fortranRehypeCode<T extends object = {}>(
   base?: T,
-  options?: FortranLanguageOptions,
-): WithoutKeys<T, 'langs' | 'transformers'> & { langs: any[]; transformers: any[]; tokenizeTimeLimit: number };
+  options?: FortranRehypeCodeOptions,
+): WithoutKeys<T, 'langs' | 'transformers'> & {
+  langs: any[];
+  transformers: any[];
+  langAlias?: Record<string, string>;
+  tokenizeTimeLimit?: number;
+};
 
 /**
  * Omit for each member of a union: fumadocs' RehypeCodeOptions is one (a single theme or several), and a plain Omit
@@ -74,6 +92,13 @@ export function transformerFortranNotation(): FortranTransformer;
  * `openacc`, `cuf`, `conditional` for `!$` and `!@cuf` lines, or `compiler` for `!dir$` and its kin).
  */
 export function transformerFortranDirectives(options?: { className?: string }): FortranTransformer;
+
+/**
+ * Colours what a highlighter without the package's grammars leaves whole or misreads in a Fortran block: directive and
+ * conditional lines, fypp, and fixed form's debug lines, in the site's theme's colours. For Highlights, fumadocs 17's
+ * highlighter, where fortranRehypeCode and withFortran add it; Shiki has the grammars instead.
+ */
+export function transformerFortranSyntax(options?: FortranLanguageOptions): FortranTransformer;
 
 /**
  * A reference's inventory, as the manifest generate writes in its output folder (`.fumadocs-fortran.json`) holds it

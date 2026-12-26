@@ -9,6 +9,15 @@ the components' props, so pin the version you use. The model that `dump` prints 
 
 ### Added
 
+- **Fumadocs 17.** Code blocks build on Fumadocs 17, which highlights with
+  [Highlights](https://diffs.com/docs#highlights) in place of Shiki. 0.9.1 gave it Shiki's grammars, and every page with
+  a code block stopped the build: `WebAssembly.Module.exports(): Argument 0 must be a WebAssembly.Module`. There
+  Fumadocs' own lexers colour Fortran, and the package adds directives, `!$` lines and fypp. The options of `grammars`,
+  the notations, the tints and the links of code blocks work as on 16. Ordinary code looks different: types, array names
+  and punctuation have colours of their own, and dummy arguments have none.
+  [Highlighting](https://nevensky.github.io/fumadocs-fortran/docs/reference/highlighting/) says what each of the two
+  gives. Nothing changes for a site on 16. To go to 17, upgrade `fumadocs-core`, `fumadocs-ui` and `fumadocs-mdx`
+  together.
 - **Code blocks that a plugin of the site draws.**
   [`output.languages`](https://nevensky.github.io/fumadocs-fortran/docs/reference/cli/#languages), or
   `--languages feynman`, names the languages of code blocks that a remark plugin of the site draws, such as the

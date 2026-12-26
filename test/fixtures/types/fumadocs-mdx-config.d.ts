@@ -7,7 +7,10 @@ interface Preset { plugins?: Pluggable[] | undefined; settings?: { [setting: sym
 type Pluggable = Plugin | [plugin: Plugin, ...options: any[]] | Preset;
 type ResolvePlugins = Pluggable[] | ((v: Pluggable[]) => Pluggable[]);
 type MDXPresetOptions =
-  | { preset?: 'fumadocs'; jsx?: boolean; remarkPlugins?: ResolvePlugins; rehypePlugins?: ResolvePlugins }
+  | {
+    preset?: 'fumadocs'; jsx?: boolean; remarkPlugins?: ResolvePlugins; rehypePlugins?: ResolvePlugins;
+    rehypeCodeOptions?: object | false;
+  }
   | { preset: 'minimal'; jsx?: boolean; remarkPlugins?: Pluggable[] | null; rehypePlugins?: Pluggable[] | null };
 
 export declare function applyMdxPreset(options?: MDXPresetOptions): () => Promise<object>;

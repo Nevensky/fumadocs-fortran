@@ -3,16 +3,11 @@
 // on the names of a reference's entities and of library routines. Plain ESM without dependencies: neither Shiki nor
 // fumadocs is imported, so this works with the versions the site has.
 import { free, fixed, directives, fypp, compilerSentinels } from './grammars.js';
+import {
+  checkLineLength, commentStart, isFixedForm, isFortran, SHIKI_ENGINES, transformerFortranSyntax,
+} from './syntax.js';
 
-const FIXED_IDS = new Set([fixed.name, ...fixed.aliases]);
-const FORTRAN_IDS = new Set([free.name, ...free.aliases, ...FIXED_IDS]);
-
-/** Throws for a fixed-form line length that is neither a positive integer nor false. */
-function checkLineLength(fixedLineLength) {
-  if (fixedLineLength !== false && !(Number.isInteger(fixedLineLength) && fixedLineLength > 0)) {
-    throw new TypeError(`fixedLineLength must be a positive integer or false, not ${fixedLineLength}`);
-  }
-}
+export { transformerFortranSyntax };
 
 // ---------------------------------------------------------------- languages
 
@@ -53,6 +48,9 @@ export function getFortranLanguages(options = {}) {
 /** The grammars with their defaults: fixed-form lines end at column 72, directives and fypp are highlighted. */
 export const fortranLanguages = getFortranLanguages();
 
+/** The names of the grammars that Highlights does not know, each with the name of its own lexer for that form. */
+const HIGHLIGHTS_ALIASES = { f23: 'f90', fpp: 'f90', fypp: 'f90', ftn: 'f77', 'fortran-fixed': 'f77' };
+
 /**
  * Options for fumadocs' rehypeCode (through fumadocs-mdx's `applyMdxPreset({ rehypeCodeOptions })`): `base` with the
  * Fortran grammars added to its `langs` and the Fortran transformers to its `transformers`. Pass fumadocs'
@@ -60,13 +58,32 @@ export const fortranLanguages = getFortranLanguages();
  * ones given. No `langAlias` is used, since that makes fumadocs create a second highlighter. Shiki's time limit for a
  * line is off unless `base` sets it: it counts 500 ms by the clock, so on a busy machine lines lose their colours part
  * of the way, others in every build.
+ *
+ * All that is for Shiki, fumadocs 16's highlighter. 17's is Highlights, on which a TextMate grammar is an error: there
+ * its own Fortran lexers colour the code, transformerFortranSyntax what they leave out, and `langAlias` names a lexer
+ * for the fences that they do not know. `options.highlighter` says which of the two the site has, 'shiki' or
+ * 'highlights'; without it, fumadocs' defaults in `base` do: 16's name one of Shiki's engines, 17's none.
  */
 export function fortranRehypeCode(base = {}, options = {}) {
+  // the defaults of both versions hold a parseMetaString: without it, `base` says nothing, and the grammars go in
+  const shiki = SHIKI_ENGINES.has(base.engine) || !('parseMetaString' in base);
+  const { highlighter = shiki ? 'shiki' : 'highlights', ...grammars } = options;
+  const own = [transformerFortranNotation(), transformerFortranDirectives()];
+  if (highlighter === 'highlights') {
+    return {
+      ...base,
+      // the site's own languages, without what a 16's options may still hold for Shiki: names, and TextMate grammars
+      langs: (base.langs ?? []).flat().filter((lang) => lang && typeof lang !== 'string' && !lang.scopeName),
+      langAlias: { ...HIGHLIGHTS_ALIASES, ...base.langAlias },
+      // first, so that every other transformer gets its tokens
+      transformers: [transformerFortranSyntax(grammars), ...(base.transformers ?? []), ...own],
+    };
+  }
   return {
     ...base,
     tokenizeTimeLimit: base.tokenizeTimeLimit ?? 0,
-    langs: [...(base.langs ?? []), ...getFortranLanguages(options)],
-    transformers: [...(base.transformers ?? []), transformerFortranNotation(), transformerFortranDirectives()],
+    langs: [...(base.langs ?? []), ...getFortranLanguages(grammars)],
+    transformers: [...(base.transformers ?? []), ...own],
   };
 }
 
@@ -86,20 +103,6 @@ const CLASSES = {
 };
 const WORD_CLASS = 'highlighted-word';
 const NOTATION_KEY = 'fumadocs-fortran:notation';
-
-/** Where the line's comment starts, or -1: the first ! outside a string, or a comment line in fixed form. */
-function commentStart(line, fixedForm) {
-  if (fixedForm && /^[cC*dD!]/.test(line)) return 0;
-  let quote = '';
-  for (let i = 0; i < line.length; i++) {
-    const c = line[i];
-    if (quote) {
-      if (c === quote) quote = line[i + 1] === quote ? (i++, quote) : '';
-    } else if (c === "'" || c === '"') quote = c;
-    else if (c === '!' && !(fixedForm && i === 5)) return i; // column 6 marks a continuation in fixed form
-  }
-  return -1;
-}
 
 /** The notations in a line's comment, and the line without them; null when there are none. */
 function readNotations(line, fixedForm) {
@@ -151,8 +154,8 @@ export function transformerFortranNotation() {
   return {
     name: 'fumadocs-fortran:notation',
     preprocess(code, options) {
-      if (!FORTRAN_IDS.has(options.lang) || !code.includes('[!code')) return;
-      const fixedForm = FIXED_IDS.has(options.lang);
+      if (!isFortran(options.lang) || !code.includes('[!code')) return;
+      const fixedForm = isFixedForm(options.lang);
       const kept = [];
       const marks = []; // { notation, at: the index of the line in kept }
       let pending = []; // from comment lines removed, for the next line kept
@@ -227,7 +230,7 @@ export function transformerFortranDirectives(options = {}) {
   return {
     name: 'fumadocs-fortran:directives',
     code(node) {
-      if (!FORTRAN_IDS.has(this.options.lang)) return;
+      if (!isFortran(this.options.lang)) return;
       const source = this.source.split('\n');
       const lines = node.children.filter((c) => c.type === 'element');
       lines.forEach((line, i) => {
@@ -531,8 +534,8 @@ export function transformerFortranLinks(options = {}) {
     name: 'fumadocs-fortran:links',
     code(node) {
       const { lang } = this.options;
-      if (!FORTRAN_IDS.has(lang)) return;
-      const fixedForm = FIXED_IDS.has(lang);
+      if (!isFortran(lang)) return;
+      const fixedForm = isFixedForm(lang);
       const lines = node.children.filter((c) => c.type === 'element');
       const found = namesOf(lines.map(textOf), fixedForm, fixedForm && fixedLineLength);
       const names = project();

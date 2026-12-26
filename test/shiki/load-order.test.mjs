@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { createHighlighter, createJavaScriptRegexEngine } from 'shiki';
 import { fortranLanguages } from '../../shiki/index.js';
-import { bundled, scoped, HERE, THEMES } from './helpers.mjs';
+import { bundled, fumadocsCores, scoped, HERE, THEMES } from './helpers.mjs';
 
 const FREE_IDS = ['fortran', 'fortran-free-form', 'f90', 'f95', 'f03', 'f08', 'f18', 'f23', 'fpp', 'fypp'];
 const FIXED_IDS = ['fortran-fixed', 'fortran-fixed-form', 'f', 'for', 'f77', 'ftn'];
@@ -59,15 +59,8 @@ export default async function ({ ok, eq }) {
     hl.dispose();
   }
 
-  // fumadocs: FUMADOCS_CORE lists the packages to try (default fumadocs-core); missing ones are skipped
-  const packages = (process.env.FUMADOCS_CORE ?? 'fumadocs-core').split(/[\s,]+/).filter(Boolean);
-  for (const pkg of packages) {
-    try {
-      await import(`${pkg}/mdx-plugins/rehype-code`);
-    } catch {
-      console.log(`  (skipped: ${pkg} is not installed)`);
-      continue;
-    }
+  // fumadocs: each package of FUMADOCS_CORE that highlights with Shiki (syntax.test.mjs has those with Highlights)
+  for (const pkg of await fumadocsCores()) {
     for (const scenario of ['control', 'plugin-first', 'bundled-first', 'interleaved']) {
       const run = spawnSync(process.execPath, [path.join(HERE, 'fumadocs-order.mjs'), pkg, scenario], { encoding: 'utf8' });
       if (run.status !== 0) {

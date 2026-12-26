@@ -1,11 +1,11 @@
 ---
 title: Highlighting
-description: "Shiki grammars for Fortran code blocks: OpenMP, OpenACC and CUDA directives, fypp, notations and links."
+description: "Fortran code blocks on Fumadocs 16 and 17: OpenMP, OpenACC and CUDA directives, fypp, notations, links."
 ---
 
 `fumadocs-fortran/shiki` holds Shiki grammars for Fortran, free and fixed form, and transformers for Fumadocs' code
-blocks. Shiki's own grammars read `!$omp parallel do` as a comment. These highlight it as a directive and tint its
-line. Every Fortran block in these docs uses them.
+blocks. Without them, `!$omp parallel do` looks like a comment, or has one colour throughout. These highlight it as a
+directive and tint its line. Every Fortran block in these docs uses them.
 
 ```f90 title="smooth.F90"
 subroutine smooth(u, v, n)
@@ -29,17 +29,27 @@ subroutine smooth(u, v, n)
 end subroutine smooth
 ```
 
-The module is plain JavaScript and imports neither Shiki nor Fumadocs, so it works with the versions the site has.
-[Limits](/docs/agents/limits#versions) lists the versions it is tested with.
+What colours the code depends on the Fumadocs that the site has:
+
+| Fumadocs | Its highlighter | What colours a Fortran block |
+| --- | --- | --- |
+| 16 | [Shiki](https://shiki.style) | the package's TextMate grammars |
+| 17 (unreleased) | [Highlights](https://diffs.com/docs#highlights) | Fumadocs' own Fortran lexers, and over them the package's directives, conditional lines and fypp |
+
+The fence ids, the options, the notations, the tints and the links are the same on both. The colours of ordinary code
+differ: on 17, types, array names and punctuation have colours of their own, and dummy arguments have none.
+
+The module is plain JavaScript and imports neither Fumadocs nor a highlighter, so it works with the versions the site
+has. [Limits](/docs/agents/limits#versions) lists those it is tested with.
 
 ## What they highlight
 
-| Fence ids | Grammar |
+| Fence ids | Form |
 | --- | --- |
 | `fortran`, `fortran-free-form`, `f90`, `f95`, `f03`, `f08`, `f18`, `f23`, `fpp`, `fypp` | free form |
 | `fortran-fixed`, `fortran-fixed-form`, `f`, `for`, `f77`, `ftn` | fixed form |
 
-The ids include those of Shiki's own Fortran grammars, so every Fortran fence uses these grammars.
+The ids include every one that Shiki and Highlights have for Fortran, so no Fortran fence is left out.
 
 | Construct | What the grammars do |
 | --- | --- |
@@ -61,6 +71,9 @@ C$OMP PARALLEL DO                                                       DSCA0040
       END                                                               DSCA0080
 ```
 
+Two rows hold on Fumadocs 16 alone. On 17, words of Fortran 2018 and 2023 such as `simple` stay plain, and doc comments
+look like other comments.
+
 Code the grammars do not know stays plain, never in an error colour. They are made from fortran-lang's VS Code
 grammars, as `tm-grammars` 1.32.22 publishes them (MIT), with the patches `scripts/build-grammars.mjs` lists. The
 package's `shiki/NOTICE` carries both projects' notices. Each part of a directive has a TextMate scope of its own:
@@ -68,9 +81,9 @@ package's `shiki/NOTICE` carries both projects' notices. Each part of a directiv
 
 ## Use with Fumadocs
 
-[`withFortran`](/docs/reference/javascript#withfortran) adds the grammars and the transformers to the docs
-collection's code blocks, those of the site's own pages included. A site without it passes its options through
-`fortranRehypeCode`:
+[`withFortran`](/docs/reference/javascript#withfortran) adds the grammars, where the highlighter takes them, and the
+transformers to the docs collection's code blocks, those of the site's own pages included. A site without it passes its
+options through `fortranRehypeCode`:
 
 ```ts title="lib/source.ts"
 import { rehypeCodeDefaultOptions } from 'fumadocs-core/mdx-plugins';
@@ -80,9 +93,10 @@ import { fortranRehypeCode } from 'fumadocs-fortran/shiki';
 rehypeCodeOptions: fortranRehypeCode(rehypeCodeDefaultOptions),
 ```
 
-Pass `rehypeCodeDefaultOptions`, or the site's own options, as the base, or the other languages lose Fumadocs'
-notations ([`fortranRehypeCode`](/docs/reference/javascript#fortranrehypecode)). The line tints need
-`fumadocs-fortran/style.css`, which a site with the generated pages imports already.
+The base is `rehypeCodeDefaultOptions`, with the site's own options over it. It tells which highlighter the site has,
+and holds Fumadocs' notations for the other languages
+([`fortranRehypeCode`](/docs/reference/javascript#fortranrehypecode)). The line tints need `fumadocs-fortran/style.css`,
+which a site with the generated pages imports already.
 
 ## Use with Shiki
 
@@ -107,7 +121,7 @@ const html = highlighter.codeToHtml(code, {
 ## Options
 
 `getFortranLanguages(options)` returns the grammars with other options, `fortranRehypeCode(base, options)` passes them
-on, and `withFortran` takes them as `grammars`.
+on, and `withFortran` takes them as `grammars`. On Fumadocs 17 they do the same.
 
 <TypeTable
   type={{
@@ -121,7 +135,7 @@ on, and `withFortran` takes them as `grammars`.
       type: 'boolean',
       default: 'true',
       description:
-        "Highlight OpenMP, OpenACC, CUDA Fortran and compiler directives, and !$ lines. With false the grammars read them as comments, as Shiki's own do; fortranRehypeCode still adds transformerFortranDirectives(), which marks their lines.",
+        "Highlight OpenMP, OpenACC, CUDA Fortran and compiler directives, and !$ lines. With false they are comments, as in Shiki's own grammars; fortranRehypeCode still adds transformerFortranDirectives(), which marks their lines.",
     },
     fypp: {
       type: 'boolean',
@@ -138,7 +152,7 @@ fortranRehypeCode(rehypeCodeDefaultOptions, { fixedLineLength: 132, fypp: false 
 applyMdxPreset(withFortran({ graphs: true, grammars: { fixedLineLength: 132 } }));
 ```
 
-Fumadocs keeps one highlighter for a process, which loads the grammars with the first collection's options. Give
+Fumadocs 16 keeps one highlighter for a process, which loads the grammars with the first collection's options. Give
 every collection the same.
 
 ## Directive lines
@@ -278,5 +292,5 @@ Links go by name, without scopes, so a local variable named like an entity links
 ## The generated pages
 
 `generate` writes signatures and source blocks in `f90` fences, or `f77` for a file in fixed form. A doc comment's
-Fortran block becomes one of the two. These are ids of Shiki's own grammars, so the pages build on a site without
+Fortran block becomes one of the two. Shiki and Highlights have these ids, so the pages build on a site without
 `fumadocs-fortran/shiki`.

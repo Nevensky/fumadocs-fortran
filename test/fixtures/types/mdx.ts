@@ -1,6 +1,7 @@
 // What a strict site gives withFortran for remarkPlugins and rehypePlugins, and applyMdxPreset with it.
 import { applyMdxPreset } from 'fumadocs-mdx/config';
 import { withFortran, type FortranMdxOptions } from 'fumadocs-fortran/mdx';
+import { fortranRehypeCode, transformerFortranSyntax } from 'fumadocs-fortran/shiki';
 import { buildPages, parseSource } from 'fumadocs-fortran';
 
 // output.languages, for a script that writes the pages itself
@@ -66,3 +67,11 @@ applyMdxPreset(withFortran({ math, rehypePlugins: (defaults: unknown[]) => [plug
 applyMdxPreset(withFortran({ remarkPlugins: (defaults) => [plugin, ...defaults], rehypePlugins: [flag && plugin] }));
 applyMdxPreset(withFortran({ remarkPlugins: (defaults) => [plugin, ...defaults], rehypePlugins: constant }));
 applyMdxPreset(withFortran({ remarkPlugins: null, rehypePlugins: (defaults) => [plugin, ...defaults] }));
+
+// the options of a site without withFortran, for either highlighter
+const themes = { light: 'github-light', dark: 'github-dark' };
+applyMdxPreset({ rehypeCodeOptions: fortranRehypeCode({ themes }) });
+applyMdxPreset({ rehypeCodeOptions: fortranRehypeCode({ themes }, { highlighter: 'highlights', fypp: false }) });
+applyMdxPreset({ rehypeCodeOptions: { themes, transformers: [transformerFortranSyntax({ fixedLineLength: 132 })] } });
+// @ts-expect-error
+fortranRehypeCode({ themes }, { highlighter: 'another' });

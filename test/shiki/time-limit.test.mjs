@@ -3,7 +3,7 @@
 // off. Checked, in Shiki and through fumadocs' rehypeCode, with a clock that jumps a second each time it is read: a
 // limit, where there is one, then stops every line.
 import { fortranRehypeCode } from '../../shiki/index.js';
-import { highlighter } from './helpers.mjs';
+import { fumadocsCores, highlighter, pageOf } from './helpers.mjs';
 
 const CODE = {
   f90: 'subroutine s(x)\n  real, intent(in) :: x\nend subroutine s\n',
@@ -26,19 +26,11 @@ export default async function ({ ok }) {
   const base = { themes: { light: 'github-light', dark: 'github-dark' }, defaultColor: false };
   const hl = await highlighter();
   const ways = { Shiki: async (lang, options) => hl.codeToHtml(CODE[lang], { ...options, lang }) };
-  // fumadocs: FUMADOCS_CORE lists the packages to try, as in load-order.test.mjs
-  for (const pkg of (process.env.FUMADOCS_CORE ?? 'fumadocs-core').split(/[\s,]+/).filter(Boolean)) {
-    try {
-      const { rehypeCode, rehypeCodeDefaultOptions } = await import(`${pkg}/mdx-plugins/rehype-code`);
-      ways[`rehypeCode of ${pkg}`] = async (lang, options) => {
-        const code = { type: 'element', tagName: 'code', properties: { className: [`language-${lang}`] }, children: [{ type: 'text', value: CODE[lang] }] };
-        const tree = { type: 'root', children: [{ type: 'element', tagName: 'pre', properties: {}, children: [code] }] };
-        await rehypeCode({ ...rehypeCodeDefaultOptions, ...options })(tree, { data: {}, path: 'page.mdx', value: '' });
-        return JSON.stringify(tree);
-      };
-    } catch {
-      console.log(`  (skipped: ${pkg} is not installed)`);
-    }
+  // fumadocs: each package of FUMADOCS_CORE that highlights with Shiki (Highlights has no limit)
+  for (const pkg of await fumadocsCores()) {
+    const { rehypeCode, rehypeCodeDefaultOptions } = await import(`${pkg}/mdx-plugins/rehype-code`);
+    ways[`rehypeCode of ${pkg}`] = async (lang, options) =>
+      JSON.stringify(await pageOf(rehypeCode({ ...rehypeCodeDefaultOptions, ...options }), lang, CODE[lang]));
   }
   for (const [name, highlight] of Object.entries(ways)) {
     for (const lang of Object.keys(CODE)) {

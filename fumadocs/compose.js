@@ -2,7 +2,8 @@
 // tests give it stand-ins. Not an entry point of the package.
 
 import path from 'node:path';
-import { fortranLanguages, fortranRehypeCode, transformerFortranLinks } from '../shiki/index.js';
+import { fortranRehypeCode, transformerFortranLinks } from '../shiki/index.js';
+import { isFortran, SHIKI_ENGINES } from '../shiki/syntax.js';
 import { katexMacros } from '../src/docs/math.js';
 import { remarkFortran } from '../remark/index.js';
 import { readInventory } from '../remark/inventory.js';
@@ -71,11 +72,16 @@ export function composeMdx(options = {}, plugins = {}) {
   if (katex) out.rehypePlugins = addKatex(rest.rehypePlugins, katex, plugins, minimal);
   if (minimal) return firstFortran(out, api, plugins, true);
 
-  // Fortran code blocks: the grammars and the two transformers, on fumadocs' options, as rehypeCode merges the ones it
-  // is given over its defaults and would otherwise lose its own transformers; with codeLinks, the links' transformer
-  // after them, and the remark plugin it needs
+  // Fortran code blocks: the grammars and the transformers, on fumadocs' options, as rehypeCode merges the ones it is
+  // given over its defaults and would otherwise lose its own transformers; with codeLinks, the links' transformer after
+  // them, and the remark plugin it needs
   if (rest.rehypeCodeOptions !== false) {
-    const code = fortranRehypeCode({ ...plugins.rehypeCodeDefaultOptions, ...rest.rehypeCodeOptions }, grammars);
+    // fumadocs 16 highlights with Shiki, and its defaults name one of Shiki's engines. 17 highlights with Highlights,
+    // on which a TextMate grammar stops the build, and its defaults name none. So the grammars go in only where one of
+    // Shiki's is named. The site's own options count for nothing here, as they may still hold the `engine` of a 16
+    const defaults = plugins.rehypeCodeDefaultOptions ?? {};
+    const highlighter = SHIKI_ENGINES.has(defaults.engine) ? 'shiki' : 'highlights';
+    const code = fortranRehypeCode({ ...defaults, ...rest.rehypeCodeOptions }, { ...grammars, highlighter });
     out.rehypeCodeOptions = code;
     if (codeLinks) {
       const folders = (api === undefined ? [] : [api].flat()).map((folder) => path.resolve(folder));
@@ -253,15 +259,13 @@ function routineLink(name, { call }) {
   return card?.href ? { href: card.href, title: card.title } : null;
 }
 
-const FORTRAN_LANGS = new Set(fortranLanguages.filter((l) => l.name === 'fortran' || l.name === 'fortran-fixed')
-  .flatMap((l) => [l.name, ...(l.aliases ?? [])]));
 // fumadocs' inline code with a language, `x = 1{:fortran}`
 const INLINE_LANG = /\{:([\w-]+)\}$/;
 
 /** Whether a tree has a Fortran code block, or inline code marked as Fortran. */
 function hasFortranCode(node) {
-  if (node.type === 'code') return FORTRAN_LANGS.has(node.lang);
-  if (node.type === 'inlineCode') return FORTRAN_LANGS.has(INLINE_LANG.exec(node.value ?? '')?.[1]);
+  if (node.type === 'code') return isFortran(node.lang);
+  if (node.type === 'inlineCode') return isFortran(INLINE_LANG.exec(node.value ?? '')?.[1]);
   return (node.children ?? []).some(hasFortranCode);
 }
 

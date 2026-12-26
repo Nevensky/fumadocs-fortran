@@ -15,7 +15,7 @@ Each entry point is an ES module with its types in `types/`. The low-level funct
 | `fumadocs-fortran/react` | The components the generated pages use. | React 18 or later, on the server and in the browser |
 | `fumadocs-fortran/mermaid` | A component that draws ` ```mermaid ` blocks as SVG. | React 18 or later and Pele 1.13 or later, where the pages render |
 | `fumadocs-fortran/math` | The maths helpers a site's KaTeX uses. | Anywhere |
-| `fumadocs-fortran/shiki` | Shiki grammars and transformers for Fortran code blocks. | Anywhere Shiki runs |
+| `fumadocs-fortran/shiki` | Shiki grammars and transformers for Fortran code blocks. | Anywhere Shiki or Highlights runs |
 
 The package also exports `fumadocs-fortran/style.css`, the grammars as `fumadocs-fortran/shiki/*.json`, and the
 model's schema, `fumadocs-fortran/schema/ir-1.json`. `fumadocs-core`, React and Pele are optional peer dependencies,
@@ -225,7 +225,7 @@ Of the site's options, it sets these:
 
 | Option | What `withFortran` does |
 | --- | --- |
-| `rehypeCodeOptions` | Fumadocs' `rehypeCodeDefaultOptions` with the site's own over them, through [`fortranRehypeCode`](#fortranrehypecode): the Fortran grammars and transformers, no time limit for a line, and with `codeLinks` [`transformerFortranLinks`](#transformerfortranlinks). |
+| `rehypeCodeOptions` | Fumadocs' `rehypeCodeDefaultOptions` with the site's own over them, through [`fortranRehypeCode`](#fortranrehypecode), for the highlighter that these defaults are for; and with `codeLinks` [`transformerFortranLinks`](#transformerfortranlinks). |
 | `remarkStructureOptions` | A `filterElement` that gives the search records the text of the `Fortran…` components, not their tags, and keeps other elements as the site's own filter does, or else Fumadocs' default. |
 | `remarkPlugins` | `remarkFortran` first, with `api`. remark-math and `remarkMdxMermaid` after the site's own list, or in the one its function gets, with `math` and `graphs`, and with `codeLinks` a plugin that rebuilds a page when its references change. The search levels' plugin right before remark-structure. |
 | `rehypePlugins` | rehype-katex before `rehypeCode`, with `math`, so that KaTeX sets a maths block: in Fumadocs' list, or in what the site's function makes of it. A rehype-katex of the site's own moves there, its options over those of `math`. |
@@ -564,7 +564,7 @@ normaliseTex('\\begin{eqnarray}a &=& b \\label{eq:1}\\end{eqnarray}'); // '\\beg
 
 ## fumadocs-fortran/shiki [#fumadocs-fortran-shiki]
 
-Shiki grammars for Fortran, in free and fixed form, and three transformers for Fumadocs' code blocks. Their types are
+Shiki grammars for Fortran, in free and fixed form, and four transformers for Fumadocs' code blocks. Their types are
 loose, to fit any version of Shiki and Fumadocs. [Highlighting](/docs/reference/highlighting) shows what they do.
 
 ### fortranLanguages [#fortranlanguages]
@@ -616,8 +616,17 @@ import { fortranRehypeCode } from 'fumadocs-fortran/shiki';
 
 function fortranRehypeCode<T extends object = {}>(
   base?: T,
-  options?: FortranLanguageOptions,
-): WithoutKeys<T, 'langs' | 'transformers'> & { langs: any[]; transformers: any[]; tokenizeTimeLimit: number };
+  options?: FortranRehypeCodeOptions,
+): WithoutKeys<T, 'langs' | 'transformers'> & {
+  langs: any[];
+  transformers: any[];
+  langAlias?: Record<string, string>;
+  tokenizeTimeLimit?: number;
+};
+
+interface FortranRehypeCodeOptions extends FortranLanguageOptions {
+  highlighter?: 'shiki' | 'highlights'; // (unreleased)
+}
 ```
 
 Options for Fumadocs' `rehypeCode`: `base` with the grammars added to its `langs`, and the notation and directive
@@ -626,6 +635,11 @@ transformers to its `transformers`. `rehypeCode` replaces its default transforme
 
 Shiki stops highlighting a line after 500 ms, a time that a busy machine reaches, and the rest of the line loses its
 colours. `fortranRehypeCode` turns that limit off, unless `base` sets a `tokenizeTimeLimit`.
+
+Fumadocs 17's highlighter, Highlights, takes no TextMate grammars. There (unreleased), `langs` keeps only languages made
+for it, [`transformerFortranSyntax`](#transformerfortransyntax) comes before the other transformers, and `langAlias`
+names a lexer for the fences it does not know, such as `fypp`. The `rehypeCodeDefaultOptions` in `base` tell which
+highlighter the site has. With another `base`, set `highlighter`.
 
 ### transformerFortranNotation [#transformerfortrannotation]
 
@@ -653,6 +667,17 @@ function transformerFortranDirectives(options?: { className?: string }): Fortran
 
 Marks each directive line for a stylesheet with `className`, `fdf-directive` by default, its model's colour class and
 `data-directive`. [Directive lines](/docs/reference/highlighting#directive-lines) has the values.
+
+### transformerFortranSyntax [#transformerfortransyntax]
+
+```ts
+import { transformerFortranSyntax } from 'fumadocs-fortran/shiki';
+
+function transformerFortranSyntax(options?: FortranLanguageOptions): FortranTransformer;
+```
+
+(unreleased) Colours what a highlighter without the grammars reads as a comment, or in one colour: directive and `!$`
+lines, fypp, and fixed form's debug lines. The colours are the site's theme's.
 
 ### transformerFortranLinks [#transformerfortranlinks]
 

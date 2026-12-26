@@ -46,7 +46,10 @@ export default async function ({ ok, eq }) {
   const notation = { name: 'fumadocs-notation' };
   const plugins = {
     rehypeCode, remarkMdxMermaid, remarkStructure,
-    rehypeCodeDefaultOptions: { themes: { light: 'a', dark: 'b' }, defaultLanguage: 'plaintext', transformers: [notation] },
+    // fumadocs 16's: Shiki, by its default regex engine
+    rehypeCodeDefaultOptions: {
+      engine: 'js', themes: { light: 'a', dark: 'b' }, defaultLanguage: 'plaintext', transformers: [notation],
+    },
     remarkStructureDefaultOptions: { filterElement: (node) => /^(File|TypeTable|Callout|Card)$/.test(node.name ?? '') },
   };
   const compose = (options) => composeMdx(options, plugins);
@@ -101,6 +104,32 @@ export default async function ({ ok, eq }) {
     const noDefault = composeMdx({}, { ...plugins, remarkStructureDefaultOptions: undefined });
     eq(['Card', 'Accordion', 'FortranRef'].map((name) => noDefault.remarkStructureOptions.filterElement({ name })), [true, false, false],
       "without fumadocs' default filter, the same default");
+  }
+  {
+    // fumadocs 17 highlights with Highlights, which takes no TextMate grammars, and its defaults name no engine. A
+    // later release's may name one that is not Shiki's
+    const { engine, ...defaults } = plugins.rehypeCodeDefaultOptions;
+    const mine = { name: 'mine', aliases: { mine: 1 }, wasm: '' }; // a Language of Highlights
+    const grammar = { name: 'x', scopeName: 'source.x', patterns: [] };
+    // a 16's: a name, a grammar, a list of them, as the packages of Shiki's languages export, and a condition's false
+    const langs = ['tsx', grammar, [grammar], false, mine];
+    for (const later of [defaults, { ...defaults, engine: 'highlights' }]) {
+      for (const own of [undefined, { engine: 'oniguruma', langAlias: { fypp: 'text' }, langs }]) {
+        const { rehypeCodeOptions: code } = composeMdx({ rehypeCodeOptions: own, grammars: { fixedLineLength: 132 } },
+          { ...plugins, rehypeCodeDefaultOptions: later });
+        const what = `fumadocs 17, defaults ${later.engine ?? 'without an engine'}, ${own ? "a 16's" : 'no'} options`;
+        eq([code.langs, code.tokenizeTimeLimit], [own ? [mine] : [], undefined],
+          `${what}: no grammars, no names of Shiki's languages, and no time limit`);
+        eq(code.transformers.map((t) => t.name),
+          ['fumadocs-fortran:syntax', 'fumadocs-notation', 'fumadocs-fortran:notation', 'fumadocs-fortran:directives'],
+          `${what}: the directives and fypp by a transformer, before every other`);
+        eq([code.langAlias.f23, code.langAlias.fypp, code.langAlias.ftn], ['f90', own ? 'text' : 'f90', 'f77'],
+          `${what}: the fence names that Highlights does not know, the site's own first`);
+        eq(code.themes, { light: 'a', dark: 'b' }, `${what}: fumadocs' themes`);
+      }
+    }
+    const none = composeMdx({}, { ...plugins, rehypeCodeDefaultOptions: undefined }).rehypeCodeOptions;
+    eq([none.langs, none.transformers.length], [[], 3], 'defaults that have another name: no grammars');
   }
   // maths and graphs
   {
