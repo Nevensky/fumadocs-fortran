@@ -84,6 +84,8 @@ search dialog of its own, and say what no build reports.
   `format: 'mdx'` and `remarkImageOptions: false`. It also refused functions whose parameters have no types, such as a
   plugin written in the list, `remarkPlugins: [() => (tree) => { … }]`, a `filterElement` or a transformer's hook.
   `applyMdxPreset` takes them all, and so does `withFortran`.
+- **A schema that refuses other keys.** A strict schema, such as `pageSchema.strict()`, refused the field `fortran`, and
+  the build stopped at every generated page. `fortranPageSchema` asks such a schema for the rest of the front matter.
 - **Conditions in a list of plugins.** With `api`, or with `math` for `rehypePlugins`, an entry that is false, as in
   `remarkPlugins: [draft && myPlugin]`, stopped the site's build. `withFortran` leaves it out, as `applyMdxPreset` does.
 - **`math` beside a function for `rehypePlugins`.** The function gets Fumadocs' own list, and KaTeX goes before

@@ -258,8 +258,8 @@ function fortranPageSchema<S extends StandardSchema<any, any>>(base: S): PageSch
 ```
 
 A page schema that validates as `base` does and keeps the generated pages' `fortran` field, which Fumadocs'
-`pageSchema` drops. `base` is any [Standard Schema](https://standardschema.dev), such as Zod's. The result is no Zod
-schema, so extend `base` before wrapping it.
+`pageSchema` drops and a strict schema refuses. `base` is any [Standard Schema](https://standardschema.dev), such as
+Zod's. The result is no Zod schema, so extend `base` before wrapping it.
 
 It checks the field as `buildPages` writes it, and a wrong value is an issue at its path, such as `fortran.search`.
 `PageSchema<S>` types `page.data.fortran` as a [`FortranFrontmatter`](/docs/agents/api#buildpages). A `TypeError` names

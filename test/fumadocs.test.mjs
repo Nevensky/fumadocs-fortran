@@ -355,6 +355,27 @@ export default async function ({ ok, eq }) {
     eq(schema['~standard'].validate({ title: 'm', fortran, other: 1 }), { value: { title: 'm', fortran } }, 'keeps fortran, drops what the base drops');
     eq(schema['~standard'].validate({ title: 'Intro' }), { value: { title: 'Intro' } }, 'a page without fortran is the base\'s');
     eq(await wrapSchema(async)['~standard'].validate({ title: 'm', fortran }), { value: { title: 'm', fortran } }, 'an async base');
+    // a base that takes no keys but its own, as Zod's strictObject, with one issue for them all, and one that wants the field
+    const others = (v) => Object.keys(v).filter((key) => key !== 'title');
+    const strictly = (v) => (others(v).length ? issue(`Unrecognized: ${others(v)}`, []) : check(v));
+    const said = async (validate, value) => {
+      const result = await wrapSchema({ '~standard': { version: 1, vendor: 'stand-in', validate } })['~standard'].validate(value);
+      return result.value ?? result.issues.map((i) => [i.message, ...i.path].join(' '));
+    };
+    for (const validate of [strictly, async (v) => strictly(v)]) {
+      eq(await Promise.all([{ title: 'm', fortran }, { title: 'm', other: 1, fortran }, { title: 'm', fortran: { kind: 3 } }, { title: 'm' }]
+        .map((v) => said(validate, v))),
+      [{ title: 'm', fortran }, ['Unrecognized: other'], ['Expected a string fortran kind'], { title: 'm' }],
+      'a base that refuses other keys takes the field, and no other');
+    }
+    for (const path of ['fortran', { key: 'fortran' }]) {
+      const wants = (v) => {
+        const issues = [...(check(v).issues ?? []), ...(v.fortran ? [] : issue('Required', [path]).issues)];
+        return issues.length ? { issues } : check(v);
+      };
+      eq((await Promise.all([{ title: 'm', fortran }, { fortran }].map((v) => said(wants, v)))),
+        [{ title: 'm', fortran }, ['Required title']], 'a base that wants the field gets it');
+    }
     eq(schema['~standard'].validate({ title: 'm', fortran: { toc: [] } }), issue('Expected an object of anchors and kinds', ['fortran', 'toc']), 'a toc that is no object');
     eq(schema['~standard'].validate({ title: 'm', fortran: { kind: 3 } }), issue('Expected a string', ['fortran', 'kind']), 'a kind that is no string');
     eq(schema['~standard'].validate({ title: 'm', fortran: { toc: { a: 1 } } }), issue('Expected a string', ['fortran', 'toc', 'a']), 'a kind in toc that is no string');

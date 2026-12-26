@@ -27,10 +27,13 @@ function readFortran(data) {
   return { value: f };
 }
 
+/** What `fn` makes of a schema's result, which can be a promise. */
+const after = (result, fn) => (typeof result?.then === 'function' ? result.then(fn) : fn(result));
+
 /**
  * A Standard Schema that validates as `base` does and keeps the `fortran` field, which a schema such as fumadocs'
- * pageSchema drops. `base` is a Standard Schema (Zod, Valibot, ArkType, …), or a function of fumadocs-mdx's context
- * that returns one.
+ * pageSchema drops and a strict one refuses. `base` is a Standard Schema (Zod, Valibot, ArkType, …), or a function of
+ * fumadocs-mdx's context that returns one.
  */
 export function wrapSchema(base) {
   if (typeof base === 'function' && !('~standard' in base)) return (context) => wrapSchema(base(context));
@@ -50,8 +53,13 @@ export function wrapSchema(base) {
       vendor: 'fumadocs-fortran',
       validate(value, ...rest) {
         const own = readFortran(value);
-        const result = std.validate(value, ...rest);
-        return typeof result?.then === 'function' ? result.then((r) => merge(r, own)) : merge(result, own);
+        const { fortran, ...others } = isObject(value) ? value : {};
+        return after(std.validate(value, ...rest), (result) => {
+          if (!result.issues || fortran === undefined) return merge(result, own);
+          // a schema that takes no other keys refuses the field: what it says without it, unless it wants the field
+          return after(std.validate(others, ...rest), (again) => (
+            merge((again.issues ?? []).some(({ path }) => (path?.[0]?.key ?? path?.[0]) === 'fortran') ? result : again, own)));
+        });
       },
     },
   };

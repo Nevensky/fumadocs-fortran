@@ -73,9 +73,9 @@ export declare function withFortran<T extends object = {}>(
 
 /**
  * A page schema that validates as `base` does and keeps the `fortran` field of the generated pages, which a schema
- * such as fumadocs' pageSchema drops: `schema: fortranPageSchema(pageSchema)`. `base` is any Standard Schema (Zod,
- * Valibot, ArkType, …); extend it first, as the result is no Zod schema. A `fortran.search` other than the three
- * levels is an issue.
+ * such as fumadocs' pageSchema drops and a strict one refuses: `schema: fortranPageSchema(pageSchema)`. `base` is any
+ * Standard Schema (Zod, Valibot, ArkType, …); extend it first, as the result is no Zod schema. A `fortran.search` other
+ * than the three levels is an issue.
  */
 export declare function fortranPageSchema<S extends StandardSchema<any, any>>(base: S): PageSchema<S>;
 
