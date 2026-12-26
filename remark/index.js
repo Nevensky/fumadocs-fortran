@@ -48,20 +48,23 @@ const TOP = Object.freeze({ file: null, at: null });
 const isEmbed = (node) => isJsx(node) && node.name === 'auto-fortran';
 
 // fumadocs-core's stringifier, which its search records and processed Markdown are sliced from the source with: the
-// content put into a page is registered with it as an embedded source. null where fumadocs-core has none.
+// content put into a page is registered with it as an embedded source. null without one: in a pipeline that has no
+// fumadocs-core, nothing is sliced; one that lacks the module slices the source as written, which a site shows by no
+// error, so the terminal says it.
 let stringifier;
-async function loadStringifier() {
-  if (stringifier === undefined) {
-    // in a try block, where Turbopack and webpack let an import find nothing: elsewhere it stops the site's build
-    try {
-      const m = await import('fumadocs-core/mdx-plugins/stringifier');
-      stringifier = typeof m.embedSource === 'function' && typeof m.replaceSource === 'function' ? m : null;
-    } catch {
-      stringifier = null;
-    }
+const loadStringifier = () => (stringifier ??= (async () => {
+  // written so that a site builds without the module: in a try block, Turbopack and webpack let an import find nothing,
+  // and Vite passes over a name in two parts, which they put together
+  try {
+    const m = await import(/* @vite-ignore */ 'fumadocs-core/mdx-plugins/' + 'stringifier');
+    if (typeof m.embedSource === 'function' && typeof m.replaceSource === 'function') return m;
+  } catch (e) {
+    if (e.code === 'ERR_MODULE_NOT_FOUND') return null;
   }
-  return stringifier;
-}
+  console.warn("remarkFortran: this fumadocs-core has no mdx-plugins/stringifier, so the search records and the Markdown "
+    + "copies of the site's own pages keep [[links]] and <auto-fortran> elements as written: update fumadocs-fortran");
+  return null;
+})());
 
 /**
  * The remark plugin. `api`: the folders generate wrote, whose manifests hold the inventories, a folder or a list,

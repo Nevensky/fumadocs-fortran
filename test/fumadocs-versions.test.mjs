@@ -2,6 +2,7 @@
 // with the package in its node_modules, as npm installs it, beside a stand-in for fumadocs-core:
 // - a fumadocs-core/mdx-plugins without a name that withFortran uses, each in turn: the module loads, and the options
 //   do without what the name is for, which the terminal says where a site shows it by no error;
+// - a fumadocs-core without the module of its stringifier, which the terminal says too;
 // - two copies of fumadocs-core, the package's and the site's: the plugins go to their places among the site's, which
 //   have other functions of the same names (stand-ins, and fumadocs-core itself through applyMdxPreset and MDX, where
 //   those can be imported);
@@ -143,15 +144,47 @@ export default async function ({ ok, eq, here, out }) {
   // Turbopack and webpack stop a build at a member that a namespace lacks, where it is named
   ok(!/\bfumadocs\.\w/.test(fs.readFileSync(path.join(root, 'fumadocs/mdx.js'), 'utf8').replace(/^\/\/.*$/gm, '')),
     'fumadocs/mdx.js hands over the namespace whole, and names no member of it');
-  // and at an import() of a module that is not there, unless it stands in a try block
+  // and at an import() of a module that is not there, unless it stands in a try block; Vite does so there too, unless
+  // the name is no single string and has its mark. The other import() has the marks of all three
   const calls = ['fumadocs', 'react', 'remark', 'shiki'].flatMap((dir) => fs.readdirSync(path.join(root, dir))
     .filter((file) => file.endsWith('.js')).flatMap((file) => {
       const text = fs.readFileSync(path.join(root, dir, file), 'utf8');
-      return [...text.matchAll(/\bimport\('([^']+)'\)/g)]
+      return [...text.matchAll(/\bimport\(([^)]+)\)/g)]
         .map(({ index, 1: name }) => [`${dir}/${file}`, name, /\btry \{[^{}]*$/.test(text.slice(0, index))]);
     }));
-  eq(calls, [['remark/index.js', 'fumadocs-core/mdx-plugins/stringifier', true]],
-    'each import() of a module by its name stands in a try block');
+  eq(calls, [['fumadocs/compose.js', '/* webpackIgnore: true */ /* turbopackIgnore: true */ /* @vite-ignore */ LIBRARY', false],
+    ['remark/index.js', "/* @vite-ignore */ 'fumadocs-core/mdx-plugins/' + 'stringifier'", true]],
+  'no import() of a module stops the build of a site that lacks the module');
+  {
+    // What the terminal shows of two pages with an alias, in a site whose fumadocs-core has a stringifier module of
+    // this text, or none; or that has no fumadocs-core, as another pipeline
+    const shownWith = async (name, text) => {
+      const { dir, url } = site(`stringifier-${name}`, {});
+      const core = path.join(dir, 'node_modules/fumadocs-core');
+      if (name === 'no-core') fs.rmSync(core, { recursive: true });
+      else if (text !== undefined) {
+        fs.writeFileSync(path.join(core, 'package.json'), JSON.stringify({ name: 'fumadocs-core', type: 'module',
+          exports: { './mdx-plugins/stringifier': './stringifier.js' } }));
+        fs.writeFileSync(path.join(core, 'stringifier.js'), text);
+      }
+      const { remarkFortran } = await import(url('fumadocs-fortran/remark/index.js'));
+      const plugin = remarkFortran.call({ parse() {} }, { aliases: { a: 'b' } });
+      const { warn } = console;
+      const shown = [];
+      console.warn = (line) => shown.push(line);
+      try {
+        await Promise.all([1, 2].map(() => (
+          plugin({ type: 'root', children: [{ type: 'text', value: '|a|' }] }, { data: {}, message() {} }))));
+      } finally {
+        console.warn = warn;
+      }
+      return shown.map((line) => /^remarkFortran: .* no mdx-plugins\/stringifier, .* as written/.test(line));
+    };
+    eq([await shownWith('gone'), await shownWith('other', 'export const createStringifier = () => {};\n'),
+      await shownWith('there', 'export const embedSource = () => {}, replaceSource = () => {};\n'), await shownWith('no-core')],
+    [[true], [true], [], []],
+    "a fumadocs-core without its stringifier's functions: the terminal says once what the site's own pages lose");
+  }
 
   // ---------------------------------------------------------------- two copies of fumadocs-core
   {
