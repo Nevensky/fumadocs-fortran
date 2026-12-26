@@ -20,8 +20,8 @@ const escapeChars = (s) => s.replace(/\\/g, '\\\\')
   .replace(/[`*_[\]{}|~$]/g, (c, i, t) => (c === '_' && WORD.test(t[i - 1] ?? '') && WORD.test(t[i + 1] ?? '') ? c : `\\${c}`))
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-// a bare URL as GFM finds one: it ends at white space, <, >, " or `, or at a maths placeholder
-const BARE_URL = /(?<![\w@/.-])(?:(?:https?|ftp):\/\/|www\.)[^\s<>"`\uE000-\uE003]+/gi;
+// a bare URL as GFM finds one: it ends at white space, <, >, " or `, or at a placeholder
+const BARE_URL = /(?<![\w@/.-])(?:(?:https?|ftp):\/\/|www\.)[^\s<>"`\uE000-\uE0FF]+/gi;
 
 // GFM: trailing punctuation, and a ) that does not pair, are not part of a URL
 function trimUrl(u) {
@@ -275,13 +275,16 @@ export function safeMarkdown(md, opts = {}) {
   let table = false;
   // code opens after `before`: the list items whose markers it holds are open, and code with a line left of the item's
   // text moves into the item; gives the indentation of the code's fence, and the code's lines (with the line that
-  // closes it, last, if `closed`)
-  const openCode = (before, body, closed) => {
+  // closes it, last, if `below` has the lines after that)
+  const openCode = (before, body, below) => {
     const marker = LIST_ITEM.test(before);
     if (marker) openItems(textColumns(`${before}$`));
     const indent = marker ? ' '.repeat(column()) : before;
-    const code = closed ? body.slice(0, -1) : body;
-    if (!items.length || !code.some((l) => l.trim() && columns(l) < column())) return { indent, body };
+    const code = below ? body.slice(0, -1) : body;
+    const left = (l) => l.trim() && columns(l) < column();
+    if (!items.length || !code.some(left)) return { indent, body };
+    // the marks that close it are those of an item below, where other marks after them have no partner: it has no closer
+    if (below && code.some((l) => left(l) && LIST_ITEM.test(l)) && below.filter((l) => fenceOf(l)).length % 2) return { indent, body };
     return { indent, body: body.map((l) => (l.trim() ? ' '.repeat(columns(indent)) + detab(l) : l)) };
   };
   // a heading becomes a bold paragraph, in the list item that is open; one with no text only ends the paragraph
@@ -358,7 +361,7 @@ export function safeMarkdown(md, opts = {}) {
     // a fence, at any indentation, or on the line of a list item's marker
     const f = coded && LIST_ITEM.test(line) ? null : fenceAt(lines, i);
     if (f) {
-      const code = openCode(f.before, lines.slice(i + 1, f.end + 1), true);
+      const code = openCode(f.before, lines.slice(i + 1, f.end + 1), lines.slice(f.end + 1));
       code.body.forEach((l, k) => { lines[i + 1 + k] = l; });
       open = code.indent;
       fence = f.close;
@@ -420,6 +423,8 @@ export function safeMarkdown(md, opts = {}) {
       i--;
       let marks = '```';
       while (block.some((l) => l.includes(marks))) marks += '`';
+      // the block stands at its list level: an item whose text is further in ends above it
+      while (items.length && column() > pad.length) items.pop();
       push(`${pad}${marks}text`, 'fence');
       for (const l of block) push(l, 'fence');
       push(`${pad}${marks}`, 'fence');
@@ -621,13 +626,104 @@ export function safeInline(line) {
   return tidy(resolveTags([text], [TAGS_ONLY.test(text) ? 'flow' : 'text'], tags)).join('\n');
 }
 
+// an escape, a tag, a formula on lines of its own, a cell's end, or marks of emphasis or strikethrough
+const MARKS = /\\.|\uE030(\d+)\uE031|\uE002\d+\uE003|\||\*+|_+|~+/gs;
+
+/**
+ * The places of the marks, in a paragraph or a table's row, that MDX must not read as such: those of emphasis that it
+ * would pair across a tag, which stops a site's build, as in <tt>real*8</tt> and <tt>real*4</tt>, and the tildes that
+ * it would pair at all, as FORD knows no strikethrough. The stars and underscores of an element pair in it alone, as
+ * micromark, MDX's parser, pairs them. `places` tells what stands at a marker, in order: the 'start' or 'end' of an
+ * element or a 'link' within the paragraph, and what is laid out 'apart', which ends the paragraph.
+ */
+function loneMarks(text, places, table) {
+  const passed = codeSpans(text).concat([...text.matchAll(BARE_URL)].map((m) => [m.index, m.index + trimUrl(m[0]).length]))
+    .sort((a, b) => a[0] - b[0]);
+  const steps = [];
+  let k = 0;
+  for (const m of text.matchAll(MARKS)) {
+    while (k < passed.length && passed[k][1] <= m.index) k++;
+    if (k < passed.length && passed[k][0] <= m.index) continue;
+    const mark = m[0][0];
+    if (m[1]) steps.push(...places(Number(m[1])).map((at) => ({ at })));
+    else if ('*_~'.includes(mark)) steps.push({ mark, from: m.index, to: m.index + m[0].length });
+    else if (mark === '\uE002' || (mark === '|' && table)) steps.push({ at: 'apart' });
+  }
+  const lone = new Set();
+  const add = (run) => { for (let at = run.from; at < run.to; at++) lone.add(at); };
+  // whether marks may open and may close what they mark, by what is beside them: 1 for a blank or an end of the text, 2
+  // for punctuation, a tag or a formula, else 0; a tilde, which GFM adds, lets the others do both
+  const beside = (c) => (!c?.trim() ? 1 : /[\p{P}\p{S}\p{Co}]/u.test(c) ? 2 : 0);
+  const sides = ({ mark, from, to }) => {
+    const [a, b] = [beside(text[from - 1]), beside(text[to])];
+    const opens = !b || (b === 2 && a > 0) || (mark !== '~' && text[to] === '~' && !lone.has(to));
+    const closes = !a || (a === 2 && b > 0) || (mark !== '~' && text[from - 1] === '~');
+    return mark === '_' ? [opens && (a > 0 || !closes), closes && (b > 0 || !opens)] : [opens, closes];
+  };
+  let tildes = new Set();
+  for (const step of steps) {
+    if (step.at === 'apart') tildes = new Set();
+    if (step.mark !== '~' || step.to - step.from > 2) continue;
+    const [opens, closes] = sides(step);
+    if (closes && tildes.has(step.to - step.from)) add(step);
+    else if (opens) tildes.add(step.to - step.from);
+  }
+  // the marks that may open emphasis where the text stands, how many there are of each, and which stand around it
+  const inside = (outer = {}) => ({ runs: [], '*': 0, _: 0, outer });
+  const around = [];
+  let here = inside();
+  for (const step of steps) {
+    const { at, mark } = step;
+    if (at === 'start' || at === 'link') {
+      around.push(here);
+      here = inside(at === 'link' ? {} : { '*': here['*'] || here.outer['*'], _: here._ || here.outer._ });
+      here.link = at === 'link';
+    } else if (at === 'end') {
+      if (!here.link) here.runs.forEach(add);
+      here = around.pop();
+    } else if (at === 'apart') here = inside();
+    if (mark !== '*' && mark !== '_') continue;
+    const [opens, closes] = sides(step);
+    const run = { ...step, closes };
+    for (let i = here.runs.length - 1; closes && here[mark] && i >= 0 && run.from < run.to; i--) {
+      const o = here.runs[i];
+      const [size, last] = [o.to - o.from, run.to - run.from];
+      if (o.mark !== mark || ((o.closes || opens) && last % 3 && (size + last) % 3 === 0)) continue;
+      const used = Math.min(2, size, last);
+      o.to -= used;
+      run.from += used;
+      // the marks between the two pair with none
+      for (const x of here.runs.splice(o.from === o.to ? i : i + 1)) {
+        here[x.mark]--;
+        if (around.length && !here.link) add(x);
+      }
+      if (o.from < o.to) i++;
+    }
+    if (run.from === run.to || !(opens || closes)) continue;
+    if (opens && !(closes && here.outer[mark])) {
+      here.runs.push(run);
+      here[mark]++;
+    } else if (around.length && !here.link) add(run);
+  }
+  return lone;
+}
+
+// the marks of a quote at the start of a line
+const QUOTED = /^\s*(?:>\s*)+/;
+/** Whether a line of a quote starts a paragraph: below a blank line or a rule, as a list item, or in a quote in it. */
+const startsInQuote = (line, above) => {
+  const [text, before] = [line, above].map((l) => l.replace(QUOTED, ''));
+  const depth = (l) => QUOTED.exec(l)[0].split('>').length;
+  return !before || RULE.test(before) || UNDERLINE.test(before) || LIST_ITEM.test(text) || depth(line) > depth(above);
+};
+
 // The HTML tags of a doc become JSX that MDX parses and React renders without complaint, or text. A phrasing tag pairs
 // with its end tag within its paragraph (a table cell, a heading); a block element is paired over the whole doc, as
 // a browser builds the tree, and laid out as a block: on its own when it opens and closes in one paragraph, its tags
 // on lines of their own when it spans paragraphs, where MDX can close it: `boxes` has the list item that each line
 // stands in, if any, and both tags must stand in the same one, or the end of the doc in it for a tag that none closes.
 export function resolveTags(lines, meta, tags, boxes = []) {
-  if (!tags.length) return lines;
+  if (!tags.length && !lines.some((l) => l.includes('~'))) return lines;
   let unit = 0;
   let open = []; // the phrasing tags open in the unit
   const pairs = []; // the lines of the phrasing elements that go over several
@@ -654,8 +750,10 @@ export function resolveTags(lines, meta, tags, boxes = []) {
         top.mode = 'link-open';
         t.mode = 'link-close';
         t.dest = top.href;
+        [top.place, t.place] = ['link', 'end'];
       } else {
         top.mode = t.mode = 'jsx';
+        [top.place, t.place] = ['start', 'end'];
         if (top.line < t.line) pairs.push({ line: top.line, endLine: t.line });
       }
     } else if (breaks(t.line) && stack.at(-1)?.name === t.name) {
@@ -700,6 +798,8 @@ export function resolveTags(lines, meta, tags, boxes = []) {
     e.endLine = endLine;
     e.end = implied ? null : at;
     e.same = at !== null && at.unit === e.unit && !e.split;
+    // its lines are put on the first of them, and so stand in the list item of that
+    if (e.same) boxes.fill(boxes[e.line], e.line, endLine + 1);
     const laidOut = e.same || (breaks(e.line)
       && (at ? breaks(endLine) && boxes[e.line] === boxes[endLine] : last.has(boxes[e.line])));
     // nor is a table without rows one, but a tag that the text names
@@ -768,12 +868,16 @@ export function resolveTags(lines, meta, tags, boxes = []) {
     if (t.close && /^t[dhr]$/.test(t.name) && (below.said || passedOver.has(below.t))) passedOver.add(t);
   }
   let prev = 'blank';
+  const starts = []; // the lines that paragraphs start on
   for (let l = 0; l < lines.length; l++) {
     const kind = meta[l];
-    const opens = kind === 'quote' ? prev !== 'quote'
+    const opens = kind === 'quote' ? prev !== 'quote' || startsInQuote(lines[l], lines[l - 1])
       : kind !== 'text' || /^(?:heading|flow|table|fence|blank)$/.test(prev);
     if (kind === 'math') breakUp();
-    else if (opens) flush();
+    else if (opens) {
+      flush();
+      starts.push(l);
+    }
     prev = kind;
     if (kind === 'fence' || kind === 'blank' || kind === 'math') continue;
     for (const tok of lines[l].matchAll(/\uE030(\d+)\uE031|\uE002\d+\uE003|(?<!\\)\|/g)) {
@@ -821,13 +925,19 @@ export function resolveTags(lines, meta, tags, boxes = []) {
   for (const e of entries) if (TABLE_PARTS.has(e.name) && e.parent?.dropped) drop(e);
 
   // the layout: markers become JSX or text; a block element in a paragraph is broken out of it
-  const outer = (e) => e.same && !(e.parent && e.parent.same && e.parent.unit === e.unit && !e.parent.dropped);
+  const outer = (e) => {
+    let within = e.parent;
+    while (within?.dropped) within = within.parent;
+    return e.same && !(within?.same && within.unit === e.unit);
+  };
   const wrap = (s, e, opening) => {
     if (!e || e.dropped) return s;
     if (e.flow) return `${BREAK}${s}${BREAK}`;
     if (outer(e)) return opening ? `${BREAK}${s}` : `${s}${BREAK}`;
     return s;
   };
+  // what stands in the place of a tag that is left out
+  const gap = (t) => (t.name === 'p' || t.name === 'hr' || meta[t.line] === 'quote' ? ' ' : '');
   const render = (t) => {
     let s = '';
     for (const p of t.pre) if (!p.entry.dropped) s += wrap(p.jsx, p.entry, !!p.opens);
@@ -836,7 +946,7 @@ export function resolveTags(lines, meta, tags, boxes = []) {
       case 'link-open': s += '['; break;
       case 'link-close': s += `](${mdLink('', t.dest).slice(3, -1)})`; break;
       case 'break': s += BREAK; break;
-      case 'drop': s += t.name === 'p' || t.name === 'hr' ? ' ' : ''; break;
+      case 'drop': s += gap(t); break;
       // with no link to its address, which GFM would make of it and of the text after it
       default: s += escapeChars(t.src).replace(/:(?=\/\/)|(?<=\bwww)\./gi, '\\$&');
     }
@@ -855,8 +965,25 @@ export function resolveTags(lines, meta, tags, boxes = []) {
   // it ends on may be the first of the next
   const joined = lines.slice();
   const apart = (t) => t.mode === 'break' || t.own || (t.entry && !t.entry.dropped && (t.entry.flow || outer(t.entry)));
+  const placeOf = (e, opening) => (e.dropped ? null : e.flow || outer(e) ? 'apart' : opening ? 'start' : 'end');
+  const places = (id) => {
+    const t = tags[id];
+    return [...t.pre.map((p) => placeOf(p.entry, p.opens)), t.place ?? (apart(t) ? 'apart' : t.entry && placeOf(t.entry, !t.close))];
+  };
+  starts.forEach((from, k) => {
+    if (/^(?:fence|blank)$/.test(meta[from])) return;
+    const text = lines.slice(from, starts[k + 1]).join('\n');
+    if (!(text.includes('\uE030') && /[*_]/.test(text)) && !/~[^]*~/.test(text)) return;
+    // as it reads without the tags that are left out
+    const read = text.replace(MARK, (m, id) => (tags[Number(id)].mode === 'drop' ? gap(tags[Number(id)]) : m));
+    const lone = loneMarks(read, places, meta[from] === 'table');
+    if (!lone.size) return;
+    const at = [...read.matchAll(/[*_~]/g)].map((m) => m.index);
+    let n = 0;
+    text.replace(/[*_~]/g, (c) => (lone.has(at[n++]) ? `\\${c}` : c)).split('\n').forEach((line, i) => { joined[from + i] = line; });
+  });
   // whether a line, or a part of it beside what stands apart from its text, holds nothing but tags
-  const bare = (l) => lines[l].slice(MARKERS.exec(lines[l])?.[0].length ?? 0).replace(/^\s*(?:>\s*)+/, '')
+  const bare = (l) => lines[l].slice(MARKERS.exec(lines[l])?.[0].length ?? 0).replace(QUOTED, '')
     .replace(MARK, (m, id) => (apart(tags[Number(id)]) ? '\uE002\uE003' : m)).split(/\uE002\d*\uE003/)
     .some((s) => s.trim() && !s.replace(MARK, (m, id) => (tags[Number(id)].mode === 'text' ? m : '')).trim());
   const runs = entries.filter((e) => outer(e) && !e.dropped)
@@ -864,7 +991,7 @@ export function resolveTags(lines, meta, tags, boxes = []) {
   for (const { line, endLine } of runs.sort((a, b) => b.line - a.line)) {
     for (let l = line + 1; l <= endLine && l < lines.length; l++) {
       if (joined[l] === null) continue;
-      joined[line] = `${joined[line].trimEnd()} ${joined[l].replace(/^\s*(?:>\s*)+/, '').trim()}`;
+      joined[line] = `${joined[line].trimEnd()} ${joined[l].replace(QUOTED, '').trim()}`;
       joined[l] = null;
     }
   }
@@ -876,10 +1003,15 @@ export function resolveTags(lines, meta, tags, boxes = []) {
     const pad = indentOf(boxes[l]);
     // a list item's marker stays before the first piece: alone on its line, it would be an item of its own
     const marker = meta[l] === 'list' ? MARKERS.exec(joined[l])[0] : '';
-    const rendered = meta[l] === 'fence' ? joined[l] : joined[l].slice(marker.length)
+    let text = meta[l] === 'fence' ? joined[l] : joined[l].slice(marker.length)
       .replace(/\uE030(\d+)\uE031[ \t]+(?=\uE030(\d+)\uE031)/g, between)
       .replace(MARK, (m, id) => render(tags[Number(id)]));
-    const text = marker + (marker ? rendered.trimStart() : rendered);
+    if (marker) text = text.trimStart();
+    // what follows a tag that is left out starts the line, but is text as before
+    if (/^\s*\uE030/.test(joined[l].slice(marker.length))) text = text.replace(/\S.*/, textStart);
+    // the tag of a block element ended the list item above it, and where that tag is text, a blank line does
+    if (boxes[l] !== boxes[l - 1] && /^\s*&lt;/.test(text) && result.at(-1)?.trim()) result.push('');
+    text = marker + text;
     if (!text.includes(BREAK)) {
       const lazy = broken.has(boxes[l]) && !/^(fence|blank|list)$/.test(meta[l]) && columns(text) < pad.length;
       // a tag taken off the line may leave it with another start

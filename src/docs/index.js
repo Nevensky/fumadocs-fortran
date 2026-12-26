@@ -976,12 +976,14 @@ const GOES_ON = /(?:\.\.|(?:^|[^\w.])(?:\.[a-z]+|etc|eqn?s?|figs?|refs?|sec(?:s|
 
 function firstSentence(md) {
   const p = firstParagraph(md);
+  const all = plainText(p);
   for (const m of p.matchAll(/[.!?](?=\s|$)/g)) {
     const said = p.slice(0, m.index + 1);
     const next = p.slice(m.index + 1).trimStart();
     const goesOn = ABBREVIATION.test(said) || OPERATOR.test(said) || (COUNTED.test(said) && /^\d/.test(next))
       || (GOES_ON.test(said) && !/^\p{Lu}(?![.\d])/u.test(next));
-    if (!goesOn) return said.trim();
+    // one that ends within a link, code or emphasis leaves a mark without its partner in the text
+    if (!goesOn && all.startsWith(plainText(said))) return said.trim();
   }
   return p.trim();
 }
@@ -1223,6 +1225,18 @@ function wordOf(s, at) {
 // whether a text holds a tag of a block element, or a display formula
 const holdsBlock = (s) => s.includes('\uE002') || [...s.matchAll(/</g)].some((m) => htmlTag(s.slice(m.index))?.block);
 
+// whether an element starts in a text and ends after it, or the other way round
+function splitsTag(s) {
+  const open = [];
+  for (const { index } of s.matchAll(/</g)) {
+    const tag = htmlTag(s.slice(index));
+    if (!tag || tag.void || tag.self) continue;
+    if (!tag.close) open.push(tag.name);
+    else if (open.pop() !== tag.name) return true;
+  }
+  return open.length > 0;
+}
+
 // **text** where CommonMark can open and close it there, else <strong>text</strong> (and * or <em> for emphasis)
 function emphasis(mark, tag, inner, before, after) {
   if (!inner) return '';
@@ -1240,6 +1254,12 @@ function doxyInline(s, resolve, shared) {
   const tags = shared ?? [];
   const re = new RegExp(INLINE_RE.source, 'g');
   let out = '', last = 0, m;
+  // code right after code, <tt>a</tt><tt>b</tt>, is an element: two code spans side by side are one with backticks in it
+  let coded = -1;
+  const code = (t) => {
+    out += coded === out.length ? `<code>${escapeText(t)}</code>` : inlineCode(t);
+    coded = out.length;
+  };
   while ((m = re.exec(s))) {
     out += text(s.slice(last, m.index));
     last = re.lastIndex;
@@ -1259,11 +1279,12 @@ function doxyInline(s, resolve, shared) {
       last = re.lastIndex = last + word.length;
       if (word) {
         if (g.cmd === 'b') out += emphasis('**', 'strong', text(word), before, s[last]);
-        else if (g.cmd === 'c' || g.cmd === 'p') out += inlineCode(decodeRefs(word));
+        else if (g.cmd === 'c' || g.cmd === 'p') code(decodeRefs(word));
         else out += emphasis('*', 'em', text(word), before, s[last]);
       }
-    } else if (holdsBlock(g.bold ?? g.em ?? g.mdbold ?? g.mdem ?? '')) {
-      // emphasis around a block element, which no paragraph holds: its marks are read on their own
+    } else if (holdsBlock(g.bold ?? g.em ?? g.mdbold ?? g.mdem ?? '') || splitsTag(g.mdbold ?? g.mdem ?? '')) {
+      // emphasis around a block element, which no paragraph holds, or around one tag of an element: its marks are read on
+      // their own
       const mark = /^(?:<[^>]*>|\*+)/.exec(m[0])[0];
       const tag = htmlTag(mark);
       if (tag) tags.push(tag);
@@ -1272,7 +1293,7 @@ function doxyInline(s, resolve, shared) {
     } else if (g.bold !== undefined) out += emphasis('**', 'strong', doxyInline(g.bold.trim(), resolve), before, after);
     else if (g.em !== undefined) out += emphasis('*', 'em', doxyInline(g.em.trim(), resolve), before, after);
     else if (g.tt?.includes('\uE002')) out += doxyInline(g.tt, resolve, tags);
-    else if (g.tt !== undefined) out += inlineCode(decodeRefs(g.tt));
+    else if (g.tt !== undefined) code(decodeRefs(g.tt));
     else if (g.mdbold !== undefined) out += emphasis('**', 'strong', doxyInline(g.mdbold, resolve), before, after);
     else if (g.mdem !== undefined) out += emphasis('*', 'em', doxyInline(g.mdem, resolve), before, after);
     else if (g.ref) {
@@ -1287,7 +1308,7 @@ function doxyInline(s, resolve, shared) {
       const [all, words] = QUOTED.exec(m[0]);
       out += `\u2018${text(words)}\u2019`;
       last = re.lastIndex = m.index + all.length;
-    } else if (g.code !== undefined) out += inlineCode(g.code.trim() ? g.code.replace(/^ ([\s\S]*) $/, '$1') : g.code);
+    } else if (g.code !== undefined) code(g.code.trim() ? g.code.replace(/^ ([\s\S]*) $/, '$1') : g.code);
     else if (g.only || g.drop !== undefined || /^[@\\]anchor/.test(m[0])) {
       // Doxygen's own output only
     } else if (g.tag) {

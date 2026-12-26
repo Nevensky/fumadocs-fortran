@@ -322,18 +322,23 @@ function tableRows(text) {
   return rows;
 }
 
-// inside fenced code (indented code that safeMarkdown fenced, as Markdown reads it), a span is the text as written
+// inside fenced code (indented code that safeMarkdown fenced, as Markdown reads it), a span is the text as written; no
+// line of it stands left of the fence, whose list item it would end
 function asWrittenInCode(text, spans) {
   if (!/`{3}|~{3}/.test(text)) return text;
   const lines = text.split('\n');
-  let close = null;
+  let fence = null;
+  const src = (m, a, b) => (spans[Number(a ?? b)]?.src ?? m).split('\n').map((l, k) => {
+    const at = fence.before.length;
+    return k > 0 && l.trim() && l.length - l.trimStart().length < at ? ' '.repeat(at) + l.trimStart() : l;
+  }).join('\n');
   for (let i = 0; i < lines.length; i++) {
-    if (close) {
-      if (close.test(lines[i])) close = null;
-      else lines[i] = lines[i].replace(PLACEHOLDER, (m, a, b) => spans[Number(a ?? b)]?.src ?? m);
+    if (fence) {
+      if (fence.close.test(lines[i])) fence = null;
+      else lines[i] = lines[i].replace(PLACEHOLDER, src);
       continue;
     }
-    close = fenceOf(lines[i])?.close ?? null;
+    fence = fenceOf(lines[i]);
   }
   return lines.join('\n');
 }

@@ -2947,3 +2947,346 @@ text
 - b
 ---- summary
 b
+
+==== a star or an underscore in an HTML element pairs with none outside it
+Works on <tt>real*8</tt> and <tt>real*4</tt> arrays, and on <tt>_a</tt> and <tt>b_</tt>.
+
+Solves <b>A*x</b> = <b>lambda*x</b>, whose solution is x<sup>*</sup>.
+
+The <b>real*8
+kind</b> and the <b>real*4
+kind</b>.
+
+Of n*m, <i>a*b*c</i> and *some <b>x*y* and</b> more.
+---- page
+Works on <code>real\*8</code> and <code>real\*4</code> arrays, and on <code>\_a</code> and <code>b\_</code>.
+
+Solves <b>A\*x</b> = <b>lambda\*x</b>, whose solution is x<sup>\*</sup>.
+
+The <b>real\*8
+kind</b> and the <b>real\*4
+kind</b>.
+
+Of n*m, <i>a\*b\*c</i> and *some <b>x\*y\* and</b> more.
+
+==== but with one in it, and emphasis goes around an element whole
+A <b>*x*, **y** and _z_</b> of *two <b>bold</b> words*, <b>`a*b`*c</b> and <b><i>a*b</i>*c</b>.
+---- page
+A <b>*x*, **y** and _z_</b> of *two <b>bold</b> words*, <b>`a*b`\*c</b> and <b><i>a\*b</i>\*c</b>.
+
+==== the marks of an element pair in it as they do outside one
+Has <b>a*b*c</b> and <tt>n_max</tt>.
+
+Of A*x the
+<b>a*b*c</b> here.
+
+Has <b>*a**b*</b> and c**d.
+
+Has <b>**a*b*c**</b> and *d*.
+
+Has <b>***a** b*</b>, <b>*a **b***</b> and <b>**a*</b> d*.
+
+Has <b>*a **b*</b> c**.
+
+Has <b>(*a*)</b>, <b>_a_b_</b> and <b>`*`* \* *</b>.
+
+Of a*b <b><i>c*d*e</i></b>, *two <b>*bold* words</b> in*.
+
+See <b>*https://a.org/b*</b>, <a href="/x">*a _b* c* d*e</a> and <b><i>https://a.org/b</i>*c</b> d*e.
+
+Has <b>***a***</b>, <b>a***b****c</b> and *a _b* c.
+---- page
+Has <b>a*b*c</b> and <code>n_max</code>.
+
+Of A*x the
+<b>a\*b\*c</b> here.
+
+Has <b>*a\*\*b*</b> and c**d.
+
+Has <b>**a*b*c**</b> and *d*.
+
+Has <b>***a** b*</b>, <b>*a **b***</b> and <b>\**a*</b> d*.
+
+Has <b>\*a \**b*</b> c**.
+
+Has <b>(*a*)</b>, <b>_a_b_</b> and <b>`*`\* \* \*</b>.
+
+Of a*b <b><i>c\*d\*e</i></b>, *two <b>*bold* words</b> in*.
+
+See <b>*https://a.org/b*</b>, [*a _b* c* d*e](/x) and <b><i>https://a.org/b</i>\*c</b> d*e.
+
+Has <b>***a***</b>, <b>a\***b**\*\*c</b> and *a _b* c.
+
+==== emphasis that ends in another element than it starts in is text
+The **fast <b>solver** of</b> it.
+
+The <b>fast **solver</b> of** it.
+---- page
+The **fast <b>solver\*\* of</b> it.
+
+The <b>fast \*\*solver</b> of** it.
+
+==== so do those of the items and cells on one line
+Kinds:
+<ul><li>real*8</li><li>real*4</li></ul>
+
+<dl><dt>*a<dd>b*<dt>*c*</dl>
+
+<table><tr><td>real*8<td>*real*4<tr><td>**c**</table>
+
+| a*b | <b>c*d*e</b> |
+|---|---|
+| *f | g* <b>h*i</b> |
+---- page
+Kinds:
+
+<ul><li>real\*8</li><li>real\*4</li></ul>
+
+<dl><dt>\*a</dt><dd>b\*</dd><dt>*c*</dt></dl>
+
+<table><tbody><tr><td>real\*8</td><td>*real*4</td></tr><tr><td>**c**</td></tr></tbody></table>
+
+| a*b | <b>c*d*e</b> |
+|---|---|
+| *f | g* <b>h\*i</b> |
+
+==== a formula ends the text that marks pair in, and a bar only in a table
+Of a*b \[x\] <b>c*d*e</b>.
+
+Of a*b | <b>c*d*e</b>.
+---- page
+Of a*b
+$$
+x
+$$
+<b>c*d*e</b>.
+
+Of a*b | <b>c\*d\*e</b>.
+
+==== an element ends with the paragraph, the item or the line above a rule that it stands in, in a quote too
+> a <b>x
+>
+> y</b> z
+
+> - a <b>x
+> - y</b> z
+
+> a <b>x
+> ***
+> y</b> z
+
+> a <b>x
+> ===
+> y</b> z
+
+> a <b>x
+>> y</b> z
+
+>> a <b>x
+> y</b> z
+
+> a*b
+>
+> <b>c*d*e</b><ul><li>f</li><li>g</li></ul>
+---- page
+> a &lt;b&gt;x
+>
+> y&lt;/b&gt; z
+
+> - a &lt;b&gt;x
+> - y&lt;/b&gt; z
+
+> a &lt;b&gt;x
+> ***
+> y&lt;/b&gt; z
+
+> a &lt;b&gt;x
+> ===
+> y&lt;/b&gt; z
+
+> a &lt;b&gt;x
+>> y&lt;/b&gt; z
+
+>> a <b>x
+> y</b> z
+
+> a*b
+>
+> <b>c*d*e</b>  f  g
+
+==== a tilde is text, as FORD has no strikethrough
+Of x~y or z~w, ~~not~~ {so}.
+---- page
+Of x~y or z\~w, ~~not\~\~ \{so\}.
+---- summary
+Of x~y or z\~w, ~~not\~\~ \{so\}.
+
+==== so is one in or beside an element, but in code and in an address it stays as written
+Reads ~/a or <tt>~/b</tt>, x~y or <b>z~w</b>, ~~not~~ this, `~a~` and https://a.org/a~b~c.
+
+Of w*~*<sub>x*~*y</sub>z*.
+
+Of <sub>w*~*</sub> it.
+
+Of <sub>*~*w</sub> it.
+
+Of x~~~y~~~z, a~b<p>c~d.
+
+Of ~~e~ f.
+---- page
+Reads ~/a or <code>\~/b</code>, x\~y or <b>z\~w</b>, ~~not\~\~ this, `~a~` and https://a.org/a~b~c.
+
+Of w*~*<sub>x\*\~\*y</sub>z*.
+
+Of <sub>w*~*</sub> it.
+
+Of <sub>*~*w</sub> it.
+
+Of x~~~y~~~z, a~b
+
+c~d.
+
+Of ~~e~ f.
+
+==== what follows a tag that is left out is text
+Of
+</div># one
+
+- a
+  </div>- b
+- </div>> c
+
+<b>a*b </tr>* </b> c*
+
+> <b>a<p>_b_</b>
+---- page
+Of
+\# one
+
+- a
+  \- b
+- \> c
+
+<b>a\*b * </b> c*
+
+> <b>a _b_</b>
+
+==== an element in a table without rows
+<div>In <table>it <ul>*a</ul> and</table></div> b*.
+
+In <table>it <ul>a</ul> and</table> b.
+---- page
+<div>In &lt;table&gt;it <ul>\*a</ul> and&lt;/table&gt;</div>
+
+b*.
+
+In &lt;table&gt;it
+
+<ul>a</ul>
+
+and&lt;/table&gt; b.
+
+==== an element whose end tag stands left of its item
+<ul>In
+1. it <li>one
+</li> two </ul> three
+---- page
+&lt;ul&gt;In
+1. it
+
+   <li>one </li>
+
+   two &lt;/ul&gt; three
+
+==== the tag of a block element ends the item above it as text too
+- a
+<table>b
+  ```
+ x </br>
+  ```
+- c
+<b>d
+---- page
+- a
+
+&lt;table&gt;b
+  ```
+ x </br>
+  ```
+- c
+&lt;b&gt;d
+
+==== an element that nothing closes above code, in an item
+- The item:
+
+  <div>The first paragraph.
+
+        call sub(x)
+---- page
+- The item:
+
+  &lt;div&gt;The first paragraph.
+
+```text
+    call sub(x)
+```
+
+==== a fence that nothing closes in an item leaves the next item and its code
+- a
+  ```
+  x = 1
+- b
+  ```
+  y = 1
+  ```
+
+Text {c}.
+---- page
+- a
+  ```
+  x = 1
+  ```
+- b
+  ```
+  y = 1
+  ```
+
+Text \{c\}.
+
+==== nor do the lines of a fence that is closed start an item
+- a
+  ```yaml
+  x: 1
+- y
+  ```
+- b
+---- page
+- a
+  ```yaml
+    x: 1
+  - y
+    ```
+- b
+
+==== the lines of a formula in a <pre> stay in its item
+@note
+- one
+  <pre>
+  \[
+x = 1
+  \]
+  </pre>
+- two
+@endnote
+---- page
+<Callout type="info" title="Note">
+
+- one
+  ```text
+  \[
+  x = 1
+  \]
+  ```
+- two
+
+</Callout>

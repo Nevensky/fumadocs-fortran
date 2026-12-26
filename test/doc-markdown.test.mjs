@@ -1,5 +1,6 @@
 // Doc comments and the Markdown that they become, as fixtures/doc-comments/*.txt list them, a file for each style:
-// lists, code, HTML, notes, formulas and summaries. Each page is compiled too, where @mdx-js/mdx can be imported.
+// lists, code, HTML, notes, formulas and summaries. Each page is compiled too, as a site compiles it, where @mdx-js/mdx,
+// remark-gfm and remark-math can be imported.
 import fs from 'node:fs';
 import path from 'node:path';
 import { renderDoc } from '../src/docs/index.js';
@@ -8,14 +9,16 @@ const block = (text) => [{ dir: 'before', line: 1, lines: text.split('\n').map((
 
 export default async function ({ ok, eq, here }) {
   let mdx = null;
+  let remarkPlugins;
   try {
+    remarkPlugins = [(await import('remark-gfm')).default, (await import('remark-math')).default];
     mdx = await import('@mdx-js/mdx');
   } catch {
-    console.log('MDX checks of the doc comments skipped: @mdx-js/mdx is not installed');
+    console.log('MDX checks of the doc comments skipped: @mdx-js/mdx, remark-gfm or remark-math is not installed');
   }
   const errorOf = async (body) => {
     try {
-      await mdx.compile(body);
+      await mdx.compile(body, { remarkPlugins });
       return '';
     } catch (e) {
       return e.message;

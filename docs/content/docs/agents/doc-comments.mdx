@@ -97,10 +97,12 @@ FORD's comments are Markdown as FORD's Python-Markdown reads it, made safe for M
 | indented code, four columns past its list's level, below a blank line, a heading, a rule or other code, but not in a block element of HTML | a `text` block |
 | a `<pre>` block that begins a line | a `text` block; what follows its end tag is a block of its own |
 | an HTML tag | JSX when it pairs within its paragraph, or stands as a block element that is not indented as code; else text, as is a `<table>` without a row |
+| emphasis that starts and ends in different elements, as the stars of `<tt>real*8</tt> and <tt>real*4</tt>` would | text |
 | an end tag that HTML may leave out, such as `</li>` | added; one with no start tag, such as a stray `</ul>`, is left off |
 | what stands between two rows of an HTML table | goes into the cell before it, as a table holds only rows |
 | attributes of a tag | the common ones; `style`, `onclick` and the like are left off |
 | an HTML comment | dropped |
+| `~` | text, as FORD has no strikethrough |
 | `<https://…>` | a link |
 | `{`, `}` and `$` that are not maths; `import` and `export` at a line's start | escaped |
 | `[TOC]` on a line of its own | dropped |
@@ -299,6 +301,7 @@ as a man page, with the heading NAME and `name - what it does` below, gives what
 In Doxygen, it is the `\brief`, or else the first sentence of that paragraph; a `\brief` that is only the item's name is
 passed over. A full stop before a blank ends the sentence, but for:
 
+- one in a code span, in a link's text or in emphasis;
 - those of i.e., e.g., cf., vs., viz., al., approx., resp., Dr., Prof., Mr. and Mrs.;
 - before a number, those of No., p. and pp.;
 - that of a Fortran operator, such as `.and.`;

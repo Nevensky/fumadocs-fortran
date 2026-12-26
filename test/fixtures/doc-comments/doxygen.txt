@@ -1766,3 +1766,53 @@ x = 1
 ```
 
 end
+
+==== a star in an HTML element pairs with none outside it, and emphasis that crosses a tag is text
+\brief Both x<sup>*</sup> and y<sup>*</sup>, the **fast <b>solver** of</b> it.
+---- page
+Both x<sup>\*</sup> and y<sup>\*</sup>, the \*\*fast **solver\*\* of** it.
+
+==== code right after code
+\brief The flags <code>-a</code><code>-b</code>, <tt>-c</tt>\c -d and <tt>-e</tt>`-f`.
+---- page
+The flags `-a`<code>-b</code>, `-c`<code>-d</code> and `-e`<code>-f</code>.
+
+==== the first sentence keeps its link, its code and its emphasis whole
+*Solves it. Uses LU.* It is [fast. It is](https://x.org) small.
+\param a the `a. b` one
+---- page
+*Solves it. Uses LU.* It is [fast. It is](https://x.org) small.
+---- summary
+*Solves it. Uses LU.* It is [fast. It is](https://x.org) small.
+
+==== but the first sentence ends after them
+Solves `a. b` for [x. It](https://x.org) is so. More.
+\param a the matrix
+---- summary
+Solves `a. b` for [x. It](https://x.org) is so.
+
+==== the lines of a formula in a <pre> stay in its item, in a note
+\note Say
+- one
+  <pre>
+  \f[
+x = 1
+  \f]
+  </pre>
+- two
+---- page
+<Callout type="info" title="Note">
+
+Say
+
+- one
+
+  ```text
+  \f[
+  x = 1
+  \f]
+  ```
+
+- two
+
+</Callout>

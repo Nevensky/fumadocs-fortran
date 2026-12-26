@@ -6,7 +6,7 @@
 
 import path from 'node:path';
 import { LINK_FALLBACK, LINK_KINDS, LINK_RANK, renderDoc } from '../docs/index.js';
-import { fencedLines } from '../docs/markdown.js';
+import { fencedLines, RULE } from '../docs/markdown.js';
 import { externalIndex } from '../model/external.js';
 import { splitTop } from '../parse/text.js';
 import { apart, graphModel, nearest } from './graphs.js';
@@ -1624,11 +1624,14 @@ export function buildPages(ir, opts = {}) {
     const kids = children(u);
     head.push(badges([{ kind: u.kind }, ...rollup(u)]));
     const doc = docOf(u, u.name);
-    // the page's description already shows the summary under the title; a plain summary is not repeated
-    let body = doc.body;
+    // the page's description already shows the summary under the title; a plain summary is not repeated, nor a rule above
+    // it, the top of a comment's frame
+    let { body } = doc;
+    const [first] = body.split('\n', 1);
+    const text = RULE.test(first) ? body.slice(first.length).trimStart() : body;
     // (only when the description holds the whole summary: it is cut at 300 characters, and has no markup)
-    if (doc.summary && doc.summary.length <= 300 && body.startsWith(doc.summary) && plainText(doc.summary) === decodeText(doc.summary).replace(/\s+/g, ' ').trim()) {
-      body = body.slice(doc.summary.length).trim();
+    if (doc.summary && doc.summary.length <= 300 && text.startsWith(doc.summary) && plainText(doc.summary) === decodeText(doc.summary).replace(/\s+/g, ' ').trim()) {
+      body = text.slice(doc.summary.length).trim();
     }
     if (body) head.push(body);
     if (u.kind === 'submodule') {

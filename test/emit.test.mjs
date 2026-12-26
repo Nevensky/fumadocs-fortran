@@ -1455,6 +1455,10 @@ export default async function ({ ok, eq, here, out }) {
     ok(index.includes('{"Bindings to libxc, see https://libxc.gitlab.io for {x}."}'), 'a card holds its text as a JS string, not Markdown');
     const long = buildPages(parseSource(`module lng\n  !! ${'A'.repeat(299)}\u{1D465} more text\nend module\n`, { root: out, path: 'lng.f90' })).pages.find((x) => x.path === 'lng.mdx').mdx;
     ok(!/\\ud835"/.test(long) && /description: ".*…"/.test(long), 'the description is cut by code points');
+    const framed = buildPages(parseSource('!> ---------\n!> The hash functions.\n!>\n!> \\author A. N. Author\nmodule fnv\nend module\n', { root: out, path: 'fnv.f90' }))
+      .pages.find((x) => x.path === 'fnv.mdx').mdx;
+    ok(framed.includes('description: "The hash functions."') && framed.includes('</FortranBadges>\n\n<small>Author: A. N. Author</small>'),
+      'nor is the summary repeated below the row of dashes that starts its comment');
   }
 
   // ---- page slugs: of units of one kind that share a name, the first keeps the plain slug, and the others take the
