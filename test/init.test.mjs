@@ -679,6 +679,11 @@ export default async function ({ ok, eq, here, out }) {
     ['+ schema: fortranPageSchema(pageSchema),'], ["note wrap the docs collection's schema in fortranPageSchema(…)"],
   ], "the docs collection's schema, on a line of its own, missing or in one line with others: not the blog's before it");
   const wrap = "note wrap the docs collection's schema in fortranPageSchema(…)";
+  const cannot = (whose, key, how, other) => `note init cannot tell ${whose} ${key} from this file: ${how}; if it sets none, ${other}`;
+  const wrapAny = cannot("the docs collection's", 'schema', 'wrap it in fortranPageSchema(…)', 'add schema: fortranPageSchema(pageSchema)');
+  const as = 'give withFortran the options it sets, as in';
+  const giveAny = (other = 'add mdxOptions: applyMdxPreset(withFortran())') => cannot("the docs collection's", 'mdxOptions',
+    `${as} applyMdxPreset(withFortran({ …those options }))`, other);
   eq(['schema: pageSchema, async: true,', 'schema: schema, // its own', 'schema: strict ? a : b', 'schema,',
     'schema: pageSchema\n      .extend({ x: z.string() })\n      .strict(),', 'schema: strict\n      ? a\n      : b,'].map((own) =>
     collectionEdits(`export const docs = defineDocs({\n  docs: {\n    ${own}\n  },\n});\n`).slice(0, -1)), [
@@ -706,10 +711,10 @@ export default async function ({ ok, eq, here, out }) {
     `the schema ${value}`);
   }
   // a template string in another is read; brackets that do not pair for init, as in a regular expression after a comment,
-  // are a note
+  // are a note for what the collection can set
   eq(["(t) => `${t ? `{ ${t}` : ''}`", '/* a brace */ /[{]/'].map((of) => collectionEdits(
     `export const docs = defineDocs({\n  docs: {\n    mdxOptions: { of: ${of} },\n  },\n  meta: {\n    schema: metaSchema,\n  },\n});\n`)
-    .filter((l) => l.includes('schema'))), [['+ schema: fortranPageSchema(pageSchema),'], [wrap]], "never the meta files' schema");
+    .filter((l) => l.includes('schema'))), [['+ schema: fortranPageSchema(pageSchema),'], [wrapAny]], "never the meta files' schema");
   // what the added lines name is imported, and a name in a comment is no name of the file
   eq(["import { defineDocs } from 'fumadocs-mdx/config';\nexport const docs = defineDocs({\n  dir: 'content/docs',\n});\n",
     "import { defineDocs } from 'fumadocs-mdx/config';\nimport { pageSchema } from 'fumadocs-core/source/schema';\n"
@@ -769,10 +774,8 @@ export default async function ({ ok, eq, here, out }) {
     `+ mdxOptions: applyMdxPreset(withFortran({ ${both} })), async: true,`,
   ], 'a comma or a comment at the end, a spread, another option on the line; an option that is there is not added again');
   const noted = (who) => `note ${who} sets mdxOptions already`;
-  eq([["'mdxOptions': applyMdxPreset(),"], ['...shared,', '// mdxOptions: applyMdxPreset(),'],
-    ['async: true, mdxOptions: applyMdxPreset(),']].map((lines) => optionEdits(lines, bare).map((l) => l.split(': give')[0])),
-  [[noted('this file')], [noted('this file')], [noted('the docs collection')]], 'a key in quotes, a spread that may hold '
-    + 'them, options after another on their line: a note alone');
+  eq(optionEdits(['async: true, mdxOptions: applyMdxPreset(),'], bare).map((l) => l.split(': give')[0]),
+    [noted('the docs collection')], 'options after another on their line: a note alone');
   eq(collectionEdits('defineDocs({\n  docs: {\n    mdxOptions: applyMdxPreset({\n      remarkPlugins: [[a, {\n        schema: b,\n'
     + '      }]],\n    }),\n    schema: pageSchema,\n  },\n});\n').slice(-2),
   ['- schema: pageSchema,', '+ schema: fortranPageSchema(pageSchema),'], "the schema of a plugin's options is not the collection's");
@@ -792,10 +795,52 @@ export default async function ({ ok, eq, here, out }) {
   Array(4).fill(['@ defineConfig({ … })', `${noted('defineConfig')}: give withFortran the options it sets, as in withFortran({ `
     + '…those options }), which adds its own to them']), "defineConfig's in any other form: a note alone");
 
-  const spread = editsOf(`export const docs = defineDocs({\n  docs: { ...more, schema: mySchema() },\n});\n${shared}`);
-  eq([...spread.imports, spread.own.at(-1)], ["+ import { fortranPageSchema, withFortran } from 'fumadocs-fortran/mdx';",
-    `${noted('this file')}: give withFortran the options it sets, as in withFortran({ …those options }), which adds its own to them`],
-  'where a spread may set them, or not: a note that fits a collection and defineConfig');
+  // where the file does not tell an option, a note for both cases: a line that adds it could take the place of one that
+  // the file does not show, or lose its own place to that
+  const add = ['+ schema: fortranPageSchema(pageSchema),', '+ mdxOptions: applyMdxPreset(withFortran()),'];
+  const inDocs = (docs, before = '') => `${before}export const docs = defineDocs({\n  docs: ${docs},\n});\n`;
+  for (const [text, ...lines] of [
+    [inDocs('{\n    ...shared,\n    schema: pageSchema,\n  }'), '- schema: pageSchema,', `+ schema: fortranPageSchema(pageSchema),`, giveAny()],
+    [inDocs('{\n    mdxOptions: applyMdxPreset(),\n    ...shared,\n  }'), wrapAny, giveAny()],
+    [inDocs("{\n    'schema': pageSchema,\n    ['mdxOptions']: applyMdxPreset(),\n  }"), wrapAny, giveAny()],
+    ...['shared', 'shared()', 'all.docs', 'merge({ async: true }, shared)', '{ ...(dev && { schema }) }']
+      .map((docs) => [inDocs(docs), wrapAny, giveAny()]),
+    ...['shared', '{ ...shared }', "{ dir: 'content/docs', docs: { async: true }, ...shared }"]
+      .map((own) => [`export const docs = defineDocs(${own});\n`, wrapAny, giveAny()]),
+    ...['{ ...shared }', '{ mdxOptions }'].map((given) => [`${inDocs('shared')}export default defineConfig(${given});\n`, wrapAny,
+      giveAny("give it defineConfig's")]), ['', ...add],
+    [`${inDocs('{ async: true }')}export default defineConfig({ ...shared });\n`, add[0], '@ defineConfig({ … })',
+      cannot("defineConfig's", 'mdxOptions', `${as} withFortran({ …those options })`, 'add mdxOptions: withFortran()')],
+    // but one that its constants and functions show is read there, and one that they do not set is added
+    [inDocs('{\n    ...own,\n    ...more(),\n  }', "const own = { async: true };\nconst more = () => ({ files: ['*'] });\n"), ...add],
+    [inDocs('own', 'const own = {\n  mdxOptions: applyMdxPreset({ remarkPlugins: [a] }),\n  schema: mySchema,\n};\n'),
+      '- mdxOptions: applyMdxPreset({ remarkPlugins: [a] }),', '+ mdxOptions: applyMdxPreset(withFortran({ remarkPlugins: [a] })),',
+      '- schema: mySchema,', '+ schema: fortranPageSchema(mySchema),'],
+    [`const own = {\n  mdxOptions: { remarkPlugins: [a] },\n};\n${inDocs('{ async: true }')}export default defineConfig(own);\n`,
+      add[0], '@ defineConfig({ … })', '- mdxOptions: { remarkPlugins: [a] },', '+ mdxOptions: withFortran({ remarkPlugins: [a] }),'],
+    // the type arguments of a call are no part of it
+    [`${inDocs('{\n    mdxOptions: applyMdxPreset<Options>({ remarkPlugins: [a] }),\n  }').replace('defineDocs', '$&<Config>')}`,
+      add[0], '- mdxOptions: applyMdxPreset<Options>({ remarkPlugins: [a] }),',
+      '+ mdxOptions: applyMdxPreset<Options>(withFortran({ remarkPlugins: [a] })),'],
+    [`${inDocs('{ async: true }')}${config('{ remarkPlugins: [a] }').replace('defineConfig', '$&<Config>')}`, add[0],
+      '@ defineConfig({ … })', '- mdxOptions: { remarkPlugins: [a] },', '+ mdxOptions: withFortran({ remarkPlugins: [a] }),'],
+  ]) eq(collectionEdits(text), lines, `the docs collection's options: ${text}`);
+  eq([inDocs('{ ...shared }'), inDocs('{\n    ...shared,\n    schema: a,\n    mdxOptions: b,\n  }')].map((text) => editsOf(text).imports
+    .map((l) => /import \{ ?(.*?) ?\}/.exec(l)[1])), [['applyMdxPreset', 'pageSchema', 'fortranPageSchema, withFortran'],
+    ['applyMdxPreset', 'fortranPageSchema, withFortran']], 'the imports of what a note can have added too');
+  eq(siteEdits(siteOf({ 'source.config.ts': inDocs('{\n    ...own,\n  }', 'const own = {\n  async: true,\n};\n') }), bare)[0].lines
+    .slice(-2).map((l) => /^ */.exec(l.text)[0].length), [4, 4], 'a line to add stands as deep as the spread there');
+  // the site has an edit where the docs have it, not where a blog's collection has, and not in an import
+  const typed = 'schema: fortranPageSchema<A>(pageSchema),\n    mdxOptions: applyMdxPreset(withFortran<Options>(mine)),';
+  const set = 'schema: fortranPageSchema(pageSchema),\n  mdxOptions: withFortran()';
+  eq([inDocs(`{\n    ${typed}\n  }`), inDocs('{ schema, mdxOptions: applyMdxPreset(own()) }', 'const schema = fortranPageSchema(a);\n'
+    + 'function own() {\n  return withFortran();\n}\n'), inDocs(`all(a, { ${typed} })`), `create({ docs: { ${set} } });\n`,
+  `${inDocs('{}').replace('docs', 'guide').replace('{\n', "{\n  dir: 'content/guide',\n")}export const api = defineDocs({\n`
+    + `  dir: 'content/api',\n  docs: { ${set} },\n});\n`].map(collectionEdits), Array(5).fill([]), 'the edits are there');
+  const lone = "import { fortranPageSchema, withFortran } from 'fumadocs-fortran/mdx';\n";
+  eq([`${inDocs('{}')}export const blog = defineCollections({\n  type: 'doc',\n  ${set},\n});\n`, `${lone}${inDocs('{}')}`,
+    `${lone}${inDocs('shared')}`].map(collectionEdits), [add, add, [wrapAny, giveAny()]],
+  'and not where another collection has them, or only an import');
 
   // a file without defineDocs: the docs are the defineCollections of type 'doc' for content/docs, or the only one
   const each = (name, dir, own) => `export const ${name} = defineCollections({\n  type: '${name === 'meta' ? 'meta' : 'doc'}',\n`
@@ -811,8 +856,7 @@ export default async function ({ ok, eq, here, out }) {
       '+ mdxOptions: applyMdxPreset(withFortran()),'],
     ["@ defineCollections({ dir: 'content/blog', … })", ...wrapped('blog'),
       '- mdxOptions: applyMdxPreset({ remarkPlugins: [a] }),', '+ mdxOptions: applyMdxPreset(withFortran({ remarkPlugins: [a] })),'],
-    ["@ defineCollections({ type: 'doc', … })", wrap, `${noted('this file')}: give withFortran the options it sets, as in `
-      + 'withFortran({ …those options }), which adds its own to them'],
+    ["@ defineCollections({ type: 'doc', … })", wrapAny, giveAny()],
   ], 'without defineDocs: the collection of the docs folder, or the only one; where neither tells, notes');
   eq(editsOf("const own = { docs: { schema } };\nexport const docs = defineDocs({ dir: 'content/docs', ...own });\n")
     .own[0], "note wrap the docs collection's schema in fortranPageSchema(…)", 'a schema that a spread may set');
@@ -971,26 +1015,41 @@ export default async function ({ ok, eq, here, out }) {
     ["const route = '/manual' as const\nfunction old(baseUrl) {\n  const route = '/old'\n  return route + baseUrl\n}\n", {},
       'baseUrl: route'],
     ["const route: Route = '/manual' // ours", {}, 'baseUrl: route'], ['', {}, "...more, baseUrl: '/manual' as Route"],
-  ].map((args) => routeOf(...args)), Array(16).fill('/manual'), 'the route of a constant');
+    // a type of any plain form after it, and what else the statement of the constant sets
+    ...["'/manual' | '/v2'", "Options<A, B>['baseUrl']", '`/${string}`', 'unknown as typeof base satisfies { a: string }']
+      .map((type) => ['', {}, `baseUrl: '/manual' as ${type}`]), ['', {}, "baseUrl: ('/manual')"],
+    ["const route = '/manual' as const, v = '/v2';", {}, 'baseUrl: route ?? v ?? v?.v'],
+    ["const root = '/manual';\nconst route = root;", {}, 'baseUrl: route'],
+    // a parameter's name in the function alone
+    ["const route = '/manual';", {}, 'icon: (route) => icons[route], baseUrl: route'],
+  ].map((args) => routeOf(...args)), Array(24).fill('/manual'), 'the route of a constant');
   // a value that init cannot tell, whatever the files beside it have by that name
   eq([
     ['const baseUrl = `${base}/manual`;', {}], ['', {}, 'baseUrl: `${base}/manual`'],
     ["const baseUrl = base ?? '/manual';", { rss, shared: shown }], ["import { baseUrl } from '@/config';", { rss, blog: shown }],
     ['const create = (baseUrl) => loader({ baseUrl });', { rss, blog: shown }],
     // the first part of a value, in the option, in a constant and in an imported one
-    ...["'/manual' + '/v2'", "'/manual'.concat(v)", "'/manual' === v ? a : b", "'/manual' as string + v"].flatMap((sum) => [
+    ...["'/manual' + '/v2'", "'/manual'.concat(v)", "'/manual' === v ? a : b", "'/manual' as string + v",
+      "'/manual' as string === v ? a : b", "'/manual' satisfies string && '/v2'", "'/\\u006danual'"].flatMap((sum) => [
       ['', {}, `baseUrl: ${sum}`], [`const baseUrl = ${sum};`, {}],
       ["import { baseUrl } from './shared';", { shared: `export const baseUrl = ${sum}` }]]),
-    ["const baseUrl = '/manual'\n  + '/v2'\n", {}], ...['route + v', "route! + '/v2'", 'join(route, v)', 'route as string + v']
+    ["const baseUrl = '/manual'\n  + '/v2'\n", {}], ...['route + v', "route! + '/v2'", 'join(route, v)', 'route as string + v',
+      'route as string === v ? a : b', 'route ?? v ? a : b', 'route || v ? a : b', 'route as string && v']
       .map((sum) => ["const route = '/manual';", {}, `baseUrl: ${sum}`]),
+    ["const route = '/old';\nconst create = (...route) => loader({ baseUrl: route });", {}, '...create()'],
+    ["const a = b;\nconst b = a;", {}, 'baseUrl: a'], ["const own = { baseUrl: '/manual' };", {}, '...(own as Own ?? more)'],
     // options of another file, beside those of another loader and others that no loader has
     ["import { own } from './own';\nconst forBlog = { baseUrl: '/blog', source: b, plugins: [] };\n"
       + 'export const blog = loader(forBlog);', {}, '...own()'], ["const menu = { baseUrl: '/old', source: 'a', plugins: [] };", {}, '...own()'],
-  ].map((args) => routeOf(...args)), Array(24).fill('not told: /docs'), "a route that init cannot tell: the template's");
+  ].map((args) => routeOf(...args)), Array(40).fill('not told: /docs'), "a route that init cannot tell: the template's");
   eq(routeOf('', {}, "baseUrl: '/manual', ...more"), 'not told: /manual', 'a route that a spread after it can set too');
-  const half = "import { fortranPlugin } from 'fumadocs-fortran/source';\nexport const source = loader({});\n";
-  eq(siteEdits(siteOf({ 'lib/source.ts': half }), bare)[1].lines.map((l) => l.op), ['@', '+'],
-    'the import is there: the plugin alone');
+  // the plugin where the docs' loader has it, or a file that does not tell; not where only the import or a blog's has it
+  const pluginIn = 'const more = () => [a(), fortranPlugin()];\n';
+  eq(["import { fortranPlugin } from 'fumadocs-fortran/source';\nexport const source = loader({});\n",
+    `${loaderOf('blog', '/blog', '  plugins: [fortranPlugin()],\n')}${loaderOf('source', '/docs', '')}`,
+    `${pluginIn}export const source = loader({ plugins: [...more()] });\n`, `${pluginIn}export const source = loader(own);\n`,
+    `${pluginIn}export const source = create();\n`].map((text) => siteEdits(siteOf({ 'lib/source.ts': text }), bare)[1].lines
+    .map((l) => l.op)), [['@', '+'], ['@', '+'], [], [], []], "the loader's plugin, there or not");
   // the docs' folder: defineDocs has content/docs where it names none, and a comment names none
   eq([[docsOf('blog', 'content/blog'), 'export const docs = defineDocs({});\n'],
     ["defineDocs({\n  // dir: 'content/old',\n  dir: 'content/new' });"],
@@ -1077,6 +1136,25 @@ export default async function ({ ok, eq, here, out }) {
     [using('    mdxOptions: applyMdxPreset(),\n', blogs), shared], [using('', blogs)], [using('    mdxOptions: { /* a */ },\n')]]
     .map(([source, text]) => docsName(siteOf({ 'lib/source.ts': source, ...(text ? { 'source.config.ts': text } : {}) }), 'a')),
   [true, true, true, true, false, false, false], "docsName: the docs collection's own options, or defineConfig's, not a blog's");
+  // by way of the constants and functions that they name, and no others
+  const naming = (value, before) => docsName(siteOf({ 'lib/source.ts': using(`    mdxOptions: applyMdxPreset(${value}),\n`,
+    `${before}\n${blogs}`) }), 'a');
+  const plugged = 'const list = [a];\nconst own = { remarkPlugins: list };\n';
+  eq([['own', plugged], ['{ ...own }', plugged], ['{ preset: dev ? own : {} }', plugged], ['of()', `${plugged}function of() {\n  return own;\n}`],
+    ['all.docs', `${plugged}const all = { blog: {}, docs: own };`], ['all', `${plugged}const all = { docs: own };`],
+    ['all.docs', `${plugged}const all = { docs: {}, ...(dev && { docs: own }) };`], ['base.concat(own)', `${plugged}const base = [];`]]
+    .map((args) => naming(...args)), Array(8).fill(true), 'docsName: named by another');
+  eq([['own', 'const own = { remarkPlugins: [] };'], ['all.docs', `${plugged}const all = { blog: own, docs: {} };`],
+    ['{ own: [] }', plugged], ['b.own', plugged], ['b.b.own', plugged], ['(own) => own', plugged], ['own', "import { own } from './own';"],
+    ['own', `const own = { a: true, more: [own, next] };\nconst next = [own];`], ['own', '// const own = [a];']]
+    .map((args) => naming(...args)), Array(9).fill(false), 'docsName: not named by those');
+  eq([['', 'mdxOptions: applyMdxPreset({ remarkPlugins: [a] }), ...more'], ['', '...more']].map(([before, own]) => docsName(siteOf({
+    'source.config.ts': `${before}export const docs = defineDocs({ docs: { ${own} } });\n${blogs}` }), 'a')), [false, false],
+  'docsName: a spread that can set them');
+  const many = Array.from({ length: 40 }, (_, k) => `const x${k} = [x${k + 1}, x${k + 1}];\n`).join('');
+  const from = Date.now();
+  eq(naming('x0', many), false, 'constants that name others twice');
+  ok(Date.now() - from < 2000, 'are read once each');
   eq([docsOf('docs', 'content/docs'), `// ${docsOf('docs', 'content/docs').replace(/\n(?=.)/g, '\n// ')}`,
     each('blog', 'content/blog', '')].map((text) => siteOf({ 'lib/source.ts': macro, 'source.config.ts': text }))
     .map((r) => [r.api, r.mdxFile, r.contentDir]),
@@ -1095,6 +1173,9 @@ export default async function ({ ok, eq, here, out }) {
     [inMacro(each('docs', 'content/handbook', '')), shared, 'lib/source.ts', 'content/handbook'],
     [inMacro(), shared, 'lib/source.ts', 'content/docs'],
     [inMacro(), docsOf('docs', 'content/handbook'), 'source.config.ts', 'content/handbook'],
+    [inMacro(each('blog', 'content/blog', '')), docsOf('docs', 'content/handbook').replace('defineDocs', '$&<Config>'),
+      'source.config.ts', 'content/handbook'],
+    [inMacro(), each('docs', 'content/handbook', ''), 'source.config.ts', 'content/handbook'],
   ]) {
     const found = siteOf({ 'lib/source.ts': source, 'source.config.ts': text });
     eq([found.mdxFile, found.contentDir], [file, dir], `the file that has the docs: ${source}, and in source.config.ts ${text}`);

@@ -42,8 +42,9 @@ the components' props, so pin the version you use. The model that `dump` prints 
 - **`init` on a site that computes its options.** `init` took the first part of a route or a folder for the whole, as in
   `baseUrl: '/docs' + version`. Where `loader` gets its options from a function or from several objects, it could print
   those of another loader. It reads those of the file's constants and functions, and of several objects the last that
-  sets an option counts, as in JavaScript. Where the files do not tell the route or the folder, a warning says so, and
-  where they do not tell the `loader`'s plugins, a note does.
+  sets an option counts, as in JavaScript. Where the files do not tell the route or the folder, a warning says so. Where
+  they do not tell the `loader`'s plugins, or the docs collection's schema or MDX options, a note stands in place of the
+  lines.
 - **A `remarkFortran` in a function for `remarkPlugins`.** `withFortran` moves it to the front and gives it the `api`,
   as it does one in a list. A plugin that the function put before it missed the code blocks that `{!file!}` and
   `<auto-fortran>` bring in, and the build stopped at a language that only that plugin draws. A plugin that writes

@@ -5,7 +5,9 @@
 // done, and a line Get started changes is shown as it is there and as it becomes.
 
 import path from 'node:path';
-import { codeOf, configOf, docsOf, endOf, entriesOf, entryOf, loaderOf, maySet, tells, uncommented } from './code.js';
+import {
+  callsOf, codeOf, configOf, docsOf, endOf, entriesOf, entryOf, loaderOf, sets, uncommented, untyped,
+} from './code.js';
 import { readFile } from './detect.js';
 
 /**
@@ -20,6 +22,7 @@ import { readFile } from './detect.js';
  */
 
 const has = (text, name) => new RegExp(`\\b${name}\\b`).test(text);
+const note = (text) => ({ op: 'note', text });
 
 /** An import of the names `text` lacks from a module, or null when it has them all. */
 function importOf(text, names, from) {
@@ -34,28 +37,28 @@ const fortranOptions = ({ math, graphs }) => [math ? 'math: { remarkMath, rehype
 const objectOf = (options) => (options.length ? `{ ${options.join(', ')} }` : '');
 
 /**
- * Whether the docs take their MDX options from the defineConfig() of `configText`, which has them for the collections
- * that set none: the docs collection, in `text`, is one of these.
+ * Whether the docs take their MDX options from defineConfig(), which has them for the collections that set none: the
+ * docs collection, as docsOf gives it, is one of these, and `config`, as configOf gives it, sets them, or may.
  */
-const fromConfig = (text, configText) => !maySet(docsOf(text).entries, 'mdxOptions', text)
-  && maySet(configOf(configText), 'mdxOptions', configText);
+const fromConfig = (docs, config) => sets(docs.options, 'mdxOptions') === false
+  && sets(config.options, 'mdxOptions') !== false;
 
-/** Whether the MDX options that the docs take in a site, as readSite gives it, name `name`. */
+/** Whether the MDX options that the docs take in a site, as readSite gives it, name `name`; false if no file tells. */
 export function docsName(site, name) {
-  const [docs, config] = [site.mdxFile, site.sourceConfig].map((f) => (f && readFile(path.join(site.dir, f))) ?? '');
-  const [text, entries] = fromConfig(docs, config) ? [config, configOf(config)] : [docs, docsOf(docs).entries];
-  if (!maySet(entries, 'mdxOptions', text)) return false;
-  const code = codeOf(text);
-  const own = entryOf(entries, 'mdxOptions');
-  const value = own && code.slice(own.at, own.end);
-  // a constant or a function of the file that they name can have it, as in mdxOptions: options
-  const theirs = [...code.matchAll(/\b(?:const|let|var|function)\s+([\w$]+)/g)].map((m) => m[1]);
-  return has(!own || value.match(/[\w$]+/g).some((word) => theirs.includes(word)) ? code : value, name);
+  const read = (file) => (file && readFile(path.join(site.dir, file))) ?? '';
+  const [docs, config] = [docsOf(read(site.mdxFile)), configOf(read(site.sourceConfig))];
+  return !!(fromConfig(docs, config) ? config : docs).uses('mdxOptions', name);
 }
 
+/**
+ * Whether the site has the call of an edit already: in the option `key` of `own`, as docsOf, configOf or loaderOf gives
+ * it, or anywhere in the file where that does not tell the option.
+ */
+const isDone = (own, key, call, code) => own.uses(key, call) ?? callsOf(untyped(code), call).length > 0;
+
 /** The indentation of a line to add to an object: that of its first option, on a line of its own, or else `none`. */
-const indentOf = (text, entries, none) =>
-  /(?:^|\n)([ \t]+)$/.exec(text.slice(0, entries?.[0]?.at ?? 0))?.[1] ?? none;
+const indentOf = (text, [first], none) =>
+  /(?:^|\n)([ \t]+)$/.exec(text.slice(0, first?.by ?? first?.at ?? 0))?.[1] ?? none;
 
 /**
  * An option's lines in the file, and as they become with `value` in place of the text from `from` to `to`. Null where
@@ -86,7 +89,7 @@ function schemaEdit(text, code, entries) {
  */
 function presetEdit(text, code, entries, own, global) {
   const entry = entryOf(entries, 'mdxOptions');
-  const call = entry && (global ? [''] : /^applyMdxPreset\s*\(\s*/.exec(code.slice(entry.value, entry.end)));
+  const call = entry && (global ? [''] : /^applyMdxPreset\s*\(\s*/.exec(untyped(code).slice(entry.value, entry.end)));
   if (!call) return null;
   const open = entry.value + call[0].length;
   const close = code[open] === '{' ? endOf(code, open + 1) + 1 : open;
@@ -105,37 +108,46 @@ function presetEdit(text, code, entries, own, global) {
 }
 
 /**
- * The docs collection: the page schema and the MDX options, their imports, and those of the maths plugins (`math`),
- * which Add maths and graphs adds after the package's. The options are the collection's own, or else defineConfig's.
- * `only`: what to read the file for, 'schema' or 'options', when two files have them.
+ * The docs collection, `docs` as docsOf gives it: the page schema and the MDX options, their imports, and those of the
+ * maths plugins (`math`), which Add maths and graphs adds after the package's. The options are the collection's own, or
+ * else those of `config`, as configOf gives it. `only`: what to read the file for, 'schema' or 'options', when two
+ * files have them.
  */
-function collectionEdits(text, options, only) {
+function collectionEdits(text, options, { docs, config, only }) {
   const code = codeOf(text);
-  const schemaDone = only === 'options' || /\bfortranPageSchema\s*\(/.test(code);
-  const optionsDone = only === 'schema' || /\bwithFortran\s*\(/.test(code);
+  const global = fromConfig(docs, config);
+  const schemaDone = only === 'options' || isDone(docs, 'schema', 'fortranPageSchema', code);
+  const optionsDone = only === 'schema' || isDone(global ? config : docs, 'mdxOptions', 'withFortran', code);
   if (schemaDone && optionsDone) return { imports: [], math: [], body: [] };
-  const { place, entries } = docsOf(text, code);
-  const indent = indentOf(text, entries, '    ');
+  const { place, options: entries } = docs;
+  const add = (line) => [{ op: '+', text: `${indentOf(text, entries, '    ')}${line},` }];
+  const unsure = (whose, key, how, other) => [note(`init cannot tell ${whose} ${key} from this file: ${how}; `
+    + `if it sets none, ${other}`)];
   // the schema: the one there wrapped, or a line that sets it
-  const added = !schemaDone && !maySet(entries, 'schema', text);
-  const schemaLines = schemaDone ? [] : added ? [{ op: '+', text: `${indent}schema: fortranPageSchema(pageSchema),` }]
-    : schemaEdit(text, code, entries)
-      ?? [{ op: 'note', text: "wrap the docs collection's schema in fortranPageSchema(…)" }];
+  const schemaSet = sets(entries, 'schema');
+  const schemaLine = 'schema: fortranPageSchema(pageSchema)';
+  const schemaLines = schemaDone ? [] : schemaSet
+    ? schemaEdit(text, code, entries) ?? [note("wrap the docs collection's schema in fortranPageSchema(…)")]
+    : schemaSet === false ? add(schemaLine)
+      : unsure("the docs collection's", 'schema', 'wrap it in fortranPageSchema(…)', `add ${schemaLine}`);
   // the MDX options: those there given to withFortran, or a line that sets them; where init cannot replace theirs, the
   // note alone, as a second mdxOptions would take the place of the first
-  const global = !optionsDone && (only === 'options' || fromConfig(text, text));
+  const theirs = global ? config.options : entries;
+  const optionsSet = sets(theirs, 'mdxOptions');
   const own = fortranOptions(options);
-  const given = `withFortran(${objectOf(['…those options', ...own])})`;
-  const theirs = !!entryOf(entries, 'mdxOptions');
-  const who = global ? 'defineConfig' : theirs ? 'the docs collection'
-    : maySet(entries, 'mdxOptions', text) ? 'this file' : null;
-  const optionLines = optionsDone ? [] : presetEdit(text, code, global ? configOf(text) : entries, own, global) ?? [who
-    ? { op: 'note', text: `${who} sets mdxOptions already: give withFortran the options it sets, as in `
-      + `${theirs ? `applyMdxPreset(${given})` : given}, which adds its own to them` }
-    : { op: '+', text: `${indent}mdxOptions: applyMdxPreset(withFortran(${objectOf(own)})),` }];
+  const given = (list) => (global ? '' : 'applyMdxPreset(') + `withFortran(${objectOf(list)})` + (global ? '' : ')');
+  const how = `give withFortran the options it sets, as in ${given(['…those options', ...own])}`;
+  const who = global ? 'defineConfig' : 'the docs collection';
+  const optionsLine = `mdxOptions: ${given(own)}`;
+  const elsewhere = !global && sets(config.options, 'mdxOptions') !== false;
+  const optionLines = optionsDone ? [] : optionsSet
+    ? presetEdit(text, code, theirs, own, global)
+      ?? [note(`${who} sets mdxOptions already: ${how}, which adds its own to them`)]
+    : optionsSet === false ? add(optionsLine)
+      : unsure(`${who}'s`, 'mdxOptions', how, elsewhere ? "give it defineConfig's" : `add ${optionsLine}`);
   const imports = [
-    optionsDone || (who && !theirs) ? null : importOf(code, ['applyMdxPreset'], 'fumadocs-mdx/config'),
-    added && text ? importOf(code, ['pageSchema'], 'fumadocs-core/source/schema') : null,
+    optionsDone || global ? null : importOf(code, ['applyMdxPreset'], 'fumadocs-mdx/config'),
+    schemaDone || schemaSet || !text ? null : importOf(code, ['pageSchema'], 'fumadocs-core/source/schema'),
     importOf(code, [...(schemaDone ? [] : ['fortranPageSchema']), ...(optionsDone ? [] : ['withFortran'])],
       'fumadocs-fortran/mdx'),
   ].filter(Boolean);
@@ -153,24 +165,25 @@ function collectionEdits(text, options, only) {
   const lines = global ? schemaLines : (preset ? preset.at < schema?.at : shared)
     ? [...optionLines, ...schemaLines] : [...schemaLines, ...optionLines];
   return { imports, math, body: [...(lines.length ? [{ op: '@', text: place }, ...lines] : []),
-    ...(global ? [{ op: '@', text: 'defineConfig({ … })' }, ...optionLines] : [])] };
+    ...(global && optionLines.length ? [{ op: '@', text: 'defineConfig({ … })' }, ...optionLines] : [])] };
 }
 
 /** The loader's plugin, and its import. */
 function loaderEdits(text) {
   const code = codeOf(text);
-  if (/\bfortranPlugin\s*\(/.test(code)) return { imports: [], body: [] };
+  const loader = loaderOf(code);
+  if (isDone(loader, 'plugins', 'fortranPlugin', code)) return { imports: [], body: [] };
   const imports = [importOf(code, ['fortranPlugin'], 'fumadocs-fortran/source')].filter(Boolean);
-  const { place, entries } = loaderOf(code);
+  const { place, options: entries } = loader;
   const plugins = entryOf(entries, 'plugins');
   // a list on one line, with the plugin after its own; a note for one in another form, or where the file does not tell
   const [from, to] = [plugins?.value, plugins?.end];
   const list = code[from] === '[' && endOf(code, from + 1) === to - 1 ? text.slice(from + 1, to - 1) : null;
   const given = `[${[list?.trim().replace(/,$/, ''), 'fortranPlugin()'].filter(Boolean).join(', ')}]`;
-  const lines = (!tells(entries, 'plugins') || list?.includes('\n') ? null
+  const lines = (sets(entries, 'plugins') === null || list?.includes('\n') ? null
     : !plugins ? [{ op: '+', text: `${indentOf(text, entries, '  ')}plugins: ${given},` }]
       : list !== null && replaced(text, code, entries, plugins, [from, to], given))
-    || [{ op: 'note', text: "add fortranPlugin() to the loader's plugins" }];
+    || [note("add fortranPlugin() to the loader's plugins")];
   return { imports, body: [{ op: '@', text: place }, ...lines] };
 }
 
@@ -231,8 +244,9 @@ export function siteEdits(site, options) {
   const mdxText = read(site.mdxFile);
   // beside the macro API, source.config.ts can have the MDX options
   const configText = site.sourceConfig === site.mdxFile ? null : read(site.sourceConfig);
-  const apart = configText !== null && fromConfig(mdxText ?? '', configText);
-  const collection = collectionEdits(mdxText ?? '', options, apart ? 'schema' : undefined);
+  const [docs, config] = [docsOf(mdxText ?? ''), configOf(configText ?? mdxText ?? '')];
+  const apart = configText !== null && fromConfig(docs, config);
+  const collection = collectionEdits(mdxText ?? '', options, { docs, config, only: apart ? 'schema' : undefined });
   const about = `the docs collection's page schema${apart ? '' : ' and MDX options'}`;
   const loaderText = read(site.loaderFile);
   const loader = loaderEdits(loaderText ?? '');
@@ -244,7 +258,7 @@ export function siteEdits(site, options) {
     add(loaderFile, "the loader's plugin", loaderText, [...loader.imports, ...loader.body]);
   }
   if (apart) {
-    const { imports, math, body } = collectionEdits(configText, options, 'options');
+    const { imports, math, body } = collectionEdits(configText, options, { docs, config, only: 'options' });
     add(site.sourceConfig, 'the MDX options of all collections', configText, [...imports, ...math, ...body]);
   }
   const components = read(site.files.components);

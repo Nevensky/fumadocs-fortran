@@ -15,7 +15,7 @@ import { FORD_DEFAULTS, fordSettings, readFordFile } from '../config/ford.js';
 import { discover, readText, toPosix } from '../source/files.js';
 import { resolveForm } from '../source/form.js';
 import { HAS_CPP, lineCount } from '../source/command.js';
-import { callsOf, codeOf, constant, docsOf, entryOf, givenOf, loaderOf, tells, uncommented } from './code.js';
+import { codeOf, constant, docsOf, entryOf, givenOf, loaderOf, tells, uncommented } from './code.js';
 
 /**
  * The HPC guards: the cpp names of OpenMP, OpenACC, MPI and CUDA builds. Those the sources test go into the config's
@@ -331,15 +331,14 @@ export function readSite(dir, top = dir) {
   // for them all. The docs are in the one whose collections come first here: content/docs, a defineDocs, others, none;
   // of two alike they are in lib/source.ts, whose loader reads its own
   const macro = /['"]fumadocs-mdx\/macro['"]/.test(uncommented(loaderText ?? ''));
-  const rank = (text) => (docsOf(text ?? '').dir === 'content/docs' ? 3
-    : ['defineCollections', 'defineDocs'].findLastIndex((name) => callsOf(codeOf(text ?? ''), name).length) + 1);
-  const api = sourceConfig && (!macro || rank(configText) > rank(loaderText)) ? 'config' : macro ? 'macro' : null;
+  const [inConfig, inLoader] = [configText, loaderText].map((text) => docsOf(text ?? ''));
+  const api = sourceConfig && (!macro || inConfig.rank > inLoader.rank) ? 'config' : macro ? 'macro' : null;
   const mdxFile = api === 'config' ? sourceConfig : api && loaderFile;
-  const docs = docsOf((api === 'macro' ? loaderText : configText) ?? '');
+  const docs = api === 'macro' ? inLoader : inConfig;
   // the docs' loader's baseUrl: a string, or a constant of the loader's file, or one that it imports from a file beside
   // it (lib/shared.ts)
-  const { entries } = loaderOf(codeOf(loaderText ?? ''));
-  const base = givenOf(loaderText ?? '', entryOf(entries, 'baseUrl'));
+  const { options } = loaderOf(codeOf(loaderText ?? ''));
+  const base = givenOf(loaderText ?? '', entryOf(options, 'baseUrl'));
   let docsRoute = base.string;
   const from = base.name && docsRoute === null
     ? new RegExp(`\\bimport\\b[^;'"]*\\b${base.name}\\b[^;'"]*\\bfrom\\s*['"]([^'"\\n]*)`).exec(uncommented(loaderText))
@@ -370,7 +369,7 @@ export function readSite(dir, top = dir) {
     contentDir: docs.dir ?? 'content/docs',
     docsRoute: docsRoute ?? '/docs',
     told: { contentDir: !api || (docs.told && docs.dir !== undefined),
-      docsRoute: loaderText === null || (!!docsRoute && tells(entries, 'baseUrl')) },
+      docsRoute: loaderText === null || (!!docsRoute && tells(options, 'baseUrl')) },
     files: {
       components: firstFile(dir, ['components/mdx.tsx', 'src/components/mdx.tsx', 'mdx-components.tsx',
         'src/mdx-components.tsx', 'components/mdx.jsx', 'src/components/mdx.jsx']) ?? 'components/mdx.tsx',
