@@ -421,6 +421,10 @@ export default async function ({ ok, eq }) {
       msg = e.message;
     }
     ok(/pageSchema from fumadocs-core\/source\/schema/.test(msg), 'no schema: it says what to give');
+    // ArkType's schemas are functions
+    const callable = wrapSchema(Object.assign((v) => check(v), base));
+    eq(await callable['~standard']?.validate({ title: 'm', fortran }), { value: { title: 'm', fortran } },
+      'a schema that is a function itself is a schema');
   }
 
   // ---------------------------------------------------------------- fortranPlugin and the components (React)

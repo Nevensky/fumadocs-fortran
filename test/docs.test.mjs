@@ -43,6 +43,10 @@ export default async function ({ ok, eq, out }) {
   // ---- code blocks name languages a fumadocs site can highlight
   eq(['Python', '{.python}', '.python', '{ .python #id }', 'f#', 'none', 'output', 'fortran77', 'ftn', 'fypp', 'F08', 'math'].map((l) => codeLang(l)),
     ['python', 'python', 'python', 'python', 'f#', 'text', 'text', 'f77', 'f77', 'f90', 'f90', 'math'], "languages fumadocs' highlighters know, Fortran ones as f90 and f77");
+  eq(['fortran90', 'Fortran95', 'fortran2008', 'fortranfixed'].map((l) => codeLang(l)), ['f90', 'f90', 'f90', 'f77'],
+    'the names of Fortran that no grammar has');
+  eq(['txt', 'plain', 'plaintext', 'ANSI'].map((l) => codeLang(l)), ['txt', 'plain', 'plaintext', 'ansi'],
+    "the names of plain text that fumadocs' highlighters take stay");
   eq(safeMarkdown('```Python title="x.py"\nprint(1)\n```'), '```python title="x.py"\nprint(1)\n```', 'a fence keeps its meta');
   ok(renderDoc(block('\\brief Code.\n\\code{.unparsed}\nx\n\\endcode', 'before')).body.includes('```text\nx\n```'), 'Doxygen \\code{.unparsed} becomes text');
 
