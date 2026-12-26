@@ -185,6 +185,11 @@ export default async function ({ ok, eq }) {
     const list = compose({ api: ['a', 'b'], graphs: true, remarkPlugins: [mine] });
     ok(same(list.remarkPlugins(remarkDefaults()), [F, remarkGfm, mine, remarkMdxMermaid, S, remarkStructure]),
       "the site's list where applyMdxPreset puts it, before remarkStructure, with the plugins withFortran adds");
+    // entries that a condition makes false: left out, as fumadocs-mdx leaves them out of a list, not of a function's
+    const some = compose({ api: 'a', math: { remarkMath, rehypeKatex }, remarkPlugins: [false, mine], rehypePlugins: [mine, null] });
+    ok(same(some.remarkPlugins(remarkDefaults()), [F, remarkGfm, mine, remarkMath, S, remarkStructure])
+      && same(some.rehypePlugins(rehypeDefaults()), [rehypeKatex, rehypeCode, mine, rehypeToc, rehypeHeading]),
+    'a false entry of a list is left out where the list becomes a function form');
     // the site's own remarkFortran, with its options: moved first, its options over api's
     const moved = compose({ api: 'a', remarkPlugins: [mine, [F, { root: 'site', api: 'b' }]] }).remarkPlugins(remarkDefaults());
     ok(same(moved, [F, remarkGfm, mine, S, remarkStructure]), "the site's own remarkFortran moves first, once");

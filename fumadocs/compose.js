@@ -132,13 +132,15 @@ function firstFortran(out, api, plugins, minimal) {
   const { first, rest } = takePlugin(list, remarkFortran, 'aliases', entry);
   if (!first.length) return out;
   if (minimal) return { ...out, remarkPlugins: [...first, ...rest] };
+  // fumadocs-mdx leaves the false entries of a list out, as conditions make them, but not those a function gives
+  const theirs = rest.filter(Boolean);
   const exported = Array.isArray(out.valueToExport) && out.valueToExport.length > 0;
   return {
     ...out,
     remarkPlugins: (fumadocs) => {
       let at = fumadocs.findIndex((e) => pluginOf(e) === plugins.remarkStructure);
       if (at < 0) at = exported ? fumadocs.length - 1 : fumadocs.length;
-      return [...first, ...fumadocs.slice(0, at), ...rest, ...fumadocs.slice(at)];
+      return [...first, ...fumadocs.slice(0, at), ...theirs, ...fumadocs.slice(at)];
     },
   };
 }
@@ -222,7 +224,7 @@ function addKatex(own, katex, plugins, minimal) {
   if (minimal) return [...first, ...rest];
   return (fumadocs) => {
     const at = fumadocs.findIndex(isCode) + 1;
-    return [...first, ...fumadocs.slice(0, at), ...rest, ...fumadocs.slice(at)];
+    return [...first, ...fumadocs.slice(0, at), ...rest.filter(Boolean), ...fumadocs.slice(at)];
   };
 }
 

@@ -22,6 +22,8 @@ the components' props, so pin the version you use. The model that `dump` prints 
 - **A function for `remarkPlugins` type-checks.** In a strict project, TypeScript refused
   `withFortran({ remarkPlugins: (defaults) => [myPlugin, ...defaults] })`, and `next build` stopped with it. `defaults`
   is now typed, alone and beside `api`, `math` and the other options, and so it is for `rehypePlugins`.
+- **Conditions in a list of plugins.** With `api`, or with `math` for `rehypePlugins`, an entry that is false, as in
+  `remarkPlugins: [draft && myPlugin]`, stopped the site's build. `withFortran` leaves it out, as `applyMdxPreset` does.
 - **`math` beside a function for `rehypePlugins`.** The function gets Fumadocs' own list, and KaTeX goes before
   `rehypeCode` in what it makes. It got a list that began with KaTeX, so one that takes `rehypeCode` off the start, as
   shadcn/ui's does, removed KaTeX instead. One that took `rehypeCode` out as the second plugin, with
