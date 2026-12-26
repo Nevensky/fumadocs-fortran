@@ -167,6 +167,12 @@ search dialog of its own, and say what no build reports.
 - **Code blocks with Windows' line ends.** A comment line that holds a notation alone, such as `! [!code ++]`, marked
   itself and stayed in the block as an empty comment. It goes, and the line after it has the mark, as with other line
   ends.
+- **Wide formulas and long names on a phone.** A formula wider than the screen was cut off, on the generated pages and
+  on a site's own. It scrolls in its place. A long name in a heading made the page scroll sideways, and it breaks. The
+  rules are in `fumadocs-fortran/style.css`. A site's own rule for `.katex-display` wins over them, unless it is in a
+  cascade layer, as Tailwind's classes are.
+- **Formulas on a right-to-left page.** KaTeX sets the parts of a formula in the page's direction, so that `x = y + z`
+  read `z + y = x`. The stylesheet has every formula read left to right.
 - **Titled code blocks in doc comments.** A fenced block with words after its language, such as
   ```` ```fortran title="solve.f90" ````, is a code block with that title in Doxygen's and LAPACK's style too. Its
   fences and lines were text, and what stood between it and the next block was code. FORD's form with the words in
@@ -196,18 +202,15 @@ search dialog of its own, and say what no build reports.
 - **Examples in the form that Fumadocs' templates have.** The JavaScript API page defines the docs collection with
   `fumadocs-mdx/macro`, the one way in `fumadocs-mdx` 16, and calls `loader` with the source first. It names the older
   forms, and where they still work.
-- **Wide formulas and long names on a phone.** A formula wider than the screen was cut off, on the generated pages and
-  on a site's own. It scrolls in its place. A long name in a heading made the page scroll sideways, and it breaks. The
-  rules are in `fumadocs-fortran/style.css`, and a site's own rule for `.katex-display` wins over them.
 - **Images in a static export.** Publish on GitHub Pages sets `images: { unoptimized: true }` in `next.config.mjs`, and
   Move from FORD or Doxygen asks for it. On the site that Get started makes, `next dev` answered 500 at a page with an
   image, such as the logo of a FORD project, and the built page lacked the image. A site that has followed the guides
   needs the line.
+- **Files from above the site.** Troubleshooting has the message with which Next.js stops at a page that includes one,
+  and the setting with which it reads the file.
 - **A documentation site on Fumadocs 17.** Its code blocks and its generated pages have the colours that a site on 17
   gets. A weekly run builds the site on 16.18.4 too.
 
-- **Files from above the site.** Troubleshooting has the message with which Next.js stops at a page that includes one,
-  and the setting with which it reads the file.
 ## 0.9.1 (2026-12-11)
 
 Corrects the links that library cards have to Intel oneMKL and to GCC's libgomp manual; the rest of the package is as in
