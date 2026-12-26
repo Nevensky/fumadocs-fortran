@@ -242,8 +242,9 @@ export function stripHtmlComments(lines) {
 
 /**
  * Makes Markdown (FORD's dialect) safe for MDX while keeping it Markdown:
- * - fenced code is kept, its language as Shiki knows it (```fortran becomes ```f90) or as `languages` lists it;
- *   indented code (4 columns past the list level, as Python-Markdown nests lists) and <pre> blocks become fenced code;
+ * - fenced code is kept, its language as Shiki and Highlights know it (```fortran becomes ```f90) or as `languages`
+ *   lists it; indented code (4 columns past the list level, as Python-Markdown nests lists) and <pre> blocks become
+ *   fenced code;
  * - in text, `{`, `}` and `$` are escaped, `<` that does not open a known HTML tag becomes &lt;, HTML comments are
  *   dropped, `<https://…>` autolinks become links, headings become bold paragraphs, and `import` and `export` at the
  *   start of a line are neutralised;

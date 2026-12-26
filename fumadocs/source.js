@@ -94,7 +94,7 @@ export function fortranPlugin({ toc = true, sidebar = true } = {}) {
         const kinds = file?.format === 'page' && isObject(file.data) ? file.data.fortran?.toc : undefined;
         if (!isObject(kinds)) continue;
         withLetters(file.data, kinds);
-        // getPage(slugs, { props }), in fumadocs-core 16.20 and later, makes the page's data again with it
+        // getPage(slugs, { props }), in fumadocs-core 16.19 and later, makes the page's data again with it
         const { dataAt } = file;
         if (typeof dataAt !== 'function' || lettered.has(dataAt)) continue;
         // an assignment would stop the build at a file that cannot be changed

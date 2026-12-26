@@ -364,6 +364,9 @@ export default async function ({ ok, eq, here, out }) {
   const long = prose.flatMap(longLines);
   ok(['reference/components.mdx', 'showcase/index.mdx'].every((p) => prose.includes(`docs/content/docs/${p}`))
     && !prose.some(generatedPage) && !long.length, `the prose of the docs keeps to 120 characters a line: ${long}`);
+  // fumadocs-mdx 16 leaves the mdxOptions in a collection's call out of the site's server code, not a constant with them
+  eq(prose.flatMap((p) => (read(p).match(/^(?:const|let) \w+ = (?:applyMdxPreset|withFortran)\(.*/gm) ?? [])
+    .map((line) => `${p}: ${line}`)), [], 'no example has a constant for the MDX options');
 
   // ---- the search index, which the search dialog fetches whole on its first search: exported as api/search.json,
   // which a server that compresses by type (nginx, serve) sends as application/json, compressed, where api/search, the

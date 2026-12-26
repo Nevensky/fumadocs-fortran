@@ -184,6 +184,9 @@ release (unreleased) builds on both 16 and 17: update it together with Fumadocs'
 [Upgrading to Fumadocs 17](/docs/changelog#upgrading-to-fumadocs-17) shows. `langs` in the site's own
 `rehypeCodeOptions` can stop the build too: take them out.
 
+In an npm workspace with another site still on 16, the package can read that site's `fumadocs-core`, as
+`npm ls fumadocs-core` shows. Take both sites to 17.
+
 ### Could not parse expression with acorn [#acorn]
 
 The build stops on a generated page, often with Expecting Unicode escape sequence: the page holds `$…$` maths, and the

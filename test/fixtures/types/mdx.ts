@@ -86,6 +86,13 @@ applyMdxPreset(withFortran<Options>({
 applyMdxPreset(withFortran({ api: 'a', remarkPlugins: [plugin, flag && plugin, flag ? plugin : null] }));
 applyMdxPreset(withFortran({ math, rehypePlugins: (defaults: unknown[]) => [plugin, ...defaults] }));
 
+// a function that changes what withFortran makes, as the page JavaScript API has it for a plugin before remarkFortran
+const withMine = (fortran: ReturnType<typeof withFortran>) => ({
+  ...fortran,
+  remarkPlugins: (defaults: object[]) => [plugin, ...fortran.remarkPlugins(defaults)],
+});
+applyMdxPreset(withMine(withFortran({ api: 'a' })));
+
 // each of them also beside a function whose parameter gets its type here
 applyMdxPreset(withFortran({ remarkPlugins: (defaults) => [plugin, ...defaults], rehypePlugins: [flag && plugin] }));
 applyMdxPreset(withFortran({ remarkPlugins: (defaults) => [plugin, ...defaults], rehypePlugins: constant }));

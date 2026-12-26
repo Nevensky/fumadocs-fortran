@@ -266,7 +266,7 @@ It checks the field as `buildPages` writes it, and a wrong value is an issue at 
 a `base` that is no Standard Schema.
 
 Fumadocs MDX 16 validates the front matter in the site's own server bundle. The schema goes into it alone, without the
-MDX plugins and the grammars.
+MDX plugins and the grammars, unless a constant of the file holds the `mdxOptions`: write them in the call.
 
 ## fumadocs-fortran/source [#fumadocs-fortran-source]
 
@@ -295,7 +295,7 @@ export const source = loader(docs.toFumadocsSource(), {
 The plugin reads the `fortran` field of a generated page's front matter, which `fortranPageSchema` keeps:
 
 - each entry of a generated page's table of contents gets its kind's letter: `t` a type, `s` a subroutine. So it does
-  in the page that `getPage(slugs, { props })` returns, from `fumadocs-core` 16.20 on;
+  in the page that `getPage(slugs, { props })` returns, from `fumadocs-core` 16.19 on;
 - each generated page gets its kind's letter in the sidebar unless it has an icon: `mod`, `smod`, `prog`, `bd`, `proc`;
 - a split unit's parts are named by their range: `mean to median`;
 - a run of more than 60 generated pages between separators becomes folders of up to 60, named by range: `a–c`, `gb–ge`.
@@ -332,10 +332,17 @@ A plugin of the site that writes `[[links]]` or `<auto-fortran>` elements has to
 what `withFortran` makes:
 
 ```ts title="lib/source.ts"
-const fortran = withFortran({ api: 'content/docs/api' });
-const mdxOptions = applyMdxPreset({
+const withMine = (fortran: ReturnType<typeof withFortran>) => ({
   ...fortran,
-  remarkPlugins: (defaults) => [myPlugin, ...fortran.remarkPlugins(defaults)],
+  remarkPlugins: (defaults: object[]) => [myPlugin, ...fortran.remarkPlugins(defaults)],
+});
+
+const docs = defineDocs({
+  dir: 'content/docs',
+  docs: {
+    schema: fortranPageSchema(pageSchema),
+    mdxOptions: applyMdxPreset(withMine(withFortran({ api: 'content/docs/api' }))),
+  },
 });
 ```
 

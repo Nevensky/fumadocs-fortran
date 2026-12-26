@@ -20,18 +20,27 @@ To take a site from 16 to 17, install the four packages together, in the site's 
 npm install fumadocs-fortran@latest fumadocs-core@latest fumadocs-ui@latest fumadocs-mdx@latest
 ```
 
-npm also installs `fumadocs-core` 17 alone, with no more than a warning, and the site then does not build. A site made
-with Get started needs no other change. Another may:
+npm also installs `fumadocs-core` 17 alone, with no more than a warning, and the site then does not build.
 
+The update of fumadocs-fortran itself changes pages: run your reference script again, and commit what it writes. The
+pages are the same for Fumadocs 16 and 17, as are the package's imports, components and stylesheet.
+
+A site made with the Get started of 0.9.1 needs no other change. Another may:
+
+- **The docs page.** Where `app/docs/[[...slug]]/page.tsx` reads `page.data.body` and `page.data.toc`, as in older
+  sites, the build stops with `Property 'toc' does not exist`. Take both from
+  `const { body: MDX, toc } = await page.data.load();`.
 - **`fumadocs-ui`.** Fumadocs 17 has it on Base UI, so the command drops the alias `npm:@fumadocs/base-ui` that 16's
   templates give it. To stay on Radix UI, install `fumadocs-ui@npm:@fumadocs/radix-ui@latest` in its place.
 - **The site's own `rehypeCodeOptions`.** Fumadocs 17 highlights with Highlights in place of Shiki. Take out `langs`,
   `lazy` and `engine`, and give `themes` the names of themes: a TextMate theme leaves the code without colours.
 - **Collections in `source.config.ts`.** `fumadocs-mdx` 16 has them in `lib/source.ts`. Move `defineDocs` there,
   imported from `fumadocs-mdx/macro`, as
-  [Get started](https://nevensky.github.io/fumadocs-fortran/docs/get-started/#source) has it.
-- **The reference.** Its pages, and the package's imports, components and stylesheet, are the same for both. The update
-  of fumadocs-fortran itself changes pages: run your reference script again, and commit what it writes.
+  [Get started](https://nevensky.github.io/fumadocs-fortran/docs/get-started/#source) has it. Take the command
+  `fumadocs-mdx`, which 16 no longer has, out of the scripts in `package.json`, `postinstall` first, or `npm ci` fails.
+  The alias of the `.source` folder in `tsconfig.json` goes too.
+- **Another Fumadocs site in the same npm workspace.** npm gives both one copy of fumadocs-fortran, which reads one
+  `fumadocs-core`. Take both to 17 together, or the build of one of them stops.
 
 Fumadocs' guides to [Fumadocs 17](https://www.fumadocs.dev/docs/next/upgrade/v17) and
 [Fumadocs MDX 16](https://www.fumadocs.dev/docs/next/upgrade/mdx) have the rest, for a site with styles, layouts or a
@@ -65,7 +74,7 @@ search dialog of its own, and say what no build reports.
 - **Vite's dev server on Fumadocs MDX 16.** In a React Router or TanStack Start site, the browser loads `lib/source.ts`
   too, and with it the MDX plugins that `fumadocs-fortran/mdx` imports. The dev server stopped every docs page there:
   `Module "node:url" has been externalized for browser compatibility`. The browser gets the module without them.
-- **The letters of a page made for `props`.** From Fumadocs 16.20 on, `getPage(slugs, { props })` makes the page's data
+- **The letters of a page made for `props`.** From Fumadocs 16.19 on, `getPage(slugs, { props })` makes the page's data
   again. Its table of contents had lost the letters that `fortranPlugin` gives each entry. A table that comes to
   `fortranToc` a second time no longer gets a second letter either.
 - **A page whose include, embed or reference was missing.** Next.js keeps compiled pages between builds, and `next dev`
