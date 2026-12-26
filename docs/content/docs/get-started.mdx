@@ -149,6 +149,9 @@ Give the docs collection the package's page schema and MDX options, and the load
  });
 ```
 
+If the loader has plugins already, such as `lucideIconsPlugin()`, add `fortranPlugin()` anywhere in the list. If it has
+no `plugins` line, add `plugins: [fortranPlugin()],` beside `baseUrl`.
+
 If the site has MDX options of its own, pass them to `withFortran`:
 `applyMdxPreset(withFortran({ remarkPlugins: [myPlugin] }))`, or in `source.config.ts`
 ([JavaScript API](/docs/reference/javascript#withfortran)) when the site defines its collections there.

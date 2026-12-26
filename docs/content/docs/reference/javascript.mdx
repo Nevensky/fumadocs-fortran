@@ -281,8 +281,8 @@ It reads the `fortran` field of a generated page's front matter, which `fortranP
 | `toc?` | `boolean` | `true` | `false` leaves the tables of contents as they are. |
 | `sidebar?` | `boolean \| { group?: number }` | `true` | `false` leaves the sidebar as it is. `group` is the longest run kept whole, 60 by default; `0` keeps every run whole. |
 
-It runs before the site's other plugins, so an icon plugin such as `lucideIconsPlugin` leaves the letters be. A
-`TypeError` names a `group` that is not a whole number of at least 0.
+Wherever it stands in the list, it runs before every plugin without `enforce: 'pre'`, so an icon plugin such as
+`lucideIconsPlugin` leaves the letters be. A `TypeError` names a `group` that is not a whole number of at least 0.
 
 ## fumadocs-fortran/remark [#fumadocs-fortran-remark]
 

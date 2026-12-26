@@ -82,7 +82,7 @@ const docs = defineDocs({
 export const source = loader({
   baseUrl: docsRoute,
   source: docs.toFumadocsSource(),
-  plugins: [fortranPlugin({ sidebar: { group: 40 } }), lucideIconsPlugin()],
+  plugins: [lucideIconsPlugin(), fortranPlugin({ sidebar: { group: 40 } })],
 });
 
 /**
