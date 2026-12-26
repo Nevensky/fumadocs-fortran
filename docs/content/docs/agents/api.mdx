@@ -359,7 +359,7 @@ and whose `unresolved` reports a `link-unresolved`; or `null`, for nothing.
 | `style?` | `'ford' \| 'doxygen' \| 'lapack'` | the one the text shows | The style to read the doc in. |
 | `name?` | `string` | none | The entity's name: a Doxygen `\brief` that only repeats it, as BLAS's `\brief \b DGEMM` does, is not the summary. |
 | `math?` | `'katex' \| 'code'` | `'katex'` | `'katex'` writes `$…$` for remark-math; `'code'` shows maths as code. |
-| `languages?` | `string[]` | none | (unreleased) The languages of the code blocks that a plugin of the site draws, which stay as written here; any other that Shiki lacks becomes `text`. |
+| `languages?` | `string[]` | none | (unreleased) The languages of the code blocks that a plugin of the site draws, which stay as written here; any other that Fumadocs 16 or 17 cannot highlight becomes `text`. |
 | `ns?` | `string` | none | A prefix for the doc's footnote and link labels, unique on the page, so that two docs' labels do not clash. |
 | `include?` | `(file: string) => string \| null` | none: the includes are dropped | Reads FORD's `{!file!}` includes. |
 | `aliases?` | `Record<string, string>` | none | FORD's aliases by name; with `page` among them, `\|page\|/a/b.html` becomes `<page>/a/b`. |

@@ -4,8 +4,9 @@
 // page passes through one of these functions.
 
 import { DISPLAY_LINE } from '../docs/math-spans.js';
+import { CODE_LANGS } from './code-langs.js';
 import { ENTITIES } from './entities.js';
-import { SHIKI_LANGS } from './shiki-langs.js';
+import { fortranLang } from './fences.js';
 
 // ---------------------------------------------------------------- plain text
 
@@ -96,10 +97,11 @@ export function neutraliseESM(s) {
 const PLAIN = new Set(['text', 'txt', 'plain', 'plaintext', 'ansi']);
 
 /**
- * A code block's language as Shiki knows it, for the first word of a fence's info string (FORD's {.python} and
- * .python included) or Doxygen's \code{.x}: the Fortran names become f90 or f77, and a language Shiki lacks becomes
- * text, since a fumadocs site's build fails on it. ```math stays for rehype-katex, unless math is 'code'. A name in
- * `languages`, whose blocks a plugin of the site draws, comes before all of these and stays, as it is written there.
+ * A code block's language as fumadocs' highlighters know it, for the first word of a fence's info string (FORD's
+ * {.python} and .python included) or Doxygen's \code{.x}: the Fortran names become f90 or f77, and a language that
+ * Shiki (fumadocs-core 16) or Highlights (17) lacks becomes text, since a site's build fails on it. ```math stays for
+ * rehype-katex, unless math is 'code'. A name in `languages`, whose blocks a plugin of the site draws, comes before all
+ * of these and stays, as it is written there.
  */
 export function codeLang(name, { math = 'katex', languages = [] } = {}) {
   let l = String(name ?? '').trim();
@@ -108,10 +110,10 @@ export function codeLang(name, { math = 'katex', languages = [] } = {}) {
   if (!l) return '';
   const drawn = languages.find((x) => x.toLowerCase() === l);
   if (drawn) return drawn;
-  if (/^(f|for|ftn|f77|fortran77|fortranfixed|fortran-fixed-form)$/.test(l)) return 'f77';
-  if (/^(fortran|fortran9[05]|fortran20\d\d|fortran-free-form|f9\d|f0\d|f1\d|f2\d|fpp|fypp)$/.test(l)) return 'f90';
+  const fortran = fortranLang(l);
+  if (fortran) return fortran;
   if (l === 'math') return math === 'code' ? 'text' : 'math';
-  return PLAIN.has(l) || SHIKI_LANGS.has(l) ? l : 'text';
+  return PLAIN.has(l) || CODE_LANGS.has(l) ? l : 'text';
 }
 
 /**

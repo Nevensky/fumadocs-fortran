@@ -58,7 +58,10 @@ export interface RenderDocOptions {
   name?: string;
   /** `katex` (default) writes $…$ for remark-math; `code` shows maths as code. */
   math?: 'katex' | 'code';
-  /** The languages of code blocks that a plugin of the site draws, kept as written; others Shiki lacks become `text`. */
+  /**
+   * The languages of code blocks that a plugin of the site draws, kept as written. Any other that Fumadocs 16 or 17
+   * cannot highlight becomes `text`.
+   */
   languages?: string[];
   /** A prefix for the doc's footnote and link labels, unique on the page, so that two docs' labels do not clash. */
   ns?: string;
@@ -170,7 +173,7 @@ export interface PageOptions {
   math?: 'katex' | 'code';
   /**
    * The languages of the docs' code blocks that a plugin of the site draws, such as `feynman`, kept as written here.
-   * Any other language Shiki lacks becomes `text`, as a site does not build with it. Default: none.
+   * Any other that Fumadocs 16 or 17 cannot highlight becomes `text`, as a site does not build with it. Default: none.
    */
   languages?: string[];
   /** The output folder starts open in the sidebar. */

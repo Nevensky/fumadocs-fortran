@@ -264,7 +264,7 @@ A change to the code updates its page in the same pull request.
 | `react/` and `style.css` | [Components](https://nevensky.github.io/fumadocs-fortran/docs/reference/components/) |
 | `fumadocs/` (`withFortran`, `fortranPageSchema` and `fortranPlugin`) | [Get started](https://nevensky.github.io/fumadocs-fortran/docs/get-started/), [Add maths and graphs](https://nevensky.github.io/fumadocs-fortran/docs/guides/site-setup/), and [JavaScript API](https://nevensky.github.io/fumadocs-fortran/docs/reference/javascript/) |
 | `remark/` (`remarkFortran`) | [Use entries in your pages](https://nevensky.github.io/fumadocs-fortran/docs/guides/embed/), and [JavaScript API](https://nevensky.github.io/fumadocs-fortran/docs/reference/javascript/) |
-| `shiki/` and `src/emit/shiki-langs.js` | [Highlighting](https://nevensky.github.io/fumadocs-fortran/docs/reference/highlighting/) |
+| `shiki/`, `src/emit/code-langs.js` and `src/emit/fences.js` | [Highlighting](https://nevensky.github.io/fumadocs-fortran/docs/reference/highlighting/) |
 | `examples/modern/` | [Showcase](https://nevensky.github.io/fumadocs-fortran/docs/showcase/), through `docs/scripts/gen-showcase.mjs` |
 | `docs/app/`, `docs/components/`, `docs/lib/` and `docs/scripts/` | [docs/README.md](https://github.com/Nevensky/fumadocs-fortran/blob/main/docs/README.md), and [the checks](#what-the-checks-hold-the-pages-to) |
 | `CHANGELOG.md` | [Changelog](https://nevensky.github.io/fumadocs-fortran/docs/changelog/), which includes it |

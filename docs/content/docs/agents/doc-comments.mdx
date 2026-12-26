@@ -92,7 +92,7 @@ FORD's comments are Markdown as FORD's Python-Markdown reads it, made safe for M
 | --- | --- |
 | paragraphs, emphasis, lists, code spans, block quotes, tables | Markdown, as written |
 | a heading, `#` or underlined | a bold paragraph, so that the page's headings keep their order |
-| a fenced code block | its language as Shiki names it (`fortran` becomes `f90`), and the words after it or in its braces, as in ```` ```{.python title="x.py"} ````; a language Shiki lacks becomes `text`, unless [`output.languages`](/docs/reference/configuration#output-languages) (unreleased) names it |
+| a fenced code block | its language in lower case, Fortran as `f90` or in fixed form `f77`, and the words after it or in its braces, as in ```` ```{.python title="x.py"} ````; a language that Fumadocs 16 or 17 cannot highlight becomes `text`, unless [`output.languages`](/docs/reference/configuration#output-languages) (unreleased) names it |
 | indented code, four columns past its list's level; a `<pre>` block | a `text` block |
 | an HTML tag | JSX when it pairs within its paragraph or stands as a block element, else text; attributes other than the common ones, such as `style` and `onclick`, are dropped |
 | an HTML comment | dropped |

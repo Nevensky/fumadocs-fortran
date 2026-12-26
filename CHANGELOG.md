@@ -23,8 +23,8 @@ the components' props, so pin the version you use. The model that `dump` prints 
   `--languages feynman`, names the languages of code blocks that a remark plugin of the site draws, such as the
   `feynman` blocks of [fumadocs-feynman](https://nevensky.github.io/fumadocs-feynman/). Doc comments, the overview's
   introduction and FORD's pages keep them, on the generated pages and where `<auto-fortran>` embeds an entry. Every
-  other language that Shiki lacks still becomes `text`, as a site does not build with it. `init` writes the key for a
-  site with fumadocs-feynman.
+  other language that Fumadocs' highlighter lacks still becomes `text`, as a site does not build with it. `init` writes
+  the key for a site with fumadocs-feynman.
 
 ### Fixed
 
@@ -69,6 +69,11 @@ the components' props, so pin the version you use. The model that `dump` prints 
   braces, ```` ```{.fortran title="solve.f90"} ````, keeps its title, and words after braces that name no language no
   longer stop the site's build. `{python}` and `python{1,3}` name Python in every style. A command such as `\param` in
   the middle of a fenced line stays there.
+- **Languages that only Shiki has.** A doc comment's code block in one of them becomes `text`, since a site on Fumadocs
+  17 does not build with it: `closure-templates`, `fsl`, `jison`, `jssm`, `logo`, `nar`, `narrat`, `polar`, `rel`,
+  `soy`, `tasl`, `wenyan` and `文言`. For a site on 16,
+  [`output.languages`](https://nevensky.github.io/fumadocs-fortran/docs/reference/cli/#languages) keeps one of them,
+  with its colours. A block in `fortran-fixed` becomes `f77`, with its own, where it became `text`.
 - **Summaries without code.** A code block, `\verbatim` included, ends a `\brief`, whose summary, on the overview and in
   a page's description, held the block's lines. In FORD's style, the summary of a comment that opens with a block is its
   first text. It was the block, where that has `~~~` marks, or the half after a blank line in it. A module's page then
