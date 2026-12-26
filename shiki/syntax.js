@@ -38,18 +38,18 @@ export function commentStart(line, fixedForm) {
 
 // ---------------------------------------------------------------- the two grammars, line by line
 
-// What directives and fypp use of TextMate's rules: match, or begin and end; captures; includes; a leading (?i); a
-// leading \G, right after the open rule's begin; and \1 in an end, the begin's first group. A test compares the result
-// with Shiki's scopes, so a rule that needs more fails there. Nothing is compiled before a line needs it, so that a
-// site on Shiki pays nothing.
+// What directives and fypp use of TextMate's rules: match, or begin and end; captures; includes; a leading \G, right
+// after the open rule's begin; and \1 in an end, the begin's first group. A test compares the result with Shiki's
+// scopes, so a rule that needs more fails there. Nothing is compiled before a line needs it, so that a site on Shiki
+// pays nothing.
 const GRAMMARS = { [directives.scopeName]: directives, [fypp.scopeName]: fypp };
 const regexes = new Map();
 const lists = new Map();
 
 function regexOf(source) {
   if (!regexes.has(source)) {
-    const [, i, g, rest] = /^(\(\?i\))?(\\G)?([^]*)$/.exec(source);
-    regexes.set(source, new RegExp(rest, `dm${g ? 'y' : 'g'}${i ? 'i' : ''}`));
+    const [, g, rest] = /^(\\G)?([^]*)$/.exec(source);
+    regexes.set(source, new RegExp(rest, `dm${g ? 'y' : 'g'}`));
   }
   return regexes.get(source);
 }

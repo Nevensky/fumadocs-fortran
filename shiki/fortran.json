@@ -162,7 +162,7 @@
   ],
   "repository": {
     "IO-item-list": {
-      "begin": "(?i)(?=\\s*[\"'0-9a-z])",
+      "begin": "(?=\\s*[\"'0-9A-Za-z])",
       "contentName": "meta.name-list.fortran",
       "end": "(?=[\\n!);])",
       "patterns": [
@@ -196,7 +196,7 @@
       ]
     },
     "IO-keywords": {
-      "begin": "(?i)\\G\\s*\\b(?:(read)|(write))\\s*(\\()",
+      "begin": "\\G\\s*\\b(?:([Rr][Ee][Aa][Dd])|([Ww][Rr][Ii][Tt][Ee]))\\s*(\\()",
       "beginCaptures": {
         "1": {
           "name": "keyword.control.generic-spec.read.fortran"
@@ -224,14 +224,14 @@
               "name": "keyword.control.generic-spec.unformatted.fortran"
             }
           },
-          "match": "(?i)\\G\\s*\\b(?:(formatted)|(unformatted))\\b"
+          "match": "\\G\\s*\\b(?:([Ff][Oo][Rr][Mm][Aa][Tt][Tt][Ee][Dd])|([Uu][Nn][Ff][Oo][Rr][Mm][Aa][Tt][Tt][Ee][Dd]))\\b"
         }
       ]
     },
     "IO-statements": {
       "patterns": [
         {
-          "begin": "(?i)\\b(format)(?=\\s*[!\\&(])",
+          "begin": "\\b([Ff][Oo][Rr][Mm][Aa][Tt])(?=\\s*[!\\&(])",
           "beginCaptures": {
             "1": {
               "name": "keyword.control.format.fortran"
@@ -252,7 +252,7 @@
           ]
         },
         {
-          "begin": "(?i)\\b(?:(backspace)|(close)|(endfile)|(inquire)|(open)|(read)|(rewind)|(write))\\s*(?=\\()",
+          "begin": "\\b(?:([Bb][Aa][Cc][Kk][Ss][Pp][Aa][Cc][Ee])|([Cc][Ll][Oo][Ss][Ee])|([Ee][Nn][Dd][Ff][Ii][Ll][Ee])|([Ii][Nn][Qq][Uu][Ii][Rr][Ee])|([Oo][Pp][Ee][Nn])|([Rr][Ee][Aa][Dd])|([Rr][Ee][Ww][Ii][Nn][Dd])|([Ww][Rr][Ii][Tt][Ee]))\\s*(?=\\()",
           "beginCaptures": {
             "1": {
               "name": "keyword.control.backspace.fortran"
@@ -319,10 +319,10 @@
               "name": "keyword.control.rewind.fortran"
             }
           },
-          "match": "(?i)\\b(?:(backspace)|(endfile)|(format)|(print)|(read)|(rewind))\\b"
+          "match": "\\b(?:([Bb][Aa][Cc][Kk][Ss][Pp][Aa][Cc][Ee])|([Ee][Nn][Dd][Ff][Ii][Ll][Ee])|([Ff][Oo][Rr][Mm][Aa][Tt])|([Pp][Rr][Ii][Nn][Tt])|([Rr][Ee][Aa][Dd])|([Rr][Ee][Ww][Ii][Nn][Dd]))\\b"
         },
         {
-          "begin": "(?i)\\b(?:(flush)|(wait))\\s*(?=\\()",
+          "begin": "\\b(?:([Ff][Ll][Uu][Ss][Hh])|([Ww][Aa][Ii][Tt]))\\s*(?=\\()",
           "beginCaptures": {
             "1": {
               "name": "keyword.control.flush.fortran"
@@ -352,7 +352,7 @@
               "name": "keyword.control.flush.fortran"
             }
           },
-          "match": "(?i)\\b(flush)\\b"
+          "match": "\\b([Ff][Ll][Uu][Ss][Hh])\\b"
         }
       ]
     },
@@ -362,10 +362,10 @@
           "name": "storage.modifier.fortran.fortran"
         }
       },
-      "match": "(?i)\\G\\s*\\b(abstract)\\b"
+      "match": "\\G\\s*\\b([Aa][Bb][Ss][Tt][Rr][Aa][Cc][Tt])\\b"
     },
     "abstract-interface-block-construct": {
-      "begin": "(?i)\\b(abstract)\\s+(interface)\\b",
+      "begin": "\\b([Aa][Bb][Ss][Tt][Rr][Aa][Cc][Tt])\\s+([Ii][Nn][Tt][Ee][Rr][Ff][Aa][Cc][Ee])\\b",
       "beginCaptures": {
         "1": {
           "name": "keyword.other.attribute.fortran.modern"
@@ -374,7 +374,7 @@
           "name": "keyword.control.interface.fortran"
         }
       },
-      "end": "(?i)\\b(end\\s*interface)\\b",
+      "end": "\\b([Ee][Nn][Dd]\\s*[Ii][Nn][Tt][Ee][Rr][Ff][Aa][Cc][Ee])\\b",
       "endCaptures": {
         "1": {
           "name": "keyword.control.endinterface.fortran.modern"
@@ -403,10 +403,10 @@
           "name": "storage.modifier.allocatable.fortran"
         }
       },
-      "match": "(?i)\\s*\\b(allocatable)\\b"
+      "match": "\\s*\\b([Aa][Ll][Ll][Oo][Cc][Aa][Tt][Aa][Bb][Ll][Ee])\\b"
     },
     "allocate-statement": {
-      "begin": "(?i)\\b(allocate)\\s*(?=\\()",
+      "begin": "\\b([Aa][Ll][Ll][Oo][Cc][Aa][Tt][Ee])\\s*(?=\\()",
       "beginCaptures": {
         "1": {
           "name": "keyword.control.allocate.fortran"
@@ -498,7 +498,7 @@
     "assign-statement": {
       "patterns": [
         {
-          "begin": "(?i)\\b(assign)\\b",
+          "begin": "\\b([Aa][Ss][Ss][Ii][Gg][Nn])\\b",
           "beginCaptures": {
             "1": {
               "name": "keyword.control.assign.fortran"
@@ -513,7 +513,7 @@
                   "name": "keyword.control.to.fortran"
                 }
               },
-              "match": "(?i)\\s*\\b(to)\\b"
+              "match": "\\s*\\b([Tt][Oo])\\b"
             },
             {
               "include": "$base"
@@ -523,7 +523,7 @@
       ]
     },
     "assignment-keyword": {
-      "begin": "(?i)\\G\\s*\\b(assignment)\\s*(\\()",
+      "begin": "\\G\\s*\\b([Aa][Ss][Ss][Ii][Gg][Nn][Mm][Ee][Nn][Tt])\\s*(\\()",
       "beginCaptures": {
         "1": {
           "name": "keyword.control.generic-spec.assignment.fortran"
@@ -549,14 +549,14 @@
       "name": "keyword.operator.assignment.fortran"
     },
     "associate-construct": {
-      "begin": "(?i)\\b(associate)\\b(?=\\s*\\()",
+      "begin": "\\b([Aa][Ss][Ss][Oo][Cc][Ii][Aa][Tt][Ee])\\b(?=\\s*\\()",
       "beginCaptures": {
         "1": {
           "name": "keyword.control.associate.fortran"
         }
       },
       "contentName": "meta.block.associate.fortran",
-      "end": "(?i)\\b(end\\s*associate)\\b",
+      "end": "\\b([Ee][Nn][Dd]\\s*[Aa][Ss][Ss][Oo][Cc][Ii][Aa][Tt][Ee])\\b",
       "endCaptures": {
         "1": {
           "name": "keyword.control.endassociate.fortran"
@@ -574,10 +574,10 @@
           "name": "storage.modifier.asynchronous.fortran"
         }
       },
-      "match": "(?i)\\G\\s*\\b(asynchronous)\\b"
+      "match": "\\G\\s*\\b([Aa][Ss][Yy][Nn][Cc][Hh][Rr][Oo][Nn][Oo][Uu][Ss])\\b"
     },
     "attribute-specification-statement": {
-      "begin": "(?i)(?=\\b(?:allocatable|asynchronous|contiguous|external|intrinsic|optional|parameter|pointer|private|protected|public|save|target|value|volatile)\\b|(bind|dimension|intent)\\s*\\(|(codimension)\\s*\\[)",
+      "begin": "(?=\\b(?:[Aa][Ll][Ll][Oo][Cc][Aa][Tt][Aa][Bb][Ll][Ee]|[Aa][Ss][Yy][Nn][Cc][Hh][Rr][Oo][Nn][Oo][Uu][Ss]|[Cc][Oo][Nn][Tt][Ii][Gg][Uu][Oo][Uu][Ss]|[Ee][Xx][Tt][Ee][Rr][Nn][Aa][Ll]|[Ii][Nn][Tt][Rr][Ii][Nn][Ss][Ii][Cc]|[Oo][Pp][Tt][Ii][Oo][Nn][Aa][Ll]|[Pp][Aa][Rr][Aa][Mm][Ee][Tt][Ee][Rr]|[Pp][Oo][Ii][Nn][Tt][Ee][Rr]|[Pp][Rr][Ii][Vv][Aa][Tt][Ee]|[Pp][Rr][Oo][Tt][Ee][Cc][Tt][Ee][Dd]|[Pp][Uu][Bb][Ll][Ii][Cc]|[Ss][Aa][Vv][Ee]|[Tt][Aa][Rr][Gg][Ee][Tt]|[Vv][Aa][Ll][Uu][Ee]|[Vv][Oo][Ll][Aa][Tt][Ii][Ll][Ee])\\b|([Bb][Ii][Nn][Dd]|[Dd][Ii][Mm][Ee][Nn][Ss][Ii][Oo][Nn]|[Ii][Nn][Tt][Ee][Nn][Tt])\\s*\\(|([Cc][Oo][Dd][Ii][Mm][Ee][Nn][Ss][Ii][Oo][Nn])\\s*\\[)",
       "end": "(?=[\\n!;])",
       "name": "meta.statement.attribute-specification.fortran",
       "patterns": [
@@ -652,14 +652,14 @@
       ]
     },
     "block-construct": {
-      "begin": "(?i)\\b(block)\\b(?!\\s*\\bdata\\b)",
+      "begin": "\\b([Bb][Ll][Oo][Cc][Kk])\\b(?!\\s*\\b[Dd][Aa][Tt][Aa]\\b)",
       "beginCaptures": {
         "1": {
           "name": "keyword.control.associate.fortran"
         }
       },
       "contentName": "meta.block.block.fortran",
-      "end": "(?i)\\b(end\\s*block)\\b",
+      "end": "\\b([Ee][Nn][Dd]\\s*[Bb][Ll][Oo][Cc][Kk])\\b",
       "endCaptures": {
         "1": {
           "name": "keyword.control.endassociate.fortran"
@@ -672,7 +672,7 @@
       ]
     },
     "block-data-definition": {
-      "begin": "(?i)\\b(block\\s*data)\\b(?:\\s+([a-z]\\w*)\\b)?",
+      "begin": "\\b([Bb][Ll][Oo][Cc][Kk]\\s*[Dd][Aa][Tt][Aa])\\b(?:\\s+([A-Za-z]\\w*)\\b)?",
       "beginCaptures": {
         "1": {
           "name": "keyword.control.block-data.fortran"
@@ -681,7 +681,7 @@
           "name": "entity.name.block-data.fortran"
         }
       },
-      "end": "(?i)\\b(?:(end\\s*block\\s*data)(?:\\s+(\\2))?|(end))\\b",
+      "end": "\\b(?:([Ee][Nn][Dd]\\s*[Bb][Ll][Oo][Cc][Kk]\\s*[Dd][Aa][Tt][Aa])(?:\\s+((?i:\\2)))?|([Ee][Nn][Dd]))\\b",
       "endCaptures": {
         "1": {
           "name": "keyword.control.end-block-data.fortran"
@@ -741,7 +741,7 @@
       "patterns": [
         {
           "applyEndPatternLast": 1,
-          "begin": "(?i)\\s*\\b(call)\\b",
+          "begin": "\\s*\\b([Cc][Aa][Ll][Ll])\\b",
           "beginCaptures": {
             "1": {
               "name": "keyword.control.call.fortran"
@@ -751,7 +751,7 @@
           "name": "meta.statement.control.call.fortran",
           "patterns": [
             {
-              "begin": "(?i)(?=\\s*[a-z]\\w*\\s*%)",
+              "begin": "(?=\\s*[A-Za-z]\\w*\\s*%)",
               "end": "(?=[\\n!;])",
               "patterns": [
                 {
@@ -769,7 +769,7 @@
                       "name": "keyword.accessor.fortran"
                     }
                   },
-                  "match": "(?i)\\s*([a-z]\\w*)\\s*(%)"
+                  "match": "\\s*([A-Za-z]\\w*)\\s*(%)"
                 },
                 {
                   "captures": {
@@ -777,7 +777,7 @@
                       "name": "entity.name.function.subroutine.fortran"
                     }
                   },
-                  "match": "(?i)\\s*([a-z]\\w*)"
+                  "match": "\\s*([A-Za-z]\\w*)"
                 },
                 {
                   "include": "#parentheses-dummy-variables"
@@ -788,7 +788,7 @@
               "include": "#intrinsic-subroutines"
             },
             {
-              "begin": "(?i)\\G\\s*\\b([a-z]\\w*)\\s*(?=\\()",
+              "begin": "\\G\\s*\\b([A-Za-z]\\w*)\\s*(?=\\()",
               "beginCaptures": {
                 "1": {
                   "name": "entity.name.function.subroutine.fortran"
@@ -815,7 +815,7 @@
                   "name": "entity.name.function.subroutine.fortran"
                 }
               },
-              "match": "(?i)\\G\\s*\\b([a-z]\\w*)\\b(?=\\s*[\\n!;])"
+              "match": "\\G\\s*\\b([A-Za-z]\\w*)\\b(?=\\s*[\\n!;])"
             },
             {
               "include": "$base"
@@ -827,7 +827,7 @@
     "character-type": {
       "patterns": [
         {
-          "begin": "(?i)\\b(character)\\s*(?=\\()",
+          "begin": "\\b([Cc][Hh][Aa][Rr][Aa][Cc][Tt][Ee][Rr])\\s*(?=\\()",
           "beginCaptures": {
             "1": {
               "name": "storage.type.character.fortran"
@@ -861,12 +861,12 @@
               "name": "constant.numeric.fortran"
             }
           },
-          "match": "(?i)\\b(character)\\b(?:\\s*(\\*)\\s*(\\d*))?"
+          "match": "\\b([Cc][Hh][Aa][Rr][Aa][Cc][Tt][Ee][Rr])\\b(?:\\s*(\\*)\\s*(\\d*))?"
         }
       ]
     },
     "codimension-attribute": {
-      "begin": "(?i)\\G\\s*\\b(codimension)(?=\\s*\\[)",
+      "begin": "\\G\\s*\\b([Cc][Oo][Dd][Ii][Mm][Ee][Nn][Ss][Ii][Oo][Nn])(?=\\s*\\[)",
       "beginCaptures": {
         "1": {
           "name": "storage.modifier.codimension.fortran"
@@ -899,7 +899,7 @@
       ]
     },
     "common-statement": {
-      "begin": "(?i)\\b(common)\\b",
+      "begin": "\\b([Cc][Oo][Mm][Mm][Oo][Nn])\\b",
       "beginCaptures": {
         "1": {
           "name": "keyword.control.common.fortran"
@@ -913,7 +913,7 @@
       ]
     },
     "concurrent-attribute": {
-      "begin": "(?i)\\G\\s*\\b(concurrent)\\b",
+      "begin": "\\G\\s*\\b([Cc][Oo][Nn][Cc][Uu][Rr][Rr][Ee][Nn][Tt])\\b",
       "beginCaptures": {
         "1": {
           "name": "keyword.control.while.fortran"
@@ -922,7 +922,7 @@
       "end": "(?=[\\n!;])",
       "patterns": [
         {
-          "match": "(?i)\\b(local_init|local|shared|default|reduce)\\b(?=\\s*\\()",
+          "match": "\\b([Ll][Oo][Cc][Aa][Ll]_[Ii][Nn][Ii][Tt]|[Ll][Oo][Cc][Aa][Ll]|[Ss][Hh][Aa][Rr][Ee][Dd]|[Dd][Ee][Ff][Aa][Uu][Ll][Tt]|[Rr][Ee][Dd][Uu][Cc][Ee])\\b(?=\\s*\\()",
           "name": "storage.modifier.locality.fortran"
         },
         {
@@ -949,12 +949,12 @@
           "name": "storage.modifier.contigous.fortran"
         }
       },
-      "match": "(?i)\\G\\s*\\b(contiguous)\\b"
+      "match": "\\G\\s*\\b([Cc][Oo][Nn][Tt][Ii][Gg][Uu][Oo][Uu][Ss])\\b"
     },
     "continue-statement": {
       "patterns": [
         {
-          "begin": "(?i)\\s*\\b(continue)\\b",
+          "begin": "\\s*\\b([Cc][Oo][Nn][Tt][Ii][Nn][Uu][Ee])\\b",
           "beginCaptures": {
             "1": {
               "name": "keyword.control.continue.fortran"
@@ -1292,14 +1292,14 @@
       "match": "(?<!\\w)\\.?\\d(?:['.0-9A-Z_a-z]|(?<=[EPep])[-+])*"
     },
     "critical-construct": {
-      "begin": "(?i)\\b(critical)\\b",
+      "begin": "\\b([Cc][Rr][Ii][Tt][Ii][Cc][Aa][Ll])\\b",
       "beginCaptures": {
         "1": {
           "name": "keyword.control.associate.fortran"
         }
       },
       "contentName": "meta.block.critical.fortran",
-      "end": "(?i)\\b(end\\s*critical)\\b",
+      "end": "\\b([Ee][Nn][Dd]\\s*[Cc][Rr][Ii][Tt][Ii][Cc][Aa][Ll])\\b",
       "endCaptures": {
         "1": {
           "name": "keyword.control.endassociate.fortran"
@@ -1314,7 +1314,7 @@
     "cycle-statement": {
       "patterns": [
         {
-          "begin": "(?i)\\s*\\b(cycle)\\b",
+          "begin": "\\s*\\b([Cc][Yy][Cc][Ll][Ee])\\b",
           "beginCaptures": {
             "1": {
               "name": "keyword.control.cycle.fortran"
@@ -1327,7 +1327,7 @@
       ]
     },
     "data-statement": {
-      "begin": "(?i)\\b(data)\\b",
+      "begin": "\\b([Dd][Aa][Tt][Aa])\\b",
       "beginCaptures": {
         "1": {
           "name": "keyword.control.data.fortran"
@@ -1341,7 +1341,7 @@
       ]
     },
     "deallocate-statement": {
-      "begin": "(?i)\\b(deallocate)\\s*(?=\\()",
+      "begin": "\\b([Dd][Ee][Aa][Ll][Ll][Oo][Cc][Aa][Tt][Ee])\\s*(?=\\()",
       "beginCaptures": {
         "1": {
           "name": "keyword.control.deallocate.fortran"
@@ -1369,10 +1369,10 @@
           "name": "storage.modifier.deferred.fortran"
         }
       },
-      "match": "(?i)\\s*\\b(deferred)\\b"
+      "match": "\\s*\\b([Dd][Ee][Ff][Ee][Rr][Rr][Ee][Dd])\\b"
     },
     "derived-type": {
-      "begin": "(?i)\\b(?:(class)|(type))\\s*(\\()\\s*(([a-z]\\w*)|\\*)",
+      "begin": "\\b(?:([Cc][Ll][Aa][Ss][Ss])|([Tt][Yy][Pp][Ee]))\\s*(\\()\\s*(([A-Za-z]\\w*)|\\*)",
       "beginCaptures": {
         "1": {
           "name": "storage.type.class.fortran"
@@ -1402,7 +1402,7 @@
       ]
     },
     "derived-type-component-attribute-specification": {
-      "begin": "(?i)(?=\\s*\\b(?:private|sequence)\\b)",
+      "begin": "(?=\\s*\\b(?:[Pp][Rr][Ii][Vv][Aa][Tt][Ee]|[Ss][Ee][Qq][Uu][Ee][Nn][Cc][Ee])\\b)",
       "end": "(?=[\\n!;])",
       "name": "meta.statement.attribute-specification.fortran",
       "patterns": [
@@ -1432,10 +1432,10 @@
           "name": "entity.name.derived-type.parameter.fortran"
         }
       },
-      "match": "(?i)\\b(integer)\\s*(,)\\s*(kind|len)\\s*(?:(::)\\s*([a-z]\\w*)?)?\\s*(?=[\\n!;])"
+      "match": "\\b([Ii][Nn][Tt][Ee][Gg][Ee][Rr])\\s*(,)\\s*([Kk][Ii][Nn][Dd]|[Ll][Ee][Nn])\\s*(?:(::)\\s*([A-Za-z]\\w*)?)?\\s*(?=[\\n!;])"
     },
     "derived-type-component-procedure-specification": {
-      "begin": "(?i)(?=\\bprocedure\\b)",
+      "begin": "(?=\\b[Pp][Rr][Oo][Cc][Ee][Dd][Uu][Rr][Ee]\\b)",
       "end": "(?=[\\n!;])",
       "name": "meta.specification.procedure.fortran",
       "patterns": [
@@ -1483,7 +1483,7 @@
       ]
     },
     "derived-type-component-type-specification": {
-      "begin": "(?i)(?=\\b(?:character|class|classof|complex|double\\s*precision|double\\s*complex|integer|logical|real|type|typeof)\\b(?![^\\n!\"':;]*\\bfunction\\b))",
+      "begin": "(?=\\b(?:[Cc][Hh][Aa][Rr][Aa][Cc][Tt][Ee][Rr]|[Cc][Ll][Aa][Ss][Ss]|[Cc][Ll][Aa][Ss][Ss][Oo][Ff]|[Cc][Oo][Mm][Pp][Ll][Ee][Xx]|[Dd][Oo][Uu][Bb][Ll][Ee]\\s*[Pp][Rr][Ee][Cc][Ii][Ss][Ii][Oo][Nn]|[Dd][Oo][Uu][Bb][Ll][Ee]\\s*[Cc][Oo][Mm][Pp][Ll][Ee][Xx]|[Ii][Nn][Tt][Ee][Gg][Ee][Rr]|[Ll][Oo][Gg][Ii][Cc][Aa][Ll]|[Rr][Ee][Aa][Ll]|[Tt][Yy][Pp][Ee]|[Tt][Yy][Pp][Ee][Oo][Ff])\\b(?![^\\n!\"':;]*\\b[Ff][Uu][Nn][Cc][Tt][Ii][Oo][Nn]\\b))",
       "end": "(?=[\\n!;])",
       "name": "meta.specification.derived-type.fortran",
       "patterns": [
@@ -1540,7 +1540,7 @@
       ]
     },
     "derived-type-contains-attribute-specification": {
-      "begin": "(?i)(?=\\bprivate\\b)",
+      "begin": "(?=\\b[Pp][Rr][Ii][Vv][Aa][Tt][Ee]\\b)",
       "end": "(?=[\\n!;])",
       "name": "meta.statement.attribute-specification.fortran",
       "patterns": [
@@ -1550,7 +1550,7 @@
       ]
     },
     "derived-type-contains-final-procedure-specification": {
-      "begin": "(?i)\\b(final)\\b",
+      "begin": "\\b([Ff][Ii][Nn][Aa][Ll])\\b",
       "beginCaptures": {
         "1": {
           "name": "storage.type.final-procedure.fortran"
@@ -1576,7 +1576,7 @@
       ]
     },
     "derived-type-contains-generic-procedure-specification": {
-      "begin": "(?i)\\b(generic)\\b",
+      "begin": "\\b([Gg][Ee][Nn][Ee][Rr][Ii][Cc])\\b",
       "beginCaptures": {
         "1": {
           "name": "storage.type.procedure.generic.fortran"
@@ -1636,7 +1636,7 @@
       ]
     },
     "derived-type-contains-procedure-specification": {
-      "begin": "(?i)(?=\\bprocedure\\b)",
+      "begin": "(?=\\b[Pp][Rr][Oo][Cc][Ee][Dd][Uu][Rr][Ee]\\b)",
       "end": "(?=[\\n!;])",
       "name": "meta.specification.procedure.fortran",
       "patterns": [
@@ -1688,7 +1688,7 @@
       ]
     },
     "derived-type-definition": {
-      "begin": "(?i)\\b(type)\\b(?!\\s*(\\(|is\\b|=))",
+      "begin": "\\b([Tt][Yy][Pp][Ee])\\b(?!\\s*(\\(|[Ii][Ss]\\b|=))",
       "beginCaptures": {
         "1": {
           "name": "keyword.control.type.fortran"
@@ -1733,13 +1733,13 @@
           ]
         },
         {
-          "begin": "(?i)\\s*\\b([a-z]\\w*)\\b",
+          "begin": "\\s*\\b([A-Za-z]\\w*)\\b",
           "beginCaptures": {
             "1": {
               "name": "entity.name.type.fortran"
             }
           },
-          "end": "(?i)(?:^|(?<=;))\\s*(end\\s*type)(?:\\s+(?:(\\1)|(\\w+)))?\\b",
+          "end": "(?:^|(?<=;))\\s*([Ee][Nn][Dd]\\s*[Tt][Yy][Pp][Ee])(?:\\s+(?:((?i:\\1))|(\\w+)))?\\b",
           "endCaptures": {
             "1": {
               "name": "keyword.control.endtype.fortran"
@@ -1759,8 +1759,8 @@
               "include": "#comments"
             },
             {
-              "begin": "(?i)^(?!\\s*\\b(?:contains|end\\s*type)\\b)",
-              "end": "(?i)^(?=\\s*\\b(?:contains|end\\s*type)\\b)",
+              "begin": "^(?!\\s*\\b(?:[Cc][Oo][Nn][Tt][Aa][Ii][Nn][Ss]|[Ee][Nn][Dd]\\s*[Tt][Yy][Pp][Ee])\\b)",
+              "end": "^(?=\\s*\\b(?:[Cc][Oo][Nn][Tt][Aa][Ii][Nn][Ss]|[Ee][Nn][Dd]\\s*[Tt][Yy][Pp][Ee])\\b)",
               "name": "meta.block.specification.derived-type.fortran",
               "patterns": [
                 {
@@ -1781,13 +1781,13 @@
               ]
             },
             {
-              "begin": "(?i)\\b(contains)\\b",
+              "begin": "\\b([Cc][Oo][Nn][Tt][Aa][Ii][Nn][Ss])\\b",
               "beginCaptures": {
                 "1": {
                   "name": "keyword.control.contains.fortran"
                 }
               },
-              "end": "(?i)(?=\\s*end\\s*type\\b)",
+              "end": "(?=\\s*[Ee][Nn][Dd]\\s*[Tt][Yy][Pp][Ee]\\b)",
               "name": "meta.block.contains.fortran",
               "patterns": [
                 {
@@ -1820,7 +1820,7 @@
       "match": "\\s*(%)"
     },
     "dimension-attribute": {
-      "begin": "(?i)\\s*\\b(dimension)(?=\\s*\\()",
+      "begin": "\\s*\\b([Dd][Ii][Mm][Ee][Nn][Ss][Ii][Oo][Nn])(?=\\s*\\()",
       "beginCaptures": {
         "1": {
           "name": "storage.modifier.dimension.fortran"
@@ -1841,10 +1841,10 @@
               "name": "keyword.control.enddo.fortran"
             }
           },
-          "match": "(?i)\\b(end\\s*do)\\b"
+          "match": "\\b([Ee][Nn][Dd]\\s*[Dd][Oo])\\b"
         },
         {
-          "begin": "(?i)\\b(do)\\s+(\\d{1,5})",
+          "begin": "\\b([Dd][Oo])\\s+(\\d{1,5})",
           "beginCaptures": {
             "1": {
               "name": "keyword.control.do.fortran"
@@ -1853,11 +1853,11 @@
               "name": "constant.numeric.fortran"
             }
           },
-          "end": "(?i)(?:^|(?<=;))(?=\\s*\\b\\2\\b)",
+          "end": "(?:^|(?<=;))(?=\\s*\\b(?i:\\2)\\b)",
           "name": "meta.do.labeled.fortran",
           "patterns": [
             {
-              "begin": "(?i)\\G(?:\\s*(,)|(?!\\s*[\\n!;]))",
+              "begin": "\\G(?:\\s*(,)|(?!\\s*[\\n!;]))",
               "beginCaptures": {
                 "1": {
                   "name": "punctuation.comma.fortran"
@@ -1882,13 +1882,13 @@
           ]
         },
         {
-          "begin": "(?i)\\b(do)\\b",
+          "begin": "\\b([Dd][Oo])\\b",
           "beginCaptures": {
             "1": {
               "name": "keyword.control.do.fortran"
             }
           },
-          "end": "(?i)\\b(?:(continue)|(end\\s*do))\\b",
+          "end": "\\b(?:([Cc][Oo][Nn][Tt][Ii][Nn][Uu][Ee])|([Ee][Nn][Dd]\\s*[Dd][Oo]))\\b",
           "endCaptures": {
             "1": {
               "name": "keyword.control.continue.fortran"
@@ -1900,7 +1900,7 @@
           "name": "meta.block.do.unlabeled.fortran",
           "patterns": [
             {
-              "begin": "(?i)\\G(?:\\s*(,)|(?!\\s*[\\n!;]))",
+              "begin": "\\G(?:\\s*(,)|(?!\\s*[\\n!;]))",
               "beginCaptures": {
                 "1": {
                   "name": "punctuation.comma.fortran"
@@ -1921,8 +1921,8 @@
               ]
             },
             {
-              "begin": "(?i)(?!\\s*\\b(continue|end\\s*do)\\b)",
-              "end": "(?i)(?=\\s*\\b(continue|end\\s*do)\\b)",
+              "begin": "(?!\\s*\\b([Cc][Oo][Nn][Tt][Ii][Nn][Uu][Ee]|[Ee][Nn][Dd]\\s*[Dd][Oo])\\b)",
+              "end": "(?=\\s*\\b([Cc][Oo][Nn][Tt][Ii][Nn][Uu][Ee]|[Ee][Nn][Dd]\\s*[Dd][Oo])\\b)",
               "patterns": [
                 {
                   "include": "$base"
@@ -1939,7 +1939,7 @@
           "name": "variable.parameter.fortran"
         }
       },
-      "match": "(?i)(?:^|(?<=[\\&(,]))\\s*([a-z]\\w*)"
+      "match": "(?:^|(?<=[\\&(,]))\\s*([A-Za-z]\\w*)"
     },
     "dummy-variable-list": {
       "begin": "\\G\\s*(\\()",
@@ -1967,12 +1967,12 @@
           "name": "storage.modifier.elemental.fortran"
         }
       },
-      "match": "(?i)\\s*\\b(elemental)\\b"
+      "match": "\\s*\\b([Ee][Ll][Ee][Mm][Ee][Nn][Tt][Aa][Ll])\\b"
     },
     "entry-statement": {
       "patterns": [
         {
-          "begin": "(?i)\\s*\\b(entry)\\b",
+          "begin": "\\s*\\b([Ee][Nn][Tt][Rr][Yy])\\b",
           "beginCaptures": {
             "1": {
               "name": "keyword.control.entry.fortran"
@@ -1982,7 +1982,7 @@
           "name": "meta.statement.control.entry.fortran",
           "patterns": [
             {
-              "begin": "(?i)\\s*\\b([a-z]\\w*)\\b",
+              "begin": "\\s*\\b([A-Za-z]\\w*)\\b",
               "beginCaptures": {
                 "1": {
                   "name": "entity.name.function.entry.fortran"
@@ -2006,13 +2006,13 @@
       ]
     },
     "enum-block-construct": {
-      "begin": "(?i)\\b(enum)\\b",
+      "begin": "\\b([Ee][Nn][Uu][Mm])\\b",
       "beginCaptures": {
         "1": {
           "name": "keyword.control.enum.fortran"
         }
       },
-      "end": "(?i)\\b(end\\s*enum)\\b",
+      "end": "\\b([Ee][Nn][Dd]\\s*[Ee][Nn][Uu][Mm])\\b",
       "endCaptures": {
         "1": {
           "name": "keyword.control.end-enum.fortran"
@@ -2035,15 +2035,15 @@
           ]
         },
         {
-          "begin": "(?i)(?!\\s*\\b(end\\s*enum)\\b)",
-          "end": "(?i)(?=\\b(end\\s*enum)\\b)",
+          "begin": "(?!\\s*\\b([Ee][Nn][Dd]\\s*[Ee][Nn][Uu][Mm])\\b)",
+          "end": "(?=\\b([Ee][Nn][Dd]\\s*[Ee][Nn][Uu][Mm])\\b)",
           "name": "meta.block.specification.enum.fortran",
           "patterns": [
             {
               "include": "#comments"
             },
             {
-              "begin": "(?i)\\b(enumerator)\\b",
+              "begin": "\\b([Ee][Nn][Uu][Mm][Ee][Rr][Aa][Tt][Oo][Rr])\\b",
               "beginCaptures": {
                 "1": {
                   "name": "keyword.other.enumerator.fortran"
@@ -2076,7 +2076,7 @@
       ]
     },
     "equivalence-statement": {
-      "begin": "(?i)\\b(equivalence)\\b",
+      "begin": "\\b([Ee][Qq][Uu][Ii][Vv][Aa][Ll][Ee][Nn][Cc][Ee])\\b",
       "beginCaptures": {
         "1": {
           "name": "keyword.control.common.fortran"
@@ -2101,7 +2101,7 @@
       ]
     },
     "error-stop-statement": {
-      "begin": "(?i)\\s*\\b(error\\s+stop)\\b",
+      "begin": "\\s*\\b([Ee][Rr][Rr][Oo][Rr]\\s+[Ss][Tt][Oo][Pp])\\b",
       "beginCaptures": {
         "1": {
           "name": "keyword.control.errorstop.fortran"
@@ -2111,7 +2111,7 @@
       "name": "meta.statement.control.errorstop.fortran",
       "patterns": [
         {
-          "match": "(?i)\\b(quiet)\\s*(=)",
+          "match": "\\b([Qq][Uu][Ii][Ee][Tt])\\s*(=)",
           "captures": {
             "1": {
               "name": "variable.parameter.dummy-variable.fortran.modern"
@@ -2133,7 +2133,7 @@
       ]
     },
     "event-statement": {
-      "begin": "(?i)\\b(event (?:post|wait))\\s*(?=\\()",
+      "begin": "\\b([Ee][Vv][Ee][Nn][Tt] (?:[Pp][Oo][Ss][Tt]|[Ww][Aa][Ii][Tt]))\\s*(?=\\()",
       "beginCaptures": {
         "1": {
           "name": "keyword.control.event.fortran"
@@ -2172,7 +2172,7 @@
       ]
     },
     "exit-statement": {
-      "begin": "(?i)\\s*\\b(exit)\\b",
+      "begin": "\\s*\\b([Ee][Xx][Ii][Tt])\\b",
       "beginCaptures": {
         "1": {
           "name": "keyword.control.exit.fortran"
@@ -2183,13 +2183,13 @@
       "patterns": []
     },
     "explicit-interface-block-construct": {
-      "begin": "(?i)\\b(interface)\\b(?=\\s*[\\n!;])",
+      "begin": "\\b([Ii][Nn][Tt][Ee][Rr][Ff][Aa][Cc][Ee])\\b(?=\\s*[\\n!;])",
       "beginCaptures": {
         "1": {
           "name": "keyword.control.interface.fortran"
         }
       },
-      "end": "(?i)\\b(end\\s*interface)\\b",
+      "end": "\\b([Ee][Nn][Dd]\\s*[Ii][Nn][Tt][Ee][Rr][Ff][Aa][Cc][Ee])\\b",
       "endCaptures": {
         "1": {
           "name": "keyword.control.endinterface.fortran.modern"
@@ -2203,7 +2203,7 @@
       ]
     },
     "extends-attribute": {
-      "begin": "(?i)\\s*\\b(extends)\\s*\\(",
+      "begin": "\\s*\\b([Ee][Xx][Tt][Ee][Nn][Dd][Ss])\\s*\\(",
       "beginCaptures": {
         "1": {
           "name": "storage.modifier.extends.fortran"
@@ -2212,7 +2212,7 @@
       "end": "\\)|(?=\\n)",
       "patterns": [
         {
-          "match": "(?i)\\s*\\b([a-z]\\w*)\\b",
+          "match": "\\s*\\b([A-Za-z]\\w*)\\b",
           "name": "entity.name.type.fortran"
         }
       ]
@@ -2223,7 +2223,7 @@
           "name": "storage.modifier.external.fortran"
         }
       },
-      "match": "(?i)\\s*\\b(external)\\b"
+      "match": "\\s*\\b([Ee][Xx][Tt][Ee][Rr][Nn][Aa][Ll])\\b"
     },
     "fail-image-statement": {
       "captures": {
@@ -2236,7 +2236,7 @@
     },
     "forall-construct": {
       "applyEndPatternLast": 1,
-      "begin": "(?i)\\b(forall)\\b",
+      "begin": "\\b([Ff][Oo][Rr][Aa][Ll][Ll])\\b",
       "beginCaptures": {
         "1": {
           "name": "keyword.control.forall.fortran"
@@ -2245,7 +2245,7 @@
       "end": "(?<!\\G)",
       "patterns": [
         {
-          "begin": "(?i)\\G(?!\\s*[\\n!;])",
+          "begin": "\\G(?!\\s*[\\n!;])",
           "end": "(?<!\\G)",
           "name": "meta.loop-control.fortran",
           "patterns": [
@@ -2256,7 +2256,7 @@
         },
         {
           "begin": "(?<=\\))(?=\\s*[\\n!;])",
-          "end": "(?i)\\b(end\\s*forall)\\b",
+          "end": "\\b([Ee][Nn][Dd]\\s*[Ff][Oo][Rr][Aa][Ll][Ll])\\b",
           "endCaptures": {
             "1": {
               "name": "keyword.control.endforall.fortran"
@@ -2270,7 +2270,7 @@
           ]
         },
         {
-          "begin": "(?i)(?<=\\))(?!\\s*[\\n!;])",
+          "begin": "(?<=\\))(?!\\s*[\\n!;])",
           "end": "\\n",
           "name": "meta.statement.control.forall.fortran",
           "patterns": [
@@ -2282,7 +2282,7 @@
       ]
     },
     "form-team-statement": {
-      "begin": "(?i)\\b(form team)\\s*(?=\\()",
+      "begin": "\\b([Ff][Oo][Rr][Mm] [Tt][Ee][Aa][Mm])\\s*(?=\\()",
       "beginCaptures": {
         "1": {
           "name": "keyword.control.form-team.fortran"
@@ -2347,7 +2347,7 @@
               "name": "keyword.other.format-descriptor.fortran"
             }
           },
-          "match": "(?i)(?:\\b|(?<=\\d)|(?<=P))(EN|ES|EX|DT|DC|DP|RC|RD|RN|RP|RU|RZ|BN|BZ|SP|SS|TL|TR|[ABD-GILOPQSTXZ])(?=$|[^A-Z_a-z]|[D-G](?i))"
+          "match": "(?:\\b|(?<=\\d)|(?<=[Pp]))([Ee][Nn]|[Ee][Ss]|[Ee][Xx]|[Dd][Tt]|[Dd][Cc]|[Dd][Pp]|[Rr][Cc]|[Rr][Dd]|[Rr][Nn]|[Rr][Pp]|[Rr][Uu]|[Rr][Zz]|[Bb][Nn]|[Bb][Zz]|[Ss][Pp]|[Ss][Ss]|[Tt][Ll]|[Tt][Rr]|[AaBbD-Gd-gIiLlOoPpQqSsTtXxZz])(?=$|[^A-Za-z_A-Za-z]|[D-Gd-g])"
         },
         {
           "match": "/",
@@ -2362,7 +2362,7 @@
           "name": "keyword.other.format-descriptor.nonstandard.fortran"
         },
         {
-          "match": "(?i)(?:\\b|(?<=\\d))\\d+H",
+          "match": "(?:\\b|(?<=\\d))\\d+[Hh]",
           "name": "keyword.other.format-descriptor.legacy.fortran"
         }
       ]
@@ -2403,13 +2403,13 @@
       ]
     },
     "function-definition": {
-      "begin": "(?i)(?=([^\\n!\"':;](?!\\bend)(?!\\bsubroutine\\b))*\\bfunction\\b)",
+      "begin": "(?=([^\\n!\"':;](?!\\b[Ee][Nn][Dd])(?!\\b[Ss][Uu][Bb][Rr][Oo][Uu][Tt][Ii][Nn][Ee]\\b))*\\b[Ff][Uu][Nn][Cc][Tt][Ii][Oo][Nn]\\b)",
       "end": "(?=[\\n!;])",
       "name": "meta.function.fortran",
       "patterns": [
         {
-          "begin": "(?i)(?=\\G\\s*(?!\\bfunction\\b))",
-          "end": "(?i)(?=\\bfunction\\b)",
+          "begin": "(?=\\G\\s*(?!\\b[Ff][Uu][Nn][Cc][Tt][Ii][Oo][Nn]\\b))",
+          "end": "(?=\\b[Ff][Uu][Nn][Cc][Tt][Ii][Oo][Nn]\\b)",
           "name": "meta.attribute-list.function.fortran",
           "patterns": [
             {
@@ -2430,7 +2430,7 @@
           ]
         },
         {
-          "begin": "(?i)\\b(function)\\b",
+          "begin": "\\b([Ff][Uu][Nn][Cc][Tt][Ii][Oo][Nn])\\b",
           "beginCaptures": {
             "1": {
               "name": "keyword.other.function.fortran"
@@ -2439,13 +2439,13 @@
           "end": "(?=[\\n!;])",
           "patterns": [
             {
-              "begin": "(?i)\\G\\s*\\b([a-z]\\w*)\\b",
+              "begin": "\\G\\s*\\b([A-Za-z]\\w*)\\b",
               "beginCaptures": {
                 "1": {
                   "name": "entity.name.function.fortran"
                 }
               },
-              "end": "(?i)\\s*\\b(?:(end\\s*function)(?:\\s+([_a-z]\\w*))?|(end))\\b",
+              "end": "\\s*\\b(?:([Ee][Nn][Dd]\\s*[Ff][Uu][Nn][Cc][Tt][Ii][Oo][Nn])(?:\\s+([_A-Za-z]\\w*))?|([Ee][Nn][Dd]))\\b",
               "endCaptures": {
                 "1": {
                   "name": "keyword.other.endfunction.fortran"
@@ -2475,18 +2475,18 @@
                   ]
                 },
                 {
-                  "begin": "(?i)(?!\\bend(?:\\s*[\\n!;]|\\s*function\\b))",
-                  "end": "(?i)(?=\\bend(?:\\s*[\\n!;]|\\s*function\\b))",
+                  "begin": "(?!\\b[Ee][Nn][Dd](?:\\s*[\\n!;]|\\s*[Ff][Uu][Nn][Cc][Tt][Ii][Oo][Nn]\\b))",
+                  "end": "(?=\\b[Ee][Nn][Dd](?:\\s*[\\n!;]|\\s*[Ff][Uu][Nn][Cc][Tt][Ii][Oo][Nn]\\b))",
                   "name": "meta.block.specification.function.fortran",
                   "patterns": [
                     {
-                      "begin": "(?i)\\b(contains)\\b",
+                      "begin": "\\b([Cc][Oo][Nn][Tt][Aa][Ii][Nn][Ss])\\b",
                       "beginCaptures": {
                         "1": {
                           "name": "keyword.control.contains.fortran"
                         }
                       },
-                      "end": "(?i)(?=end(?:\\s*[\\n!;]|\\s*function\\b))",
+                      "end": "(?=[Ee][Nn][Dd](?:\\s*[\\n!;]|\\s*[Ff][Uu][Nn][Cc][Tt][Ii][Oo][Nn]\\b))",
                       "name": "meta.block.contains.fortran",
                       "patterns": [
                         {
@@ -2506,7 +2506,7 @@
       ]
     },
     "generic-interface-block-construct": {
-      "begin": "(?i)\\b(interface)\\b",
+      "begin": "\\b([Ii][Nn][Tt][Ee][Rr][Ff][Aa][Cc][Ee])\\b",
       "beginCaptures": {
         "1": {
           "name": "keyword.control.interface.fortran"
@@ -2516,7 +2516,7 @@
       "name": "meta.interface.generic.fortran",
       "patterns": [
         {
-          "begin": "(?i)\\G\\s*\\b(assignment)\\s*(\\()\\s*(?:(=)|(\\S.*))\\s*(\\))",
+          "begin": "\\G\\s*\\b([Aa][Ss][Ss][Ii][Gg][Nn][Mm][Ee][Nn][Tt])\\s*(\\()\\s*(?:(=)|(\\S.*))\\s*(\\))",
           "beginCaptures": {
             "1": {
               "name": "keyword.other.assignment.fortran"
@@ -2532,7 +2532,7 @@
               "name": "punctuation.parentheses.right.fortran"
             }
           },
-          "end": "(?i)\\b(end\\s*interface)\\b(?:\\s*\\b(\\1)\\b\\s*(\\()\\s*(?:(\\3)|(\\S.*))\\s*(\\)))?",
+          "end": "\\b([Ee][Nn][Dd]\\s*[Ii][Nn][Tt][Ee][Rr][Ff][Aa][Cc][Ee])\\b(?:\\s*\\b((?i:\\1))\\b\\s*(\\()\\s*(?:((?i:\\3))|(\\S.*))\\s*(\\)))?",
           "endCaptures": {
             "1": {
               "name": "keyword.control.endinterface.fortran"
@@ -2561,7 +2561,7 @@
           ]
         },
         {
-          "begin": "(?i)\\G\\s*\\b(operator)\\s*(\\()\\s*(?:(\\.[a-z]+\\.|==|/=|>=|[<>]|<=|[-+/]|//|\\*\\*?)|(\\S.*))\\s*(\\))",
+          "begin": "\\G\\s*\\b([Oo][Pp][Ee][Rr][Aa][Tt][Oo][Rr])\\s*(\\()\\s*(?:(\\.[A-Za-z]+\\.|==|/=|>=|[<>]|<=|[-+/]|//|\\*\\*?)|(\\S.*))\\s*(\\))",
           "beginCaptures": {
             "1": {
               "name": "keyword.other.operator.fortran"
@@ -2577,7 +2577,7 @@
               "name": "punctuation.parentheses.right.fortran"
             }
           },
-          "end": "(?i)\\b(end\\s*interface)\\b(?:\\s*\\b(\\1)\\b\\s*(\\()\\s*(?:(\\3)|(\\S.*))\\s*(\\)))?",
+          "end": "\\b([Ee][Nn][Dd]\\s*[Ii][Nn][Tt][Ee][Rr][Ff][Aa][Cc][Ee])\\b(?:\\s*\\b((?i:\\1))\\b\\s*(\\()\\s*(?:((?i:\\3))|(\\S.*))\\s*(\\)))?",
           "endCaptures": {
             "1": {
               "name": "keyword.control.endinterface.fortran"
@@ -2606,7 +2606,7 @@
           ]
         },
         {
-          "begin": "(?i)\\G\\s*\\b(?:(read)|(write))\\s*(\\()\\s*(?:(formatted)|(unformatted)|(\\S.*))\\s*(\\))",
+          "begin": "\\G\\s*\\b(?:([Rr][Ee][Aa][Dd])|([Ww][Rr][Ii][Tt][Ee]))\\s*(\\()\\s*(?:([Ff][Oo][Rr][Mm][Aa][Tt][Tt][Ee][Dd])|([Uu][Nn][Ff][Oo][Rr][Mm][Aa][Tt][Tt][Ee][Dd])|(\\S.*))\\s*(\\))",
           "beginCaptures": {
             "1": {
               "name": "keyword.other.read.fortran"
@@ -2628,7 +2628,7 @@
               "name": "punctuation.parentheses.right.fortran"
             }
           },
-          "end": "(?i)\\b(end\\s*interface)\\b(?:\\s*\\b(?:(\\2)|(\\3))\\b\\s*(\\()\\s*(?:(\\4)|(\\5)|(\\S.*))\\s*(\\)))?",
+          "end": "\\b([Ee][Nn][Dd]\\s*[Ii][Nn][Tt][Ee][Rr][Ff][Aa][Cc][Ee])\\b(?:\\s*\\b(?:((?i:\\2))|((?i:\\3)))\\b\\s*(\\()\\s*(?:((?i:\\4))|((?i:\\5))|(\\S.*))\\s*(\\)))?",
           "endCaptures": {
             "1": {
               "name": "keyword.control.endinterface.fortran"
@@ -2663,13 +2663,13 @@
           ]
         },
         {
-          "begin": "(?i)\\G\\s*\\b([a-z]\\w*)\\b",
+          "begin": "\\G\\s*\\b([A-Za-z]\\w*)\\b",
           "beginCaptures": {
             "1": {
               "name": "entity.name.function.fortran"
             }
           },
-          "end": "(?i)\\b(end\\s*interface)\\b(?:\\s*\\b(\\1)\\b)?",
+          "end": "\\b([Ee][Nn][Dd]\\s*[Ii][Nn][Tt][Ee][Rr][Ff][Aa][Cc][Ee])\\b(?:\\s*\\b((?i:\\1))\\b)?",
           "endCaptures": {
             "1": {
               "name": "keyword.control.endinterface.fortran"
@@ -2690,7 +2690,7 @@
       ]
     },
     "goto-statement": {
-      "begin": "(?i)\\s*\\b(go\\s*to)\\b",
+      "begin": "\\s*\\b([Gg][Oo]\\s*[Tt][Oo])\\b",
       "beginCaptures": {
         "1": {
           "name": "keyword.control.goto.fortran"
@@ -2707,7 +2707,7 @@
     "if-construct": {
       "patterns": [
         {
-          "begin": "(?i)\\b(if)\\b",
+          "begin": "\\b([Ii][Ff])\\b",
           "beginCaptures": {
             "1": {
               "name": "keyword.control.if.fortran"
@@ -2719,14 +2719,14 @@
               "include": "#logical-control-expression"
             },
             {
-              "begin": "(?i)\\s*\\b(then)\\b",
+              "begin": "\\s*\\b([Tt][Hh][Ee][Nn])\\b",
               "beginCaptures": {
                 "1": {
                   "name": "keyword.control.then.fortran"
                 }
               },
               "contentName": "meta.block.if.fortran",
-              "end": "(?i)\\b(end\\s*if)\\b",
+              "end": "\\b([Ee][Nn][Dd]\\s*[Ii][Ff])\\b",
               "endCaptures": {
                 "1": {
                   "name": "keyword.control.endif.fortran"
@@ -2734,7 +2734,7 @@
               },
               "patterns": [
                 {
-                  "begin": "(?i)\\b(else\\s*if)\\b",
+                  "begin": "\\b([Ee][Ll][Ss][Ee]\\s*[Ii][Ff])\\b",
                   "beginCaptures": {
                     "1": {
                       "name": "keyword.control.elseif.fortran"
@@ -2754,18 +2754,18 @@
                           "name": "meta.label.elseif.fortran"
                         }
                       },
-                      "match": "(?i)\\b(then)\\b(\\s*[a-z]\\w*)?"
+                      "match": "\\b([Tt][Hh][Ee][Nn])\\b(\\s*[A-Za-z]\\w*)?"
                     }
                   ]
                 },
                 {
-                  "begin": "(?i)\\b(else)\\b",
+                  "begin": "\\b([Ee][Ll][Ss][Ee])\\b",
                   "beginCaptures": {
                     "1": {
                       "name": "keyword.control.else.fortran"
                     }
                   },
-                  "end": "(?i)(?=\\b(end\\s*if)\\b)",
+                  "end": "(?=\\b([Ee][Nn][Dd]\\s*[Ii][Ff])\\b)",
                   "patterns": [
                     {
                       "begin": "(?!(\\s*([\\n!;])))",
@@ -2778,13 +2778,13 @@
                             },
                             "2": {}
                           },
-                          "match": "(?i)\\s*([a-z]\\w*)?\\s*\\b(\\w*)\\b"
+                          "match": "\\s*([A-Za-z]\\w*)?\\s*\\b(\\w*)\\b"
                         }
                       ]
                     },
                     {
-                      "begin": "(?i)(?!\\b(end\\s*if)\\b)",
-                      "end": "(?i)(?=\\b(end\\s*if)\\b)",
+                      "begin": "(?!\\b([Ee][Nn][Dd]\\s*[Ii][Ff])\\b)",
+                      "end": "(?=\\b([Ee][Nn][Dd]\\s*[Ii][Ff])\\b)",
                       "patterns": [
                         {
                           "include": "$base"
@@ -2799,7 +2799,7 @@
               ]
             },
             {
-              "begin": "(?i)(?=\\s*[a-z])",
+              "begin": "(?=\\s*[A-Za-z])",
               "end": "(?=[\\n!;])",
               "name": "meta.statement.control.if.fortran",
               "patterns": [
@@ -2830,21 +2830,21 @@
           "include": "#fail-image-statement"
         },
         {
-          "match": "(?i)\\b(change\\s+team)\\b(?=\\s*\\()",
+          "match": "\\b([Cc][Hh][Aa][Nn][Gg][Ee]\\s+[Tt][Ee][Aa][Mm])\\b(?=\\s*\\()",
           "name": "keyword.control.change-team.fortran"
         },
         {
-          "match": "(?i)\\b(end\\s+team)\\b",
+          "match": "\\b([Ee][Nn][Dd]\\s+[Tt][Ee][Aa][Mm])\\b",
           "name": "keyword.control.end-team.fortran"
         },
         {
-          "match": "(?i)\\b(notify\\s+wait)\\b(?=\\s*\\()",
+          "match": "\\b([Nn][Oo][Tt][Ii][Ff][Yy]\\s+[Ww][Aa][Ii][Tt])\\b(?=\\s*\\()",
           "name": "keyword.control.notify-wait.fortran"
         }
       ]
     },
     "implicit-statement": {
-      "begin": "(?i)\\b(implicit)\\b",
+      "begin": "\\b([Ii][Mm][Pp][Ll][Ii][Cc][Ii][Tt])\\b",
       "beginCaptures": {
         "1": {
           "name": "keyword.other.implicit.fortran"
@@ -2859,7 +2859,7 @@
               "name": "keyword.other.none.fortran"
             }
           },
-          "match": "(?i)\\s*\\b(none)\\b"
+          "match": "\\s*\\b([Nn][Oo][Nn][Ee])\\b"
         },
         {
           "include": "$base"
@@ -2867,7 +2867,7 @@
       ]
     },
     "import-statement": {
-      "begin": "(?i)\\b(import)\\b",
+      "begin": "\\b([Ii][Mm][Pp][Oo][Rr][Tt])\\b",
       "beginCaptures": {
         "1": {
           "name": "keyword.control.include.fortran"
@@ -2877,7 +2877,7 @@
       "name": "meta.statement.include.fortran",
       "patterns": [
         {
-          "begin": "(?i)\\G\\s*(?:(::)|(?=[a-z]))",
+          "begin": "\\G\\s*(?:(::)|(?=[A-Za-z]))",
           "beginCaptures": {
             "1": {
               "name": "keyword.operator.double-colon.fortran"
@@ -2905,7 +2905,7 @@
                   "name": "keyword.other.all.fortran"
                 }
               },
-              "match": "(?i)\\G\\s*\\b(all)\\b"
+              "match": "\\G\\s*\\b([Aa][Ll][Ll])\\b"
             },
             {
               "captures": {
@@ -2913,10 +2913,10 @@
                   "name": "keyword.other.none.fortran"
                 }
               },
-              "match": "(?i)\\G\\s*\\b(none)\\b"
+              "match": "\\G\\s*\\b([Nn][Oo][Nn][Ee])\\b"
             },
             {
-              "begin": "(?i)\\G\\s*\\b(only)\\s*(:)",
+              "begin": "\\G\\s*\\b([Oo][Nn][Ll][Yy])\\s*(:)",
               "beginCaptures": {
                 "1": {
                   "name": "keyword.other.only.fortran"
@@ -2937,7 +2937,7 @@
       ]
     },
     "include-statement": {
-      "begin": "(?i)\\b(include)\\b",
+      "begin": "\\b([Ii][Nn][Cc][Ll][Uu][Dd][Ee])\\b",
       "beginCaptures": {
         "1": {
           "name": "keyword.control.include.fortran"
@@ -2952,7 +2952,7 @@
       ]
     },
     "intent-attribute": {
-      "begin": "(?i)\\s*\\b(intent)\\s*(\\()",
+      "begin": "\\s*\\b([Ii][Nn][Tt][Ee][Nn][Tt])\\s*(\\()",
       "beginCaptures": {
         "1": {
           "name": "storage.modifier.intent.fortran"
@@ -2980,7 +2980,7 @@
               "name": "storage.modifier.intent.out.fortran"
             }
           },
-          "match": "(?i)\\b(?:(in\\s*out)|(in)|(out))\\b"
+          "match": "\\b(?:([Ii][Nn]\\s*[Oo][Uu][Tt])|([Ii][Nn])|([Oo][Uu][Tt]))\\b"
         }
       ]
     },
@@ -2998,13 +2998,13 @@
       ]
     },
     "interface-procedure-statement": {
-      "begin": "(?i)(?=[^\\n!\"';]*\\bprocedure\\b)",
+      "begin": "(?=[^\\n!\"';]*\\b[Pp][Rr][Oo][Cc][Ee][Dd][Uu][Rr][Ee]\\b)",
       "end": "(?=[\\n!;])",
       "name": "meta.statement.procedure.fortran",
       "patterns": [
         {
-          "begin": "(?i)(?=\\G\\s*(?!\\bprocedure\\b))",
-          "end": "(?i)(?=\\bprocedure\\b)",
+          "begin": "(?=\\G\\s*(?!\\b[Pp][Rr][Oo][Cc][Ee][Dd][Uu][Rr][Ee]\\b))",
+          "end": "(?=\\b[Pp][Rr][Oo][Cc][Ee][Dd][Uu][Rr][Ee]\\b)",
           "name": "meta.attribute-list.interface.fortran",
           "patterns": [
             {
@@ -3013,7 +3013,7 @@
           ]
         },
         {
-          "begin": "(?i)\\s*\\b(procedure)\\b",
+          "begin": "\\s*\\b([Pp][Rr][Oo][Cc][Ee][Dd][Uu][Rr][Ee])\\b",
           "beginCaptures": {
             "1": {
               "name": "keyword.other.procedure.fortran"
@@ -3042,12 +3042,12 @@
           "name": "storage.modifier.intrinsic.fortran"
         }
       },
-      "match": "(?i)\\s*\\b(intrinsic)\\b"
+      "match": "\\s*\\b([Ii][Nn][Tt][Rr][Ii][Nn][Ss][Ii][Cc])\\b"
     },
     "intrinsic-functions": {
       "patterns": [
         {
-          "begin": "(?i)\\b(acosh|asinh|atanh|bge|bgt|ble|blt|dshiftl|dshiftr|findloc|hypot|iall|iany|image_index|iparity|is_contiguous|lcobound|leadz|mask[lr]|merge_bits|norm2|num_images|parity|popcnt|poppar|shift[alr]|storage_size|this_image|trailz|ucobound)\\s*(?=\\()",
+          "begin": "\\b([Aa][Cc][Oo][Ss][Hh]|[Aa][Ss][Ii][Nn][Hh]|[Aa][Tt][Aa][Nn][Hh]|[Bb][Gg][Ee]|[Bb][Gg][Tt]|[Bb][Ll][Ee]|[Bb][Ll][Tt]|[Dd][Ss][Hh][Ii][Ff][Tt][Ll]|[Dd][Ss][Hh][Ii][Ff][Tt][Rr]|[Ff][Ii][Nn][Dd][Ll][Oo][Cc]|[Hh][Yy][Pp][Oo][Tt]|[Ii][Aa][Ll][Ll]|[Ii][Aa][Nn][Yy]|[Ii][Mm][Aa][Gg][Ee]_[Ii][Nn][Dd][Ee][Xx]|[Ii][Pp][Aa][Rr][Ii][Tt][Yy]|[Ii][Ss]_[Cc][Oo][Nn][Tt][Ii][Gg][Uu][Oo][Uu][Ss]|[Ll][Cc][Oo][Bb][Oo][Uu][Nn][Dd]|[Ll][Ee][Aa][Dd][Zz]|[Mm][Aa][Ss][Kk][LlRr]|[Mm][Ee][Rr][Gg][Ee]_[Bb][Ii][Tt][Ss]|[Nn][Oo][Rr][Mm]2|[Nn][Uu][Mm]_[Ii][Mm][Aa][Gg][Ee][Ss]|[Pp][Aa][Rr][Ii][Tt][Yy]|[Pp][Oo][Pp][Cc][Nn][Tt]|[Pp][Oo][Pp][Pp][Aa][Rr]|[Ss][Hh][Ii][Ff][Tt][AaLlRr]|[Ss][Tt][Oo][Rr][Aa][Gg][Ee]_[Ss][Ii][Zz][Ee]|[Tt][Hh][Ii][Ss]_[Ii][Mm][Aa][Gg][Ee]|[Tt][Rr][Aa][Ii][Ll][Zz]|[Uu][Cc][Oo][Bb][Oo][Uu][Nn][Dd])\\s*(?=\\()",
           "beginCaptures": {
             "1": {
               "name": "support.function.intrinsic.fortran"
@@ -3069,7 +3069,7 @@
           ]
         },
         {
-          "begin": "(?i)\\b(bessel_[jy][01n]|erf(c(_scaled)?)?|gamma|log_gamma)\\s*(?=\\()",
+          "begin": "\\b([Bb][Ee][Ss][Ss][Ee][Ll]_[JjYy][01Nn]|[Ee][Rr][Ff]([Cc](_[Ss][Cc][Aa][Ll][Ee][Dd])?)?|[Gg][Aa][Mm][Mm][Aa]|[Ll][Oo][Gg]_[Gg][Aa][Mm][Mm][Aa])\\s*(?=\\()",
           "beginCaptures": {
             "1": {
               "name": "support.function.intrinsic.fortran"
@@ -3091,7 +3091,7 @@
           ]
         },
         {
-          "begin": "(?i)\\b(command_argument_count|extends_type_of|is_iostat_end|is_iostat_eor|new_line|same_type_as|selected_char_kind)\\s*(?=\\()",
+          "begin": "\\b([Cc][Oo][Mm][Mm][Aa][Nn][Dd]_[Aa][Rr][Gg][Uu][Mm][Ee][Nn][Tt]_[Cc][Oo][Uu][Nn][Tt]|[Ee][Xx][Tt][Ee][Nn][Dd][Ss]_[Tt][Yy][Pp][Ee]_[Oo][Ff]|[Ii][Ss]_[Ii][Oo][Ss][Tt][Aa][Tt]_[Ee][Nn][Dd]|[Ii][Ss]_[Ii][Oo][Ss][Tt][Aa][Tt]_[Ee][Oo][Rr]|[Nn][Ee][Ww]_[Ll][Ii][Nn][Ee]|[Ss][Aa][Mm][Ee]_[Tt][Yy][Pp][Ee]_[Aa][Ss]|[Ss][Ee][Ll][Ee][Cc][Tt][Ee][Dd]_[Cc][Hh][Aa][Rr]_[Kk][Ii][Nn][Dd])\\s*(?=\\()",
           "beginCaptures": {
             "1": {
               "name": "support.function.intrinsic.fortran"
@@ -3113,7 +3113,7 @@
           ]
         },
         {
-          "begin": "(?i)\\b(ieee_(class|copy_sign|is_(finite|nan|negative|normal)|logb|next_after|rem|rint|scalb|selected_real_kind|support_(datatype|denormal|divide|inf|io|nan|rounding|sqrt|standard|underflow_control)|unordered|value))\\s*(?=\\()",
+          "begin": "\\b([Ii][Ee][Ee][Ee]_([Cc][Ll][Aa][Ss][Ss]|[Cc][Oo][Pp][Yy]_[Ss][Ii][Gg][Nn]|[Ii][Ss]_([Ff][Ii][Nn][Ii][Tt][Ee]|[Nn][Aa][Nn]|[Nn][Ee][Gg][Aa][Tt][Ii][Vv][Ee]|[Nn][Oo][Rr][Mm][Aa][Ll])|[Ll][Oo][Gg][Bb]|[Nn][Ee][Xx][Tt]_[Aa][Ff][Tt][Ee][Rr]|[Rr][Ee][Mm]|[Rr][Ii][Nn][Tt]|[Ss][Cc][Aa][Ll][Bb]|[Ss][Ee][Ll][Ee][Cc][Tt][Ee][Dd]_[Rr][Ee][Aa][Ll]_[Kk][Ii][Nn][Dd]|[Ss][Uu][Pp][Pp][Oo][Rr][Tt]_([Dd][Aa][Tt][Aa][Tt][Yy][Pp][Ee]|[Dd][Ee][Nn][Oo][Rr][Mm][Aa][Ll]|[Dd][Ii][Vv][Ii][Dd][Ee]|[Ii][Nn][Ff]|[Ii][Oo]|[Nn][Aa][Nn]|[Rr][Oo][Uu][Nn][Dd][Ii][Nn][Gg]|[Ss][Qq][Rr][Tt]|[Ss][Tt][Aa][Nn][Dd][Aa][Rr][Dd]|[Uu][Nn][Dd][Ee][Rr][Ff][Ll][Oo][Ww]_[Cc][Oo][Nn][Tt][Rr][Oo][Ll])|[Uu][Nn][Oo][Rr][Dd][Ee][Rr][Ee][Dd]|[Vv][Aa][Ll][Uu][Ee]))\\s*(?=\\()",
           "beginCaptures": {
             "1": {
               "name": "support.function.intrinsic.fortran"
@@ -3135,7 +3135,7 @@
           ]
         },
         {
-          "begin": "(?i)\\b(ieee_support_(flag|halting))\\s*(?=\\()",
+          "begin": "\\b([Ii][Ee][Ee][Ee]_[Ss][Uu][Pp][Pp][Oo][Rr][Tt]_([Ff][Ll][Aa][Gg]|[Hh][Aa][Ll][Tt][Ii][Nn][Gg]))\\s*(?=\\()",
           "beginCaptures": {
             "1": {
               "name": "support.function.intrinsic.fortran"
@@ -3157,7 +3157,7 @@
           ]
         },
         {
-          "begin": "(?i)\\b(c_(associated|funloc|loc|sizeof))\\s*(?=\\()",
+          "begin": "\\b([Cc]_([Aa][Ss][Ss][Oo][Cc][Ii][Aa][Tt][Ee][Dd]|[Ff][Uu][Nn][Ll][Oo][Cc]|[Ll][Oo][Cc]|[Ss][Ii][Zz][Ee][Oo][Ff]))\\s*(?=\\()",
           "beginCaptures": {
             "1": {
               "name": "support.function.intrinsic.fortran"
@@ -3176,29 +3176,7 @@
           ]
         },
         {
-          "begin": "(?i)\\b(compiler_(options|version))\\s*(?=\\()",
-          "beginCaptures": {
-            "1": {
-              "name": "support.function.intrinsic.fortran"
-            },
-            "2": {
-              "name": "punctuation.parentheses.left.fortran"
-            }
-          },
-          "end": "(?<!\\G)",
-          "endCaptures": {
-            "1": {
-              "name": "punctuation.parentheses.right.fortran"
-            }
-          },
-          "patterns": [
-            {
-              "include": "#parentheses-dummy-variables"
-            }
-          ]
-        },
-        {
-          "begin": "(?i)\\b(null)\\s*(?=\\()",
+          "begin": "\\b([Cc][Oo][Mm][Pp][Ii][Ll][Ee][Rr]_([Oo][Pp][Tt][Ii][Oo][Nn][Ss]|[Vv][Ee][Rr][Ss][Ii][Oo][Nn]))\\s*(?=\\()",
           "beginCaptures": {
             "1": {
               "name": "support.function.intrinsic.fortran"
@@ -3220,7 +3198,7 @@
           ]
         },
         {
-          "begin": "(?i)\\b(achar|adjustl|adjustr|all|allocated|associated|any|bit_size|btest|ceiling|count|cshift|digits|dot_product|eoshift|epsilon|exponent|floor|fraction|huge|iachar|iand|ibclr|ibits|ibset|ieor|ior|ishftc?|kind|lbound|len_trim|logical|matmul|maxexponent|maxloc|maxval|merge|minexponent|minloc|minval|modulo|nearest|not|pack|precision|present|product|radix|range|repeat|reshape|rrspacing|scale|scan|selected_(int|real)_kind|set_exponent|shape|size|spacing|spread|sum|tiny|transfer|transpose|trim|ubound|unpack|verify)\\s*(?=\\()",
+          "begin": "\\b([Nn][Uu][Ll][Ll])\\s*(?=\\()",
           "beginCaptures": {
             "1": {
               "name": "support.function.intrinsic.fortran"
@@ -3242,7 +3220,29 @@
           ]
         },
         {
-          "begin": "(?i)\\b([cdi]?abs|acos|[ad]int|[ad]nint|aimag|amax[01]|amin[01]|d?asin|d?atan|d?atan2|char|conjg|[cd]?cos|d?cosh|cmplx|dble|i?dim|dmax1|dmin1|dprod|[cd]?exp|float|ichar|idint|ifix|index|int|len|lge|lgt|lle|llt|[acd]?log|[ad]?log10|max[01]?|min[01]?|[ad]?mod|(id)?nint|real|[di]?sign|[cd]?sin|d?sinh|sngl|[cd]?sqrt|d?tan|d?tanh)\\s*(?=\\()",
+          "begin": "\\b([Aa][Cc][Hh][Aa][Rr]|[Aa][Dd][Jj][Uu][Ss][Tt][Ll]|[Aa][Dd][Jj][Uu][Ss][Tt][Rr]|[Aa][Ll][Ll]|[Aa][Ll][Ll][Oo][Cc][Aa][Tt][Ee][Dd]|[Aa][Ss][Ss][Oo][Cc][Ii][Aa][Tt][Ee][Dd]|[Aa][Nn][Yy]|[Bb][Ii][Tt]_[Ss][Ii][Zz][Ee]|[Bb][Tt][Ee][Ss][Tt]|[Cc][Ee][Ii][Ll][Ii][Nn][Gg]|[Cc][Oo][Uu][Nn][Tt]|[Cc][Ss][Hh][Ii][Ff][Tt]|[Dd][Ii][Gg][Ii][Tt][Ss]|[Dd][Oo][Tt]_[Pp][Rr][Oo][Dd][Uu][Cc][Tt]|[Ee][Oo][Ss][Hh][Ii][Ff][Tt]|[Ee][Pp][Ss][Ii][Ll][Oo][Nn]|[Ee][Xx][Pp][Oo][Nn][Ee][Nn][Tt]|[Ff][Ll][Oo][Oo][Rr]|[Ff][Rr][Aa][Cc][Tt][Ii][Oo][Nn]|[Hh][Uu][Gg][Ee]|[Ii][Aa][Cc][Hh][Aa][Rr]|[Ii][Aa][Nn][Dd]|[Ii][Bb][Cc][Ll][Rr]|[Ii][Bb][Ii][Tt][Ss]|[Ii][Bb][Ss][Ee][Tt]|[Ii][Ee][Oo][Rr]|[Ii][Oo][Rr]|[Ii][Ss][Hh][Ff][Tt][Cc]?|[Kk][Ii][Nn][Dd]|[Ll][Bb][Oo][Uu][Nn][Dd]|[Ll][Ee][Nn]_[Tt][Rr][Ii][Mm]|[Ll][Oo][Gg][Ii][Cc][Aa][Ll]|[Mm][Aa][Tt][Mm][Uu][Ll]|[Mm][Aa][Xx][Ee][Xx][Pp][Oo][Nn][Ee][Nn][Tt]|[Mm][Aa][Xx][Ll][Oo][Cc]|[Mm][Aa][Xx][Vv][Aa][Ll]|[Mm][Ee][Rr][Gg][Ee]|[Mm][Ii][Nn][Ee][Xx][Pp][Oo][Nn][Ee][Nn][Tt]|[Mm][Ii][Nn][Ll][Oo][Cc]|[Mm][Ii][Nn][Vv][Aa][Ll]|[Mm][Oo][Dd][Uu][Ll][Oo]|[Nn][Ee][Aa][Rr][Ee][Ss][Tt]|[Nn][Oo][Tt]|[Pp][Aa][Cc][Kk]|[Pp][Rr][Ee][Cc][Ii][Ss][Ii][Oo][Nn]|[Pp][Rr][Ee][Ss][Ee][Nn][Tt]|[Pp][Rr][Oo][Dd][Uu][Cc][Tt]|[Rr][Aa][Dd][Ii][Xx]|[Rr][Aa][Nn][Gg][Ee]|[Rr][Ee][Pp][Ee][Aa][Tt]|[Rr][Ee][Ss][Hh][Aa][Pp][Ee]|[Rr][Rr][Ss][Pp][Aa][Cc][Ii][Nn][Gg]|[Ss][Cc][Aa][Ll][Ee]|[Ss][Cc][Aa][Nn]|[Ss][Ee][Ll][Ee][Cc][Tt][Ee][Dd]_([Ii][Nn][Tt]|[Rr][Ee][Aa][Ll])_[Kk][Ii][Nn][Dd]|[Ss][Ee][Tt]_[Ee][Xx][Pp][Oo][Nn][Ee][Nn][Tt]|[Ss][Hh][Aa][Pp][Ee]|[Ss][Ii][Zz][Ee]|[Ss][Pp][Aa][Cc][Ii][Nn][Gg]|[Ss][Pp][Rr][Ee][Aa][Dd]|[Ss][Uu][Mm]|[Tt][Ii][Nn][Yy]|[Tt][Rr][Aa][Nn][Ss][Ff][Ee][Rr]|[Tt][Rr][Aa][Nn][Ss][Pp][Oo][Ss][Ee]|[Tt][Rr][Ii][Mm]|[Uu][Bb][Oo][Uu][Nn][Dd]|[Uu][Nn][Pp][Aa][Cc][Kk]|[Vv][Ee][Rr][Ii][Ff][Yy])\\s*(?=\\()",
+          "beginCaptures": {
+            "1": {
+              "name": "support.function.intrinsic.fortran"
+            },
+            "2": {
+              "name": "punctuation.parentheses.left.fortran"
+            }
+          },
+          "end": "(?<!\\G)",
+          "endCaptures": {
+            "1": {
+              "name": "punctuation.parentheses.right.fortran"
+            }
+          },
+          "patterns": [
+            {
+              "include": "#parentheses-dummy-variables"
+            }
+          ]
+        },
+        {
+          "begin": "\\b([CcDdIi]?[Aa][Bb][Ss]|[Aa][Cc][Oo][Ss]|[AaDd][Ii][Nn][Tt]|[AaDd][Nn][Ii][Nn][Tt]|[Aa][Ii][Mm][Aa][Gg]|[Aa][Mm][Aa][Xx][01]|[Aa][Mm][Ii][Nn][01]|[Dd]?[Aa][Ss][Ii][Nn]|[Dd]?[Aa][Tt][Aa][Nn]|[Dd]?[Aa][Tt][Aa][Nn]2|[Cc][Hh][Aa][Rr]|[Cc][Oo][Nn][Jj][Gg]|[CcDd]?[Cc][Oo][Ss]|[Dd]?[Cc][Oo][Ss][Hh]|[Cc][Mm][Pp][Ll][Xx]|[Dd][Bb][Ll][Ee]|[Ii]?[Dd][Ii][Mm]|[Dd][Mm][Aa][Xx]1|[Dd][Mm][Ii][Nn]1|[Dd][Pp][Rr][Oo][Dd]|[CcDd]?[Ee][Xx][Pp]|[Ff][Ll][Oo][Aa][Tt]|[Ii][Cc][Hh][Aa][Rr]|[Ii][Dd][Ii][Nn][Tt]|[Ii][Ff][Ii][Xx]|[Ii][Nn][Dd][Ee][Xx]|[Ii][Nn][Tt]|[Ll][Ee][Nn]|[Ll][Gg][Ee]|[Ll][Gg][Tt]|[Ll][Ll][Ee]|[Ll][Ll][Tt]|[AaCcDd]?[Ll][Oo][Gg]|[AaDd]?[Ll][Oo][Gg]10|[Mm][Aa][Xx][01]?|[Mm][Ii][Nn][01]?|[AaDd]?[Mm][Oo][Dd]|([Ii][Dd])?[Nn][Ii][Nn][Tt]|[Rr][Ee][Aa][Ll]|[DdIi]?[Ss][Ii][Gg][Nn]|[CcDd]?[Ss][Ii][Nn]|[Dd]?[Ss][Ii][Nn][Hh]|[Ss][Nn][Gg][Ll]|[CcDd]?[Ss][Qq][Rr][Tt]|[Dd]?[Tt][Aa][Nn]|[Dd]?[Tt][Aa][Nn][Hh])\\s*(?=\\()",
           "beginCaptures": {
             "1": {
               "name": "support.function.intrinsic.fortran"
@@ -3268,7 +3268,7 @@
     "intrinsic-subroutines": {
       "patterns": [
         {
-          "begin": "(?i)\\G\\s*\\b(date_and_time|mvbits|random_number|random_seed|system_clock)\\s*(?=\\()",
+          "begin": "\\G\\s*\\b([Dd][Aa][Tt][Ee]_[Aa][Nn][Dd]_[Tt][Ii][Mm][Ee]|[Mm][Vv][Bb][Ii][Tt][Ss]|[Rr][Aa][Nn][Dd][Oo][Mm]_[Nn][Uu][Mm][Bb][Ee][Rr]|[Rr][Aa][Nn][Dd][Oo][Mm]_[Ss][Ee][Ee][Dd]|[Ss][Yy][Ss][Tt][Ee][Mm]_[Cc][Ll][Oo][Cc][Kk])\\s*(?=\\()",
           "beginCaptures": {
             "1": {
               "name": "entity.name.function.subroutine.fortran"
@@ -3290,7 +3290,7 @@
           ]
         },
         {
-          "begin": "(?i)\\G\\s*\\b(cpu_time)\\s*(?=\\()",
+          "begin": "\\G\\s*\\b([Cc][Pp][Uu]_[Tt][Ii][Mm][Ee])\\s*(?=\\()",
           "beginCaptures": {
             "1": {
               "name": "entity.name.function.subroutine.fortran"
@@ -3312,7 +3312,7 @@
           ]
         },
         {
-          "begin": "(?i)\\G\\s*\\b(ieee_([gs]et)_(rounding|underflow)_mode)\\s*(?=\\()",
+          "begin": "\\G\\s*\\b([Ii][Ee][Ee][Ee]_([GgSs][Ee][Tt])_([Rr][Oo][Uu][Nn][Dd][Ii][Nn][Gg]|[Uu][Nn][Dd][Ee][Rr][Ff][Ll][Oo][Ww])_[Mm][Oo][Dd][Ee])\\s*(?=\\()",
           "beginCaptures": {
             "1": {
               "name": "entity.name.function.subroutine.fortran"
@@ -3334,7 +3334,7 @@
           ]
         },
         {
-          "begin": "(?i)\\G\\s*\\b(ieee_([gs]et)_(flag|halting_mode|status))\\s*(?=\\()",
+          "begin": "\\G\\s*\\b([Ii][Ee][Ee][Ee]_([GgSs][Ee][Tt])_([Ff][Ll][Aa][Gg]|[Hh][Aa][Ll][Tt][Ii][Nn][Gg]_[Mm][Oo][Dd][Ee]|[Ss][Tt][Aa][Tt][Uu][Ss]))\\s*(?=\\()",
           "beginCaptures": {
             "1": {
               "name": "entity.name.function.subroutine.fortran"
@@ -3356,7 +3356,7 @@
           ]
         },
         {
-          "begin": "(?i)\\G\\s*\\b(c_f_(p(?:|rocp)ointer))\\s*(?=\\()",
+          "begin": "\\G\\s*\\b([Cc]_[Ff]_([Pp](?:|[Rr][Oo][Cc][Pp])[Oo][Ii][Nn][Tt][Ee][Rr]))\\s*(?=\\()",
           "beginCaptures": {
             "1": {
               "name": "entity.name.function.subroutine.fortran"
@@ -3378,7 +3378,7 @@
           ]
         },
         {
-          "begin": "(?i)\\G\\s*\\b(execute_command_line|get_command|get_command_argument|get_environment_variable|move_alloc)\\s*(?=\\()",
+          "begin": "\\G\\s*\\b([Ee][Xx][Ee][Cc][Uu][Tt][Ee]_[Cc][Oo][Mm][Mm][Aa][Nn][Dd]_[Ll][Ii][Nn][Ee]|[Gg][Ee][Tt]_[Cc][Oo][Mm][Mm][Aa][Nn][Dd]|[Gg][Ee][Tt]_[Cc][Oo][Mm][Mm][Aa][Nn][Dd]_[Aa][Rr][Gg][Uu][Mm][Ee][Nn][Tt]|[Gg][Ee][Tt]_[Ee][Nn][Vv][Ii][Rr][Oo][Nn][Mm][Ee][Nn][Tt]_[Vv][Aa][Rr][Ii][Aa][Bb][Ll][Ee]|[Mm][Oo][Vv][Ee]_[Aa][Ll][Ll][Oo][Cc])\\s*(?=\\()",
           "beginCaptures": {
             "1": {
               "name": "entity.name.function.subroutine.fortran"
@@ -3402,7 +3402,7 @@
       ]
     },
     "language-binding-attribute": {
-      "begin": "(?i)\\s*\\b(bind)\\s*\\(",
+      "begin": "\\s*\\b([Bb][Ii][Nn][Dd])\\s*\\(",
       "beginCaptures": {
         "1": {
           "name": "storage.modifier.bind.fortran"
@@ -3411,7 +3411,7 @@
       "end": "\\)|(?=\\n)",
       "patterns": [
         {
-          "match": "(?i)\\b(c)\\b",
+          "match": "\\b([Cc])\\b",
           "name": "variable.parameter.fortran"
         },
         {
@@ -3440,7 +3440,7 @@
             }
           },
           "contentName": "meta.line-continuation.fortran",
-          "end": "(?i)^(?:\\s*(&))?",
+          "end": "^(?:\\s*(&))?",
           "endCaptures": {
             "1": {
               "name": "keyword.operator.line-continuation.fortran"
@@ -3463,7 +3463,7 @@
           "name": "constant.language.logical.true.fortran"
         }
       },
-      "match": "(?i)\\s*(?:(\\.false\\.)|(\\.true\\.))"
+      "match": "\\s*(?:(\\.[Ff][Aa][Ll][Ss][Ee]\\.)|(\\.[Tt][Rr][Uu][Ee]\\.))"
     },
     "logical-control-expression": {
       "begin": "\\G(?=\\s*\\()",
@@ -3478,7 +3478,7 @@
     "logical-operators": {
       "patterns": [
         {
-          "match": "(?i)(\\s*\\.(and|eqv??|le|lt|ge|gt|ne|neqv|not|or)\\.)",
+          "match": "(\\s*\\.([Aa][Nn][Dd]|[Ee][Qq][Vv]??|[Ll][Ee]|[Ll][Tt]|[Gg][Ee]|[Gg][Tt]|[Nn][Ee]|[Nn][Ee][Qq][Vv]|[Nn][Oo][Tt]|[Oo][Rr])\\.)",
           "name": "keyword.logical.fortran"
         },
         {
@@ -3490,7 +3490,7 @@
     "logical-type": {
       "patterns": [
         {
-          "begin": "(?i)\\b(logical)\\s*(?=\\()",
+          "begin": "\\b([Ll][Oo][Gg][Ii][Cc][Aa][Ll])\\s*(?=\\()",
           "beginCaptures": {
             "1": {
               "name": "storage.type.logical.fortran"
@@ -3524,7 +3524,7 @@
               "name": "constant.numeric.fortran"
             }
           },
-          "match": "(?i)\\b(logical)\\b(?:\\s*(\\*)\\s*(\\d*))?"
+          "match": "\\b([Ll][Oo][Gg][Ii][Cc][Aa][Ll])\\b(?:\\s*(\\*)\\s*(\\d*))?"
         }
       ]
     },
@@ -3534,10 +3534,10 @@
           "name": "storage.modifier.module.fortran"
         }
       },
-      "match": "(?i)\\s*\\b(module)\\b(?=\\s*(?:[\\n!;]|[^\\n!\"';]*\\b(?:function|procedure|subroutine)\\b))"
+      "match": "\\s*\\b([Mm][Oo][Dd][Uu][Ll][Ee])\\b(?=\\s*(?:[\\n!;]|[^\\n!\"';]*\\b(?:[Ff][Uu][Nn][Cc][Tt][Ii][Oo][Nn]|[Pp][Rr][Oo][Cc][Ee][Dd][Uu][Rr][Ee]|[Ss][Uu][Bb][Rr][Oo][Uu][Tt][Ii][Nn][Ee])\\b))"
     },
     "module-definition": {
-      "begin": "(?i)(?=\\b(module)\\b)(?![^\\n!\"';]*\\b(?:function|procedure|subroutine)\\b)",
+      "begin": "(?=\\b([Mm][Oo][Dd][Uu][Ll][Ee])\\b)(?![^\\n!\"';]*\\b(?:[Ff][Uu][Nn][Cc][Tt][Ii][Oo][Nn]|[Pp][Rr][Oo][Cc][Ee][Dd][Uu][Rr][Ee]|[Ss][Uu][Bb][Rr][Oo][Uu][Tt][Ii][Nn][Ee])\\b)",
       "end": "(?=[\\n!;])",
       "name": "meta.module.fortran",
       "patterns": [
@@ -3547,17 +3547,17 @@
               "name": "keyword.other.program.fortran"
             }
           },
-          "match": "(?i)\\G\\s*\\b(module)\\b"
+          "match": "\\G\\s*\\b([Mm][Oo][Dd][Uu][Ll][Ee])\\b"
         },
         {
           "applyEndPatternLast": 1,
-          "begin": "(?i)\\s*\\b([a-z]\\w*)\\b",
+          "begin": "\\s*\\b([A-Za-z]\\w*)\\b",
           "beginCaptures": {
             "1": {
               "name": "entity.name.class.module.fortran"
             }
           },
-          "end": "(?i)\\b(?:(end\\s*module)(?:\\s+([_a-z]\\w*))?|(end))\\b",
+          "end": "\\b(?:([Ee][Nn][Dd]\\s*[Mm][Oo][Dd][Uu][Ll][Ee])(?:\\s+([_A-Za-z]\\w*))?|([Ee][Nn][Dd]))\\b",
           "endCaptures": {
             "1": {
               "name": "keyword.other.endmodule.fortran"
@@ -3572,17 +3572,17 @@
           "patterns": [
             {
               "begin": "\\G",
-              "end": "(?i)(?=\\bend(?:\\s*[\\n!;]|\\s*module\\b))",
+              "end": "(?=\\b[Ee][Nn][Dd](?:\\s*[\\n!;]|\\s*[Mm][Oo][Dd][Uu][Ll][Ee]\\b))",
               "name": "meta.block.specification.module.fortran",
               "patterns": [
                 {
-                  "begin": "(?i)\\b(contains)\\b",
+                  "begin": "\\b([Cc][Oo][Nn][Tt][Aa][Ii][Nn][Ss])\\b",
                   "beginCaptures": {
                     "1": {
                       "name": "keyword.control.contains.fortran"
                     }
                   },
-                  "end": "(?i)(?=\\s*end(?:\\s*[\\n!;]|\\s*module\\b))",
+                  "end": "(?=\\s*[Ee][Nn][Dd](?:\\s*[\\n!;]|\\s*[Mm][Oo][Dd][Uu][Ll][Ee]\\b))",
                   "name": "meta.block.contains.fortran",
                   "patterns": [
                     {
@@ -3600,7 +3600,7 @@
       ]
     },
     "name-list": {
-      "begin": "(?i)(?=\\s*[a-z])",
+      "begin": "(?=\\s*[A-Za-z])",
       "contentName": "meta.name-list.fortran",
       "end": "(?=[\\n!);])",
       "patterns": [
@@ -3635,9 +3635,9 @@
     },
     "named-control-constructs": {
       "applyEndPatternLast": 1,
-      "begin": "(?i)([a-z]\\w*)\\s*(:)(?=\\s*(?:associate|block(?!\\s*data)|critical|do|forall|if|select\\s*case|select\\s*type|select\\s*rank|where)\\b)",
+      "begin": "([A-Za-z]\\w*)\\s*(:)(?=\\s*(?:[Aa][Ss][Ss][Oo][Cc][Ii][Aa][Tt][Ee]|[Bb][Ll][Oo][Cc][Kk](?!\\s*[Dd][Aa][Tt][Aa])|[Cc][Rr][Ii][Tt][Ii][Cc][Aa][Ll]|[Dd][Oo]|[Ff][Oo][Rr][Aa][Ll][Ll]|[Ii][Ff]|[Ss][Ee][Ll][Ee][Cc][Tt]\\s*[Cc][Aa][Ss][Ee]|[Ss][Ee][Ll][Ee][Cc][Tt]\\s*[Tt][Yy][Pp][Ee]|[Ss][Ee][Ll][Ee][Cc][Tt]\\s*[Rr][Aa][Nn][Kk]|[Ww][Hh][Ee][Rr][Ee])\\b)",
       "contentName": "meta.named-construct.fortran.modern",
-      "end": "(?i)(?!\\s*\\b(?:associate|block(?!\\s*data)|critical|do|forall|if|select\\s*case|select\\s*type|select\\s*rank|where)\\b)(?:\\b(\\1)\\b)?([^\\n!;\\s]*?)?(?=\\s*[\\n!;])",
+      "end": "(?!\\s*\\b(?:[Aa][Ss][Ss][Oo][Cc][Ii][Aa][Tt][Ee]|[Bb][Ll][Oo][Cc][Kk](?!\\s*[Dd][Aa][Tt][Aa])|[Cc][Rr][Ii][Tt][Ii][Cc][Aa][Ll]|[Dd][Oo]|[Ff][Oo][Rr][Aa][Ll][Ll]|[Ii][Ff]|[Ss][Ee][Ll][Ee][Cc][Tt]\\s*[Cc][Aa][Ss][Ee]|[Ss][Ee][Ll][Ee][Cc][Tt]\\s*[Tt][Yy][Pp][Ee]|[Ss][Ee][Ll][Ee][Cc][Tt]\\s*[Rr][Aa][Nn][Kk]|[Ww][Hh][Ee][Rr][Ee])\\b)(?:\\b((?i:\\1))\\b)?([^\\n!;\\s]*?)?(?=\\s*[\\n!;])",
       "endCaptures": {
         "1": {
           "name": "meta.label.end.name.fortran"
@@ -3653,7 +3653,7 @@
       ]
     },
     "namelist-statement": {
-      "begin": "(?i)\\b(namelist)\\b",
+      "begin": "\\b([Nn][Aa][Mm][Ee][Ll][Ii][Ss][Tt])\\b",
       "beginCaptures": {
         "1": {
           "name": "keyword.control.namelist.fortran"
@@ -3672,7 +3672,7 @@
           "name": "storage.modifier.non-intrinsic.fortran"
         }
       },
-      "match": "(?i)\\s*\\b(non_intrinsic)\\b"
+      "match": "\\s*\\b([Nn][Oo][Nn]_[Ii][Nn][Tt][Rr][Ii][Nn][Ss][Ii][Cc])\\b"
     },
     "non-overridable-attribute": {
       "captures": {
@@ -3680,7 +3680,7 @@
           "name": "storage.modifier.non-overridable.fortran"
         }
       },
-      "match": "(?i)\\s*\\b(non_overridable)\\b"
+      "match": "\\s*\\b([Nn][Oo][Nn]_[Oo][Vv][Ee][Rr][Rr][Ii][Dd][Aa][Bb][Ll][Ee])\\b"
     },
     "nopass-attribute": {
       "captures": {
@@ -3688,10 +3688,10 @@
           "name": "storage.modifier.nopass.fortran"
         }
       },
-      "match": "(?i)\\s*\\b(nopass)\\b"
+      "match": "\\s*\\b([Nn][Oo][Pp][Aa][Ss][Ss])\\b"
     },
     "nullify-statement": {
-      "begin": "(?i)\\b(nullify)\\s*(?=\\()",
+      "begin": "\\b([Nn][Uu][Ll][Ll][Ii][Ff][Yy])\\s*(?=\\()",
       "beginCaptures": {
         "1": {
           "name": "keyword.control.nullify.fortran"
@@ -3714,13 +3714,13 @@
       ]
     },
     "numeric-constant": {
-      "match": "(?i)[-+]?(\\b\\d+\\.?\\d*|\\.\\d+)(_\\w+|d[-+]?\\d+|e[-+]?\\d+(_\\w+)?)?(?![_a-z])",
+      "match": "[-+]?(\\b\\d+\\.?\\d*|\\.\\d+)(_\\w+|[Dd][-+]?\\d+|[Ee][-+]?\\d+(_\\w+)?)?(?![_A-Za-z])",
       "name": "constant.numeric.fortran"
     },
     "numeric-type": {
       "patterns": [
         {
-          "begin": "(?i)\\b(?:(complex)|(double\\s*precision)|(double\\s*complex)|(integer)|(real))\\s*(?=\\()",
+          "begin": "\\b(?:([Cc][Oo][Mm][Pp][Ll][Ee][Xx])|([Dd][Oo][Uu][Bb][Ll][Ee]\\s*[Pp][Rr][Ee][Cc][Ii][Ss][Ii][Oo][Nn])|([Dd][Oo][Uu][Bb][Ll][Ee]\\s*[Cc][Oo][Mm][Pp][Ll][Ee][Xx])|([Ii][Nn][Tt][Ee][Gg][Ee][Rr])|([Rr][Ee][Aa][Ll]))\\s*(?=\\()",
           "beginCaptures": {
             "1": {
               "name": "storage.type.complex.fortran"
@@ -3781,12 +3781,12 @@
               "name": "constant.numeric.fortran"
             }
           },
-          "match": "(?i)\\b(?:(complex)|(double\\s*precision)|(double\\s*complex)|(integer)|(real)|(dimension))\\b(?:\\s*(\\*)\\s*(\\d*))?"
+          "match": "\\b(?:([Cc][Oo][Mm][Pp][Ll][Ee][Xx])|([Dd][Oo][Uu][Bb][Ll][Ee]\\s*[Pp][Rr][Ee][Cc][Ii][Ss][Ii][Oo][Nn])|([Dd][Oo][Uu][Bb][Ll][Ee]\\s*[Cc][Oo][Mm][Pp][Ll][Ee][Xx])|([Ii][Nn][Tt][Ee][Gg][Ee][Rr])|([Rr][Ee][Aa][Ll])|([Dd][Ii][Mm][Ee][Nn][Ss][Ii][Oo][Nn]))\\b(?:\\s*(\\*)\\s*(\\d*))?"
         }
       ]
     },
     "operator-keyword": {
-      "begin": "(?i)\\s*\\b(operator)\\s*(\\()",
+      "begin": "\\s*\\b([Oo][Pp][Ee][Rr][Aa][Tt][Oo][Rr])\\s*(\\()",
       "beginCaptures": {
         "1": {
           "name": "keyword.control.generic-spec.operator.fortran"
@@ -3844,7 +3844,7 @@
           "name": "storage.modifier.optional.fortran"
         }
       },
-      "match": "(?i)\\s*\\b(optional)\\b"
+      "match": "\\s*\\b([Oo][Pp][Tt][Ii][Oo][Nn][Aa][Ll])\\b"
     },
     "parameter-attribute": {
       "captures": {
@@ -3852,7 +3852,7 @@
           "name": "storage.modifier.parameter.fortran"
         }
       },
-      "match": "(?i)\\s*\\b(parameter)\\b"
+      "match": "\\s*\\b([Pp][Aa][Rr][Aa][Mm][Ee][Tt][Ee][Rr])\\b"
     },
     "parentheses": {
       "begin": "\\s*(\\()",
@@ -3935,7 +3935,7 @@
     "pass-attribute": {
       "patterns": [
         {
-          "begin": "(?i)\\s*\\b(pass)\\s*\\(",
+          "begin": "\\s*\\b([Pp][Aa][Ss][Ss])\\s*\\(",
           "beginCaptures": {
             "1": {
               "name": "storage.modifier.pass.fortran"
@@ -3950,12 +3950,12 @@
               "name": "storage.modifier.pass.fortran"
             }
           },
-          "match": "(?i)\\s*\\b(pass)\\b"
+          "match": "\\s*\\b([Pp][Aa][Ss][Ss])\\b"
         }
       ]
     },
     "pause-statement": {
-      "begin": "(?i)\\s*\\b(pause)\\b",
+      "begin": "\\s*\\b([Pp][Aa][Uu][Ss][Ee])\\b",
       "beginCaptures": {
         "1": {
           "name": "keyword.control.pause.fortran"
@@ -3975,7 +3975,7 @@
           "name": "storage.modifier.pointer.fortran"
         }
       },
-      "match": "(?i)\\s*\\b(pointer)\\b"
+      "match": "\\s*\\b([Pp][Oo][Ii][Nn][Tt][Ee][Rr])\\b"
     },
     "pointer-operators": {
       "match": "(=>)",
@@ -4036,7 +4036,7 @@
       ]
     },
     "preprocessor-define-statement": {
-      "begin": "(?i)\\G\\s*\\b(define)\\b",
+      "begin": "\\G\\s*\\b([Dd][Ee][Ff][Ii][Nn][Ee])\\b",
       "beginCaptures": {
         "1": {
           "name": "keyword.control.preprocessor.define.fortran"
@@ -4062,10 +4062,10 @@
           "name": "keyword.control.preprocessor.defined.fortran"
         }
       },
-      "match": "(?i)\\b(defined)\\b"
+      "match": "\\b([Dd][Ee][Ff][Ii][Nn][Ee][Dd])\\b"
     },
     "preprocessor-error-statement": {
-      "begin": "(?i)\\G\\s*(error)\\b",
+      "begin": "\\G\\s*([Ee][Rr][Rr][Oo][Rr])\\b",
       "beginCaptures": {
         "1": {
           "name": "keyword.control.preprocessor.error.fortran"
@@ -4088,7 +4088,7 @@
     "preprocessor-if-construct": {
       "patterns": [
         {
-          "begin": "(?i)\\G\\s*\\b(if)\\b",
+          "begin": "\\G\\s*\\b([Ii][Ff])\\b",
           "beginCaptures": {
             "1": {
               "name": "keyword.control.preprocessor.if.fortran"
@@ -4118,7 +4118,7 @@
           ]
         },
         {
-          "begin": "(?i)\\G\\s*\\b(ifdef)\\b",
+          "begin": "\\G\\s*\\b([Ii][Ff][Dd][Ee][Ff])\\b",
           "beginCaptures": {
             "1": {
               "name": "keyword.control.preprocessor.ifdef.fortran"
@@ -4144,7 +4144,7 @@
           ]
         },
         {
-          "begin": "(?i)\\G\\s*\\b(ifndef)\\b",
+          "begin": "\\G\\s*\\b([Ii][Ff][Nn][Dd][Ee][Ff])\\b",
           "beginCaptures": {
             "1": {
               "name": "keyword.control.preprocessor.ifndef.fortran"
@@ -4170,7 +4170,7 @@
           ]
         },
         {
-          "begin": "(?i)\\G\\s*\\b(else)\\b",
+          "begin": "\\G\\s*\\b([Ee][Ll][Ss][Ee])\\b",
           "beginCaptures": {
             "1": {
               "name": "keyword.control.preprocessor.else.fortran"
@@ -4187,7 +4187,7 @@
           ]
         },
         {
-          "begin": "(?i)\\G\\s*\\b(elif)\\b",
+          "begin": "\\G\\s*\\b([Ee][Ll][Ii][Ff])\\b",
           "beginCaptures": {
             "1": {
               "name": "keyword.control.preprocessor.elif.fortran"
@@ -4216,7 +4216,7 @@
           ]
         },
         {
-          "begin": "(?i)\\G\\s*\\b(endif)\\b",
+          "begin": "\\G\\s*\\b([Ee][Nn][Dd][Ii][Ff])\\b",
           "beginCaptures": {
             "1": {
               "name": "keyword.control.preprocessor.endif.fortran"
@@ -4232,7 +4232,7 @@
       ]
     },
     "preprocessor-include-statement": {
-      "begin": "(?i)\\G\\s*(include)\\b",
+      "begin": "\\G\\s*([Ii][Nn][Cc][Ll][Uu][Dd][Ee])\\b",
       "beginCaptures": {
         "1": {
           "name": "keyword.control.preprocessor.include.fortran"
@@ -4274,7 +4274,7 @@
           "name": "constant.character.escape.line-continuation.preprocessor.fortran"
         }
       },
-      "end": "(?i)^"
+      "end": "^"
     },
     "preprocessor-logical-operators": {
       "captures": {
@@ -4335,7 +4335,7 @@
       ]
     },
     "preprocessor-pragma-statement": {
-      "begin": "(?i)\\G\\s*\\b(pragma)\\b",
+      "begin": "\\G\\s*\\b([Pp][Rr][Aa][Gg][Mm][Aa])\\b",
       "beginCaptures": {
         "1": {
           "name": "keyword.control.preprocessor.pragma.fortran"
@@ -4406,7 +4406,7 @@
       ]
     },
     "preprocessor-undefine-statement": {
-      "begin": "(?i)\\G\\s*\\b(undef)\\b",
+      "begin": "\\G\\s*\\b([Uu][Nn][Dd][Ee][Ff])\\b",
       "beginCaptures": {
         "1": {
           "name": "keyword.control.preprocessor.undef.fortran"
@@ -4429,19 +4429,19 @@
           "name": "storage.modifier.private.fortran"
         }
       },
-      "match": "(?i)\\s*\\b(private)\\b"
+      "match": "\\s*\\b([Pp][Rr][Ii][Vv][Aa][Tt][Ee])\\b"
     },
     "procedure-call-dummy-variable": {
-      "match": "(?i)\\s*([a-z]\\w*)(?=\\s*=)(?!\\s*==)",
+      "match": "\\s*([A-Za-z]\\w*)(?=\\s*=)(?!\\s*==)",
       "name": "variable.parameter.dummy-variable.fortran.modern"
     },
     "procedure-definition": {
-      "begin": "(?i)(?=[^\\n!\"';]*\\bmodule\\s+procedure\\b)",
+      "begin": "(?=[^\\n!\"';]*\\b[Mm][Oo][Dd][Uu][Ll][Ee]\\s+[Pp][Rr][Oo][Cc][Ee][Dd][Uu][Rr][Ee]\\b)",
       "end": "(?=[\\n!;])",
       "name": "meta.procedure.fortran",
       "patterns": [
         {
-          "begin": "(?i)\\s*\\b(module\\s+procedure)\\b",
+          "begin": "\\s*\\b([Mm][Oo][Dd][Uu][Ll][Ee]\\s+[Pp][Rr][Oo][Cc][Ee][Dd][Uu][Rr][Ee])\\b",
           "beginCaptures": {
             "1": {
               "name": "keyword.other.procedure.fortran"
@@ -4450,13 +4450,13 @@
           "end": "(?=[\\n!;])",
           "patterns": [
             {
-              "begin": "(?i)\\G\\s*\\b([a-z]\\w*)\\b",
+              "begin": "\\G\\s*\\b([A-Za-z]\\w*)\\b",
               "beginCaptures": {
                 "1": {
                   "name": "entity.name.function.procedure.fortran"
                 }
               },
-              "end": "(?i)\\s*\\b(?:(end\\s*procedure)(?:\\s+([_a-z]\\w*))?|(end))\\b",
+              "end": "\\s*\\b(?:([Ee][Nn][Dd]\\s*[Pp][Rr][Oo][Cc][Ee][Dd][Uu][Rr][Ee])(?:\\s+([_A-Za-z]\\w*))?|([Ee][Nn][Dd]))\\b",
               "endCaptures": {
                 "1": {
                   "name": "keyword.other.endprocedure.fortran"
@@ -4476,8 +4476,8 @@
                   "patterns": []
                 },
                 {
-                  "begin": "(?i)(?!\\s*(?:contains\\b|end\\s*[\\n!;]|end\\s*procedure\\b))",
-                  "end": "(?i)(?=\\s*(?:contains\\b|end\\s*[\\n!;]|end\\s*procedure\\b))",
+                  "begin": "(?!\\s*(?:[Cc][Oo][Nn][Tt][Aa][Ii][Nn][Ss]\\b|[Ee][Nn][Dd]\\s*[\\n!;]|[Ee][Nn][Dd]\\s*[Pp][Rr][Oo][Cc][Ee][Dd][Uu][Rr][Ee]\\b))",
+                  "end": "(?=\\s*(?:[Cc][Oo][Nn][Tt][Aa][Ii][Nn][Ss]\\b|[Ee][Nn][Dd]\\s*[\\n!;]|[Ee][Nn][Dd]\\s*[Pp][Rr][Oo][Cc][Ee][Dd][Uu][Rr][Ee]\\b))",
                   "name": "meta.block.specification.procedure.fortran",
                   "patterns": [
                     {
@@ -4486,13 +4486,13 @@
                   ]
                 },
                 {
-                  "begin": "(?i)\\s*(contains)\\b",
+                  "begin": "\\s*([Cc][Oo][Nn][Tt][Aa][Ii][Nn][Ss])\\b",
                   "beginCaptures": {
                     "1": {
                       "name": "keyword.control.contains.fortran"
                     }
                   },
-                  "end": "(?i)(?=\\s*end(?:\\s*[\\n!;]|\\s*procedure\\b))",
+                  "end": "(?=\\s*[Ee][Nn][Dd](?:\\s*[\\n!;]|\\s*[Pp][Rr][Oo][Cc][Ee][Dd][Uu][Rr][Ee]\\b))",
                   "name": "meta.block.contains.fortran",
                   "patterns": [
                     {
@@ -4512,10 +4512,10 @@
           "name": "entity.name.function.procedure.fortran"
         }
       },
-      "match": "(?i)\\s*\\b([a-z]\\w*)\\b"
+      "match": "\\s*\\b([A-Za-z]\\w*)\\b"
     },
     "procedure-name-list": {
-      "begin": "(?i)(?=\\s*[a-z])",
+      "begin": "(?=\\s*[A-Za-z])",
       "contentName": "meta.name-list.fortran",
       "end": "(?=[\\n!;])",
       "patterns": [
@@ -4539,7 +4539,7 @@
       ]
     },
     "procedure-specification-statement": {
-      "begin": "(?i)(?=\\bprocedure\\b)",
+      "begin": "(?=\\b[Pp][Rr][Oo][Cc][Ee][Dd][Uu][Rr][Ee]\\b)",
       "end": "(?=[\\n!;])",
       "name": "meta.specification.procedure.fortran",
       "patterns": [
@@ -4595,7 +4595,7 @@
     "procedure-type": {
       "patterns": [
         {
-          "begin": "(?i)\\b(procedure)\\s*(\\()",
+          "begin": "\\b([Pp][Rr][Oo][Cc][Ee][Dd][Uu][Rr][Ee])\\s*(\\()",
           "beginCaptures": {
             "1": {
               "name": "storage.type.procedure.fortran"
@@ -4626,12 +4626,12 @@
               "name": "storage.type.procedure.fortran"
             }
           },
-          "match": "(?i)\\b(procedure)\\b"
+          "match": "\\b([Pp][Rr][Oo][Cc][Ee][Dd][Uu][Rr][Ee])\\b"
         }
       ]
     },
     "program-definition": {
-      "begin": "(?i)(?=\\b(program)\\b)",
+      "begin": "(?=\\b([Pp][Rr][Oo][Gg][Rr][Aa][Mm])\\b)",
       "end": "(?=[\\n!;])",
       "name": "meta.program.fortran",
       "patterns": [
@@ -4641,17 +4641,17 @@
               "name": "keyword.control.program.fortran"
             }
           },
-          "match": "(?i)\\G\\s*\\b(program)\\b"
+          "match": "\\G\\s*\\b([Pp][Rr][Oo][Gg][Rr][Aa][Mm])\\b"
         },
         {
           "applyEndPatternLast": 1,
-          "begin": "(?i)\\s*\\b([a-z]\\w*)\\b",
+          "begin": "\\s*\\b([A-Za-z]\\w*)\\b",
           "beginCaptures": {
             "1": {
               "name": "entity.name.program.fortran"
             }
           },
-          "end": "(?i)\\b(?:(end\\s*program)(?:\\s+([_a-z]\\w*))?|(end))\\b",
+          "end": "\\b(?:([Ee][Nn][Dd]\\s*[Pp][Rr][Oo][Gg][Rr][Aa][Mm])(?:\\s+([_A-Za-z]\\w*))?|([Ee][Nn][Dd]))\\b",
           "endCaptures": {
             "1": {
               "name": "keyword.control.endprogram.fortran"
@@ -4666,17 +4666,17 @@
           "patterns": [
             {
               "begin": "\\G",
-              "end": "(?i)(?=\\bend(?:\\s*[\\n!;]|\\s*program\\b))",
+              "end": "(?=\\b[Ee][Nn][Dd](?:\\s*[\\n!;]|\\s*[Pp][Rr][Oo][Gg][Rr][Aa][Mm]\\b))",
               "name": "meta.block.specification.program.fortran",
               "patterns": [
                 {
-                  "begin": "(?i)\\b(contains)\\b",
+                  "begin": "\\b([Cc][Oo][Nn][Tt][Aa][Ii][Nn][Ss])\\b",
                   "beginCaptures": {
                     "1": {
                       "name": "keyword.control.contains.fortran"
                     }
                   },
-                  "end": "(?i)(?=end(?:\\s*[\\n!;]|\\s*program\\b))",
+                  "end": "(?=[Ee][Nn][Dd](?:\\s*[\\n!;]|\\s*[Pp][Rr][Oo][Gg][Rr][Aa][Mm]\\b))",
                   "name": "meta.block.contains.fortran",
                   "patterns": [
                     {
@@ -4699,7 +4699,7 @@
           "name": "storage.modifier.protected.fortran"
         }
       },
-      "match": "(?i)\\s*\\b(protected)\\b"
+      "match": "\\s*\\b([Pp][Rr][Oo][Tt][Ee][Cc][Tt][Ee][Dd])\\b"
     },
     "public-attribute": {
       "captures": {
@@ -4707,7 +4707,7 @@
           "name": "storage.modifier.public.fortran"
         }
       },
-      "match": "(?i)\\s*\\b(public)\\b"
+      "match": "\\s*\\b([Pp][Uu][Bb][Ll][Ii][Cc])\\b"
     },
     "pure-attribute": {
       "captures": {
@@ -4721,7 +4721,7 @@
           "name": "storage.modifier.simple.fortran"
         }
       },
-      "match": "(?i)\\s*\\b(?:(impure)|(pure)|(simple))\\b"
+      "match": "\\s*\\b(?:([Ii][Mm][Pp][Uu][Rr][Ee])|([Pp][Uu][Rr][Ee])|([Ss][Ii][Mm][Pp][Ll][Ee]))\\b"
     },
     "recursive-attribute": {
       "captures": {
@@ -4732,10 +4732,10 @@
           "name": "storage.modifier.recursive.fortran"
         }
       },
-      "match": "(?i)\\s*\\b(?:(non_recursive)|(recursive))\\b"
+      "match": "\\s*\\b(?:([Nn][Oo][Nn]_[Rr][Ee][Cc][Uu][Rr][Ss][Ii][Vv][Ee])|([Rr][Ee][Cc][Uu][Rr][Ss][Ii][Vv][Ee]))\\b"
     },
     "result-statement": {
-      "begin": "(?i)\\s*\\b(result)\\s*(\\()",
+      "begin": "\\s*\\b([Rr][Ee][Ss][Uu][Ll][Tt])\\s*(\\()",
       "beginCaptures": {
         "1": {
           "name": "keyword.control.result.fortran"
@@ -4757,7 +4757,7 @@
       ]
     },
     "return-statement": {
-      "begin": "(?i)\\s*\\b(return)\\b",
+      "begin": "\\s*\\b([Rr][Ee][Tt][Uu][Rr][Nn])\\b",
       "beginCaptures": {
         "1": {
           "name": "keyword.control.return.fortran"
@@ -4773,16 +4773,16 @@
           "name": "storage.modifier.save.fortran"
         }
       },
-      "match": "(?i)\\s*\\b(save)\\b"
+      "match": "\\s*\\b([Ss][Aa][Vv][Ee])\\b"
     },
     "select-case-construct": {
-      "begin": "(?i)\\b(select\\s*case)\\b",
+      "begin": "\\b([Ss][Ee][Ll][Ee][Cc][Tt]\\s*[Cc][Aa][Ss][Ee])\\b",
       "beginCaptures": {
         "1": {
           "name": "keyword.control.selectcase.fortran"
         }
       },
-      "end": "(?i)\\b(end\\s*select)\\b",
+      "end": "\\b([Ee][Nn][Dd]\\s*[Ss][Ee][Ll][Ee][Cc][Tt])\\b",
       "endCaptures": {
         "1": {
           "name": "keyword.control.endselect.fortran"
@@ -4794,13 +4794,13 @@
           "include": "#parentheses"
         },
         {
-          "begin": "(?i)\\b(case)\\b",
+          "begin": "\\b([Cc][Aa][Ss][Ee])\\b",
           "beginCaptures": {
             "1": {
               "name": "keyword.control.case.fortran"
             }
           },
-          "end": "(?i)(?=[\\n!;])",
+          "end": "(?=[\\n!;])",
           "patterns": [
             {
               "captures": {
@@ -4808,7 +4808,7 @@
                   "name": "keyword.control.default.fortran"
                 }
               },
-              "match": "(?i)\\G\\s*\\b(default)\\b"
+              "match": "\\G\\s*\\b([Dd][Ee][Ff][Aa][Uu][Ll][Tt])\\b"
             },
             {
               "include": "#parentheses"
@@ -4821,13 +4821,13 @@
       ]
     },
     "select-rank-construct": {
-      "begin": "(?i)\\b(select\\s*rank)\\b",
+      "begin": "\\b([Ss][Ee][Ll][Ee][Cc][Tt]\\s*[Rr][Aa][Nn][Kk])\\b",
       "beginCaptures": {
         "1": {
           "name": "keyword.control.selectrank.fortran"
         }
       },
-      "end": "(?i)\\b(end\\s*select)\\b",
+      "end": "\\b([Ee][Nn][Dd]\\s*[Ss][Ee][Ll][Ee][Cc][Tt])\\b",
       "endCaptures": {
         "1": {
           "name": "keyword.control.endselect.fortran"
@@ -4839,13 +4839,13 @@
           "include": "#parentheses"
         },
         {
-          "begin": "(?i)\\b(rank)\\b",
+          "begin": "\\b([Rr][Aa][Nn][Kk])\\b",
           "beginCaptures": {
             "1": {
               "name": "keyword.control.rank.fortran"
             }
           },
-          "end": "(?i)(?=[\\n!;])",
+          "end": "(?=[\\n!;])",
           "patterns": [
             {
               "captures": {
@@ -4853,7 +4853,7 @@
                   "name": "keyword.control.default.fortran"
                 }
               },
-              "match": "(?i)\\G\\s*\\b(default)\\b"
+              "match": "\\G\\s*\\b([Dd][Ee][Ff][Aa][Uu][Ll][Tt])\\b"
             },
             {
               "include": "#parentheses"
@@ -4866,13 +4866,13 @@
       ]
     },
     "select-type-construct": {
-      "begin": "(?i)\\b(select\\s*type)\\b",
+      "begin": "\\b([Ss][Ee][Ll][Ee][Cc][Tt]\\s*[Tt][Yy][Pp][Ee])\\b",
       "beginCaptures": {
         "1": {
           "name": "keyword.control.selecttype.fortran"
         }
       },
-      "end": "(?i)\\b(end\\s*select)\\b",
+      "end": "\\b([Ee][Nn][Dd]\\s*[Ss][Ee][Ll][Ee][Cc][Tt])\\b",
       "endCaptures": {
         "1": {
           "name": "keyword.control.endselect.fortran"
@@ -4884,7 +4884,7 @@
           "include": "#parentheses"
         },
         {
-          "begin": "(?i)\\b(?:(class)|(type))\\b",
+          "begin": "\\b(?:([Cc][Ll][Aa][Ss][Ss])|([Tt][Yy][Pp][Ee]))\\b",
           "beginCaptures": {
             "1": {
               "name": "keyword.control.class.fortran"
@@ -4893,7 +4893,7 @@
               "name": "keyword.control.type.fortran"
             }
           },
-          "end": "(?i)(?=[\\n!;])",
+          "end": "(?=[\\n!;])",
           "patterns": [
             {
               "captures": {
@@ -4901,7 +4901,7 @@
                   "name": "keyword.control.default.fortran"
                 }
               },
-              "match": "(?i)\\G\\s*\\b(default)\\b"
+              "match": "\\G\\s*\\b([Dd][Ee][Ff][Aa][Uu][Ll][Tt])\\b"
             },
             {
               "captures": {
@@ -4909,7 +4909,7 @@
                   "name": "keyword.control.is.fortran"
                 }
               },
-              "match": "(?i)\\G\\s*\\b(is)\\b"
+              "match": "\\G\\s*\\b([Ii][Ss])\\b"
             },
             {
               "include": "#parentheses"
@@ -4927,7 +4927,7 @@
           "name": "storage.modifier.sequence.fortran"
         }
       },
-      "match": "(?i)\\s*\\b(sequence)\\b"
+      "match": "\\s*\\b([Ss][Ee][Qq][Uu][Ee][Nn][Cc][Ee])\\b"
     },
     "specification-statements": {
       "patterns": [
@@ -4955,7 +4955,7 @@
       ]
     },
     "stop-statement": {
-      "begin": "(?i)\\s*\\b(stop)\\b(?:\\s*\\b([a-z]\\w*)\\b)?",
+      "begin": "\\s*\\b([Ss][Tt][Oo][Pp])\\b(?:\\s*\\b([A-Za-z]\\w*)\\b)?",
       "beginCaptures": {
         "1": {
           "name": "keyword.control.stop.fortran"
@@ -4968,7 +4968,7 @@
       "name": "meta.statement.control.stop.fortran",
       "patterns": [
         {
-          "match": "(?i)\\b(quiet)\\s*(=)",
+          "match": "\\b([Qq][Uu][Ii][Ee][Tt])\\s*(=)",
           "captures": {
             "1": {
               "name": "variable.parameter.dummy-variable.fortran.modern"
@@ -5041,7 +5041,7 @@
           "name": "keyword.operator.line-continuation.fortran"
         }
       },
-      "end": "(?i)^(?:(?=\\s*[^!\\&\\s])|\\s*(&))",
+      "end": "^(?:(?=\\s*[^!\\&\\s])|\\s*(&))",
       "endCaptures": {
         "1": {
           "name": "keyword.operator.line-continuation.fortran"
@@ -5058,12 +5058,12 @@
       "name": "keyword.other.concatination.fortran"
     },
     "submodule-definition": {
-      "begin": "(?i)(?=\\b(submodule)\\s*\\()",
+      "begin": "(?=\\b([Ss][Uu][Bb][Mm][Oo][Dd][Uu][Ll][Ee])\\s*\\()",
       "end": "(?=[\\n!;])",
       "name": "meta.submodule.fortran",
       "patterns": [
         {
-          "begin": "(?i)\\G\\s*\\b(submodule)\\s*(\\()\\s*(\\w+)",
+          "begin": "\\G\\s*\\b([Ss][Uu][Bb][Mm][Oo][Dd][Uu][Ll][Ee])\\s*(\\()\\s*(\\w+)",
           "beginCaptures": {
             "1": {
               "name": "keyword.other.submodule.fortran"
@@ -5085,13 +5085,13 @@
         },
         {
           "applyEndPatternLast": 1,
-          "begin": "(?i)\\s*\\b([a-z]\\w*)\\b",
+          "begin": "\\s*\\b([A-Za-z]\\w*)\\b",
           "beginCaptures": {
             "1": {
               "name": "entity.name.module.submodule.fortran"
             }
           },
-          "end": "(?i)\\s*\\b(?:(end\\s*submodule)(?:\\s+([_a-z]\\w*))?|(end))\\b",
+          "end": "\\s*\\b(?:([Ee][Nn][Dd]\\s*[Ss][Uu][Bb][Mm][Oo][Dd][Uu][Ll][Ee])(?:\\s+([_A-Za-z]\\w*))?|([Ee][Nn][Dd]))\\b",
           "endCaptures": {
             "1": {
               "name": "keyword.other.endsubmodule.fortran"
@@ -5106,17 +5106,17 @@
           "patterns": [
             {
               "begin": "\\G",
-              "end": "(?i)(?=\\bend(?:\\s*[\\n!;]|\\s*submodule\\b))",
+              "end": "(?=\\b[Ee][Nn][Dd](?:\\s*[\\n!;]|\\s*[Ss][Uu][Bb][Mm][Oo][Dd][Uu][Ll][Ee]\\b))",
               "name": "meta.block.specification.submodule.fortran",
               "patterns": [
                 {
-                  "begin": "(?i)\\b(contains)\\b",
+                  "begin": "\\b([Cc][Oo][Nn][Tt][Aa][Ii][Nn][Ss])\\b",
                   "beginCaptures": {
                     "1": {
                       "name": "keyword.control.contains.fortran"
                     }
                   },
-                  "end": "(?i)(?=\\s*end(?:\\s*[\\n!;]|\\s*submodule\\b))",
+                  "end": "(?=\\s*[Ee][Nn][Dd](?:\\s*[\\n!;]|\\s*[Ss][Uu][Bb][Mm][Oo][Dd][Uu][Ll][Ee]\\b))",
                   "name": "meta.block.contains.fortran",
                   "patterns": [
                     {
@@ -5134,13 +5134,13 @@
       ]
     },
     "subroutine-definition": {
-      "begin": "(?i)(?=([^\\n!\"':;](?!\\bend))*\\bsubroutine\\b)",
+      "begin": "(?=([^\\n!\"':;](?!\\b[Ee][Nn][Dd]))*\\b[Ss][Uu][Bb][Rr][Oo][Uu][Tt][Ii][Nn][Ee]\\b)",
       "end": "(?=[\\n!;])",
       "name": "meta.subroutine.fortran",
       "patterns": [
         {
-          "begin": "(?i)(?=\\G\\s*(?!\\bsubroutine\\b))",
-          "end": "(?i)(?=\\bsubroutine\\b)",
+          "begin": "(?=\\G\\s*(?!\\b[Ss][Uu][Bb][Rr][Oo][Uu][Tt][Ii][Nn][Ee]\\b))",
+          "end": "(?=\\b[Ss][Uu][Bb][Rr][Oo][Uu][Tt][Ii][Nn][Ee]\\b)",
           "name": "meta.attribute-list.subroutine.fortran",
           "patterns": [
             {
@@ -5158,7 +5158,7 @@
           ]
         },
         {
-          "begin": "(?i)\\s*\\b(subroutine)\\b",
+          "begin": "\\s*\\b([Ss][Uu][Bb][Rr][Oo][Uu][Tt][Ii][Nn][Ee])\\b",
           "beginCaptures": {
             "1": {
               "name": "keyword.other.subroutine.fortran"
@@ -5167,13 +5167,13 @@
           "end": "(?=[\\n!;])",
           "patterns": [
             {
-              "begin": "(?i)\\G\\s*\\b([a-z]\\w*)\\b",
+              "begin": "\\G\\s*\\b([A-Za-z]\\w*)\\b",
               "beginCaptures": {
                 "1": {
                   "name": "entity.name.function.subroutine.fortran"
                 }
               },
-              "end": "(?i)\\b(?:(end\\s*subroutine)(?:\\s+([_a-z]\\w*))?|(end))\\b",
+              "end": "\\b(?:([Ee][Nn][Dd]\\s*[Ss][Uu][Bb][Rr][Oo][Uu][Tt][Ii][Nn][Ee])(?:\\s+([_A-Za-z]\\w*))?|([Ee][Nn][Dd]))\\b",
               "endCaptures": {
                 "1": {
                   "name": "keyword.other.endsubroutine.fortran"
@@ -5200,18 +5200,18 @@
                   ]
                 },
                 {
-                  "begin": "(?i)(?!\\bend(?:\\s*[\\n!;]|\\s*subroutine\\b))",
-                  "end": "(?i)(?=\\bend(?:\\s*[\\n!;]|\\s*subroutine\\b))",
+                  "begin": "(?!\\b[Ee][Nn][Dd](?:\\s*[\\n!;]|\\s*[Ss][Uu][Bb][Rr][Oo][Uu][Tt][Ii][Nn][Ee]\\b))",
+                  "end": "(?=\\b[Ee][Nn][Dd](?:\\s*[\\n!;]|\\s*[Ss][Uu][Bb][Rr][Oo][Uu][Tt][Ii][Nn][Ee]\\b))",
                   "name": "meta.block.specification.subroutine.fortran",
                   "patterns": [
                     {
-                      "begin": "(?i)\\b(contains)\\b",
+                      "begin": "\\b([Cc][Oo][Nn][Tt][Aa][Ii][Nn][Ss])\\b",
                       "beginCaptures": {
                         "1": {
                           "name": "keyword.control.contains.fortran"
                         }
                       },
-                      "end": "(?i)(?=end(?:\\s*[\\n!;]|\\s*subroutine\\b))",
+                      "end": "(?=[Ee][Nn][Dd](?:\\s*[\\n!;]|\\s*[Ss][Uu][Bb][Rr][Oo][Uu][Tt][Ii][Nn][Ee]\\b))",
                       "name": "meta.block.contains.fortran",
                       "patterns": [
                         {
@@ -5231,7 +5231,7 @@
       ]
     },
     "sync-all-statement": {
-      "begin": "(?i)\\b(sync (?:all|memory))(\\s*(?=\\())?",
+      "begin": "\\b([Ss][Yy][Nn][Cc] (?:[Aa][Ll][Ll]|[Mm][Ee][Mm][Oo][Rr][Yy]))(\\s*(?=\\())?",
       "beginCaptures": {
         "1": {
           "name": "keyword.control.sync-all-memory.fortran"
@@ -5254,7 +5254,7 @@
       ]
     },
     "sync-statement": {
-      "begin": "(?i)\\b(sync (?:images|team))\\s*(?=\\()",
+      "begin": "\\b([Ss][Yy][Nn][Cc] (?:[Ii][Mm][Aa][Gg][Ee][Ss]|[Tt][Ee][Aa][Mm]))\\s*(?=\\()",
       "beginCaptures": {
         "1": {
           "name": "keyword.control.sync-images-team.fortran"
@@ -5282,10 +5282,10 @@
           "name": "storage.modifier.target.fortran"
         }
       },
-      "match": "(?i)\\s*\\b(target)\\b"
+      "match": "\\s*\\b([Tt][Aa][Rr][Gg][Ee][Tt])\\b"
     },
     "type-specification-statements": {
-      "begin": "(?i)(?=\\b(?:character|class|classof|complex|double\\s*precision|double\\s*complex|integer|logical|real|type|typeof|dimension)\\b(?![^\\n!\"':;]*\\bfunction\\b))",
+      "begin": "(?=\\b(?:[Cc][Hh][Aa][Rr][Aa][Cc][Tt][Ee][Rr]|[Cc][Ll][Aa][Ss][Ss]|[Cc][Ll][Aa][Ss][Ss][Oo][Ff]|[Cc][Oo][Mm][Pp][Ll][Ee][Xx]|[Dd][Oo][Uu][Bb][Ll][Ee]\\s*[Pp][Rr][Ee][Cc][Ii][Ss][Ii][Oo][Nn]|[Dd][Oo][Uu][Bb][Ll][Ee]\\s*[Cc][Oo][Mm][Pp][Ll][Ee][Xx]|[Ii][Nn][Tt][Ee][Gg][Ee][Rr]|[Ll][Oo][Gg][Ii][Cc][Aa][Ll]|[Rr][Ee][Aa][Ll]|[Tt][Yy][Pp][Ee]|[Tt][Yy][Pp][Ee][Oo][Ff]|[Dd][Ii][Mm][Ee][Nn][Ss][Ii][Oo][Nn])\\b(?![^\\n!\"':;]*\\b[Ff][Uu][Nn][Cc][Tt][Ii][Oo][Nn]\\b))",
       "end": "(?=[\\n!);])",
       "name": "meta.specification.type.fortran",
       "patterns": [
@@ -5428,7 +5428,7 @@
       ]
     },
     "use-statement": {
-      "begin": "(?i)\\b(use)\\b",
+      "begin": "\\b([Uu][Ss][Ee])\\b",
       "beginCaptures": {
         "1": {
           "name": "keyword.control.use.fortran"
@@ -5467,7 +5467,7 @@
           ]
         },
         {
-          "begin": "(?i)\\s*\\b([a-z]\\w*)\\b",
+          "begin": "\\s*\\b([A-Za-z]\\w*)\\b",
           "beginCaptures": {
             "1": {
               "name": "entity.name.class.module.fortran"
@@ -5485,7 +5485,7 @@
               "end": "(?=::|[\\n!;])",
               "patterns": [
                 {
-                  "begin": "(?i)\\s*\\b(only\\s*:)",
+                  "begin": "\\s*\\b([Oo][Nn][Ll][Yy]\\s*:)",
                   "beginCaptures": {
                     "1": {
                       "name": "keyword.control.only.fortran"
@@ -5502,7 +5502,7 @@
                   ]
                 },
                 {
-                  "begin": "(?i)(?=\\s*[a-z])",
+                  "begin": "(?=\\s*[A-Za-z])",
                   "contentName": "meta.name-list.fortran",
                   "end": "(?=[\\n!;])",
                   "patterns": [
@@ -5526,7 +5526,7 @@
           "name": "keyword.operator.user-defined.fortran"
         }
       },
-      "match": "(?i)\\s*(\\.[a-z]+\\.)"
+      "match": "\\s*(\\.[A-Za-z]+\\.)"
     },
     "value-attribute": {
       "captures": {
@@ -5534,11 +5534,11 @@
           "name": "storage.modifier.value.fortran"
         }
       },
-      "match": "(?i)\\s*\\b(value)\\b"
+      "match": "\\s*\\b([Vv][Aa][Ll][Uu][Ee])\\b"
     },
     "variable": {
       "applyEndPatternLast": 1,
-      "begin": "(?i)\\b(?=[a-z])",
+      "begin": "\\b(?=[A-Za-z])",
       "end": "(?<!\\G)",
       "name": "meta.parameter.fortran",
       "patterns": [
@@ -5562,13 +5562,13 @@
           "name": "storage.modifier.volatile.fortran"
         }
       },
-      "match": "(?i)\\s*\\b(volatile)\\b"
+      "match": "\\s*\\b([Vv][Oo][Ll][Aa][Tt][Ii][Ll][Ee])\\b"
     },
     "where-construct": {
       "patterns": [
         {
           "applyEndPatternLast": 1,
-          "begin": "(?i)\\b(where)\\b",
+          "begin": "\\b([Ww][Hh][Ee][Rr][Ee])\\b",
           "beginCaptures": {
             "1": {
               "name": "keyword.control.where.fortran"
@@ -5581,7 +5581,7 @@
             },
             {
               "begin": "(?<=\\))(?=\\s*[\\n!;])",
-              "end": "(?i)\\b(end\\s*where)\\b",
+              "end": "\\b([Ee][Nn][Dd]\\s*[Ww][Hh][Ee][Rr][Ee])\\b",
               "endCaptures": {
                 "1": {
                   "name": "keyword.control.endwhere.fortran"
@@ -5590,7 +5590,7 @@
               "name": "meta.block.where.fortran",
               "patterns": [
                 {
-                  "begin": "(?i)\\s*\\b(else\\s*where)\\b",
+                  "begin": "\\s*\\b([Ee][Ll][Ss][Ee]\\s*[Ww][Hh][Ee][Rr][Ee])\\b",
                   "beginCaptures": {
                     "1": {
                       "name": "keyword.control.elsewhere.fortran"
@@ -5607,7 +5607,7 @@
                           "name": "meta.label.elsewhere.fortran"
                         }
                       },
-                      "match": "(?i)(\\s*[a-z]\\w*)?"
+                      "match": "(\\s*[A-Za-z]\\w*)?"
                     }
                   ]
                 },
@@ -5617,7 +5617,7 @@
               ]
             },
             {
-              "begin": "(?i)(?<=\\))(?!\\s*[\\n!;])",
+              "begin": "(?<=\\))(?!\\s*[\\n!;])",
               "end": "\\n",
               "name": "meta.statement.control.where.fortran",
               "patterns": [
@@ -5631,7 +5631,7 @@
       ]
     },
     "while-attribute": {
-      "begin": "(?i)\\G\\s*\\b(while)\\b",
+      "begin": "\\G\\s*\\b([Ww][Hh][Ii][Ll][Ee])\\b",
       "beginCaptures": {
         "1": {
           "name": "keyword.control.while.fortran"
@@ -5647,12 +5647,12 @@
     "word": {
       "patterns": [
         {
-          "match": "(?i)(?:\\G|(?<=%))\\s*\\b([a-z]\\w*)\\b"
+          "match": "(?:\\G|(?<=%))\\s*\\b([A-Za-z]\\w*)\\b"
         }
       ]
     },
     "enumeration-type-construct": {
-      "begin": "(?i)\\b(enumeration)\\s+(type)\\b",
+      "begin": "\\b([Ee][Nn][Uu][Mm][Ee][Rr][Aa][Tt][Ii][Oo][Nn])\\s+([Tt][Yy][Pp][Ee])\\b",
       "beginCaptures": {
         "1": {
           "name": "keyword.control.enumeration.fortran"
@@ -5661,7 +5661,7 @@
           "name": "keyword.control.type.fortran"
         }
       },
-      "end": "(?i)\\b(end\\s*enumeration\\s*type)\\b(?:\\s+([a-z]\\w*))?",
+      "end": "\\b([Ee][Nn][Dd]\\s*[Ee][Nn][Uu][Mm][Ee][Rr][Aa][Tt][Ii][Oo][Nn]\\s*[Tt][Yy][Pp][Ee])\\b(?:\\s+([A-Za-z]\\w*))?",
       "endCaptures": {
         "1": {
           "name": "keyword.control.end-enumeration-type.fortran"
@@ -5688,7 +5688,7 @@
               "name": "keyword.operator.double-colon.fortran"
             },
             {
-              "match": "(?i)\\b[a-z]\\w*\\b",
+              "match": "\\b[A-Za-z]\\w*\\b",
               "name": "entity.name.type.fortran"
             }
           ]
@@ -5697,7 +5697,7 @@
           "include": "#comments"
         },
         {
-          "begin": "(?i)\\b(enumerator)\\b",
+          "begin": "\\b([Ee][Nn][Uu][Mm][Ee][Rr][Aa][Tt][Oo][Rr])\\b",
           "beginCaptures": {
             "1": {
               "name": "keyword.other.enumerator.fortran"
@@ -5731,7 +5731,7 @@
       ]
     },
     "typeof-type": {
-      "begin": "(?i)\\b(typeof|classof)\\s*(\\()",
+      "begin": "\\b([Tt][Yy][Pp][Ee][Oo][Ff]|[Cc][Ll][Aa][Ss][Ss][Oo][Ff])\\s*(\\()",
       "beginCaptures": {
         "1": {
           "name": "storage.type.typeof.fortran"

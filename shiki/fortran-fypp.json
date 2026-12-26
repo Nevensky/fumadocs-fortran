@@ -70,7 +70,7 @@
           "name": "constant.language.fypp"
         },
         {
-          "match": "(?i)(?<![\\w.])(?:\\d+\\.?\\d*|\\.\\d+)(?:e[-+]?\\d+)?\\b",
+          "match": "(?<![\\w.])(?:\\d+\\.?\\d*|\\.\\d+)(?:[Ee][-+]?\\d+)?\\b",
           "name": "constant.numeric.fypp"
         },
         {

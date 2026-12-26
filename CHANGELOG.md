@@ -91,18 +91,20 @@ search dialog of its own, and say what no build reports.
   their options given to `withFortran`. It printed a second `mdxOptions`, which would have replaced the first. For
   options in another form it prints a note alone. It says where the docs still lack fumadocs-feynman's plugin.
 - **`init` on a site with other collections.** The edits it prints and the `output` it writes are those of the docs,
-  also where a blog's collection and loader come first. It finds the docs collection in `lib/source.ts` beside a
-  `source.config.ts` that has a blog's, or only sets options for all collections. A `schema` with other options on its
-  line is wrapped alone, one that goes on over more lines gets a note, and a new one comes with the import of
-  `pageSchema`.
+  also where a blog's collection and loader come first. The docs collection is the one that the site's `loader` reads,
+  or else the one named `docs` for `content/docs`. It can be in `lib/source.ts` beside a `source.config.ts` that has a
+  blog's, or only sets options for all collections. A `schema` with other options on its line is wrapped alone, one that
+  goes on over more lines gets a note, and a new one comes with the import of `pageSchema`.
 - **`init` on a site whose `loader` gets its source first.** `init` reads the site's route in `loader(source, { … })`,
-  as recent Fumadocs templates write it. There it took the route for `/docs`, whatever `baseUrl` said.
+  as recent Fumadocs templates write it. There it took the route for `/docs`, whatever `baseUrl` said. A `baseUrl` that
+  the file imports has the value that its own module gives it. It had that of any file beside it with a constant of the
+  same name.
 - **`init` on a site that computes its options.** `init` took the first part of a route or a folder for the whole, as in
   `baseUrl: '/docs' + version`. Where `loader` gets its options from a function or from several objects, it could print
   those of another loader. It reads those of the file's constants and functions, and of several objects the last that
-  sets an option counts, as in JavaScript. Where the files do not tell the route or the folder, a warning says so. Where
-  they do not tell the `loader`'s plugins, or the docs collection's schema or MDX options, a note stands in place of the
-  lines.
+  sets an option counts, as in JavaScript. Where the files do not tell the route or the folder, as with a function that
+  returns one of two objects, a warning says so. Where they do not tell the `loader`'s plugins, or the docs collection's
+  schema or MDX options, a note stands in place of the lines.
 - **`init` on a site that gets maths and graphs later.** Run again after
   [Add maths and graphs](https://nevensky.github.io/fumadocs-fortran/docs/guides/site-setup/#packages) installed their
   packages, `init` wrote a config with both. It said that `lib/source.ts` had its edits, although `withFortran()` there
@@ -120,7 +122,10 @@ search dialog of its own, and say what no build reports.
   shows.
 - **Code that lost its colours in some builds.** Shiki stops highlighting a line after 500 ms, which a busy machine
   reaches: the rest of the line lost its colours, in one theme or in both, on other lines in each build. `withFortran`
-  and `fortranRehypeCode` turn that limit off, unless the site's `rehypeCodeOptions` set `tokenizeTimeLimit`.
+  and `fortranRehypeCode` turn that limit off, unless the site's `rehypeCodeOptions` set `tokenizeTimeLimit`. On
+  Node.js 23 to 25, Fortran in upper case lost its colours late in a long build too. V8 no longer matches both cases
+  there where an expression asks for them with `(?i:…)`, as Shiki's JavaScript engine does for a grammar's `(?i)`. The
+  grammars name both cases instead.
 - **Titled code blocks in doc comments.** A fenced block with words after its language, such as
   ```` ```fortran title="solve.f90" ````, is a code block with that title in Doxygen's and LAPACK's style too. Its
   fences and lines were text, and what stood between it and the next block was code. FORD's form with the words in

@@ -27,9 +27,10 @@ const START = '(?<![\\w$]|[^.]\\.)';
 // what an expression names, with its member after a dot; not the key of an option
 const NAMES = new RegExp(`${START}(?<![{,]\\s*(?=[\\w$]+\\s*:))([A-Za-z_$][\\w$]*)(?:\\s*\\??\\.\\s*([\\w$]+))?`,
   'g');
-// a function up to its body, or to the value of an arrow
-const FUNCTION = new RegExp(['\\bfunction\\b[\\s*\\w$]*PARAMS(?=\\{)', '(?:PARAMS|[\\w$]+\\s*)=>\\s*'].join('|')
-  .replaceAll('PARAMS', '\\([^()]*\\)\\s*(?::[^={;]*)?'), 'g');
+// a function up to its body, or to the value of an arrow; a method too, and no if (…) or the like before a block
+const FUNCTION = new RegExp(['\\bfunction\\b[\\s*\\w$]*PARAMS(?=\\{)', '(?:PARAMS|[\\w$]+\\s*)=>\\s*',
+  '(?<![\\w$])(?!(?:if|for|while|switch|catch|with|await)\\b)[\\w$]+\\s*PARAMS(?=\\{)'].join('|')
+  .replaceAll('PARAMS', '\\([^()]*\\)\\s*(?::\\s*[^\\s={;][^={;]*)?'), 'g');
 
 const blank = (s) => s.replace(/[^\n]/g, ' ');
 const isComment = (s) => /^\/[/*]/.test(s);
@@ -106,10 +107,11 @@ export function entriesOf(code, [from, to], plain = untyped(code)) {
 
 /**
  * What reads a file's code by way of its constants and its functions: `plain`, the code without its type arguments;
- * `valueOf`, for a name, the range of the value that it has at a place; `optionsOf`, for the range of an expression,
- * the options of the object that it gives, as entriesOf lists them, or null where the file does not tell that object;
- * and `usesOf`, for such options, what finds where one of them names a word. Those of an object that it spreads are in
- * the place of the spread, with that as `by`; it stays there itself where the file does not tell them.
+ * `valueOf`, for a name, the range of the value that it is given in the declaration that a place sees, null for a
+ * declaration that gives it none and undefined without one; `optionsOf`, for the range of an expression, the options of
+ * the object that it gives, as entriesOf lists them, or null where the file does not tell that object; `placesOf`, where
+ * such a range names a word; and `usesOf`, for such options, what finds where one of them does. Those of an object that
+ * it spreads are in the place of the spread, with that as `by`; it stays there itself where the file does not tell them.
  */
 function readerOf(code) {
   const plain = untyped(code);
@@ -130,30 +132,51 @@ function readerOf(code) {
     return [-1, code.length + 1];
   };
 
-  // the value of the constant, or the function, of that name in the innermost block around `at` that has one; null for
-  // none, and for a parameter of the function that `at` is in
+  // what const { … } = … and the like take apart
+  const patterns = [...plain.matchAll(/\b(?:const|let|var)\s*(?=[{[])/g)]
+    .map((m) => blockOf(plain, m.index + m[0].length));
+
+  // of the declarations of a name, that in the innermost block around `at`: a constant or a function has a value, and
+  // no let, no name in a pattern and no parameter of the function that `at` is in
   const valueOf = (name, at) => {
     const word = new RegExp(`${START}${name}(?![\\w$])`);
     if (functions.some((f) => isIn([f.at, f.range[1]], at) && word.test(f.head))) return null;
-    const values = [...plain.matchAll(new RegExp(`\\bconst\\s+${name}\\s*(?::(?:=>|[^=;])*)?=\\s*(?:async\\b\\s*)?`
+    const declared = [...plain.matchAll(new RegExp(`\\b(const|let|var)\\s+${name}(?![\\w$])`
+      + '(\\s*(?::(?:=>|[^=;])*)?=\\s*(?:async\\b\\s*)?)?'
       + `|(?=\\bfunction\\b[\\s*]*${name}\\s*\\()`, 'g'))]
-      .map((m) => ({ block: around(m.index), from: m.index + m[0].length })).filter(({ block }) => isIn(block, at));
+      .map((m) => ({ at: m.index, from: (m[1] === 'const' && m[2]) || !m[0] ? m.index + m[0].length : null }));
+    // a name in a pattern beside its declaration is the key of another
+    const values = [...patterns.filter((p) => word.test(plain.slice(...p))).map((p) => ({ at: p[0], from: null })),
+      ...declared].map((v) => ({ ...v, block: around(v.at) })).filter(({ block }) => isIn(block, at));
     const inner = Math.max(...values.map((v) => v.block[0]));
     const value = values.findLast((v) => v.block[0] === inner);
-    return value ? valueAt(value.from) : null;
+    return value && (value.from === null ? null : valueAt(value.from));
   };
 
-  // what the function that starts at `at` returns: an arrow's value, or that of the return in no block of its body
+  // whether the file sets a member of the object of that name after all: its value does not tell the object
+  const isChanged = (name) => new RegExp(`\\bObject\\s*\\.\\s*assign\\s*\\(\\s*${name}(?![\\w$])|`
+    + `${START}${name}(?:\\s*\\.\\s*[\\w$]+|\\s*\\[[^\\]]*\\])+\\s*[-+*/%&|?^]*=(?![=>])`).test(plain);
+
+  // whether what starts at `at` hangs on the brackets of an if or a loop before it, or on an else or a do
+  const isConditional = (at) => {
+    let to = plain.slice(0, at).trimEnd().length;
+    let due = 0;
+    do due += { ')': 1, '(': -1 }[plain[to - 1]] ?? 0; while (due && --to);
+    return /\b(?:if|for|while|with|await|else|do)[\s(]*$/.test(plain.slice(0, to));
+  };
+
+  // what the function that starts at `at` returns: an arrow's value, or that of the first return of its body; null
+  // where that stands in a block there or on a condition, as another return can then give the value
   const returned = (at) => {
     const { range } = functions.find((f) => f.at === at) ?? {};
     if (!range || code[range[0]] !== '{') return range;
-    for (let end = range[0]; end === range[0] || statements[end] === ';';) {
-      const from = end + 1;
-      end = endOf(statements, from, ';');
-      const word = /^\s*return\b/.exec(plain.slice(from, end));
-      if (word) return [from + word[0].length, end];
-    }
-    return null;
+    const [from, to] = blockOf(code, range[0]);
+    const others = functions.filter((f) => f.at > from && f.at < to);
+    const first = [...plain.slice(from, to).matchAll(/\breturn\b/g)].map((m) => from + m.index)
+      .find((i) => !others.some((f) => isIn(f.range, i)));
+    if (first === undefined || around(first)[0] !== from || isConditional(first)) return null;
+    const start = first + 'return'.length;
+    return [start, endOf(statements, start, ';')];
   };
 
   // the brackets of the object that an expression gives, itself or by way of names and calls; null for another
@@ -164,7 +187,7 @@ function readerOf(code) {
     const end = name && !call ? start + head.length : blockOf(plain, start + head.length - 1)[1];
     if (!NO_MORE.test(plain.slice(end, to))) return null;
     if (!name) return [start, end];
-    const value = depth < 9 ? valueOf(name, start) : null;
+    const value = depth < 9 && !isChanged(name) ? valueOf(name, start) : null;
     const range = value && call ? returned(value[0]) : value;
     return range ? objectOf(range, depth + 1) : null;
   };
@@ -191,17 +214,14 @@ function readerOf(code) {
   // for an option's name; null where the file does not tell what sets it
   const usesOf = (options) => (name, word) =>
     (sets(options, name) === false ? [] : sets(options, name) && placesOf(rangeOf(entryOf(options, name)), word));
-  return { plain, valueOf, optionsOf, usesOf };
+  return { plain, valueOf, optionsOf, placesOf, usesOf };
 }
 
-/**
- * The calls of `name` in a file's code, those at `places` or else all: the brackets of each, `range`, and the `options`
- * that it is given, as readerOf reads them.
- */
+/** The calls of `name` at `places` in a file's code: the brackets of each, `range`, and the `options` it is given. */
 export function givenTo(code, name, places) {
   const { plain, optionsOf } = readerOf(code);
   return callsOf(plain, name)
-    .filter(([open]) => !places || places.some((at) => plain.slice(at, open).trimEnd() === name))
+    .filter(([open]) => places.some((at) => plain.slice(at, open).trimEnd() === name))
     .map(([open, close]) => ({ range: [open, close], options: optionsOf([open + 1, close - 1]) }));
 }
 
@@ -210,19 +230,40 @@ const rangeOf = (entry) => [entry.value < entry.end ? entry.value : entry.at, en
 
 /**
  * What a value in a file's text gives: `string`, its own or that of the file's constant that it names, also in
- * `name as string` or `name ?? '/docs'`, and null for any other; and that `name`.
+ * `name as string` or `name ?? '/docs'`, and null for any other; and `name`, where the file declares none of that name.
  */
 function stringIn(text, [from, to], depth = 0) {
   const [, lead, quoted, name] = VALUE.exec(untyped(codeOf(text.slice(from, to)))) ?? [];
-  if (!quoted) return { name, string: name && depth < 9 ? constant(text, name, from, depth + 1) : null };
+  if (!quoted) {
+    const string = name && depth < 9 ? constant(text, name, from, depth + 1) : null;
+    return { string: string ?? null, name: string === undefined ? name : undefined };
+  }
   const at = from + lead.length;
   return { string: STRING.exec(text.slice(at, at + quoted.length))?.[2] ?? null };
 }
 
-/** The string that a file's text sets a constant to (`export const docsRoute = '/docs';`), as `at` sees it, or null. */
-export function constant(text, name, at = text?.length, depth = 0) {
-  const range = text ? readerOf(codeOf(text)).valueOf(name, at) : null;
-  return range ? stringIn(text, range, depth).string : null;
+/**
+ * The string that a file's text sets a constant to (`export const docsRoute = '/docs';`), as `at` sees it; null for
+ * another value, and undefined where it declares none of that name.
+ */
+export function constant(text, name, at = text.length, depth = 0) {
+  const range = readerOf(codeOf(text)).valueOf(name, at);
+  return range && stringIn(text, range, depth).string;
+}
+
+/**
+ * What a file imports by name, and what it exports so or from another module: `kind`, import or export; `as`, the name
+ * that this gives it; `name`, what it is called where it comes from; and `from`, that module, or null for the file
+ * itself. An export * has a * for its names.
+ */
+export function linksOf(text, code = codeOf(text)) {
+  const links = /\b(import|export)\s*(?:[\w$]+\s*,\s*)?(?:\{([^{}]*)\}|(\*)(?!\s*as\b))\s*(?:from\s*("+))?/g;
+  return [...code.matchAll(links)].flatMap((m) => {
+    const end = m.index + m[0].length;
+    const from = m[4] ? text.slice(end - m[4].length + 1, end - 1) : null;
+    return (m[3] ?? m[2]).split(',').map((s) => /^\s*([\w$]+|\*)(?:\s+as\s+([\w$]+))?\s*$/.exec(s))
+      .filter(Boolean).map(([, name, as = name]) => ({ kind: m[1], as, name, from }));
+  });
 }
 
 /** The string that an entry of an object in a file's text is set to, as stringIn gives it; null without an entry. */
@@ -240,80 +281,127 @@ export function tells(entries, name) {
 /** Whether an object sets `name`; null where its file does not tell. */
 export const sets = (entries, name) => (tells(entries, name) ? !!entryOf(entries, name) : null);
 
-/** A file's defineConfig(): its `options`, as readerOf reads them, or none; and what finds a word in them, `uses`. */
+/** The options of one of several calls, which are a guess: with a spread after them, at `at`, for tells(). */
+const unsureOf = (options, at) => options && [...options, { at, end: at }];
+
+/** Where a file's code, `plain`, calls `name`. */
+const allOf = (plain, name) => callsOf(plain, name).map(([open]) => plain.lastIndexOf(name, open));
+
+/**
+ * A file's defineConfig(): its `options`, as readerOf reads them, or none; what finds where one of them names a word,
+ * `uses`, null for one that is not told; and `names`, what finds where the call names a word, in whichever option.
+ */
 export function configOf(text) {
-  const { plain, optionsOf, usesOf } = readerOf(codeOf(text));
-  const [call] = callsOf(plain, 'defineConfig');
-  const options = call ? optionsOf([call[0] + 1, call[1] - 1]) : [];
-  return { options, uses: usesOf(options) };
+  const { plain, optionsOf, placesOf, usesOf } = readerOf(codeOf(text));
+  const [call, another] = callsOf(plain, 'defineConfig');
+  const own = call ? optionsOf([call[0] + 1, call[1] - 1]) : [];
+  const options = another ? unsureOf(own, call[1] - 1) : own;
+  return { options, uses: usesOf(options), names: (word) => (call ? placesOf(call, word) : []) };
 }
 
 /**
- * The docs collection of a file: `options`, its own, as readerOf reads them, and what finds a word in them, `uses`,
- * null where init only guesses the collection; `place`, the call as the edits name it; `dir`, its folder; `told`,
- * whether nothing else there can set it; and `rank`, which is the higher of two files' for the one that has the docs. It
- * is the `{ … }` of `docs` in the defineDocs for content/docs, or else in the one named docs, or in the first; without
- * defineDocs, the defineCollections of type 'doc' for content/docs, or else the one named docs, or the only one of that
- * type. The options are null, and `dir` undefined, when no collection is told.
+ * The docs collection of a file, the `{ … }` of `docs` in a defineDocs or, without defineDocs, a defineCollections of
+ * type 'doc': `options`, its own, as readerOf reads them; `uses` and `names`, what finds a word in them and in the
+ * call, as configOf has them; `place`, the call as the edits name it; `dir`, its folder; `told`, whether the files tell
+ * that; `isRead`, whether the docs' loader reads one of the file; and `rank`, which is the higher of two files' for the
+ * one that has the docs. The options are null, and `dir` undefined, when the file has several and no sign which one it
+ * is.
+ *
+ * It is the collection that the docs' loader reads: `reads`, as loaderOf gives it, tells that of a constant, which is
+ * one of the loader's own file with `own`. Of several such, and of all where it reads none, it is the one named docs
+ * for content/docs. Else one with that folder or that name is a guess, which is told only where the site has no loader
+ * that tells what it reads and no other has the other of the two.
  */
-export function docsOf(text, code = codeOf(text)) {
-  // const docs = …, or const { docs, meta } = …, and not the { docs: blog } of another collection
-  const named = /\b(?:const|let|var)\s+(?:docs\b|\{(?:[^{}=]*,)?\s*docs\s*[,}])[^=;]*=\s*\w+\s*$/;
-  const { plain, optionsOf, usesOf } = readerOf(code);
+export function docsOf(text, reads, own) {
+  const { plain, optionsOf, placesOf, usesOf } = readerOf(codeOf(text));
   const calls = (name, folder) => callsOf(plain, name).map(([open, close]) => {
     const options = optionsOf([open + 1, close - 1]);
     const entry = entryOf(options, 'dir');
     const { string } = givenOf(text, entry);
+    // const docs = …, or const { docs, meta } = …, and not the { docs: blog } of another collection
+    const left = /\b(?:const|let|var)\s+([\w$]+|\{[^{}=]*\})[^=;]*=\s*\w+\s*$/.exec(plain.slice(0, open))?.[1];
+    const constants = left?.match(/[\w$]+(?=\s*(?:[,}]|$))/g) ?? [];
     return {
+      range: [open, close],
       options,
-      named: named.test(plain.slice(0, open)),
+      constants,
+      isRead: !!reads && constants.some((constant) => reads(constant, own)),
       type: givenOf(text, entryOf(options, 'type')).string,
       given: entry && /^.*$/.exec(text.slice(entry.at, entry.end).trimEnd())?.[0],
       dir: entry ? (string || undefined)?.replace(/^\.\//, '').replace(/\/+$/, '') : folder,
       told: tells(options, 'dir'),
     };
   });
-  const docsAmong = (list) => list.find((c) => c.dir === 'content/docs') ?? list.find((c) => c.named)
-    ?? (list.length === 1 ? list[0] : undefined);
-  const found = (own, options, place, rank) => ({ options, uses: usesOf(options), place, dir: own?.dir, told: own?.told,
-    rank: own?.dir === 'content/docs' ? 3 : rank });
   const defined = calls('defineDocs', 'content/docs');
-  const collections = calls('defineCollections');
-  if (!defined.length && collections.length) {
-    const own = docsAmong(collections.filter((c) => c.type === 'doc'));
-    return found(own, own?.options ?? null, `defineCollections({ ${own?.given ?? "type: 'doc'"}, … })`, 1);
+  const others = defined.length ? [] : calls('defineCollections');
+  const all = defined.length ? defined : others.filter((c) => c.type === 'doc');
+  const read = all.filter((c) => c.isRead);
+  const list = read.length ? read : all;
+  const inDocs = list.filter((c) => c.dir === 'content/docs');
+  const named = list.filter((c) => c.constants.includes('docs'));
+  const [both] = list.length > 1 ? inDocs.filter((c) => named.includes(c)) : list;
+  const docs = both ?? inDocs[0] ?? named[0];
+  const sure = !!both || (!reads && !inDocs.length !== !named.length);
+
+  let place = `defineCollections({ ${docs?.given ?? "type: 'doc'"}, … })`;
+  let options = docs?.options ?? null;
+  if (!others.length) {
+    const entry = entryOf(options, 'docs');
+    options = !defined.length ? [] : !tells(options, 'docs') ? null : entry ? optionsOf(rangeOf(entry)) : [];
+    // of several calls, the one with this folder, or with this name
+    const [folder, name] = defined.length > 1 && docs ? [docs.given, docs.constants[0]] : [];
+    place = folder ? `defineDocs({ ${folder}, docs: { … } })`
+      : `${name ? `${name} = ` : ''}defineDocs({ docs: { … } })`;
   }
-  const known = docsAmong(defined);
-  const own = known ?? defined[0];
-  const docs = entryOf(own?.options, 'docs');
-  const options = !own ? [] : !tells(own.options, 'docs') ? null : docs ? optionsOf(rangeOf(docs)) : [];
-  // of several calls, the one with this folder, or with this name
-  const [folder, name] = defined.length > 1 ? [own.given, own.named] : [];
-  const place = folder ? `defineDocs({ ${folder}, docs: { … } })`
-    : `${name ? 'docs = ' : ''}defineDocs({ docs: { … } })`;
-  return { ...found(own, options, place, own ? 2 : 0), ...(known ? null : { uses: () => null }) };
+  // a word in each of the calls that can be the docs', or anywhere in a file that has none of these calls
+  const from = [docs ? [docs] : all, others].find((calls) => calls.length);
+  const names = (word) => {
+    const places = from ? from.map((c) => placesOf(c.range, word)) : [allOf(plain, word)];
+    return places.every((p) => p.length) ? places.flat() : [];
+  };
+  return {
+    options,
+    uses: usesOf(sure ? options : null),
+    names,
+    place,
+    dir: docs?.dir,
+    told: sure && docs.told,
+    isRead: read.length > 0,
+    rank: read.length ? 4 : docs?.dir === 'content/docs' ? 3 : defined.length ? 2 : others.length ? 1 : 0,
+  };
 }
 
 /**
  * The docs' loader() or dynamicLoader() in a file's code, the one that Fumadocs names source, by way of a function of
  * the file too, or else the first: `place`, the call as the edits name it; `options`, its last argument, as readerOf
- * reads them; and what finds a word in these, `uses`.
+ * reads them; `uses` and `names`, what finds a word in these and in the call, as configOf has them; and `reads`,
+ * whether the loader's source names a constant: one of this file (`own`), or one that it imports, by its name there.
+ * That is false for each where another loader or a spread can give another source, and null where the file tells of
+ * none.
  */
 export function loaderOf(code) {
-  const { plain, valueOf, optionsOf, usesOf } = readerOf(code);
+  const { plain, valueOf, optionsOf, placesOf, usesOf } = readerOf(code);
   const calls = callsOf(plain, '(?:dynamicLoader|loader)');
-  const callIn = (range) => (range ? calls.find(([open]) => isIn(range, open)) : undefined);
+  const callsIn = (range) => (range ? calls.filter(([open]) => isIn(range, open)) : []);
   const source = valueOf('source', code.length);
   const called = source ? plain.slice(...source).match(/[\w$]+(?=\s*\()/g) ?? [] : [];
-  const made = callIn(source) ?? called.map((name) => callIn(valueOf(name, code.length))).find(Boolean);
-  const [open, close] = made ?? calls[0] ?? [];
-  if (!close) return { place: 'loader({ … })', options: [], uses: () => null };
+  const made = [source, ...called.map((name) => valueOf(name, code.length))].map(callsIn).find((c) => c.length);
+  // of several it is only a guess: the first can be another's, or that of one of two cases
+  const [[open, close] = [], another] = made ?? calls;
+  if (!close) {
+    return { place: 'loader({ … })', options: [], uses: () => null, names: (word) => allOf(plain, word), reads: null };
+  }
   const comma = endOf(plain, open + 1, ',');
   const second = code[comma] === ',' && /\S/.test(code.slice(comma + 1, close - 1));
   const [name] = /\w+(?=\s*$)/.exec(plain.slice(0, open));
   const own = optionsOf([second ? comma + 1 : open + 1, close - 1]);
-  // of several loaders and none for source, the first can be another's: a spread after its options, for tells()
-  const options = made || calls.length < 2 ? own : own && [...own, { at: close, end: close }];
+  const options = another ? unsureOf(own, close) : own;
+  const entry = entryOf(options, 'source');
+  const from = second ? [open + 1, comma] : entry && rangeOf(entry);
+  const sure = !another && (second || tells(options, 'source'));
+  const imports = linksOf(code, code).filter((l) => l.kind === 'import');
+  const reads = (constant, here) => sure && (here ? [constant] : imports.filter((l) => l.name === constant)
+    .map((l) => l.as)).some((as) => placesOf(from, as).length);
   return { place: `${made && calls.length > 1 ? 'source = ' : ''}${name}(${second ? '…, ' : ''}{ … })`, options,
-    uses: usesOf(options) };
+    uses: usesOf(options), names: (word) => placesOf([open, close], word), reads: from ? reads : null };
 }
