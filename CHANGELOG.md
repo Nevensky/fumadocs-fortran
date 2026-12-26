@@ -80,6 +80,10 @@ search dialog of its own, and say what no build reports.
 - **A function for `remarkPlugins` type-checks.** In a strict project, TypeScript refused
   `withFortran({ remarkPlugins: (defaults) => [myPlugin, ...defaults] })`, and `next build` stopped with it. `defaults`
   is now typed, alone and beside `api`, `math` and the other options, and so it is for `rehypePlugins`.
+- **Other options of `applyMdxPreset` type-check.** In a strict project, `withFortran` refused `preset: 'minimal'`,
+  `format: 'mdx'` and `remarkImageOptions: false`. It also refused functions whose parameters have no types, such as a
+  plugin written in the list, `remarkPlugins: [() => (tree) => { … }]`, a `filterElement` or a transformer's hook.
+  `applyMdxPreset` takes them all, and so does `withFortran`.
 - **Conditions in a list of plugins.** With `api`, or with `math` for `rehypePlugins`, an entry that is false, as in
   `remarkPlugins: [draft && myPlugin]`, stopped the site's build. `withFortran` leaves it out, as `applyMdxPreset` does.
 - **`math` beside a function for `rehypePlugins`.** The function gets Fumadocs' own list, and KaTeX goes before

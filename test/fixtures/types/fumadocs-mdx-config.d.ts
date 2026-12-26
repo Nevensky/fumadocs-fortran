@@ -6,11 +6,15 @@ type Plugin = (this: Processor, ...options: any[]) => ((tree: { type: string }, 
 interface Preset { plugins?: Pluggable[] | undefined; settings?: { [setting: symbol]: never } | undefined }
 type Pluggable = Plugin | [plugin: Plugin, ...options: any[]] | Preset;
 type ResolvePlugins = Pluggable[] | ((v: Pluggable[]) => Pluggable[]);
+interface Mdx { jsx?: boolean; format?: 'detect' | 'mdx' | 'md' }
 type MDXPresetOptions =
-  | {
-    preset?: 'fumadocs'; jsx?: boolean; remarkPlugins?: ResolvePlugins; rehypePlugins?: ResolvePlugins;
-    rehypeCodeOptions?: object | false;
-  }
-  | { preset: 'minimal'; jsx?: boolean; remarkPlugins?: Pluggable[] | null; rehypePlugins?: Pluggable[] | null };
+  | (Mdx & {
+    preset?: 'fumadocs'; remarkPlugins?: ResolvePlugins; rehypePlugins?: ResolvePlugins;
+    rehypeCodeOptions?: object | false; remarkHeadingOptions?: { slug?: (root: object, heading: object, text: string) => string };
+    remarkImageOptions?: { placeholder?: 'blur' | 'none'; onError?: 'ignore' | ((error: Error) => void) } | false;
+    remarkNpmOptions?: { packageManagers?: { name: string; command: (command: string) => string | undefined }[] } | false;
+    remarkStructureOptions?: { filterElement?: (node: { name?: string | null }) => boolean } | false;
+  })
+  | (Mdx & { preset: 'minimal'; remarkPlugins?: Pluggable[] | null; rehypePlugins?: Pluggable[] | null });
 
 export declare function applyMdxPreset(options?: MDXPresetOptions): () => Promise<object>;

@@ -197,12 +197,12 @@ not the build.
 import { withFortran } from 'fumadocs-fortran/mdx';
 
 function withFortran<T extends object = {}>(
-  options?: T & FortranMdxOptions & OwnPlugins<T>,
+  options?: T & FortranMdxOptions & OwnFunctions<T>,
 ): MdxOptions<T>;
 ```
 
 The site's own MDX options with what the generated pages need, for the `applyMdxPreset()` of the docs collection.
-`MdxOptions<T>` is `T` without the options of `FortranMdxOptions`.
+`MdxOptions<T>` has the options of `T`, without types, and none of `FortranMdxOptions`.
 
 ```ts title="lib/source.ts"
 import { defineDocs } from 'fumadocs-mdx/macro';
@@ -234,8 +234,8 @@ const docs = defineDocs({
 | `codeLinks?` | `boolean` | `false` | Links in the site's own Fortran code blocks: a name of the `api` folders' entities links to its page, else a library routine to the page its card links to. |
 
 The site's own `remarkPlugins` and `rehypePlugins` are lists, or functions of Fumadocs' list such as
-`(defaults) => [myPlugin, ...defaults]`, as `applyMdxPreset` takes them. `OwnPlugins<T>` gives such a function's
-parameter its type.
+`(defaults) => [myPlugin, ...defaults]`, as `applyMdxPreset` takes them. `OwnFunctions<T>` gives the parameters of the
+functions in all these options their types.
 
 Of the site's options, it sets these:
 

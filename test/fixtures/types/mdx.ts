@@ -9,12 +9,14 @@ buildPages(parseSource(''), { languages: ['feynman'] });
 
 type Options = NonNullable<Parameters<typeof applyMdxPreset>[0]>;
 type List = Extract<Options['remarkPlugins'], any[]>;
+interface Transformer { name?: string; line?: (node: object, line: number) => void }
 
 declare const plugin: (options?: { depth?: number } | null) => (tree: unknown) => void;
 declare const list: List;
 declare const change: (defaults: List) => List;
 declare const options: Options;
 declare const flag: boolean;
+declare const transformer: Transformer;
 const math = { remarkMath: plugin, rehypeKatex: plugin };
 const pair = [plugin, { depth: 1 }];
 const constant = [plugin, [plugin, { depth: 1 }]] as const;
@@ -58,6 +60,27 @@ applyMdxPreset(withFortran({ math, remarkPlugins: [pair], rehypePlugins: constan
 applyMdxPreset(withFortran({ remarkPlugins: (defaults) => [pair, ...defaults], rehypePlugins: () => constant }));
 applyMdxPreset(withFortran({ graphs: true, remarkPlugins: undefined, rehypePlugins: [], jsx: true }));
 applyMdxPreset(withFortran({ ...options, api: 'content/docs/api' }));
+
+// its options of one value among few
+applyMdxPreset(withFortran({ remarkImageOptions: false, remarkNpmOptions: false, remarkStructureOptions: false, format: 'mdx' }));
+applyMdxPreset(withFortran({ remarkImageOptions: { placeholder: 'blur', onError: 'ignore' }, rehypeCodeOptions: false }));
+applyMdxPreset(withFortran({ api: 'a', preset: 'minimal', remarkPlugins: [plugin] }));
+
+// and functions whose parameters get their types here: of a plugin in a list, and of the options of fumadocs' plugins
+applyMdxPreset(withFortran({
+  remarkPlugins: [() => (tree) => { tree.children.length = 0; }, [(depth) => (tree) => { tree.depth = depth; }, 1]],
+  rehypePlugins: (defaults) => [...defaults, () => (tree, file) => { file.data.tree = tree; }],
+  rehypeCodeOptions: { transformers: [{ name: 'mine', line(node) { this.addClassToHast(node, 'a'); } }, transformer] },
+  remarkHeadingOptions: { slug: (root, heading, text) => text },
+  remarkImageOptions: { onError(error) { throw error; } },
+  remarkNpmOptions: { packageManagers: [{ name: 'npm', command: (command) => command }] },
+  remarkStructureOptions: { filterElement: (node) => node.name === 'Card' },
+}));
+applyMdxPreset(withFortran<Options>({
+  api: 'a',
+  remarkHeadingOptions: { slug: (root, heading, text) => text },
+  remarkStructureOptions: { filterElement: (node) => node.name === 'Card' },
+}));
 
 // and what it runs, though its type refuses it: conditions in a list, and functions of a list of anything
 applyMdxPreset(withFortran({ api: 'a', remarkPlugins: [plugin, flag && plugin, flag ? plugin : null] }));
