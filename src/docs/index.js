@@ -7,7 +7,7 @@
 //   lapack   Doxygen whose argument docs are \verbatim blocks that open with "X is DOUBLE PRECISION array, …".
 // Doxygen and LAPACK text is not Markdown, so it is escaped as plain text: `B(LDB,*)` must not become emphasis.
 
-import { escapeText, safeMarkdown, plainText, inlineCode, stripHtmlComments, codeLang, mdLink, htmlTag, resolveTags, tidy, decodeRefs } from '../emit/mdx.js';
+import { escapeText, safeMarkdown, plainText, inlineCode, stripHtmlComments, codeLang, fenceInfo, mdLink, htmlTag, resolveTags, tidy, decodeRefs } from '../emit/mdx.js';
 import { extractMath, restoreMath, mathAsText, cleanControls } from './math-spans.js';
 
 /**
@@ -171,7 +171,10 @@ const TITLE_LINE = /^#{1,6}\s|^\*\*(?:`[^`\n]*`|(?!\*\*)[^`\n])+\*\*$/;
 // the first paragraph of prose: not a Callout, a code block, a heading or a lone bold title; a heading with text on
 // its next line leaves that text
 const firstParagraph = (md) => {
-  const parts = md.split(/\n\s*\n/);
+  const all = md.split('\n');
+  // the lines of its fences, as indented ones are no code in MDX
+  const code = codeLines(all.map((l) => l.trimStart()));
+  const parts = all.map((l, i) => (code[i] ? '' : l)).join('\n').split(/\n\s*\n/);
   for (const p of parts) {
     const lines = p.trim().split('\n');
     while (lines.length && TITLE_LINE.test(lines[0].trim())) lines.shift();
@@ -526,10 +529,23 @@ const MIDLINE = /\s+(?=[@\\](?:see|sa|returns?|note|warning|param|pre|post|li)\b
 // commands that only steer Doxygen's own output
 const DROPPED = /^[@\\](callgraph|callergraph|hidecallgraph|hidecallergraph|showinitializer|hideinitializer|showrefby|hiderefby|showrefs|hiderefs|nosubgrouping|showinlinesource|hideinlinesource|privatesection|protectedsection|publicsection|anchor\s+\S+|image\s+(?:latex|rtf|docbook|xml)\b.*)\s*$/;
 
+// a fence of a Doxygen comment, which reads Markdown too; a line ruled at both ends, ~~~ Title ~~~, is text
+const FENCE = /^(`{3,}(?!.*`)|~{3,}(?!.*~~~))(.*)$/;
+
+/** The fenced block that opens at lines[i]: what follows its marks, and the line that closes it; null for none. */
+function fenceAt(lines, i) {
+  const [, marks, info] = FENCE.exec(lines[i].trim()) ?? [];
+  if (!marks) return null;
+  const close = new RegExp(`^\\s*${marks[0]}{${marks.length},}\\s*$`);
+  const end = lines.findIndex((l, k) => k > i && close.test(l));
+  return end < 0 ? null : { info, end };
+}
+
 function splitSections(lines) {
   const out = [];
   let block = null;
-  for (const line of lines) {
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
     if (block) {
       out.push(line);
       if (new RegExp(`[@\\\\]end${block}\\b`).test(line)) block = null;
@@ -541,6 +557,12 @@ function splitSections(lines) {
       out.push(line);
       continue;
     }
+    const fence = fenceAt(lines, i);
+    if (fence) {
+      out.push(...lines.slice(i, fence.end + 1));
+      i = fence.end;
+      continue;
+    }
     out.push(...line.split(MIDLINE));
   }
   return out;
@@ -550,12 +572,15 @@ function renderDoxygen(input, style, opts) {
   const d = { brief: [], details: [], params: [], tparams: [], exceptions: [], returns: [], notes: [], see: [], meta: {}, group: undefined, deprecated: false };
   let cur = d.details;
   const take = (arr) => { cur = arr; };
+  // code and display maths end the brief, as a summary holds neither
+  const endBrief = () => { if (cur === d.brief) take(d.details); };
   const lines = splitSections(input);
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     const t = line.trim();
     let m;
     if ((m = /^[@\\]verbatim\b(.*)$/.exec(t))) {
+      endBrief();
       const block = [];
       if (m[1].trim()) block.push(m[1]);
       for (i++; i < lines.length && !/^\s*[@\\]endverbatim\b/.test(lines[i]); i++) block.push(lines[i]);
@@ -564,26 +589,24 @@ function renderDoxygen(input, style, opts) {
     }
     // \code … \endcode, also on one line, and an HTML <pre> block
     if ((m = /^[@\\]code(?:\{\.?([\w+#.-]+)\})?(.*)$/.exec(t))) {
+      endBrief();
       const one = /^(.*?)[@\\]endcode\b/.exec(m[2]);
       if (one) {
-        cur.push({ code: [one[1].trim()], lang: m[1] });
+        cur.push({ code: [one[1].trim()], info: m[1] });
         continue;
       }
       const block = m[2].trim() ? [m[2]] : [];
       for (i++; i < lines.length && !/^\s*[@\\]endcode\b/.test(lines[i]); i++) block.push(lines[i]);
-      cur.push({ code: block, lang: m[1] });
+      cur.push({ code: block, info: m[1] });
       continue;
     }
-    // Doxygen reads Markdown too: a fenced code block, and list items
-    if ((m = /^(`{3,}|~{3,})\s*\{?\.?([\w+#.-]*)\}?\s*$/.exec(t))) {
-      const close = new RegExp(`^\\s*${m[1][0] === '`' ? '`' : '~'}{${m[1].length},}\\s*$`);
-      let j = i + 1;
-      while (j < lines.length && !close.test(lines[j])) j++;
-      if (j < lines.length) {
-        cur.push({ code: lines.slice(i + 1, j), lang: m[2] || undefined });
-        i = j;
-        continue;
-      }
+    // Markdown's fenced code, and its list items
+    const fence = fenceAt(lines, i);
+    if (fence) {
+      endBrief();
+      cur.push({ code: lines.slice(i + 1, fence.end), info: fence.info });
+      i = fence.end;
+      continue;
     }
     if ((m = /^([-*+]|\d{1,9}[.)])\s+(.*)$/.exec(t)) && !/^[-*+]\s*[-*+]\s*[-*+]/.test(t)) {
       const ordered = /\d/.test(m[1]);
@@ -593,6 +616,7 @@ function renderDoxygen(input, style, opts) {
       continue;
     }
     if ((m = /^<pre\b[^>]*>(.*)$/i.exec(t))) {
+      endBrief();
       const block = [];
       let rest = m[1];
       for (;;) {
@@ -602,7 +626,7 @@ function renderDoxygen(input, style, opts) {
         if (++i >= lines.length) break;
         rest = lines[i];
       }
-      cur.push({ code: block.map((l) => decodeRefs(l.replace(/<[^>]+>/g, ''))), lang: 'text' });
+      cur.push({ code: block.map((l) => decodeRefs(l.replace(/<[^>]+>/g, ''))), info: 'text' });
       continue;
     }
     if ((m = /^[@\\](htmlonly|latexonly|manonly|rtfonly|xmlonly|docbookonly)\b/.exec(t))) {
@@ -613,10 +637,9 @@ function renderDoxygen(input, style, opts) {
       continue;
     }
     if (DROPPED.test(t)) continue;
-    // a display formula on a line of its own ends the brief: summaries hold no display maths
-    if (/^\uE002\d+\uE003/.test(t) && cur === d.brief) take(d.details);
+    if (/^\uE002\d+\uE003/.test(t)) endBrief(); // a display formula on a line of its own
     if ((m = /^[@\\](brief|short)\b\s*(.*)$/.exec(t))) { take(d.brief); if (m[2]) cur.push(m[2]); continue; }
-    if ((m = /^[@\\]details?\b\s*(.*)$/.exec(t))) { take(d.details); if (m[1]) cur.push(m[1]); continue; }
+    if ((m = /^[@\\]details?\b\s*(.*)$/.exec(t))) { take(d.details); cur.push('', m[1]); continue; } // a new paragraph
     if ((m = /^[@\\]param(?:\[([^\]]*)\])?\s+([A-Za-z_]\w*(?:\s*,\s*[A-Za-z_]\w*)*)\s*(.*)$/.exec(t))) {
       const p = { names: m[2].split(',').map((x) => x.trim()), dir: m[1] ? m[1].replace(/\s+/g, '').toLowerCase() : null, body: [] };
       if (m[3]) p.body.push(m[3]);
@@ -735,10 +758,10 @@ function linkify(s, resolve) {
   }).join(', ');
 }
 
-function codeBlock(lines, lang) {
-  let f = '```';
-  while (lines.some((l) => l.includes(f))) f += '`';
-  return `${f}${lang}\n${lines.join('\n')}\n${f}`;
+function codeBlock(lines, info) {
+  let f = info.includes('`') ? '~~~' : '```'; // the words after a fence of backticks hold none
+  while (lines.some((l) => l.includes(f))) f += f[0];
+  return `${f}${info}\n${lines.join('\n')}\n${f}`;
 }
 
 /**
@@ -776,7 +799,7 @@ function renderDoxyItems(items, resolve, ctx = {}) {
     else if (it.copy) {
       const url = urlOf(resolve?.(it.copy));
       out.push(`See ${url ? `[${inlineCode(it.copy)}](${url})` : inlineCode(it.copy)}.`);
-    } else if (it.code) out.push(codeBlock(dedent(it.code), codeLang(it.lang ?? 'f90', ctx) || 'f90'));
+    } else if (it.code) out.push(codeBlock(dedent(it.code), fenceInfo(it.info ?? '', ctx, codeLang('f90', ctx))));
     else if (it.verbatim) {
       let v = dedent(it.verbatim);
       while (v.length && !v[0].trim()) v.shift();

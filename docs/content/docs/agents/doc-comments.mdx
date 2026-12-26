@@ -92,7 +92,7 @@ FORD's comments are Markdown as FORD's Python-Markdown reads it, made safe for M
 | --- | --- |
 | paragraphs, emphasis, lists, code spans, block quotes, tables | Markdown, as written |
 | a heading, `#` or underlined | a bold paragraph, so that the page's headings keep their order |
-| a fenced code block | its language as Shiki names it (`fortran` becomes `f90`); a language Shiki lacks becomes `text` |
+| a fenced code block | its language as Shiki names it (`fortran` becomes `f90`), and the words after it or in its braces, as in ```` ```{.python title="x.py"} ````; a language Shiki lacks becomes `text` |
 | indented code, four columns past its list's level; a `<pre>` block | a `text` block |
 | an HTML tag | JSX when it pairs within its paragraph or stands as a block element, else text; attributes other than the common ones, such as `style` and `onclick`, are dropped |
 | an HTML comment | dropped |
@@ -183,10 +183,11 @@ A `|name|` alias in a FORD comment is replaced outside code, as [Aliases](/docs/
 ## Doxygen [#doxygen]
 
 - Text is plain and escaped, so `B(LDB,*)` or `a * b` keeps its characters, and an underscore inside a name stays.
-  Doxygen's own Markdown survives: `**bold**`, `*emphasis*`, code spans, fenced code blocks and list items.
+  Doxygen's own Markdown survives: `**bold**`, `*emphasis*`, code spans, list items and fenced code blocks, which are
+  Fortran where they name no language.
 - A command at the start of a line, such as `\brief`, `\param` or `\note`, starts a section that runs to the next one,
-  blank lines included. The commands of [the mid-line list](#keywords) start one in the middle of a line too. Once a
-  comment is Doxygen's, every command works with `@` as with `\`.
+  blank lines included. The commands of [the mid-line list](#keywords) start one in the middle of a line too, except in
+  a fenced, `\code` or `\verbatim` block. Once a comment is Doxygen's, every command works with `@` as with `\`.
 - The entry shows, whatever their order: the summary, the text, the Type parameters and Exceptions lists, the
   callouts, the See also line, then the small line of authors and dates.
 
@@ -194,7 +195,7 @@ A `|name|` alias in a FORD comment is replaced outside code, as [Aliases](/docs/
 
 | Command | On the page |
 | --- | --- |
-| `\brief`, `\short` | the summary, at the top; several are joined; a display formula on a line of its own ends it |
+| `\brief`, `\short` | the summary, at the top; several are joined; a code block, a `\verbatim` block or a display formula on a line of its own ends it |
 | `\details`, `\detail` | the text after the summary |
 | `\param name`, `\param[in] name` | the argument's doc, in its row; `\param a, b` documents both |
 | `\return`, `\returns`, `\result` | the doc of a function's result row, or a Returns line for a subroutine |
@@ -208,7 +209,7 @@ A `|name|` alias in a FORD comment is replaced outside code, as [Aliases](/docs/
 | `\par title`, `\section`, `\subsection`, `\subsubsection`, `\paragraph` | the title in bold, starting a paragraph; a section's label is dropped, and `\par` alone only starts a paragraph |
 | `\li`, `\arg` | a list item; a line after it carries it on |
 | `\verbatim` … `\endverbatim` | read as [LAPACK](#lapack) writes it |
-| `\code` … `\endcode` | a code block, in Fortran unless `\code{.py}` or the like names a language |
+| `\code` … `\endcode` | a code block, in Fortran unless `\code{.py}` or the like names a language, which is read as [a fence's](#ford) is |
 | `<pre>` … `</pre>` | a `text` block |
 | `\image html file "caption"` | the caption in italics, or the file's name |
 | `\copydoc`, `\copybrief`, `\copydetails name` | a line See `name`, linked when it has an entry |

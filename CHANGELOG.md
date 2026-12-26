@@ -12,6 +12,17 @@ the components' props, so pin the version you use. The model that `dump` prints 
 - **A function for `remarkPlugins` type-checks.** In a strict project, TypeScript refused
   `withFortran({ remarkPlugins: (defaults) => [myPlugin, ...defaults] })`, and `next build` stopped with it. `defaults`
   is now typed, alone and beside `api`, `math` and the other options, and so it is for `rehypePlugins`.
+- **Titled code blocks in doc comments.** A fenced block with words after its language, such as
+  ```` ```fortran title="solve.f90" ````, is a code block with that title in Doxygen's and LAPACK's style too. Its
+  fences and lines were text, and what stood between it and the next block was code. FORD's form with the words in
+  braces, ```` ```{.fortran title="solve.f90"} ````, keeps its title, and words after braces that name no language no
+  longer stop the site's build. `{python}` and `python{1,3}` name Python in every style. A command such as `\param` in
+  the middle of a fenced line stays there.
+- **Summaries without code.** A code block, `\verbatim` included, ends a `\brief`, whose summary, on the overview and in
+  a page's description, held the block's lines. In FORD's style, the summary of a comment that opens with a block is its
+  first text. It was the block, where that has `~~~` marks, or the half after a blank line in it. A module's page then
+  lacked a `~~~` block, or showed all that follows as code. With `output.math: 'code'`, the word "latex" stood before a
+  display formula in a summary. A `\details` begins a paragraph, also after the text of a `\pre` or a `\par`.
 
 ## 0.9.1 (2026-12-11)
 

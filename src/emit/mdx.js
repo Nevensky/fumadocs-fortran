@@ -102,14 +102,29 @@ const PLAIN = new Set(['text', 'txt', 'plain', 'plaintext', 'ansi']);
  */
 export function codeLang(name, { math = 'katex' } = {}) {
   let l = String(name ?? '').trim();
-  const braced = /^\{([^}]*)\}?$/.exec(l);
-  if (braced) l = /(?:^|\s)\.([^\s.#}]+)/.exec(braced[1])?.[1] ?? '';
+  if (l.startsWith('{')) l = /[{\s]\.([^\s.#}]+)/.exec(l.replace(/"[^"]*"|'[^']*'/g, ''))?.[1] ?? '';
   l = l.replace(/^\./, '').toLowerCase();
   if (!l) return '';
   if (/^(f|for|ftn|f77|fortran77|fortranfixed|fortran-fixed-form)$/.test(l)) return 'f77';
   if (/^(fortran|fortran9[05]|fortran20\d\d|fortran-free-form|f9\d|f0\d|f1\d|f2\d|fpp|fypp)$/.test(l)) return 'f90';
   if (l === 'math') return math === 'code' ? 'text' : 'math';
   return PLAIN.has(l) || SHIKI_LANGS.has(l) ? l : 'text';
+}
+
+/**
+ * What follows a fence's marks, for MDX: the language as codeLang writes it, then the words, first those in its braces
+ * but for classes and ids ({.python #id title="…"}). Where they name no language, `none` stands for it, or else `text`
+ * before words, as MDX would take the first of them for one.
+ */
+export function fenceInfo(info, opts, none = '') {
+  let [, name, rest] = /^\s*(\{(?:"[^"]*"|'[^']*'|[^}])*\}?|[^\s{]*)(.*)$/.exec(info);
+  // title="…" and the lines to mark, {1,3}, are no language, and {python} is {.python}
+  if (/^[\w-]+=|^\{\s*\d[\d,\s-]*\}/.test(name)) [name, rest] = ['', name + rest];
+  else if (!codeLang(name)) name = name.replace(/^\{\s*(?=[\w+#-]+(?:[\s}]|$))/, '{.');
+  const inside = !name.startsWith('{') ? '' : name.slice(1).replace(/\}$/, '')
+    .replace(/"[^"]*"|'[^']*'|(?<=^|\s)[.#]\S*/g, (w) => (/^["']/.test(w) ? w : '')).trim();
+  const words = [inside, rest].map((w) => (/^\S/.test(w) ? ` ${w}` : w)).join('');
+  return `${codeLang(name, opts) || none || (words.trim() ? 'text' : '')}${words}`;
 }
 
 // ---------------------------------------------------------------- Markdown
@@ -299,9 +314,7 @@ export function safeMarkdown(md, opts = {}) {
       marks = f[2];
       open = f[1];
       item = items.length ? items[items.length - 1] : 0;
-      const info = /^\s*(\{[^}]*\}?|\S*)(.*)$/.exec(f[3]);
-      const lang = codeLang(info[1], opts);
-      push(`${f[1]}${f[2]}${lang}${lang && info[2] && !/^\s/.test(info[2]) ? ' ' : ''}${info[2]}`, 'fence');
+      push(`${f[1]}${f[2]}${fenceInfo(f[3], opts)}`, 'fence');
       para = -1;
       table = false;
       continue;
@@ -777,7 +790,10 @@ export function plainText(md) {
         p = q;
       }
       if (close < 0) { s += md.slice(k, j); k = j; continue; }
-      keep.push(md.slice(j, close).replace(/\s+/g, ' ').trim());
+      let text = md.slice(j, close);
+      // a fenced block, as maths shown as code is, without the language after its marks
+      if (run > 2 && !md.slice(md.lastIndexOf('\n', k) + 1, k).trim()) text = text.replace(/^.*\n/, '');
+      keep.push(text.replace(/\s+/g, ' ').trim());
       s += `\uE020${keep.length - 1}\uE021`;
       k = close + run;
       continue;
