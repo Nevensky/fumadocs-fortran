@@ -24,6 +24,10 @@ does, with its marks, aliases, `page_dir`, `external` and `extra_mods`. FORD's b
 Get started's next steps make the site edits `init` lists. If the project has a config file already, add
 `ford: 'ford.md'` to it, or replace it with `init --force`.
 
+A project with images, such as a logo in `ford.md`, needs one more edit: `images: { unoptimized: true }` in
+`docs/next.config.mjs`, as Get started's site is a static export. Without it, `npm run dev` answers 500 at a page with
+an image, and the built page lacks the image.
+
 The command also prints the settings it ignores, each with its reason, and how the preprocessing differs from FORD's:
 
 | FORD's setting | What the import does |

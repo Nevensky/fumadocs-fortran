@@ -11,7 +11,8 @@ reference by a workflow on every push to `main`. For a code of LAPACK's size,
 
 A project site lives under `/REPOSITORY/`, and GitHub Pages serves a page from its folder's `index.html`, which
 `trailingSlash` gives each page. Take the base path from `NEXT_PUBLIC_BASE_PATH`: the workflow sets it, and your
-machine leaves it unset.
+machine leaves it unset. Without `unoptimized`, a page's images ask for a server that resizes them, which GitHub Pages
+lacks.
 
 ```js title="docs/next.config.mjs"
 import { createMDX } from 'fumadocs-mdx/next';
@@ -23,6 +24,7 @@ const config = {
   output: 'export',
   trailingSlash: true, // [!code ++]
   basePath: process.env.NEXT_PUBLIC_BASE_PATH || undefined, // [!code ++]
+  images: { unoptimized: true }, // [!code ++]
   reactStrictMode: true,
 };
 

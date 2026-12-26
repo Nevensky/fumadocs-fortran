@@ -184,6 +184,10 @@ search dialog of its own, and say what no build reports.
 - **Examples in the form that Fumadocs' templates have.** The JavaScript API page defines the docs collection with
   `fumadocs-mdx/macro`, the one way in `fumadocs-mdx` 16, and calls `loader` with the source first. It names the older
   forms, and where they still work.
+- **Images in a static export.** Publish on GitHub Pages sets `images: { unoptimized: true }` in `next.config.mjs`, and
+  Move from FORD or Doxygen asks for it. On the site that Get started makes, `next dev` answered 500 at a page with an
+  image, such as the logo of a FORD project, and the built page lacked the image. A site that has followed the guides
+  needs the line.
 - **A documentation site on Fumadocs 17.** Its code blocks and its generated pages have the colours that a site on 17
   gets. A weekly run builds the site on 16.18.4 too.
 
