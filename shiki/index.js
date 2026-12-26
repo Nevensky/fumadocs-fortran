@@ -57,11 +57,14 @@ export const fortranLanguages = getFortranLanguages();
  * Options for fumadocs' rehypeCode (through fumadocs-mdx's `applyMdxPreset({ rehypeCodeOptions })`): `base` with the
  * Fortran grammars added to its `langs` and the Fortran transformers to its `transformers`. Pass fumadocs'
  * `rehypeCodeDefaultOptions` (or your own options) as `base`: rehypeCode replaces its default transformers with the
- * ones given. No `langAlias` is used, since that makes fumadocs create a second highlighter.
+ * ones given. No `langAlias` is used, since that makes fumadocs create a second highlighter. Shiki's time limit for a
+ * line is off unless `base` sets it: it counts 500 ms by the clock, so on a busy machine lines lose their colours part
+ * of the way, others in every build.
  */
 export function fortranRehypeCode(base = {}, options = {}) {
   return {
     ...base,
+    tokenizeTimeLimit: base.tokenizeTimeLimit ?? 0,
     langs: [...(base.langs ?? []), ...getFortranLanguages(options)],
     transformers: [...(base.transformers ?? []), transformerFortranNotation(), transformerFortranDirectives()],
   };

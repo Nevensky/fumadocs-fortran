@@ -225,7 +225,7 @@ Of the site's options, it sets these:
 
 | Option | What `withFortran` does |
 | --- | --- |
-| `rehypeCodeOptions` | Fumadocs' `rehypeCodeDefaultOptions` with the site's own over them, through [`fortranRehypeCode`](#fortranrehypecode): the Fortran grammars and transformers, and with `codeLinks` [`transformerFortranLinks`](#transformerfortranlinks). |
+| `rehypeCodeOptions` | Fumadocs' `rehypeCodeDefaultOptions` with the site's own over them, through [`fortranRehypeCode`](#fortranrehypecode): the Fortran grammars and transformers, no time limit for a line, and with `codeLinks` [`transformerFortranLinks`](#transformerfortranlinks). |
 | `remarkStructureOptions` | A `filterElement` that gives the search records the text of the `Fortran…` components, not their tags, and keeps other elements as the site's own filter does, or else Fumadocs' default. |
 | `remarkPlugins` | `remarkFortran` first, with `api`. remark-math and `remarkMdxMermaid` after the site's own list, or in the one its function gets, with `math` and `graphs`, and with `codeLinks` a plugin that rebuilds a page when its references change. The search levels' plugin right before remark-structure. |
 | `rehypePlugins` | rehype-katex before `rehypeCode`, with `math`, so that KaTeX sets a maths block: in Fumadocs' list, or in what the site's function makes of it. A rehype-katex of the site's own moves there, its options over those of `math`. |
@@ -617,12 +617,15 @@ import { fortranRehypeCode } from 'fumadocs-fortran/shiki';
 function fortranRehypeCode<T extends object = {}>(
   base?: T,
   options?: FortranLanguageOptions,
-): WithoutKeys<T, 'langs' | 'transformers'> & { langs: any[]; transformers: any[] };
+): WithoutKeys<T, 'langs' | 'transformers'> & { langs: any[]; transformers: any[]; tokenizeTimeLimit: number };
 ```
 
 Options for Fumadocs' `rehypeCode`: `base` with the grammars added to its `langs`, and the notation and directive
 transformers to its `transformers`. `rehypeCode` replaces its default transformers with those it gets, so pass
 `rehypeCodeDefaultOptions` as `base`. `withFortran` calls it; a site calls it only for grammars with other options.
+
+Shiki stops highlighting a line after 500 ms, a time that a busy machine reaches, and the rest of the line loses its
+colours. `fortranRehypeCode` turns that limit off, unless `base` sets a `tokenizeTimeLimit`.
 
 ### transformerFortranNotation [#transformerfortrannotation]
 

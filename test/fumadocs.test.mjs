@@ -69,6 +69,7 @@ export default async function ({ ok, eq }) {
     const code = o.rehypeCodeOptions;
     eq(code.themes, { light: 'a', dark: 'b' }, "the code blocks keep fumadocs' themes");
     eq(code.defaultLanguage, 'plaintext', "and fumadocs' other defaults");
+    eq(code.tokenizeTimeLimit, 0, "without Shiki's time limit for a line, which a busy machine reaches");
     eq(code.transformers.map((t) => t.name), ['fumadocs-notation', 'fumadocs-fortran:notation', 'fumadocs-fortran:directives'],
       "fumadocs' transformers, then the two Fortran ones");
     ok(code.langs.some((l) => l.name === 'fortran') && code.langs.some((l) => l.name === 'fortran-fixed'), 'the Fortran grammars are loaded');
@@ -77,8 +78,11 @@ export default async function ({ ok, eq }) {
       [false, false, false, true, true, false, false, false], "search keeps fumadocs' default tags, and gives the components' text");
   }
   {
-    const o = compose({ rehypeCodeOptions: { themes: { light: 'x', dark: 'y' } }, remarkStructureOptions: { filterElement: (n) => /^[A-Z]/.test(n.name), exportAs: 'sd' } });
-    eq(o.rehypeCodeOptions.themes, { light: 'x', dark: 'y' }, "the site's own code options win");
+    const o = compose({
+      rehypeCodeOptions: { themes: { light: 'x', dark: 'y' }, tokenizeTimeLimit: 900 },
+      remarkStructureOptions: { filterElement: (n) => /^[A-Z]/.test(n.name), exportAs: 'sd' },
+    });
+    eq([o.rehypeCodeOptions.themes, o.rehypeCodeOptions.tokenizeTimeLimit], [{ light: 'x', dark: 'y' }, 900], "the site's own code options win");
     eq(o.rehypeCodeOptions.transformers.length, 3, "and keep fumadocs' transformers, as rehypeCode would");
     eq(['FortranArg', 'Accordion', 'tabs'].map((name) => o.remarkStructureOptions.filterElement({ name })), [false, true, false],
       "the site's own filter, without the Fortran components");

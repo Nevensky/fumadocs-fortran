@@ -45,6 +45,9 @@ the components' props, so pin the version you use. The model that `dump` prints 
   `[[links]]` or `<auto-fortran>` elements has to run before `remarkFortran`: put it in front of what `withFortran`
   makes, as [`remarkFortran`](https://nevensky.github.io/fumadocs-fortran/docs/reference/javascript/#remarkfortran)
   shows.
+- **Code that lost its colours in some builds.** Shiki stops highlighting a line after 500 ms, which a busy machine
+  reaches: the rest of the line lost its colours, in one theme or in both, on other lines in each build. `withFortran`
+  and `fortranRehypeCode` turn that limit off, unless the site's `rehypeCodeOptions` set `tokenizeTimeLimit`.
 - **Titled code blocks in doc comments.** A fenced block with words after its language, such as
   ```` ```fortran title="solve.f90" ````, is a code block with that title in Doxygen's and LAPACK's style too. Its
   fences and lines were text, and what stood between it and the next block was code. FORD's form with the words in

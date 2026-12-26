@@ -48,7 +48,8 @@ const docs = defineDocs({
     // OpenACC at their default pages; and the site's own: the included files' titles dropped, and steps. remarkSteps
     // makes the headings written `## 1. Title [#id]` a list of numbered steps, and drops the number from the heading;
     // the explicit id is needed, as these plugins run after remarkHeading, which would otherwise slug the heading with
-    // its number (1-title).
+    // its number (1-title). An mdx block's tags take their colours from Shiki's tsx grammar, which is loaded with the
+    // first tsx block of a build process: loaded up front, it gives every build the same colours.
     mdxOptions: applyMdxPreset(
       withFortran({
         math: { remarkMath, rehypeKatex },
@@ -56,6 +57,7 @@ const docs = defineDocs({
         api: showcases,
         codeLinks: true,
         remarkPlugins: [remarkDropTitles, remarkSteps],
+        rehypeCodeOptions: { langs: ['tsx'] },
       }),
     ),
     // generated API pages say what each heading is (fortran.toc), for the kind letters in the table of contents

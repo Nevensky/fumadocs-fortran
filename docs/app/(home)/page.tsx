@@ -103,6 +103,7 @@ async function fortran(code: string, line?: number) {
   const numbers = line === undefined ? {} : { 'data-line-numbers': true, 'data-line-numbers-start': line };
   return highlight(code, {
     lang: 'fortran',
+    tokenizeTimeLimit: 0,
     transformers: [transformerFortranDirectives()],
     components: {
       pre: ({ className, style, children }) => (
