@@ -45,6 +45,9 @@ const ENTRIES = {
   drift: { message: true },
   // FUMADOCS_FORTRAN_WATCH=poll, the fix: --watch says it polls; no run here has a network drive
   watch: {},
+  // 0.9.1 and older print it on Fumadocs 17, not the package of this repository
+  'fumadocs-17': { message: true, outside: 'the build of a site from create-fumadocs-app 16.3.37, whose template has '
+    + 'Fumadocs 17, with fumadocs-fortran 0.9.1' },
   acorn: { message: true, from: 'site-setup', words: ['Expecting Unicode escape sequence'] },
   // the component named is the first the first page built uses: FortranBadge or FortranArg, as the builds go
   'expected-component': { message: true, from: 'site-setup', pattern: /Expected component Fortran\w+ to be defined/,

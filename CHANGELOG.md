@@ -7,17 +7,45 @@ the components' props, so pin the version you use. The model that `dump` prints 
 
 ## Unreleased
 
+### Upgrading to Fumadocs 17
+
+This release builds on Fumadocs 17 as well as on 16, from 16.18.4 on, so a site can stay on 16. 0.9.1 and older stop the
+build of a site on 17 at every page with a code block:
+`WebAssembly.Module.exports(): Argument 0 must be a WebAssembly.Module`.
+
+To take a site from 16 to 17, install the four packages together, in the site's folder. `fumadocs-mdx` 16 needs Node.js
+22.15 or a later 22 release, or 23.5 or later.
+
+```bash
+npm install fumadocs-fortran@latest fumadocs-core@latest fumadocs-ui@latest fumadocs-mdx@latest
+```
+
+npm also installs `fumadocs-core` 17 alone, with no more than a warning, and the site then does not build. A site made
+with Get started needs no other change. Another may:
+
+- **`fumadocs-ui`.** Fumadocs 17 has it on Base UI, so the command drops the alias `npm:@fumadocs/base-ui` that 16's
+  templates give it. To stay on Radix UI, install `fumadocs-ui@npm:@fumadocs/radix-ui@latest` in its place.
+- **The site's own `rehypeCodeOptions`.** Fumadocs 17 highlights with Highlights in place of Shiki. Take out `langs`,
+  `lazy` and `engine`, and give `themes` the names of themes: a TextMate theme leaves the code without colours.
+- **Collections in `source.config.ts`.** `fumadocs-mdx` 16 has them in `lib/source.ts`. Move `defineDocs` there,
+  imported from `fumadocs-mdx/macro`, as
+  [Get started](https://nevensky.github.io/fumadocs-fortran/docs/get-started/#source) has it.
+- **The reference.** Its pages, and the package's imports, components and stylesheet, are the same for both. The update
+  of fumadocs-fortran itself changes pages: run your reference script again, and commit what it writes.
+
+Fumadocs' guides to [Fumadocs 17](https://www.fumadocs.dev/docs/next/upgrade/v17) and
+[Fumadocs MDX 16](https://www.fumadocs.dev/docs/next/upgrade/mdx) have the rest, for a site with styles, layouts or a
+search dialog of its own, and say what no build reports.
+
 ### Added
 
 - **Fumadocs 17.** Code blocks build on Fumadocs 17, which highlights with
-  [Highlights](https://diffs.com/docs#highlights) in place of Shiki. 0.9.1 gave it Shiki's grammars, and every page with
-  a code block stopped the build: `WebAssembly.Module.exports(): Argument 0 must be a WebAssembly.Module`. There
-  Fumadocs' own lexers colour Fortran, and the package adds directives, `!$` lines and fypp. The options of `grammars`,
-  the notations, the tints and the links of code blocks work as on 16. Ordinary code looks different: types, array names
-  and punctuation have colours of their own, and dummy arguments have none.
+  [Highlights](https://diffs.com/docs#highlights) in place of Shiki. There Fumadocs' own lexers colour Fortran, and the
+  package adds directives, `!$` lines and fypp. The options of `grammars`, the notations, the tints and the links of
+  code blocks work as on 16. Ordinary code looks different: types, array names and punctuation have colours of their
+  own, and dummy arguments have none.
   [Highlighting](https://nevensky.github.io/fumadocs-fortran/docs/reference/highlighting/) says what each of the two
-  gives and how a site on 17 keeps the colours of 16. The code blocks of a site on 16 look as before. To go to 17,
-  upgrade `fumadocs-core`, `fumadocs-ui` and `fumadocs-mdx` together.
+  gives and how a site on 17 keeps the colours of 16. The code blocks of a site on 16 look as before.
 - **Code blocks that a plugin of the site draws.**
   [`output.languages`](https://nevensky.github.io/fumadocs-fortran/docs/reference/cli/#languages), or
   `--languages feynman`, names the languages of code blocks that a remark plugin of the site draws, such as the
