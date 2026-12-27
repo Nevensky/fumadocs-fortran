@@ -3,8 +3,8 @@
 // src/ is a copy of examples/modern/src: first its sections that create and name the site (#create-the-site and
 // #name-the-site), then the rest of the page, which adds the reference to it; and then the guides' phases
 // (docs/scripts/phases/*.mjs) on the site they made. Get started's install line, `npm install fumadocs-fortran`, and
-// the guides' (`npm install --prefix docs fumadocs-fortran`) install a tarball packed from this repository instead
-// (npm pack), unless --npm.
+// the guides' (`npm install --prefix docs fumadocs-fortran@latest`) install a tarball packed from this repository
+// instead (npm pack), unless --npm.
 //
 //   node docs/scripts/test-get-started.mjs [options]
 //
@@ -84,8 +84,10 @@ const contentDir = path.join(repo, 'docs', 'content', 'docs');
 // Large references runs before Publish on GitHub Pages, and gives the site back the template's search route when it
 // ends, as the GitHub Pages guide starts from that route
 const PHASE_ORDER = ['site-setup', 'large-references', 'generate', 'github-pages', 'troubleshooting'];
-// the package as the install lines name it, `npm install fumadocs-fortran` (an npm install command with it as a word)
-const INSTALL = 'fumadocs-fortran';
+// the package as the install lines name it: `npm install fumadocs-fortran`, and with @latest where a guide updates it
+// (an npm install command with either as a word)
+const INSTALL = ['fumadocs-fortran', 'fumadocs-fortran@latest'];
+const installs = (c) => /^npm install\b/.test(c) && c.split(/\s+/).some((w) => INSTALL.includes(w));
 const SCAFFOLD = /create-fumadocs-app@[\w.-]+/;
 const PORT = 3000;
 
@@ -420,9 +422,7 @@ let tarball = null;
 const swapInstall = (cmd) => {
   let c = cmd;
   if (opt.scaffold) c = c.replace(SCAFFOLD, `create-fumadocs-app@${opt.scaffold}`);
-  if (tarball && c.startsWith('npm install ') && c.split(/\s+/).includes(INSTALL)) {
-    c = c.split(/\s+/).map((w) => (w === INSTALL ? tarball : w)).join(' ');
-  }
+  if (tarball && installs(c)) c = c.split(/\s+/).map((w) => (INSTALL.includes(w) ? tarball : w)).join(' ');
   return c;
 };
 
@@ -512,9 +512,10 @@ async function getStarted() {
   if (path.resolve(made.cwd) !== path.resolve(project)) fail(`${first.rel} ends in ${made.cwd}, not the top folder`);
   const rest = { ...page, blocks: page.blocks.filter((b) => !sited(b)) };
   // the install line: an npm install of the package (npx fumadocs-fortran and the reference script name it too)
-  const installs = (c) => /^npm install\b/.test(c) && c.split(/\s+/).includes(INSTALL);
   const install = page.blocks.filter((b) => b.lang === 'bash' && commands(b.body).some(installs));
-  if (install.length !== 1) fail(`${page.rel} has ${install.length} bash blocks with npm install ${INSTALL}, not one`);
+  if (install.length !== 1) {
+    fail(`${page.rel} has ${install.length} bash blocks with npm install ${INSTALL[0]}, not one`);
+  }
   const version = opt.npm
     ? JSON.parse(fs.readFileSync(path.join(repo, 'package.json'), 'utf8')).version
     : JSON.parse(spawnSync('tar', ['-xOzf', tarball, 'package/package.json'], { encoding: 'utf8' }).stdout).version;

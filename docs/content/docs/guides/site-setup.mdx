@@ -66,8 +66,8 @@ It draws each diagram in Fumadocs' fonts and colours, for the light and dark the
 
 [fumadocs-feynman](https://nevensky.github.io/fumadocs-feynman/docs/installation#with-fumadocs-fortran), which draws
 Feynman diagrams, works with the package. Give `withFortran` its `remarkFeynman` in `remarkPlugins`, and add its
-`Feynman` component beside `Mermaid`. With [`output.languages`](/docs/reference/cli#languages) (unreleased), doc
-comments keep their `feynman` blocks for it.
+`Feynman` component beside `Mermaid`. With [`output.languages`](/docs/reference/cli#languages), doc comments keep
+their `feynman` blocks for it.
 
 ## Import KaTeX's stylesheet [#stylesheets]
 
@@ -125,10 +125,10 @@ on the page:
 ## Update the package [#install]
 
 ```bash
-npm install --prefix docs fumadocs-fortran
+npm install --prefix docs fumadocs-fortran@latest
 ```
 
-An update can change the pages: [generate them again](/docs/guides/generate#workflow), and read the
-[Changelog](/docs/changelog).
+Without `@latest`, npm keeps to the range in the site's `package.json`, and `^0.9.1` ends before 0.10.0. An update can
+change the pages: [generate them again](/docs/guides/generate#workflow), and read the [Changelog](/docs/changelog).
 
-[Upgrading to Fumadocs 17](/docs/changelog#upgrading-to-fumadocs-17) (unreleased) takes a site from Fumadocs 16 to 17.
+[Upgrading to Fumadocs 17](/docs/changelog#upgrading-to-fumadocs-17) takes a site from Fumadocs 16 to 17.

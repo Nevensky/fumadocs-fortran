@@ -167,9 +167,9 @@ code.
 
 `generate`, `check` · default: none · config: [`output.languages`](/docs/reference/configuration#output-languages)
 
-(unreleased) Keeps doc comments' code blocks in these languages, comma-separated, for a plugin of the site to draw, such
-as `feynman` for [fumadocs-feynman](https://nevensky.github.io/fumadocs-feynman/). Any other that Fumadocs 16 or 17
-cannot highlight becomes `text`.
+Keeps doc comments' code blocks in these languages, comma-separated, for a plugin of the site to draw, such as
+`feynman` for [fumadocs-feynman](https://nevensky.github.io/fumadocs-feynman/). Any other that Fumadocs 16 or 17 cannot
+highlight becomes `text`.
 
 ### --source MODE [#source]
 
@@ -342,8 +342,7 @@ The model has [UnattachedBlock](/docs/agents/api#ir-unattachedblock) and [Diagno
 Writes `fumadocs-fortran.config.mjs` into the top folder, from what it finds there and in the site, and adds
 `.fumadocs-fortran-cache/` to `.gitignore`. It prints the edits [Get started](/docs/get-started) makes to the site,
 which it does not make, and the next commands. The edits are those the site lacks, with maths and graphs where it has
-their packages, and in a TanStack Start site a [filter for the prerendering](/docs/guides/troubleshooting#empty-page)
-(unreleased).
+their packages, and in a TanStack Start site a [filter for the prerendering](/docs/guides/troubleshooting#empty-page).
 
 ```bash
 npm exec --prefix docs -- fumadocs-fortran init
@@ -353,7 +352,7 @@ npm exec --prefix docs -- fumadocs-fortran init
 | --- | --- |
 | The sources: `src_dir` of a FORD project file or of `[extra.ford]`, fpm's `source-dir`, `src`, else the top folder | `sources.dirs` |
 | The names that the sources' `#if`, `#ifdef`, `#ifndef` and `#elif` test | The HPC guards among them (`_OPENMP`, `_OPENACC`, `USE_MPI`, `MPI`, `__MPI`, `HAVE_MPI`, `__CUDA`, `USE_CUDA`, `_CUDA`, `USE_GPU`) as `1` in `cpp.macros`; the others in a comment, with their counts |
-| The site's content folder and its packages | `output.dir` and `output.baseUrl`; `math: 'code'` without remark-math and rehype-katex, `languages: ['feynman']` with fumadocs-feynman (unreleased), `graphs: 'none'` without pele |
+| The site's content folder and its packages | `output.dir` and `output.baseUrl`; `math: 'code'` without remark-math and rehype-katex, `languages: ['feynman']` with fumadocs-feynman, `graphs: 'none'` without pele |
 | fypp sources | A comment that shows `fypp.command` |
 | The repository's address in the settings (FORD's `project_github`, or `repo.url` in fpm.toml's `[extra.fumadocs-fortran]`) | Nothing when the settings give `repo.rev` too; else `repo.rev`: the default branch of git's remote origin (`origin/HEAD`), never the branch checked out; without one, a comment, since `main` is the default |
 | Over 200,000 lines of sources | The settings of [Large references](/docs/guides/large-references), as comments |
