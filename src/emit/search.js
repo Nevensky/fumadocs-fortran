@@ -13,6 +13,8 @@
 // and maths blocks give none), and each record is priced as fumadocs' static index (createSearchAPI's export, which a
 // statically exported site ships as api/search) stores it. Pure: no I/O.
 
+import { fenceOf } from '../docs/markdown.js';
+
 /** The levels, richest first. */
 export const SEARCH_LEVELS = Object.freeze(['full', 'arguments', 'entities']);
 
@@ -33,12 +35,12 @@ export const INDEX_COST = Object.freeze({ index: 32_000, record: 306, heading: 2
 
 const bytes = (s) => Buffer.byteLength(s, 'utf8');
 
-// a fence's opening line, and the line that closes it: as many backticks or tildes, or more, and nothing else
-const FENCE = /^ {0,3}(`{3,}|~{3,})(.*)$/;
 // the components whose children give no record at any level: their code, their graph, their badges, their table
 const SILENT = new Set(['FortranSource', 'FortranGraph', 'FortranIndex', 'FortranBadges', 'FortranBadge']);
 // a list item's first line, a quote's, a table's row and its delimiter row
 const ITEM = /^\s*(?:[-*+]|\d{1,9}[.)])\s+/;
+// the line that opens a block of display maths, which may be a list item's first
+const DISPLAY = /^\s*(?:(?:[-*+]|\d{1,9}[.)])\s+)*\$\$\s*$/;
 const QUOTE = /^\s*>/;
 const ROW = /^\s*\|/;
 const DELIMITER = /^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\s*$/;
@@ -224,12 +226,11 @@ function scan(lines, anchor = '') {
       flush();
       continue;
     }
-    const fence = FENCE.exec(line);
-    if (fence && !(fence[1][0] === '`' && fence[2].includes('`'))) {
+    const fence = fenceOf(line);
+    if (fence) {
       flush();
-      const close = new RegExp(`^ {0,3}\\${fence[1][0]}{${fence[1].length},}\\s*$`);
       let first = '';
-      while (i + 1 < lines.length && !close.test(lines[i + 1])) {
+      while (i + 1 < lines.length && !fence.close.test(lines[i + 1])) {
         i++;
         if (!first && lines[i].trim()) first = lines[i];
       }
@@ -238,7 +239,7 @@ function scan(lines, anchor = '') {
       if (first) out.blocks.push({ kind: 'code', content: first.replace(/\s+/g, ' ').trim() });
       continue;
     }
-    if (line.trim() === '$$') {
+    if (DISPLAY.test(line)) {
       flush();
       while (i + 1 < lines.length && lines[i + 1].trim() !== '$$') i++;
       i++;

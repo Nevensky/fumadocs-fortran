@@ -31,6 +31,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { fenceOf } from '../../src/docs/markdown.js';
 import { movedPages } from './check-docs.mjs';
 
 const site = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -229,20 +230,16 @@ for (const f of files) {
   } else if (/llms[^/]*\.txt$|content\.md$|[\\/]llms\.mdx[\\/].*\.md$/.test(f)) {
     // code samples (a fenced block other than a graph's ```mermaid, and anything inside a sample) are left as written
     const lines = fs.readFileSync(f, 'utf8').split('\n');
-    let fence = '', graph = false;
+    let fence = null, graph = false;
     const live = lines.filter((line) => {
-      const m = /^\s*(`{3,}|~{3,})\s*(\S*)/.exec(line);
       if (fence) {
-        if (m && m[1][0] === fence[0] && m[1].length >= fence.length && !m[2]) { fence = ''; return false; }
+        if (fence.close.test(line)) { fence = null; return false; }
         if (!graph) samples++;
         return graph;
       }
-      if (m && !(m[1][0] === '`' && line.slice(line.indexOf(m[1]) + m[1].length).includes('`'))) {
-        fence = m[1];
-        graph = m[2].toLowerCase() === 'mermaid';
-        return false;
-      }
-      return true;
+      fence = fenceOf(line);
+      graph = /^\s*mermaid(?:\s|$)/i.test(fence?.info ?? '');
+      return !fence;
     });
     // inline code is a sample too
     const text = live.map((line) => line.replace(/(?<!`)(`+)(?!`)(.*?[^`])\1(?!`)/g, (m) => ' '.repeat(m.length)))

@@ -69,13 +69,14 @@ export interface RenderDocOptions {
   include?: (file: string) => string | null;
   /**
    * FORD's `|name|` aliases; a name not here stays as written. When `page` is one, FORD's `|page|/a/b.html` becomes
-   * `<page>/a/b` (`|page|/a/index.html`: `<page>/a`).
+   * `<page>/a/b` (`|page|/a/index.html`: `<page>/a`), and so does a link to `../page/a/b.html`.
    */
   aliases?: Record<string, string>;
   /**
-   * Markdown headings stay headings, each with a unique id written `[#id]` as FORD's toc makes it (lower case,
-   * punctuation dropped, a hyphen for each space; `_1`, `_2` after a repeated one), instead of bold paragraphs. `ids`
-   * holds the ids taken already on the page, and gets the doc's.
+   * Markdown headings stay headings, each with a unique id written `[#id]`: the one the author gives it, as in
+   * `## Title {#id}`, else as FORD's toc makes it (lower case, punctuation dropped, a hyphen for each space; `_1`, `_2`
+   * after a repeated one). Without, they are bold paragraphs. `ids` holds the ids taken already on the page, and gets
+   * the doc's.
    */
   headings?: boolean | { ids?: Set<string> };
   /** Called for each `[[link]]` that names nothing (`link-unresolved`) and each `|name|` that is no alias (`alias-unknown`). */

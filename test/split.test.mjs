@@ -479,8 +479,8 @@ export default async function ({ ok, eq, here, out }) {
       'compare-anchors: two folders are needed');
     const none = io();
     eq([compareMain([wholeDir, 'nowhere'], none.io), none.o.err], [2, 'compare-anchors: no folder nowhere\n'], 'and folders');
-    eq([...pageAnchors('---\nt: 1\n---\n## Types\n\n```f90\n## not a heading\n```\n## Types\n### x [#x]\n<span id="y" />\n')
-      .anchors], ['types', 'types-1', 'x', 'y'], 'anchors: headings\' slugs as fumadocs makes them, explicit ones, ids; not in code');
+    eq([...pageAnchors('---\nt: 1\n---\n## Types\n\n```f90\n## not a heading\n```\n- ```f90\n  a\n  ```\n## Types\n'
+      + '### x [#x]\n<span id="y" />\n').anchors], ['types', 'types-1', 'x', 'y'], 'anchors: headings\' slugs as fumadocs makes them, explicit ones, ids; not in code');
     eq(compareAnchors(readPages(wholeDir), readPages(wholeDir)).problems, [], 'a folder against itself');
 
     // the command line: --split 16k

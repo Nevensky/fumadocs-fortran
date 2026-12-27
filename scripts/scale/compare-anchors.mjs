@@ -14,9 +14,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { fencedLines } from '../../src/docs/markdown.js';
 
 const FRONT = /^---\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/;
-const FENCE = /^ {0,3}(`{3,}|~{3,})(.*)$/;
 const HEADING = /^ {0,3}#{1,6}[ \t]+(.*?)[ \t]*$/;
 const HEADING_ID = /[ \t]*\[#([^\]\s]+)\]$/;
 // an element's id, as the generator writes it: <span id="anchor" />
@@ -53,17 +53,9 @@ export function pageAnchors(text) {
   const anchors = new Set();
   const rows = [];
   const slug = slugger();
-  let fence = null;
-  for (const line of String(text).replace(FRONT, '').split(/\r?\n/)) {
-    if (fence) {
-      if (fence.test(line)) fence = null;
-      continue;
-    }
-    const f = FENCE.exec(line);
-    if (f && !(f[1][0] === '`' && f[2].includes('`'))) {
-      fence = new RegExp(`^ {0,3}\\${f[1][0]}{${f[1].length},}[ \\t]*$`);
-      continue;
-    }
+  const lines = String(text).replace(FRONT, '').split(/\r?\n/);
+  const fenced = fencedLines(lines);
+  for (const line of lines.filter((_, i) => !fenced[i])) {
     const h = HEADING.exec(line);
     if (h) {
       const id = HEADING_ID.exec(h[1]);

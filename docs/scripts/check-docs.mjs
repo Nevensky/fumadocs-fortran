@@ -322,7 +322,8 @@ export function headingIds(text) {
 /**
  * The keyword lists of src/docs/index.js, each with its words: FORD's metadata keys (FORD_META), the commands that
  * make a comment Doxygen's (DOXY), the environments (ENV, and FORD's @note … @endnote), the commands that start a
- * section mid-line (MIDLINE), those left out (DROPPED), those renderDoxygen reads and the inline ones (INLINE_RE).
+ * section mid-line (MIDLINE), those left out (DROPPED), those renderDoxygen reads, with the blocks of code (BLOCK), and
+ * the inline ones (INLINE_RE).
  * A regex alternation's word with an optional last letter gives both (returns? gives return and returns). `problems`
  * names a list that was not found. gen-examples writes the lists into the keyword table of Doc-comment syntax.
  * @param {string} engine src/docs/index.js
@@ -349,15 +350,19 @@ export function docKeywords(engine) {
     'DOXY')));
   list('ENV', 'Environments, shown as callouts', [...grab(/const ENV = \{(.*)\};/, 'ENV').matchAll(/(\w+): \[/g)]
     .map((m) => m[1]));
-  list('FORD_ENV', "FORD's environments, @note to @endnote", allWords(grab(/\/\^@\((note[^)]*)\)/, "FORD's environments")));
+  list('FORD_ENV', "FORD's environments, @note to @endnote", allWords(grab(/const NOTE = \/\^\\s\*@\((note[^)]*)\)/,
+    "FORD's environments")));
   list('MIDLINE', 'Commands that start a section in the middle of a line', allWords(grab(/const MIDLINE = \/(.*)\/;/,
     'MIDLINE')));
   list('DROPPED', "Commands left out, which steer Doxygen's own output", allWords(grab(/const DROPPED = \/(.*)\/;/,
     'DROPPED')));
+  // \verbatim and \code, each with its end mark
+  const blocks = expand(grab(/const BLOCK = \/\[@\\\\\]\(([a-z|]+)\)/, 'BLOCK'));
   const at = engine.indexOf('function renderDoxygen');
   if (at < 0) problems.push('src/docs/index.js: renderDoxygen not found, so its commands are not checked: change check-docs.mjs');
   const doxygen = at < 0 ? '' : engine.slice(at, engine.indexOf('/** Author, date and version'));
   list('renderDoxygen', "Doxygen's commands read", [
+    ...blocks.flatMap((w) => [w, `end${w}`]),
     ...[...doxygen.matchAll(/\[@\\\\\]\(([a-z|?]+)\)/g)].flatMap((m) => expand(m[1])),
     ...[...doxygen.matchAll(/\[@\\\\\]([a-z]+)(\??)/g)].flatMap((m) => (m[2] ? [m[1].slice(0, -1), m[1]] : [m[1]])),
   ]);

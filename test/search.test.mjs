@@ -153,6 +153,10 @@ export default async function ({ ok, eq, here, out }) {
     'c: call solve(a, b)', 'e: Uses `a. b` here.', 'g: an item.', 'h: Its own emphasis is no type line.'],
   "the first block only; the type line passed over, kept when alone; a code block's first line; no cut inside code; "
     + 'no record without a doc; a list item; a paragraph in italics that names no argument, as its text');
+  const inItems = pageRecords({ mdx: ['- ```f90', '  x = 1', '  ```', '- $$', '  x^2', '  $$', '- an item', '  $$', '  y^2', '  $$',
+    '- the last', '', 'After.'].join('\n') });
+  eq(contents(inItems.text), ['an item', 'the last', 'After.'], 'code and maths in a list item, also on the line of its marker, give '
+    + 'no record, nor hide what follows');
   const bodyOnly = pageRecords({ title: 'm', mdx: FIXTURE.slice(FIXTURE.indexOf('\n---\n', 4) + 5) });
   eq([contents(bodyOnly.page), bodyOnly.text.length], [['m'], 8], 'a body without front matter reads the same');
   eq(pageRecords({ mdx: '' }), { page: [], headings: [], text: [], arguments: [], components: [] }, 'an empty page gives nothing');

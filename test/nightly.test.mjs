@@ -148,7 +148,7 @@ export default async function ({ ok, eq, here, out }) {
 
   // the headings of generated pages
   eq([...headingNames(path.join(fixtures, 'pages'))].sort(), ['dgemm', 'dgemv', 'dgesv', 'procedures',
-    'xerbla_array'], 'headings with an anchor, escapes undone, in lower case, without the label of same-named copies '
+    'solve', 'xerbla_array'], 'headings with an anchor, escapes undone, in lower case, without the label of same-named copies '
     + '(DGEMV · SRC); none from fenced code or without an anchor');
   eq(missingHeadings(path.join(fixtures, 'pages'), ['dgesv', 'DGEMM', 'zgemm', 'xerbla_array', 'dgesv_work']),
     ['zgemm', 'dgesv_work'], 'the names without a heading');

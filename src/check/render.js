@@ -12,6 +12,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { remarkMermaid } from '../../remark/mermaid.js';
+import { codeSpans, fenceOf } from '../docs/markdown.js';
 
 /** What rendering imports from the site's folder, each with the package that has it. */
 const NEEDED = [['react', 'react'], ['react/jsx-runtime', 'react'], ['react-dom/server', 'react-dom'],
@@ -84,16 +85,15 @@ export function bodyOf(text) {
 export function holdsMaths(text) {
   let fence = null;
   for (const line of bodyOf(text).split(/\r?\n/)) {
-    const mark = /^\s*(`{3,}|~{3,})(.*)$/.exec(line);
     if (fence) {
-      if (mark && mark[1][0] === fence[0] && mark[1].length >= fence.length && !mark[2].trim()) fence = null;
+      if (fence.close.test(line)) fence = null;
       continue;
     }
-    if (mark) {
-      fence = mark[1];
-      continue;
-    }
-    const prose = line.replace(/(`+).*?\1/g, '').replace(/<\/?[A-Za-z][^<>]*>/g, '');
+    fence = fenceOf(line);
+    if (fence) continue;
+    let prose = line;
+    for (const [from, to] of codeSpans(line).reverse()) prose = prose.slice(0, from) + prose.slice(to);
+    prose = prose.replace(/<\/?[A-Za-z][^<>]*>/g, '');
     if (/(?:^|[^\\])(?:\\\\)*\$/.test(prose)) return true;
   }
   return false;

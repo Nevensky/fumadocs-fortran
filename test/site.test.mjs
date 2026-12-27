@@ -140,13 +140,15 @@ export default async function ({ ok, eq, here, out }) {
     const good = ['/my-docs/', '/my-docs/docs/', '/other-docs/', '/other-docs', '/other/docs/page#anchor', '/my-docs-2/'];
     const bad = [['/docs/', 'without the base path'], ['/docs/page/#a', 'without the base path'],
       ['/about', 'without the base path'], ['/', 'without the base path'], ['/my-docs/docs/page/', 'to nothing']];
+    const listed = `- \`\`\`md\n  [in code](${origin}/docs/)\n  \`\`\`\n1. ~~~md\n   [in code](${origin}/docs/)\n   ~~~\n`;
     fs.writeFileSync(path.join(root, 'llms.txt'),
-      [...good, ...bad.map(([href]) => href)].map((href) => `- [a](${origin}${href})`).join('\n'));
+      listed + [...good, ...bad.map(([href]) => href)].map((href) => `- [a](${origin}${href})`).join('\n'));
     const r = spawnSync(process.execPath, [path.join(docs, 'scripts', 'check-links.mjs'), root, '/my-docs', origin],
       { encoding: 'utf8' });
     const said = `${r.stdout}${r.stderr}`.split('\n').filter((l) => l.startsWith('absolute Markdown link'));
     eq(said.sort(), bad.map(([href, what]) => `absolute Markdown link (llms) ${what}: ${href}  [llms.txt]`).sort(),
-      "check-links finds an llms file's links that lost the base path or lead to no page, and no other project's");
+      "check-links finds an llms file's links that lost the base path or lead to no page, and no other project's, nor "
+        + 'those of a code sample in a list');
   }
 
   // ---- check-links on the page actions' Markdown URL where two of the scripts that Next.js writes a page's payload
@@ -566,8 +568,12 @@ export default async function ({ ok, eq, here, out }) {
     'Inline ```code``` is no fence: [y](/docs/y).',
     '<Card title="Showcase" href="/docs/showcase/modern">',
     'A sample in inline code, `[z](/docs/z)`, keeps its link, and [y](/docs/y) does not.',
+    '1. ```mdx',
+    '   [z](/docs/z)',
+    '   ```',
+    '2. [y](/docs/y)',
   ];
-  // the two lines whose links are a sample's (the last line's inline code is one too: its replace finds nothing)
+  // the two lines whose links are a sample's (so are those to z: their replace finds nothing)
   const keep = new Set([2, 7]);
   const want = samples.map((l, i) => (keep.has(i) ? l : l
     .replace('(/docs/m#solve)', '(/fdf/docs/m/#solve)').replace('"/docs/m#solve"', '"/fdf/docs/m/#solve"')

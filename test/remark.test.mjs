@@ -71,8 +71,12 @@ export default async function ({ ok, eq, here, out }) {
       `no anchor: the page's head, without its front matter and banner, up to its first heading: ${JSON.stringify(head.slice(0, 40))}`);
     eq([sectionOf(page, 'nope'), sectionOf('---\ntitle: x\n---\n\n## Types\n', '')], [null, ''],
       'no heading of the anchor: null; a page with no head: empty');
+    eq(sectionOf('```f90\nx = 1\n```\n\nText.\n\n## Types\n', ''), '```f90\nx = 1\n```\n\nText.', 'a head that opens with code');
     eq(sectionOf('### a [#a]\n\nText.\n\n#### Not the end\n\nMore.\n\n# The end\n', 'a'),
       '### a [#a]\n\nText.\n\n#### Not the end\n\nMore.', 'a heading of level 4 is part of the section, one of level 1 ends it');
+    const listed = '### a [#a]\n\n- ```md\n  ## In code\n  ```\n1. ~~~md\n   # So is this\n   ~~~';
+    eq([sectionOf(`${listed}\n\n### b [#b]\n\nText.\n`, 'a'), sectionOf(`${listed}\n\n### b [#b]\n\nText.\n`, 'b')],
+      [listed, '### b [#b]\n\nText.'], 'code on the line of a list item\'s marker is code, and the heading after it ends the section');
   }
 
   // ---------------------------------------------------------------- [[name(kind)]], as the generated pages read it
