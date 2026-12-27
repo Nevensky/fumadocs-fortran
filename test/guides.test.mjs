@@ -232,7 +232,10 @@ export default async function ({ ok, eq, out }) {
     'Up two: [x](../../x.html). Media: [m](../media/x.png). Other: [o](../search.html).', '',
     'Source: [file](../sourcefile/m.f90.html). Missing: [g](../module/gone.html).', '',
     '## Привет мир', '', '## 你好 世界', '', '## Ünïcödé - Straße', '', '## Example', '', '## Example', '', '## Example', '',
-    '## x_1', '', '## x_1', '', 'Repeats: [two](#example_1), [three](#example_2) and [x](#x_2).', ''].join('\n'));
+    '## x_1', '', '## x_1', '', 'Repeats: [two](#example_1), [three](#example_2) and [x](#x_2).', '',
+    'Write `[x](../lists/modules.html)` to link, as [y](../lists/modules.html) does.', '',
+    'An address over two lines: [m](../module/', 'm.html#', 'top).', '', 'Or to nothing: [g](../module/', 'none.html).',
+    ''].join('\n'));
   const fb = await buildOutputs({ root: fl, sources: ['src'], out: 'api', baseUrl: '/docs/api',
     pages: { dir: 'doc', out: 'guide', baseUrl: '/docs/guide' } });
   const notes = fb.files.get('guide/index.mdx') ?? '';
@@ -246,6 +249,8 @@ export default async function ({ ok, eq, out }) {
   ok(notes.includes('See [a](#a-b) and [log](#add_log_file-open-a-file-and-add-its-unit-to-self-log_units).')
     && [...notes.matchAll(/\]\(#([^)]+)\)/g)].every((m) => anchors.includes(m[1])), 'so the page\'s links to them resolve');
   ok(notes.includes('The [modules](/docs/api) and [procedures](/docs/api#p).'), 'FORD\'s lists lead to the overview');
+  ok(notes.includes('Write `[x](../lists/modules.html)` to link, as [y](/docs/api) does.'), 'a link in code stays as written');
+  ok(notes.includes('An address over two lines: [m](/docs/api/m#top).'), 'an address over two lines or more is one');
   eq(fb.diagnostics.map(lines), [
     'doc/index.md:13 warning link-unresolved: ../../x.html links to nothing: it leads out of FORD\'s output folder',
     'doc/index.md:13 warning link-unresolved: ../media/x.png links to nothing: pages.media is not set',
@@ -253,6 +258,7 @@ export default async function ({ ok, eq, out }) {
     'doc/index.md:15 warning link-unresolved: ../sourcefile/m.f90.html links to nothing: source files have no page '
       + 'without repo.url',
     'doc/index.md:15 warning link-unresolved: ../module/gone.html links to nothing: no module gone in the project',
+    'doc/index.md:41 warning link-unresolved: ../module/none.html links to nothing: no module none in the project',
   ], 'a link one folder up to nothing: link-unresolved at its line, a source file without repo.url told apart');
 
   // ---- media without pages (json-fortran: media_dir, no page_dir): copied into the reference's folder all the same

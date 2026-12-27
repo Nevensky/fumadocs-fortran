@@ -66,8 +66,29 @@ export function movedTo(slugs: readonly string[] | undefined): string | undefine
 // a path on the site after what starts a link in a page's Markdown: a Markdown link `](`, an href attribute (Card,
 // FortranRef), a graph node's click line (`click n1 href "`) or a hover card in an argument row's refs (`"href":"`)
 const SITE_LINK = /(\]\(|\bhref(?:"?\s*:\s*|\s*=\s*|\s+)["'])(\/(?!\/)[^\s"'()?#]*)/g;
-// a line that opens or closes a fenced code block: its run of backticks or tildes, and the word after it
-const FENCE = /^\s*(`{3,}|~{3,})\s*(\S*)/;
+// a line that opens or closes a fenced code block: the markers of the list items that open on it, its run of backticks
+// or tildes, and the word after it
+const FENCE = /^\s*((?:(?:[-*+]|\d{1,9}[.)])\s+)*)(`{3,}|~{3,})\s*(\S*)/;
+
+/** The language of the fenced code block that each line stands in, '' for its marks and none, undefined outside one. */
+export function fencedLines(lines: readonly string[]): (string | undefined)[] {
+  let fence = ''; // the run that opened the block
+  let language = '';
+  return lines.map((line) => {
+    const [, markers, run, word] = FENCE.exec(line) ?? [];
+    if (fence) {
+      // the block ends at a run of its fence's character, at least as long, with nothing around it
+      if (!run?.startsWith(fence) || markers || word) return language;
+      fence = '';
+      return '';
+    }
+    // backticks with another backtick after them on the line are inline code, not a fence
+    if (!run || (run[0] === '`' && line.slice(line.indexOf(run) + run.length).includes('`'))) return undefined;
+    fence = run;
+    language = word.toLowerCase();
+    return '';
+  });
+}
 
 /**
  * A line with `edit` applied to its text outside inline code spans, which are samples, as code blocks are. A span is a
@@ -97,26 +118,12 @@ function outsideCode(line: string, edit: (text: string) => string): string {
  */
 export function siteLinks(markdown: string): string {
   const link = (_: string, before: string, path: string) => before + siteHref(path);
-  // the run that opened the code block the line is in, and whether that block is a graph
-  let fence = '';
-  let graph = false;
-  return markdown
-    .split('\n')
-    .map((line) => {
-      const f = FENCE.exec(line);
-      if (fence) {
-        // the block ends at a run of its fence's character, at least as long, with nothing after it
-        if (f && f[1][0] === fence[0] && f[1].length >= fence.length && !f[2]) fence = '';
-        else if (graph) return line.replace(SITE_LINK, link);
-        return line;
-      }
-      // backticks with another backtick after them on the line are inline code, not a fence
-      if (f && !(f[1][0] === '`' && line.slice(line.indexOf(f[1]) + f[1].length).includes('`'))) {
-        fence = f[1];
-        graph = f[2].toLowerCase() === 'mermaid';
-        return line;
-      }
-      return outsideCode(line, (text) => text.replace(SITE_LINK, link));
+  const lines = markdown.split('\n');
+  const fenced = fencedLines(lines);
+  return lines
+    .map((line, i) => {
+      if (fenced[i] === undefined) return outsideCode(line, (text) => text.replace(SITE_LINK, link));
+      return fenced[i] === 'mermaid' ? line.replace(SITE_LINK, link) : line;
     })
     .join('\n');
 }

@@ -43,6 +43,7 @@ import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { names as registryNames } from '../../registry/read.mjs';
+import { fencedLines } from '../../src/docs/markdown.js';
 import {
   FIELDS, LABELS_NEEDED, checkAllow, compare, compareModules, describe, number, sumLabels,
 } from './compare.mjs';
@@ -261,17 +262,9 @@ const plainText = (s) => s.replace(/\\([!-/:-@[-`{-~])/g, '$1')
 export function headingNames(dir) {
   const out = new Set();
   for (const file of filesUnder(dir, '.mdx')) {
-    let fence = null;
-    for (const line of fs.readFileSync(file, 'utf8').split(/\r?\n/)) {
-      const mark = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
-      if (fence) {
-        if (mark && mark[1][0] === fence[0] && mark[1].length >= fence.length && !mark[2].trim()) fence = null;
-        continue;
-      }
-      if (mark) {
-        fence = mark[1];
-        continue;
-      }
+    const lines = fs.readFileSync(file, 'utf8').split(/\r?\n/);
+    const fenced = fencedLines(lines);
+    for (const line of lines.filter((_, i) => !fenced[i])) {
       const m = /^#{2,6}[ \t]+(.+?)[ \t]+\[#[^\]\s]+\][ \t]*$/.exec(line);
       if (m) out.add(plainText(m[1]).replace(/ · .*$/, '').toLowerCase());
     }

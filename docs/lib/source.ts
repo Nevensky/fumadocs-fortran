@@ -1,6 +1,6 @@
 import { llms, loader } from 'fumadocs-core/source';
 import { lucideIconsPlugin } from 'fumadocs-core/source/lucide-icons';
-import { absoluteUrl, docsRoute, getPageMarkdownUrl, siteHref, siteLinks } from './shared';
+import { absoluteUrl, docsRoute, fencedLines, getPageMarkdownUrl, siteHref, siteLinks } from './shared';
 import { defineDocs } from 'fumadocs-mdx/macro';
 import { applyMdxPreset } from 'fumadocs-mdx/config';
 import { metaSchema, pageSchema } from 'fumadocs-core/source/schema';
@@ -158,19 +158,9 @@ function showcasesAsPages(tree: PageTree.Root): PageTree.Root {
  * remarkDropTitles leaves out of its HTML, and which its Markdown copy carries as written.
  */
 function withoutTitles(markdown: string): string {
-  let fence = '';
-  return markdown
-    .split('\n')
-    .filter((line) => {
-      const f = /^\s*(`{3,}|~{3,})\s*(\S*)/.exec(line);
-      if (fence) {
-        if (f && f[1][0] === fence[0] && f[1].length >= fence.length && !f[2]) fence = '';
-        return true;
-      }
-      if (f && !(f[1][0] === '`' && line.slice(line.indexOf(f[1]) + f[1].length).includes('`'))) fence = f[1];
-      return fence || !/^# /.test(line);
-    })
-    .join('\n');
+  const lines = markdown.split('\n');
+  const fenced = fencedLines(lines);
+  return lines.filter((line, i) => fenced[i] !== undefined || !/^# /.test(line)).join('\n');
 }
 
 // llms.txt's index (docsLlms.index()) reads the page tree with a line a showcase (showcasesAsPages); the pages and

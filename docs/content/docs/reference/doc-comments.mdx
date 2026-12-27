@@ -80,8 +80,8 @@ and a commented-out directive such as `!!$omp` are never doc comments.
 
 ## FORD [#ford]
 
-FORD's comments are Markdown, made safe for MDX. A heading becomes a bold paragraph, so that the page's own headings
-keep their order. [Doc-comment syntax](/docs/agents/doc-comments#ford) has every rule.
+FORD's comments are Markdown, made safe for MDX. A heading becomes a bold paragraph of its own, so that the page's
+headings keep their order. [Doc-comment syntax](/docs/agents/doc-comments#ford) has every rule.
 
 <include>../../../snippets/doc-comments/ford-markdown.mdx</include>
 
@@ -127,7 +127,8 @@ shows its alt text, in italics.
 ## Doxygen [#doxygen]
 
 Doxygen's comments are plain text with commands, each written with `\` or `@`. The text is escaped, so `B(LDB,*)` and
-`a * b` stay as written, while the Markdown Doxygen reads is kept: bold, emphasis, code spans, code blocks and lists.
+`a * b` stay as written, while the Markdown Doxygen reads is kept: bold, emphasis, code spans, code blocks, links to a
+URL, lists and rules.
 
 <include>../../../snippets/doc-comments/doxygen.mdx</include>
 
@@ -163,8 +164,8 @@ FORD's environments and Doxygen's notes become Fumadocs' `Callout`:
 | | `\remark`, `\remarks` | Remark or Remarks, info |
 | `deprecated:` in the metadata | `\deprecated` | Deprecated, warn |
 
-A FORD environment ends at its end marker, such as `@endnote`, or else at the first blank line. A Doxygen note runs to
-the next command.
+A FORD environment ends at its end marker, such as `@endnote`, or else at the next marker or the first blank line. A
+Doxygen note runs to the next command.
 
 <include>../../../snippets/doc-comments/notes.mdx</include>
 

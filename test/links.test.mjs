@@ -147,6 +147,12 @@ export default async function ({ ok, eq, out }) {
   "in a type's summary too: the inventory's, and the one on its hover card");
   const noPages = buildPages(ir, { baseUrl: '/docs/api' }).pages.find((x) => x.path === 'geometry.mdx').mdx;
   ok(noPages.includes('Aliases: |proj|, /docs/api, |page|/tutorial/start.html'), 'without pages, |page| is no alias');
+  // a link that FORD's own page of the entity, one folder down, follows to a page
+  const up = ['[Start](../page/tutorial/start.html#', 'top), <a href="..//page/index.html">pages</a> and `[x](../page/x.html)`.'];
+  eq([{ page: '/docs/guide' }, {}].map((aliases) => renderDoc([{ dir: 'before', line: 1, lines: up }], { style: 'ford', aliases }).body),
+    ['[Start](/docs/guide/tutorial/start#top), [pages](/docs/guide) and `[x](../page/x.html)`.',
+      '[Start](../page/tutorial/start.html#top), [pages](..//page/index.html) and `[x](../page/x.html)`.'],
+    'a link to ../page/x.html leads to the page too, outside code, and stays as written without pages');
 
   // ---- diagnostics: once each, at the file and line of the doc that holds them
   const show = (d) => `${d.file}:${d.line} ${d.severity} ${d.code}: ${d.message}`;

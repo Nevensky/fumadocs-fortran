@@ -28,7 +28,7 @@ export default async function ({ ok, eq, out }) {
   eq(safeMarkdown('a {b} `c {d}` costs $5'), 'a \\{b\\} `c {d}` costs \\$5', 'braces and dollars escaped outside code');
   eq(safeMarkdown('<div class="x" style="color:red" onclick="f()">d</div>'), '<div className="x">d</div>', 'HTML attributes as JSX, unsafe ones dropped');
   eq(safeMarkdown('x<br>y <!-- hidden --> <https://x.org> a < b'), 'x<br />y  [https://x.org](https://x.org) a &lt; b', 'HTML normalised');
-  eq(safeMarkdown('# Title\ntext'), '**Title**\ntext', 'headings become bold paragraphs');
+  eq(safeMarkdown('text\n# Title\ntext'), 'text\n\n**Title**\n\ntext', 'headings become bold paragraphs of their own');
   eq(safeMarkdown('text\n\n    code line\n\nmore'), 'text\n\n```text\ncode line\n```\n\nmore', 'indented code becomes fenced');
   eq(safeMarkdown('```fortran\nx = {1}\n```'), '```f90\nx = {1}\n```', '```fortran becomes ```f90, contents untouched');
   eq(attr('type', 'character(len=*)'), ' type="character(len=*)"', 'string attribute');
@@ -38,7 +38,7 @@ export default async function ({ ok, eq, out }) {
   eq(plainText('**Bold** `code` [link](/x) $x^2$ a \\* b &lt;'), 'Bold code link x^2 a * b <', 'plain text');
   eq(plainText('`stdlib_linalg_lapack` wraps a_b_c and B(LDB,\\*) with *emphasis*'), 'stdlib_linalg_lapack wraps a_b_c and B(LDB,*) with emphasis', 'plain text keeps identifiers');
   eq(safeMarkdown('```fortran``` is inline code here'), '```fortran``` is inline code here', 'a line opening with inline ```code``` is not a fence');
-  eq(safeMarkdown('Usage\n=====\ntext\n\nNotes\n-----'), '**Usage**\ntext\n\n**Notes**', 'setext headings become bold paragraphs');
+  eq(safeMarkdown('Usage\n=====\ntext\n\nNotes\n-----'), '**Usage**\n\ntext\n\n**Notes**', 'setext headings become bold paragraphs');
 
   // ---- code blocks name languages a fumadocs site can highlight
   eq(['Python', '{.python}', '.python', '{ .python #id }', 'f#', 'none', 'output', 'fortran77', 'ftn', 'fypp', 'F08', 'math'].map((l) => codeLang(l)),
@@ -377,15 +377,16 @@ export default async function ({ ok, eq, out }) {
 
   // ---- the headings option (SPEC §2.9's guides, the overview's introduction): headings stay headings, with unique ids
   {
-    const text = ['# Getting started', 'Read this {first}.', '', 'Setext *two*', 'lines', '---', '', '```text', '# not a heading',
-      '```', '', '## Getting started', '', 'Top level', '===', '', '- an item', '', '#hashtag is text', '', '## Links: [[x]]'].join('\n');
+    const text = ['# Getting started', 'Read this {first}.', '', 'Setext *one*', '---', '', 'Two', 'lines', '---', '',
+      '```text', '# not a heading', '```', '', '## Getting started', '', 'Top level', '===', '', '- an item', '', '#hashtag is text', '', '## Links: [[x]]'].join('\n');
     const d = renderDoc(block(text, 'before'), { headings: true, resolve: (n) => (n === 'x' ? '/x' : null) });
     eq(d.body.split('\n\n'), ['# Getting started [#getting-started]', 'Read this \\{first\\}.',
-      '## Setext *two* lines [#setext-two-lines]', '```text\n# not a heading\n```', '## Getting started [#getting-started_1]',
+      '## Setext *one* [#setext-one]', 'Two\nlines', '---', '```text\n# not a heading\n```', '## Getting started [#getting-started_1]',
       '# Top level [#top-level]', '- an item', '#hashtag is text', '## Links: [`x`](/x) [#links-x]'],
-    'ATX and setext headings keep their depth and get ids, repeated ids a number; code, list items and #text stay');
+    'ATX headings and setext ones, of a line, keep their depth and get ids, repeated ids a number; code, list items and '
+      + '#text stay');
     eq(d.summary, 'Read this \\{first\\}.', 'the summary is the first paragraph, not a heading');
-    eq(renderDoc(block('# Title\ntext', 'before')).body, '**Title**\ntext', 'without the option, a heading is a bold paragraph');
+    eq(renderDoc(block('# Title\ntext', 'before')).body, '**Title**\n\ntext', 'without the option, a heading is a bold paragraph');
     eq([renderDoc(block('# The *fast* path\n\nRuns fast.', 'before')).summary,
       renderDoc(block('# Title\ntext on the next line', 'before')).summary,
       renderDoc(block('# The `a*b` op\n\nMultiplies.', 'before')).summary,
@@ -398,6 +399,14 @@ export default async function ({ ok, eq, out }) {
       renderDoc(block('## Modules', 'before'), { headings: { ids } }).body, [...ids]],
     ['## Modules [#modules_1]', '## Modules [#modules_2]', ['modules', 'modules_1', 'modules_2']],
     'ids taken on the page are kept apart, and the docs of one page share them');
+    // as FORD 7.0.13 has them, but that a repeated id gets a number and that {a, b} stays
+    const named = ['## Own {#Own_Id}', '### solve', '### Closed ## {: #closed .x }', 'Below {#solve}', '---', 'In C#', '---', '### Set {a, b}',
+      '### Ten {.x}', '<h3 class="x" id="html">Tag</h3>', '### Again {#Own_Id}', '### `code {#c}`', '### An odd one {#a]b}',
+      '<h3 id="a]b">Tag</h3>'].join('\n\n').replace(/\n\n---/g, '\n---');
+    eq(renderDoc(block(named, 'before'), { headings: true }).body.split('\n\n'), ['## Own [#Own_Id]', '### solve [#solve_1]',
+      '### Closed [#closed]', '## Below [#solve]', '## In C# [#in-c]', '### Set \\{a, b\\} [#set-a-b]', '### Ten [#ten]', '### Tag [#html]',
+      '### Again [#Own_Id_1]', '### `code {#c}` [#code-c]', '### An odd one [#an-odd-one]', '### Tag [#tag]'],
+    'a heading has the id that its attributes give it, which one made of a text makes way for, and does not show them');
     eq(renderDoc(block('Text.\n\n@note\n# In a note\n@endnote', 'before'), { headings: true }).body,
       'Text.\n\n<Callout type="info" title="Note">\n\n**In a note**\n\n</Callout>', 'a note\'s heading stays bold');
   }

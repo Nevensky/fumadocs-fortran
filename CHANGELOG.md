@@ -70,6 +70,53 @@ the components' props, so pin the version you use. The model that `dump` prints 
   first text. It was the block, where that has `~~~` marks, or the half after a blank line in it. A module's page then
   lacked a `~~~` block, or showed all that follows as code. With `output.math: 'code'`, the word "latex" stood before a
   display formula in a summary. A `\details` begins a paragraph, also after the text of a `\pre` or a `\par`.
+- **Summaries cut too early.** A summary goes on after `i.e.`, "Dr.", "Eq. 3", `.and.` or a `.TRUE.` within a sentence,
+  and after a full stop in a link, in code or in emphasis, where it stopped. What stands before a comment's first text
+  is passed over: a list or a rule, and in FORD's style a note, a table and a README's badges too. It was the summary,
+  or ran into it, and a module's page repeated its summary below such a rule. A list, a table or a quote right below the
+  text ends a summary, also after a `\brief`. A comment that is a list alone has its first item for summary, and one
+  laid out as a man page what stands after `NAME`. A paragraph may begin with a tag such as `<b>`.
+- **Headings in doc comments.** A heading is a bold paragraph of its own, where it ran into the text above and below it.
+  An underline makes a heading of one line, not of the whole paragraph above it. An HTML heading alone on its line, such
+  as `<h2>Method</h2>`, is a heading in every style, where its tags showed as text. In FORD's, so is `##Method`, with no
+  blank after its marks. A heading in a list item stays in the item. Lines indented as code right below a heading, a
+  rule or a block of code are code.
+- **HTML in doc comments.** In FORD's style, three or more `<li>` items or `<tr>` rows without end tags, each on its
+  line, stopped `generate` and `check` with a TypeError. An indented table, or a list in a list, showed its tags as text
+  or as code. Bold around an HTML list, or text beside a `<p>` in a `<div>`, made a page that did not compile. So did
+  stars in two elements, as in `<tt>real*8</tt> and <tt>real*4</tt>`, and an element over two paragraphs of a quote. In
+  Doxygen's, so did a table with a blank line or `\code` between its rows, or with `\code` in a cell, while `<td>\code`,
+  `<li><pre>` and the tags of `x<sup>*</sup> and y<sup>*</sup>` showed as text. What stands between two rows goes into
+  the cell before it, as in Doxygen. A `~` is text in FORD's style, as FORD has no strikethrough.
+- **Lists in Doxygen's comments.** The code, `\verbatim` and HTML between numbered steps stay in their step, and the
+  steps count on, where each read "1.". The items of `-#` are numbered, and ran together before. Nested items are
+  nested, and an item may begin with a bold word. A `.` alone on its line ends a list, and `***` or `---` is a rule:
+  both showed as text. `\pre`, `\post` and `\invariant` keep their label before a list or a code block, and `\tparam`
+  and `\exception` keep the lists and the code in them.
+- **Commands in Doxygen's comments.** Several `\retval` are a list, where they ran together. The lines below `\author`,
+  `\copyright`, `\date`, `\since` and `\version` belong to the command, and went into the summary or the text. So do the
+  names below a `\see`, which links a `\ref`, an `<a href>` and `[text](https://…)`, too. Such a Markdown link works in
+  the text as well. A block of code and commands such as `\retval`, `\todo` and `\author` may start in the middle of a
+  line. `\param [in] n` is read, as is a name on the line below. `\ref name "title"` shows the title, `\%` and `\#` are
+  the character alone, and the marks of a group, `@{` and `@}`, show nothing.
+- **Notes in FORD's comments.** The text after `@endnote` on its line follows the note, and a whole
+  `@note … @endnote` on one line is a note. A note with no end marker ends at the next marker, too, and one in another
+  is a callout in it. One that is indented in a list item stays in the item with what follows it, which was shown as
+  code.
+- **Links to FORD's pages.** In a doc comment, a link to `../page/specs/solver.html`, as FORD's output needs it, leads
+  to the converted page, as `|page|/specs/solver.html` does. It led nowhere. A link whose address goes over a line's end
+  is a link, as in FORD, and an HTML tag that does so is a tag. Both showed as text. The id that an author gives a
+  heading, as in `## Solver {#solve}`, is its anchor on a converted page, where it showed in the title.
+- **Code that did not show as code.** A fenced block may open on the line of its list item's marker, as in
+  ```` - ```fortran ````. Its marks showed as text, and what followed could be read as code, also by `check --render`
+  and by `<auto-fortran>`. Preprocessor lines at the margin no longer end the block of an item. In FORD's style, code
+  two columns in below `1. First:`, and the text below that code, belong to the step. They ended the list, and the text
+  ran into the next steps. A fence that nothing closes ends with its list item there, a code span may go over a line's
+  end, and a `|` in one stays in its table cell. In Doxygen's, a span may have two backticks or more, a star in one ends
+  no emphasis, and `` `a' `` is a quoted word. `<tt>a</tt><tt>b</tt>` is code twice there, where it was one span with
+  backticks in it. A backtick that opens no code breaks no `[[link]]` or maths beside it. A `[[link]]` in indented code
+  or in a `<pre>` block stays as written. What follows `</pre>` on its line is read as a line of its own, where an
+  `@endnote` showed as text. After `~~~ Title ~~~`, which is text, all of a comment in FORD's style showed as code.
 
 ## 0.9.1 (2026-12-11)
 

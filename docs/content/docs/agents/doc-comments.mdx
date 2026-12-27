@@ -90,12 +90,20 @@ FORD's comments are Markdown as FORD's Python-Markdown reads it, made safe for M
 
 | Written | On the page |
 | --- | --- |
-| paragraphs, emphasis, lists, code spans, block quotes, tables | Markdown, as written |
-| a heading, `#` or underlined | a bold paragraph, so that the page's headings keep their order |
+| paragraphs, emphasis, lists, code spans, block quotes, tables | Markdown, as written; a `\|` in a code span stays in its table cell |
+| a heading: `# Title`, `##Title`, one line underlined, or an HTML one alone on its line | a bold paragraph of its own, so that the page's headings keep their order, without attributes such as `{#id}` |
 | a fenced code block | its language as Shiki names it (`fortran` becomes `f90`), and the words after it or in its braces, as in ```` ```{.python title="x.py"} ````; a language Shiki lacks becomes `text`, unless [`output.languages`](/docs/reference/configuration#output-languages) (unreleased) names it |
-| indented code, four columns past its list's level; a `<pre>` block | a `text` block |
-| an HTML tag | JSX when it pairs within its paragraph or stands as a block element, else text; attributes other than the common ones, such as `style` and `onclick`, are dropped |
+| `~~~ Title ~~~`; a fence on a list marker's line that its item does not close | text |
+| a fence or `<pre>` right below a list item's text, and the text right below that code | in the item, where it stands right of the item's marker |
+| indented code, four columns past its list's level, below a blank line, a heading, a rule or other code, but not in a block element of HTML | a `text` block |
+| a `<pre>` block that begins a line | a `text` block; what follows its end tag is a block of its own |
+| an HTML tag | JSX when it pairs within its paragraph, or stands as a block element that is not indented as code; else text, as is a `<table>` without a row |
+| emphasis that starts and ends in different elements, as the stars of `<tt>real*8</tt> and <tt>real*4</tt>` would | text |
+| an end tag that HTML may leave out, such as `</li>` | added; one with no start tag, such as a stray `</ul>`, is left off |
+| what stands between two rows of an HTML table | goes into the cell before it, as a table holds only rows |
+| attributes of a tag | the common ones; `style`, `onclick` and the like are left off |
 | an HTML comment | dropped |
+| `~` | text, as FORD has no strikethrough |
 | `<https://…>` | a link |
 | `{`, `}` and `$` that are not maths; `import` and `export` at a line's start | escaped |
 | `[TOC]` on a line of its own | dropped |
@@ -116,9 +124,13 @@ metadata, so a later `version: 2` is text.
 ### Environments [#ford-environments]
 
 `@note`, `@warning`, `@todo`, `@bug` and `@history`, in any case, start at a line that begins with the marker and take
-the rest of that line. Each runs to its `@end` marker (`@endnote`, `@endwarning`, …), or, with none, to the first
-blank line outside code; a marker in code is text. Each becomes the callout that
-[Notes and warnings](/docs/reference/doc-comments#notes-and-warnings) gives it.
+the rest of that line. Each becomes the callout that
+[Notes and warnings](/docs/reference/doc-comments#notes-and-warnings) gives it, in the list item it is indented in.
+
+- An environment runs to its `@end` marker (`@endnote`, `@endwarning`, …), past blank lines and other environments. The
+  marker may stand anywhere on a line; the text after it follows the callout.
+- With no `@end` marker, it runs to the next marker or to the first blank line outside code.
+- A marker in code is text, as is an `@end` marker with nothing to end.
 
 ### Links, aliases and includes [#ford-links]
 
@@ -169,7 +181,7 @@ A `|name|` alias in a FORD comment is replaced outside code, as [Aliases](/docs/
 
 | Include, `{!file!}` | Rule |
 | --- | --- |
-| where it is read | in a comment of any style, outside code, before the style is chosen |
+| where it is read | in a comment of any style, before the style is chosen; outside code, but in a `<pre>` block too |
 | the file | from [`docs.includeRoot`](/docs/reference/configuration#docs-includeroot) (FORD's `md_base_dir`), only from under the root |
 | an include in it | read too, but never a file that is already being included |
 | a file that cannot be read | nothing, with no message |
@@ -183,11 +195,16 @@ A `|name|` alias in a FORD comment is replaced outside code, as [Aliases](/docs/
 ## Doxygen [#doxygen]
 
 - Text is plain and escaped, so `B(LDB,*)` or `a * b` keeps its characters, and an underscore inside a name stays.
-  Doxygen's own Markdown survives: `**bold**`, `*emphasis*`, code spans, list items and fenced code blocks, which are
-  Fortran where they name no language.
+  Doxygen's own Markdown survives: `**bold**`, `*emphasis*`, code spans, links to a URL, lists, rules such as `***` and
+  fenced code blocks, which are Fortran where they name no language. A line of hyphens is a rule below text too.
+- A list item starts with `-`, `*` or `+`, with a number and `.` or `)`, or with `-#`, which numbers it. One further
+  right than the item above is nested in it; on the item's own line, only `\li` nests. The lines, code and HTML below an
+  item belong to it up to a blank line, and after one where they stand right of its marker. A `.` alone on a line ends
+  the lists whose markers stand at its column or right of it, but for one of `\li`, which ends at a blank line.
 - A command at the start of a line, such as `\brief`, `\param` or `\note`, starts a section that runs to the next one,
-  blank lines included. The commands of [the mid-line list](#keywords) start one in the middle of a line too, except in
-  a fenced, `\code` or `\verbatim` block. Once a comment is Doxygen's, every command works with `@` as with `\`.
+  blank lines included. The commands of [the mid-line list](#keywords) start one in the middle of a line too, but not in
+  code, nor as the word of a `\c`. A block of code may start after text on its line, and text may follow its end.
+- Once a comment is Doxygen's, every command works with `@` as with `\`.
 - The entry shows, whatever their order: the summary, the text, the Type parameters and Exceptions lists, the
   callouts, the See also line, then the small line of authors and dates.
 
@@ -195,19 +212,19 @@ A `|name|` alias in a FORD comment is replaced outside code, as [Aliases](/docs/
 
 | Command | On the page |
 | --- | --- |
-| `\brief`, `\short` | the summary, at the top; several are joined; a code block, a `\verbatim` block or a display formula on a line of its own ends it |
+| `\brief`, `\short` | the summary, at the top; several are joined; a list, a rule, a code or `\verbatim` block, a heading, an HTML list, table or quote, or a display formula on a line of its own ends it |
 | `\details`, `\detail` | the text after the summary |
-| `\param name`, `\param[in] name` | the argument's doc, in its row; `\param a, b` documents both |
+| `\param name`, `\param[in] name` | the argument's doc, in its row; `\param a, b` documents both; the name may stand on the next line |
 | `\return`, `\returns`, `\result` | the doc of a function's result row, or a Returns line for a subroutine |
-| `\retval value` | `value: text`, added to the result's doc or the Returns line |
+| `\retval value` | an item of a list, `value` in code before its text, below what `\return` says |
 | `\tparam name`, `\exception name`, `\throw name`, `\throws name` | a Type parameters or Exceptions list |
 | `\note`, `\warning`, `\attention`, `\remark`, `\remarks`, `\bug`, `\todo`, `\deprecated` | a callout, as [Notes and warnings](/docs/reference/doc-comments#notes-and-warnings) lists |
-| `\pre`, `\post`, `\invariant` | Precondition, Postcondition or Invariant, in bold before the text |
-| `\see`, `\sa` | a See also line: a name of the code links to its entry, a URL is a link, any other word is code |
-| `\author`, `\authors`, `\date`, `\version`, `\since`, `\copyright` | the small line at the end; several of one kind are joined |
+| `\pre`, `\post`, `\invariant` | Precondition, Postcondition or Invariant, in bold before the text, or above a list or a code block; an empty section shows nothing |
+| `\see`, `\sa` | a See also line: a name of the code links to its entry, a URL, `<a href="…">` or `[text](https://…)` is a link, any other word is code; it goes on below after a comma, and with a line that holds names alone |
+| `\author`, `\authors`, `\date`, `\version`, `\since`, `\copyright` | the small line at the end, with the lines below up to a blank line; several of one kind are joined, as are the items of a list |
 | `\ingroup name` | the page of an external procedure: one page per name, else per file ([Generated files](/docs/reference/generated-files)) |
-| `\par title`, `\section`, `\subsection`, `\subsubsection`, `\paragraph` | the title in bold, starting a paragraph; a section's label is dropped, and `\par` alone only starts a paragraph |
-| `\li`, `\arg` | a list item; a line after it carries it on |
+| `\par title`, `\section`, `\subsection`, `\subsubsection`, `\paragraph`; `<h1>` to `<h6>` | the title in bold, starting a paragraph; a section's label is dropped, and `\par` alone only starts a paragraph |
+| `\li`, `\arg` | a list item; the lines and code after it, up to a blank line, carry it on |
 | `\verbatim` … `\endverbatim` | read as [LAPACK](#lapack) writes it |
 | `\code` … `\endcode` | a code block, in Fortran unless `\code{.py}` or the like names a language, which is read as [a fence's](#ford) is |
 | `<pre>` … `</pre>` | a `text` block |
@@ -215,19 +232,21 @@ A `|name|` alias in a FORD comment is replaced outside code, as [Aliases](/docs/
 | `\copydoc`, `\copybrief`, `\copydetails name` | a line See `name`, linked when it has an entry |
 | `\b word`; `\c word`, `\p word`; `\e word`, `\em word`, `\a word` | bold; code; emphasis |
 | `<b>`, `<strong>`; `<tt>`, `<code>`; `<i>`, `<em>` | bold; code; emphasis |
-| `<a href="…">` | a link, except a `javascript:` one |
-| `\ref name` | a link to the entry of `name`, else the name in code |
+| `<a href="…">`, `[text](https://…)` | a link, except a `javascript:` one |
+| `\ref name`, `\ref name "title"` | a link to the entry of `name`, else the name in code; the title stands in its place |
 | `\cite key` | `[key]` |
 | `\n` | a line break |
+| `\%`, `\#`, `\\`, `@@` and Doxygen's other escapes | the character |
 | other HTML tags; character references such as `&lt;` | JSX when they pair; decoded |
-| a Markdown image | text |
+| words from a backtick to a quotation mark, `` `like these' `` | in quotation marks |
+| a Markdown heading, table or image, or a link to a file | text |
 | any other command | the text as written |
 
 ### Commands left out [#doxygen-dropped]
 
 | Commands | Dropped |
 | --- | --- |
-| `\callgraph`, `\callergraph`, `\hidecallgraph`, `\hidecallergraph`, `\showinitializer`, `\hideinitializer`, `\showrefby`, `\hiderefby`, `\showrefs`, `\hiderefs`, `\nosubgrouping`, `\showinlinesource`, `\hideinlinesource`, `\privatesection`, `\protectedsection`, `\publicsection`, `\anchor name`; `\image` for `latex`, `rtf`, `docbook` or `xml` | with their line, as they steer Doxygen's own output |
+| `\callgraph`, `\callergraph`, `\hidecallgraph`, `\hidecallergraph`, `\showinitializer`, `\hideinitializer`, `\showrefby`, `\hiderefby`, `\showrefs`, `\hiderefs`, `\nosubgrouping`, `\showinlinesource`, `\hideinlinesource`, `\privatesection`, `\protectedsection`, `\publicsection`, `\anchor name`; `\image` for `latex`, `rtf`, `docbook` or `xml`; `@{` alone on a line; `@}` at the start of one | with their line, as they steer Doxygen's own output |
 | `\htmlonly`, `\latexonly`, `\manonly`, `\rtfonly`, `\xmlonly`, `\docbookonly` | with what they hold, to their end command |
 | `\defgroup`, `\addtogroup`, `\fn`, `\class`, `\struct`, `\name`, `\internal`, `\endinternal`, `\cond`, `\endcond` | with the rest of their line; the lines between them stay, so an `\internal` or `\cond` section is shown |
 
@@ -238,7 +257,7 @@ block, and for each argument a `\param` with a `\verbatim` block.
 
 | Written | On the page |
 | --- | --- |
-| a `\brief` that only names the routine, as BLAS's `\brief \b DGEMM` | not the summary: the first sentence of the Purpose is |
+| a `\brief` that only names the routine, as BLAS's `\brief \b DGEMM`, or is empty | not the summary: the first sentence of the Purpose is |
 | `\par Purpose:` | the title Purpose, in bold |
 | in `\verbatim`, a paragraph whose lines all start at the margin | text, its lines run together |
 | in `\verbatim`, a paragraph with indented lines, or with two or more lines that start with `=`, `<`, `>`, `If` or a quoted option such as `'N':` | its layout, in a `text` block |
@@ -275,13 +294,26 @@ blocks. In a page's description and in hover cards, maths is its TeX, as plain t
 
 ## Summaries [#summaries]
 
-In FORD, a doc's summary is its first paragraph of text, passing over a callout, a code block, a heading and a line
-that is only bold. In Doxygen, it is the `\brief`, or else the first sentence of the text; a `\brief` that is only the
-item's name is passed over.
+In FORD, a doc's summary is its first paragraph of text, which a list, a table or a quote below the text ends. It passes
+over a callout, a code block, a list, a table, a rule, a heading, a line that is only bold and a paragraph of images.
+Where a doc holds nothing else, it is the first text of its callouts, or else of its Markdown list. A comment laid out
+as a man page, with the heading NAME and `name - what it does` below, gives what stands after the hyphen.
+
+In Doxygen, it is the `\brief`, or else the first sentence of that paragraph; a `\brief` that is only the item's name is
+passed over. A full stop before a blank ends the sentence, but for:
+
+- one in a code span, in a link's text or in emphasis;
+- those of i.e., e.g., cf., vs., viz., al., approx., resp., Dr., Prof., Mr. and Mrs.;
+- before a number, those of No., p. and pp.;
+- that of a Fortran operator, such as `.and.`;
+- unless a word with a capital letter follows, those of etc., Eq., Fig., Ref., Sec., Chap. and Vol., of `.true.`,
+  `.false.` and an operator of your own, such as `.cross.`, and of an ellipsis.
+
+A `\brief` serves where another full stop would cut the sentence.
 
 | The summary, as plain text | Cut |
 | --- | --- |
-| the description of a module's, submodule's, program's or block data's page, under its title | 300 characters, at a word; the text below leaves out a summary of up to 300 characters without markup |
+| the description of a module's, submodule's, program's or block data's page, under its title | 300 characters, at a word; the text below leaves out a summary that opens it, of up to 300 characters and without markup |
 | the unit's card on the overview page | none |
 | the description of a page of external procedures that holds one | 300 characters, at a word |
 | the hover card of a type, a named constant or a type parameter that a row's type names | 200 characters |

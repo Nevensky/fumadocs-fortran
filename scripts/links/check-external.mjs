@@ -25,6 +25,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { load, lookup } from '../../registry/read.mjs';
+import { fencedLines } from '../../src/docs/markdown.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const PAGES = path.join(ROOT, 'docs/content/docs/showcase');
@@ -46,7 +47,6 @@ const byText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 // a URL as GFM autolinks one, or as a link destination or an attribute value holds it: it ends at white space, a quote,
 // <, >, a backtick, a brace, a bracket, | ^ or a backslash
 const URL_TEXT = /(?<![\w@/.-])(?:https?:\/\/|www\.)[^\s<>"'`{}[\]|^\\]+/gi;
-const FENCE = /^ {0,3}(`{3,}|~{3,})(.*)$/;
 // an inline code span: a run of backticks, its text, and a run as long
 const CODE_SPAN = /(?<!`)(`+)(?!`)[\s\S]*?[^`]\1(?!`)/g;
 
@@ -104,17 +104,9 @@ export function normalUrl(text) {
  */
 export function urlsOf(text) {
   const out = new Set();
-  let fence = null;
-  for (const line of text.split(/\r?\n/)) {
-    const mark = FENCE.exec(line);
-    if (fence) {
-      if (mark && mark[1][0] === fence[0] && mark[1].length >= fence.length && !mark[2].trim()) fence = null;
-      continue;
-    }
-    if (mark && !(mark[1][0] === '`' && mark[2].includes('`'))) {
-      fence = mark[1];
-      continue;
-    }
+  const lines = text.split(/\r?\n/);
+  const fenced = fencedLines(lines);
+  for (const line of lines.filter((_, i) => !fenced[i])) {
     const prose = plain(line.replace(CODE_SPAN, ' '));
     for (const m of prose.matchAll(URL_TEXT)) {
       const url = normalUrl(trimUrl(m[0]));

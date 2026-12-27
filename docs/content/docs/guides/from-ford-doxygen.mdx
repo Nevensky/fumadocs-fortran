@@ -143,8 +143,9 @@ With `page_dir`, `init` adds a `pages` entry to the config. Each run then conver
 pages of the site, at `/docs/guide`. The sidebar follows `ordered_subpage`, and the files the pages show are copied
 beside them. The files of `media_dir` go into the reference's folder, where FORD puts them.
 
-Links between the pages, and FORD's links into the reference such as `../module/solver.html`, lead to the new
-addresses. A link that leads nowhere is a `link-unresolved` warning at its page's line.
+Links between the pages, FORD's links into the reference such as `../module/solver.html` and a doc comment's links to
+the pages such as `../page/solver.html` lead to the new addresses. A page's link that leads nowhere is a
+`link-unresolved` warning at its line.
 [Pages](/docs/agents/ford-doxygen#pages) has the complete rules.
 
 Doxygen's `\mainpage` and `\page` blocks are not converted: write them as pages of the site. In those, `[[links]]`,
