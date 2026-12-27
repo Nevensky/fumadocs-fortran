@@ -13,7 +13,7 @@ import path from 'node:path';
 // what a log must match, in place of the heading's words, for a heading with placeholders (PAGE, N) or with a name
 // that a run cannot give (fypp, which no run here has). A symptom's heading says what the page or the site shows, and
 // its check is the phase named, or the entry's below.
-const ENTRIES = {
+export const ENTRIES = {
   'docs-exists': { message: true },
   // the Git installs below: the page's command, npm 12 with and without --allow-git=root, npm 11.12.1, no Git on PATH
   // and a repository Git cannot read (Limits' npm matrix, which the entry links, has the rest)
@@ -68,6 +68,8 @@ const ENTRIES = {
     + '(rc/logs/007-stdlib-build-.log, exit 137), the page\'s Large codes' },
   // check --render on a page broken on purpose (Diagnose, below) names its file, line and column
   'generated-page': {},
+  // no run can make TanStack Start leave a page empty each time; init on a site of it prints the entry's line
+  'empty-page': {},
   'graphs-as-code': { from: 'site-setup' },
   maths: { from: 'site-setup' },
   'no-letters': { from: 'site-setup' },
@@ -453,6 +455,31 @@ export default {
       });
       ctx.expect(w.out.includes('watching for changes, polling every 500 ms'),
         'with FUMADOCS_FORTRAN_WATCH=poll, --watch does not say it polls');
+    }
+
+    // ---- a TanStack Start site whose vite.config.ts has the entry's block without its marked line: init prints that
+    // line, and with it finds nothing to add to the file
+    {
+      const mark = ' // [!code ++]';
+      const lines = page.blocks.find((b) => b.sections.includes('empty-page'))?.body.split('\n') ?? [];
+      const added = lines.filter((l) => l.endsWith(mark)).map((l) => l.replace(mark, '').trim());
+      ctx.expect(added.length === 1, `#empty-page marks ${added.length} lines, not one`);
+      const init = (name, config) => {
+        const dir = ctx.scratch(name);
+        const site = path.join(dir, 'docs');
+        fs.cpSync(path.join(ctx.project, 'src'), path.join(dir, 'src'), { recursive: true });
+        fs.mkdirSync(site);
+        fs.writeFileSync(path.join(site, 'package.json'),
+          '{ "dependencies": { "@tanstack/react-start": "^1.170.0", "fumadocs-mdx": "^16.1.0" } }\n');
+        fs.writeFileSync(path.join(site, 'vite.config.ts'),
+          `export default defineConfig({ plugins: [\n${config.join('\n')}\n] });\n`);
+        return ctx.run(`${fdf} init --root ..`, { cwd: site, label: `init, ${name}` }).out;
+      };
+      const without = init('tanstack-start', lines.filter((l) => !l.endsWith(mark)));
+      ctx.expect(without.split('\n').some((l) => l.startsWith('  + ') && l.slice(4).trim() === added[0]),
+        `init on a TanStack Start site does not print ${added[0]}`);
+      const withIt = init('tanstack-start-filter', lines.map((l) => l.replace(mark, '')));
+      ctx.expect(withIt.includes('vite.config.ts has its edits already'), 'with the filter, init still prints an edit');
     }
 
     // ---- building: the sidebar's meta.json, a file from above the site, the search route

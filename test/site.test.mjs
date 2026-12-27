@@ -33,6 +33,15 @@ export default async function ({ ok, eq, here, out }) {
     ok(r.status === 0, `docs/${[script, ...args].join(' ')} passes: ${said.slice(-15).join('\n')}`);
   }
 
+  // ---- the guides' test, which runs before a deployment and not on a pull request, has a check for each entry of
+  // Troubleshooting, and none for an entry that the page lacks
+  {
+    const { ENTRIES } = await import(pathToFileURL(path.join(docs, 'scripts/phases/troubleshooting.mjs')).href);
+    const entries = read('docs/content/docs/guides/troubleshooting.mdx').matchAll(/^### .*\[#([\w-]+)\]$/gm);
+    eq(Object.keys(ENTRIES).sort(), [...entries].map((m) => m[1]).sort(),
+      "docs/scripts/phases/troubleshooting.mjs has a check for each entry of Troubleshooting");
+  }
+
   // ---- the dev server: docs/package.json's dev script starts next dev without source maps, which the Showcase's
   // large pages need, and scripts/docs.sh dev runs that script rather than a next dev of its own
   ok(/\bnext dev\b.*--disable-source-maps/.test(JSON.parse(read('docs/package.json')).scripts?.dev ?? ''),
