@@ -289,6 +289,40 @@ export default async function ({ ok, eq, here, out }) {
       }
       eq([thrown instanceof RenderSetupError, thrown?.missing], [true, ['react', 'react-dom', '@mdx-js/mdx', 'remark-gfm']],
         'loadRenderer(): a RenderSetupError with the packages missing');
+
+      // the site as pnpm installs it: its node_modules has links to the packages that it names, whose folders in .pnpm
+      // have their own dependencies beside them
+      const modules = path.join(tmp, 'node_modules');
+      const put = (place, files, site = tmp) => {
+        const folder = path.join(site, 'node_modules', place);
+        fs.mkdirSync(folder, { recursive: true });
+        for (const [name, text] of Object.entries(files)) fs.writeFileSync(path.join(folder, name), text);
+      };
+      const link = (place, folder) => {
+        fs.mkdirSync(path.dirname(path.join(modules, place)), { recursive: true });
+        fs.symlinkSync(folder, path.join(modules, place), 'junction');
+      };
+      const installed = (name) => path.dirname(need.resolve(name));
+      const stub = (text) => ({ 'package.json': '{ "type": "module", "exports": "./index.js" }', 'index.js': text });
+      for (const name of ['react', 'react-dom']) link(name, installed(name));
+      for (const [name, dependency] of [['fumadocs-mdx', '@mdx-js/mdx'], ['fumadocs-core', 'remark-gfm']]) {
+        const beside = `.pnpm/${name}/node_modules`;
+        put(`${beside}/${name}`, { 'package.json': '{ "exports": { "./package.json": "./package.json" } }' });
+        link(name, path.join(modules, beside, name));
+        link(`${beside}/${dependency}`, installed(dependency));
+        put(`${beside}/remark-math`, stub('export default () => {};\n'));
+      }
+      const page = { path: path.join(tmp, 'table.mdx'), mdx: '| a |\n| --- |\n| b |\n' };
+      const strict = await loadRenderer(tmp);
+      const table = await strict.render(page);
+      ok(table.includes('<td>b</td>'),
+        `a site that has @mdx-js/mdx and remark-gfm only through fumadocs-mdx and fumadocs-core renders: ${table}`);
+      eq(strict.math, false, 'remark-math, a plugin that the site itself imports, from the site alone');
+      // a site inside that one, as Node.js 18 looks once for the package.json of a package that a site lacks
+      const own = path.join(tmp, 'own');
+      put('@mdx-js/mdx', stub("export const createProcessor = () => ({ process: () => '' });\n"
+        + "export const run = () => ({ default: () => 'its own' });\n"), own);
+      eq(await (await loadRenderer(own)).render(page), 'its own', "the site's own @mdx-js/mdx before Fumadocs'");
     }
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });

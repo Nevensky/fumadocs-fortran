@@ -5,10 +5,10 @@
 // configure-pages' outputs and GitHub's variables given; the build's prebuild script generates the reference, linked at
 // GITHUB_SHA by the guide's repo line), and the export checked with docs/scripts/check-links.mjs under /my-docs, as
 // GitHub Pages serves it: every link, asset, same-page anchor, the page actions' Markdown URL and the search index.
-// Then what else the guide says: row cards, source links, Open Graph images, the Open in GitHub links, the search index
-// (at api/search, fetched under the base path), the old pages in public/, the development server under the base path
-// (its links on it, and 404 off it) and the generated folder out of Git; and the three GitHub Pages entries of
-// Troubleshooting, each seeded, with the problem check-links reports.
+// Then what else the guide says: row cards, source links, a page's image, Open Graph images, the Open in GitHub links,
+// the search index (at api/search, fetched under the base path), the old pages in public/, the development server under
+// the base path (its links on it, and 404 off it) and the generated folder out of Git; and the three GitHub Pages
+// entries of Troubleshooting, each seeded, with the problem check-links reports.
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
@@ -27,7 +27,11 @@ title: Cards check
 </FortranArgs>
 
 **Calls:** <FortranRef href="/docs/api/solver_kernels#dense_matrix" title="type dense_matrix">\`dense_matrix\`</FortranRef>
+
+![A plot](/plot.png)
 `;
+/** An image of one pixel. */
+const PLOT = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
 
 /** The jobs of the guide's workflow and their steps, read by indentation (the guide's own layout). */
 function parseWorkflow(text) {
@@ -136,6 +140,7 @@ export default {
     // the cards the generator writes for an argument of a type of the project, which the example's public
     // procedures have none of: a card of a row, and one of a Calls line, linking to dense_matrix's entry
     ctx.write(CARDS, CARDS_PAGE);
+    fs.writeFileSync(path.join(ctx.site, 'public', 'plot.png'), Buffer.from(PLOT, 'base64'));
 
     const r = await ctx.follow(page, { sections: ['base-path', 'links', 'search', 'address', 'workflow'] });
     if (!r.ok) return;
@@ -201,6 +206,9 @@ export default {
     // the row's card shows its link twice, in the row and in its opened declaration, and the Calls line's once
     ctx.expect(cards >= 2, `${cards} links of the page's hover cards go to the reference under ${BASE}/docs/api/`);
     ctx.expect(sources > 0, 'no source header links to src/ at the commit');
+    const plot = /<img\b[^>]*\salt="A plot"[^>]*>/.exec(ctx.outHtml('/docs/check-cards') ?? '')?.[0] ?? 'missing';
+    ctx.expect(plot.includes(`src="${BASE}/`) && !plot.includes('/_next/image'),
+      `an image of a page asks for one that the export lacks: ${plot}`);
     const overview = ctx.outHtml('/docs/api') ?? '';
     ctx.expect(overview.includes(`content="${ORIGIN}${BASE}/og/docs/api/image.png"`),
       'the overview\'s Open Graph image is not at the site\'s address under the base path');
@@ -269,5 +277,6 @@ export default {
       }
     }
     fs.rmSync(path.join(ctx.project, CARDS), { force: true });
+    fs.rmSync(path.join(ctx.site, 'public', 'plot.png'), { force: true });
   },
 };

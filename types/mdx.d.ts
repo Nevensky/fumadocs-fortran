@@ -58,23 +58,24 @@ export interface FortranMdxOptions {
 
 /**
  * The MDX options for fumadocs-mdx's applyMdxPreset (a collection's mdxOptions) or defineConfig's mdxOptions: the
- * site's own options, with the Fortran grammars and transformers added to fumadocs' code blocks (rehypeCodeOptions,
- * on fumadocs' defaults), the components' text, rather than their tags, in the search records (the filterElement of
- * remarkStructureOptions), as much of it as each page's search level keeps (a remark plugin right before
- * remark-structure, in remarkPlugins), and, on request, maths, graphs, remarkFortran for the site's own pages
- * (`api`, first in remarkPlugins) and links in their Fortran code blocks (`codeLinks`). It throws a TypeError for a
- * `search` other than the three levels, for an `api` that is neither a folder nor a list of folders, and for a
- * `codeLinks` other than true or false.
+ * site's own options, with the Fortran grammars (for Shiki, fumadocs 16's highlighter) and transformers added to
+ * fumadocs' code blocks (rehypeCodeOptions, on fumadocs' defaults), a Fortran block's language in lower case, F90 as
+ * f90 (a remark plugin, in remarkPlugins), the components' text, rather than their tags, in the search records (the
+ * filterElement of remarkStructureOptions), as much of it as each page's search level keeps (a remark plugin right
+ * before remark-structure), and, on request, maths, graphs, remarkFortran for the site's own pages (`api`, first in
+ * remarkPlugins) and links in their Fortran code blocks (`codeLinks`). It throws a TypeError for a `search` other than
+ * the three levels, for an `api` that is neither a folder nor a list of folders, and for a `codeLinks` other than true
+ * or false.
  */
 export declare function withFortran<T extends object = {}>(
-  options?: T & FortranMdxOptions & OwnPlugins<T>,
+  options?: T & FortranMdxOptions & OwnFunctions<T>,
 ): MdxOptions<T>;
 
 /**
  * A page schema that validates as `base` does and keeps the `fortran` field of the generated pages, which a schema
- * such as fumadocs' pageSchema drops: `schema: fortranPageSchema(pageSchema)`. `base` is any Standard Schema (Zod,
- * Valibot, ArkType, …); extend it first, as the result is no Zod schema. A `fortran.search` other than the three
- * levels is an issue.
+ * such as fumadocs' pageSchema drops and a strict one refuses: `schema: fortranPageSchema(pageSchema)`. `base` is any
+ * Standard Schema (Zod, Valibot, ArkType, …); extend it first, as the result is no Zod schema. A `fortran.search` other
+ * than the three levels is an issue.
  */
 export declare function fortranPageSchema<S extends StandardSchema<any, any>>(base: S): PageSchema<S>;
 
@@ -82,29 +83,46 @@ export declare function fortranPageSchema<S extends StandardSchema<any, any>>(ba
 type Pluggable = ((...args: any[]) => any) | [(...args: any[]) => any, ...any[]];
 
 /**
- * The site's own plugins, as applyMdxPreset takes them, so that the parameter of a function form has a type. Those that
- * T has are left out, and FortranMdxOptions has none: a parameter that two types declare gets neither's, and a site's
- * options can have applyMdxPreset's type, in withFortran<DefaultMDXOptions>(…) or in a constant that is
- * DefaultMDXOptions & FortranMdxOptions.
+ * The site's own options that hold functions, as applyMdxPreset takes them, so that the parameters of one have a type:
+ * its plugins, and those of the options of fumadocs' plugins. Those that T has are left out, and FortranMdxOptions has
+ * none: a parameter that two types declare gets neither's, and a site's options can have applyMdxPreset's type, in
+ * withFortran<DefaultMDXOptions>(…) or in a constant that is DefaultMDXOptions & FortranMdxOptions.
  */
-type OwnPlugins<T> =
-  & ('remarkPlugins' extends keyof T ? {} : {
+type OwnFunctions<T> =
+  & ('remarkPlugins' extends Keys<T> ? {} : {
     /**
      * The site's own remark plugins: a list, which goes among fumadocs' plugins, or a function that takes fumadocs'
      * list and returns the whole one, `(defaults) => [myPlugin, ...defaults]`.
      */
     remarkPlugins?: Plugins;
   })
-  & ('rehypePlugins' extends keyof T ? {} : {
+  & ('rehypePlugins' extends Keys<T> ? {} : {
     /** The site's own rehype plugins, likewise. */
     rehypePlugins?: Plugins;
-  });
+  })
+  & Own<T, 'recmaPlugins'> & Own<T, 'rehypeCodeOptions'> & Own<T, 'remarkCodeTabOptions'> & Own<T, 'remarkHeadingOptions'>
+  & Own<T, 'remarkImageOptions'> & Own<T, 'remarkNpmOptions'> & Own<T, 'remarkRehypeOptions'>
+  & Own<T, 'remarkStructureOptions'>;
+
+/** An option of the site's own, unless T has it. */
+type Own<T, K extends string> = K extends Keys<T> ? {} : { [P in K]?: Value };
+
+/** The options that T has, or that one type of a union has: applyMdxPreset's is one of its two presets. */
+type Keys<T> = T extends unknown ? keyof T : never;
 
 /** A list, whose entries can be conditions, or a function of fumadocs' list; MDX itself takes null and undefined. */
-type Plugins = readonly unknown[] | ((defaults: Pluggable[]) => readonly unknown[]) | null | undefined;
+type Plugins = readonly Value[] | ((defaults: Pluggable[]) => readonly Value[]) | null | undefined;
 
-/** The site's options with withFortran's: those it sets, typed loosely, as applyMdxPreset takes them. */
-type MdxOptions<T> = Omit<T, 'math' | 'graphs' | 'grammars' | 'search' | 'api' | 'codeLinks'> & {
+/** Any value, where the parameters of a function, also of one that another returns or an object holds, are any. */
+type Value =
+  | ((this: any, ...args: any[]) => Value | void) | readonly Value[] | { readonly [option: string]: Value }
+  | object | string | number | boolean | null | undefined;
+
+/**
+ * The site's options with withFortran's, typed loosely, as applyMdxPreset takes them: T has `boolean` for a `false`
+ * and `string` for a `'minimal'`, which applyMdxPreset would refuse.
+ */
+type MdxOptions<T> = { [K in Exclude<keyof T, keyof FortranMdxOptions>]: any } & {
   remarkPlugins?: any;
   rehypePlugins?: any;
   rehypeCodeOptions?: any;

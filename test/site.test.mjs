@@ -33,6 +33,15 @@ export default async function ({ ok, eq, here, out }) {
     ok(r.status === 0, `docs/${[script, ...args].join(' ')} passes: ${said.slice(-15).join('\n')}`);
   }
 
+  // ---- the guides' test, which runs before a deployment and not on a pull request, has a check for each entry of
+  // Troubleshooting, and none for an entry that the page lacks
+  {
+    const { ENTRIES } = await import(pathToFileURL(path.join(docs, 'scripts/phases/troubleshooting.mjs')).href);
+    const entries = read('docs/content/docs/guides/troubleshooting.mdx').matchAll(/^### .*\[#([\w-]+)\]$/gm);
+    eq(Object.keys(ENTRIES).sort(), [...entries].map((m) => m[1]).sort(),
+      "docs/scripts/phases/troubleshooting.mjs has a check for each entry of Troubleshooting");
+  }
+
   // ---- the dev server: docs/package.json's dev script starts next dev without source maps, which the Showcase's
   // large pages need, and scripts/docs.sh dev runs that script rather than a next dev of its own
   ok(/\bnext dev\b.*--disable-source-maps/.test(JSON.parse(read('docs/package.json')).scripts?.dev ?? ''),
@@ -149,6 +158,37 @@ export default async function ({ ok, eq, here, out }) {
     eq(said.sort(), bad.map(([href, what]) => `absolute Markdown link (llms) ${what}: ${href}  [llms.txt]`).sort(),
       "check-links finds an llms file's links that lost the base path or lead to no page, and no other project's, nor "
         + 'those of a code sample in a list');
+  }
+
+  // ---- check-links on the page actions' Markdown URL where two of the scripts that Next.js writes a page's payload
+  // into share it: a cut inside the URL, or inside the prop's name, is no problem, and a URL to another page's copy
+  // still is one
+  {
+    const root = path.join(out, 'site-actions-export');
+    fs.rmSync(root, { recursive: true, force: true });
+    const write = (file, text) => {
+      fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+      fs.writeFileSync(path.join(root, file), text);
+    };
+    write('index.html', '');
+    write('_next/static/chunks/a.js', '{get url(){return u("/fumadocs-ui/dist/layouts/shared/page-actions.js")},'
+      + 'env:{BASE_URL:"/my-docs/"}}');
+    const prop = (page) => `null,{"markdownUrl":"/llms.mdx/docs/${page}/content.md"}`;
+    const scripts = (chunks) => chunks
+      .map((chunk) => `<script>self.__next_f.push(${JSON.stringify([1, chunk])})</script>`).join('');
+    const pages = { whole: 'whole', url: 'url', name: 'name', other: 'whole' };
+    for (const [page, copy] of Object.entries(pages)) {
+      const text = prop(copy);
+      const at = page === 'whole' ? text.length : page === 'name' ? 10 : text.indexOf(`/${copy}/`) + 3;
+      write(`docs/${page}/index.html`, `<body>${scripts([text.slice(0, at), text.slice(at)])}</body>`);
+      write(`llms.mdx/docs/${page}/content.md`, '');
+    }
+    const r = spawnSync(process.execPath, [path.join(docs, 'scripts', 'check-links.mjs'), root, '/my-docs'],
+      { encoding: 'utf8' });
+    const said = `${r.stdout}${r.stderr}`.split('\n').filter((l) => l.startsWith('page actions'));
+    eq(said, ["page actions' Markdown URL to another page's copy (/my-docs/llms.mdx/docs/other/content.md or "
+      + '/my-docs/llms.mdx/docs/other.md expected): /my-docs/llms.mdx/docs/whole/content.md  [docs/other/index.html]'],
+    "check-links reads a page action's Markdown URL that two scripts of the payload share");
   }
 
   // a section of a page: its heading's line (an explicit [#id] after it, and a step's number before it, are left out
@@ -288,6 +328,9 @@ export default async function ({ ok, eq, here, out }) {
   ok(generated.includes(calls) && home.includes(calls), 'the sample has the call graph, collapsed, as the generated entry');
   ok(/<FortranSource[^>]*>\s*\{code\}\s*<\/FortranSource>/.test(home),
     'the sample has a source block that opens to the code');
+  const lit = ['...noTimeLimit,', "lang: 'f90',",
+    'transformers: [transformerFortranSyntax(), transformerFortranDirectives()],'].join('\n    ');
+  ok(home.includes(lit), "its code has the directives' colours and marks, whichever highlighter fumadocs has");
   const intro = read('docs/content/docs/index.mdx');
   ok(['hover card', 'graphs', 'block that opens', 'table of contents'].every((w) => intro.includes(w)),
     "the Introduction's list of what a page holds names the rows' cards, the graphs, the source and the kind letters");
@@ -332,6 +375,9 @@ export default async function ({ ok, eq, here, out }) {
   const long = prose.flatMap(longLines);
   ok(['reference/components.mdx', 'showcase/index.mdx'].every((p) => prose.includes(`docs/content/docs/${p}`))
     && !prose.some(generatedPage) && !long.length, `the prose of the docs keeps to 120 characters a line: ${long}`);
+  // fumadocs-mdx 16 leaves the mdxOptions in a collection's call out of the site's server code, not a constant with them
+  eq(prose.flatMap((p) => (read(p).match(/^(?:const|let) \w+ = (?:applyMdxPreset|withFortran)\(.*/gm) ?? [])
+    .map((line) => `${p}: ${line}`)), [], 'no example has a constant for the MDX options');
 
   // ---- the search index, which the search dialog fetches whole on its first search: exported as api/search.json,
   // which a server that compresses by type (nginx, serve) sends as application/json, compressed, where api/search, the
@@ -339,7 +385,7 @@ export default async function ({ ok, eq, here, out }) {
   const routes = fs.readdirSync(path.join(docs, 'app', 'api'), { recursive: true })
     .map((p) => p.split(path.sep).join('/')).filter((p) => /(^|\/)route\.[jt]sx?$/.test(p)).sort();
   eq(routes, ['search.json/route.ts'], "the site's routes under app/api: the search index's alone, named search.json");
-  ok(read('docs/components/search.tsx').includes('staticClient({ from: `${basePath}/api/search.json` })'),
+  ok(read('docs/components/search.tsx').includes('useStaticSearch({ from: `${basePath}/api/search.json` })'),
     'the search dialog fetches the index from ${basePath}/api/search.json');
 
   // ---- the IR's schema at its $id: the build, once the checks pass (prebuild), copies schema/ir-1.json into the site's
@@ -374,6 +420,10 @@ export default async function ({ ok, eq, here, out }) {
   eq(refused, `x.json: its $id, https://example.org/schema/x.json, is not a file under the site's address, ${homepage}`,
     "copy-schema refuses a schema whose $id is not under the site's address");
 
+  // the packages that the checks below need are the site's own: without one, they are skipped
+  const { dependencies, devDependencies } = JSON.parse(read('docs/package.json'));
+  eq(['esbuild', 'pele', 'react', 'react-dom'].filter((p) => !{ ...dependencies, ...devDependencies }[p]), [],
+    "the site's package.json names each package that the checks of its code need");
   const need = createRequire(path.join(docs, 'package.json'));
   let esbuild;
   try {

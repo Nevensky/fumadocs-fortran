@@ -316,6 +316,25 @@ export default async function ({ ok, eq, here, out }) {
       `fumadocs-fortran generate --watch: SIGTERM stops the process, exit 0: ${stdout}`);
   }
 
+  // ---- the process with its output into a pipe: a reader that closes it stops the watch at the next run, exit 0
+  {
+    const dir = tree({ 'src/one.f90': ONE, 'src/body.inc': BODY });
+    const child = spawn(process.execPath, [bin, 'generate', '--watch', 'src', '-o', 'api'],
+      { cwd: dir, env: { ...process.env, FUMADOCS_FORTRAN_WATCH: 'poll' } });
+    let stdout = '';
+    let stderr = '';
+    child.stdout.on('data', (d) => { stdout += d; });
+    child.stderr.on('data', (d) => { stderr += d; });
+    const exited = new Promise((r) => child.on('exit', (code, signal) => r({ code, signal })));
+    const started = await until(() => stdout.includes('(Ctrl+C to stop)\n'), 15000);
+    child.stdout.destroy();
+    save(dir, 'src/one.f90', ONE.replace('Does nothing.', 'Not read.'));
+    const ended = await race(exited, 15000, null);
+    if (!ended) child.kill('SIGKILL');
+    eq([started, ended, stderr, read(dir, 'api/one.mdx').includes('Not read.')], [true, { code: 0, signal: null }, '', true],
+      'fumadocs-fortran generate --watch: a closed pipe stops the process once it has written the pages');
+  }
+
   // ---- fs.watch itself, where this Node watches a folder with its sub-folders
   if (recursiveWatch()) {
     const dir = tree({ 'src/one.f90': ONE, 'src/body.inc': BODY, 'fumadocs-fortran.config.mjs': config({ output: { dir: 'api' } }) });

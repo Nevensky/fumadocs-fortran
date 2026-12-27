@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { getHighlighter, highlight } from 'fumadocs-core/highlight';
+import { highlight } from 'fumadocs-core/highlight';
 import { Card, Cards } from 'fumadocs-ui/components/card';
 import { CodeBlock, Pre } from 'fumadocs-ui/components/codeblock';
 import {
@@ -15,7 +15,7 @@ import {
   FortranSource,
   type FortranRefTarget,
 } from 'fumadocs-fortran/react';
-import { fortranLanguages, transformerFortranDirectives } from 'fumadocs-fortran/shiki';
+import { transformerFortranDirectives, transformerFortranSyntax } from 'fumadocs-fortran/shiki';
 import { Mermaid } from 'fumadocs-fortran/mermaid';
 import { changelogRoute, gitConfig, githubUrl, siteHref, siteOpenGraph, statusSentence } from '@/lib/shared';
 
@@ -91,20 +91,21 @@ function readFunction(file: string, name: string) {
   };
 }
 
+// Shiki, fumadocs 16's highlighter, stops colouring a line after 500 ms unless this is 0; 17's has no such option
+const noTimeLimit = { tokenizeTimeLimit: 0 };
+
 /**
- * Fortran highlighted as the site's code blocks are: with fumadocs-fortran/shiki's grammars, which read `!$omp` as a
- * directive where Shiki's own read it as a comment, and the transformer that marks a directive's line (fdf-directive,
- * which fumadocs-fortran/style.css tints). With `line`, as the generated page's source block shows it, numbered from
- * that line of the file.
+ * Fortran highlighted as the site's code blocks are: by fumadocs' highlighter, whose own Fortran reads `!$omp` as a
+ * comment, with fumadocs-fortran/shiki's transformer that colours a directive and the one that marks its line
+ * (fdf-directive, which fumadocs-fortran/style.css tints). With `line`, as the generated page's source block shows it,
+ * numbered from that line of the file.
  */
 async function fortran(code: string, line?: number) {
-  // fumadocs' highlighter, which highlight() uses, with the package's grammars added (once: a loaded one is kept)
-  await getHighlighter('js', { langs: fortranLanguages });
   const numbers = line === undefined ? {} : { 'data-line-numbers': true, 'data-line-numbers-start': line };
   return highlight(code, {
-    lang: 'fortran',
-    tokenizeTimeLimit: 0,
-    transformers: [transformerFortranDirectives()],
+    ...noTimeLimit,
+    lang: 'f90',
+    transformers: [transformerFortranSyntax(), transformerFortranDirectives()],
     components: {
       pre: ({ className, style, children }) => (
         <CodeBlock className={className} style={style} {...numbers}>

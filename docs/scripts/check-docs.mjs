@@ -1087,7 +1087,8 @@ export function checkDocs(root = ROOT) {
   const shikiJob = /^ {2}shiki:\n([\s\S]*?)(?=^ {2}\w|$(?![\s\S]))/m.exec(ciText)?.[1] ?? '';
   const ci = {
     Shiki: /\bshiki@(\d+\.\d+\.\d+)/.exec(shikiJob)?.[1] ?? null,
-    'fumadocs-core': /\bfumadocs-core@(\d+\.\d+\.\d+)/.exec(shikiJob)?.[1] ?? null,
+    // one for each of its highlighters, Shiki and Highlights
+    'fumadocs-core': [...shikiJob.matchAll(/\bfumadocs-core@(\d+\.\d+\.\d+)/g)].map((m) => m[1]).join(' and ') || null,
   };
   // the version Get started runs, which makes the site it adds the reference to
   const scaffold = /create-fumadocs-app@(\d+\.\d+\.\d+)/.exec(texts.get(GET_STARTED) ?? '')?.[1];
@@ -1118,7 +1119,7 @@ export function checkDocs(root = ROOT) {
       if (!want || !(pkgName in want)) continue;
       counts.versions++;
       seen.add(`${against}:${pkgName}`);
-      const v = /\b(\d+\.\d+\.\d+)\b/.exec(row.cells[1] ?? '')?.[1];
+      const v = row.cells[1]?.match(/\b\d+\.\d+\.\d+\b/g)?.join(' and ');
       if (v !== want[pkgName]) say(where, `${pkgName} (${row.cells[2]}) at ${v ?? 'no version'}, where ${named[against]} ${want[pkgName] ?? 'none'}`);
     }
     for (const [against, want] of Object.entries(pins)) {

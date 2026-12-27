@@ -125,6 +125,13 @@ export default async function ({ ok, eq }) {
     eq(scopeOf(lines[1], '&'), 'keyword.operator.line-continuation.fypp', 'fypp: & continues a directive');
     ok(!lines[2].some((t) => t.scopes.includes('meta.preprocessor.fypp')), 'fypp: the directive ends before the next line');
   }
+  // the text of a program unit whose name goes on with fypp's
+  for (const unit of ['module', 'submodule (p)', 'program', 'subroutine']) {
+    const lines = scoped(hl, `${unit} m_\${k}$\ninteger :: n ! note\nend ${unit.split(' ')[0]} m_\${k}$\nx = 1\n`, 'fypp');
+    const inside = lines.map((line) => line.some((t) => t.scopes.some((s) => s.startsWith('meta.') && s.includes(unit.split(' ')[0]))));
+    eq([scopeOf(lines[1], 'integer'), scopeOf(lines[1], 'note'), inside.at(3)],
+      ['storage.type.integer.fortran', 'comment.line.fortran', false], `${unit} m_\${k}$: its text, and the end of it`);
+  }
   // fypp is free form only
   ok(!scoped(hl, '      X = ${K}$\n', 'f77')[0].some((t) => t.scopes.includes('meta.embedded.inline.fypp')), 'f77: no fypp');
   // an enumeration type ends, and the code after it is read as before

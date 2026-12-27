@@ -187,6 +187,13 @@ function noInvalid(g) {
     expect(r.endCaptures[4]?.name.startsWith('invalid.'), `${key} end`);
     delete r.endCaptures[4];
   }
+  // The unit's text opens wherever its end is not, as a subroutine's does. It opened right after the name alone, so
+  // that a name fypp goes on with, module m_${k}$, left the whole unit plain.
+  for (const key of ['module-definition', 'program-definition', 'submodule-definition']) {
+    const text = rule(g, key).patterns[1].patterns[0];
+    expect(text.begin === '\\G' && text.end.startsWith('(?i)(?='), `${key} text`);
+    text.begin = text.end.replace('(?=', '(?!');
+  }
   const blockData = rule(g, 'block-data-definition');
   edit(blockData, 'end', '(?:\\s*(\\S((?!\\n).)*))?', '');
   delete blockData.endCaptures[4];

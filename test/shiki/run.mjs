@@ -1,9 +1,10 @@
 // node test/shiki/run.mjs [name…] — tests of the Shiki grammar pack (shiki/), its transformers, and the links in code
 // blocks that withFortran's codeLinks adds (with the HPC registry). No framework: each check counts,
 // failures are listed. They need Node 20 or later and the development tools shiki and tm-grammars, which CI installs
-// without saving them; the fumadocs checks also need fumadocs-core and are skipped without it. UPDATE_SNAPSHOTS=1
-// rewrites the scope snapshots in test/shiki/snapshots. Each test/shiki/*.test.mjs exports a default function that
-// receives { ok, eq, here, out }, as in test/run.mjs; names given on the command line select test files.
+// without saving them; the fumadocs checks also need fumadocs-core and are skipped without it. FUMADOCS_CORE lists the
+// names it is installed under, as CI has a 16 and a 17. UPDATE_SNAPSHOTS=1 rewrites the scope snapshots in
+// test/shiki/snapshots. Each test/shiki/*.test.mjs exports a default function that receives { ok, eq, here, out }, as
+// in test/run.mjs; names given on the command line select test files.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';

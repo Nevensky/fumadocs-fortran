@@ -5,7 +5,7 @@
 // main() in this process; a few run the binary. test/ir.test.mjs has the rest of --from-ir.
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { main, COMMANDS } from '../src/cli/index.js';
 import { parseArgs, firstOperand, READING, CONFIG, OUTPUT, KEY_OPTIONS, GLOBAL, UsageError } from '../src/cli/args.js';
 import { resolveOptions, SETUP_ERRORS, isSetupError } from '../src/cli/config.js';
@@ -417,4 +417,17 @@ export default async function ({ ok, eq, here, out }) {
   ok(piped.status === 0 && model?.files?.length > 0, 'the binary: the whole model through a pipe, exit 0');
   eq([proc('frob').status, proc('frob').stderr], [2, `fumadocs-fortran: unknown command frob; the commands are ${cmdList}\n`],
     'the binary: a message and exit 2');
+  // a reader that closes the pipe before the end, as grep -q can: the run ends as it does otherwise
+  const early = (argv, both) => new Promise((resolve) => {
+    const child = spawn(process.execPath, [bin, ...argv], { cwd: base });
+    let stderr = '';
+    child.stderr.on('data', (d) => { stderr += d; });
+    child.stdout.destroy();
+    if (both) child.stderr.destroy();
+    child.on('exit', (code) => resolve([code, stderr]));
+  });
+  const [sources, unread] = [path.join(repo, 'examples/modern/src'), path.join(base, 'unread')];
+  eq([await early(['generate', sources, '-o', unread]), fs.existsSync(path.join(unread, 'index.mdx')),
+    await early(['dump', sources]), await early(['frob'], true)], [[0, ''], true, [0, ''], [2, '']],
+  'the binary: a closed pipe, exit 0 with the pages written, and 2 for a message that nothing reads');
 }

@@ -64,8 +64,9 @@ const check = {
     '--render compiles each generated page with @mdx-js/mdx, remark-gfm and, where the site has it, remark-math, and '
       + 'renders it with react-dom/server, with fortranComponents and stand-ins for Callout, Cards, Card and Mermaid: '
       + 'the pages on disk, or in prebuild mode those built in memory. The packages are imported from the site\'s '
-      + 'folder, the nearest one with a package.json above the output folder; without @mdx-js/mdx, react, react-dom '
-      + 'or remark-gfm there, check exits 2. A page that fails is named with the first line of its error, exit 1.',
+      + 'folder, the nearest one with a package.json above the output folder, and @mdx-js/mdx and remark-gfm also '
+      + 'from its fumadocs-mdx and fumadocs-core, which depend on them; without @mdx-js/mdx, react, react-dom or '
+      + 'remark-gfm there, check exits 2. A page that fails is named with the first line of its error, exit 1.',
   ],
   /**
    * Exit 0: no drift, and with --render every page renders; 1: drift, a page that fails to render, and with --strict

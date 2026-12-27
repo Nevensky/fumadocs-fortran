@@ -7,21 +7,114 @@ the components' props, so pin the version you use. The model that `dump` prints 
 
 ## Unreleased
 
+Builds on Fumadocs 17 as well as on 16, from 16.18.4 on, so a site can stay on 16. The generated pages change: after the
+update, run your reference script again and commit what it writes, on 16 too. Where no page of a reference changes, its
+manifest does, which records the version.
+
+### Upgrading to Fumadocs 17
+
+0.9.1 and older stop the build of a site on 17 at every page with a code block:
+`WebAssembly.Module.exports(): Argument 0 must be a WebAssembly.Module`.
+
+To take a site from 16 to 17, install the four packages together, in the site's folder. `fumadocs-mdx` 16 needs Node.js
+22.15 or a later 22 release, or 23.5 or later.
+
+```bash
+npm install fumadocs-fortran@latest fumadocs-core@latest fumadocs-ui@latest fumadocs-mdx@latest
+```
+
+npm also installs `fumadocs-core` 17 alone, with no more than a warning, and the site then does not build.
+
+The generated pages are the same for Fumadocs 16 and 17, as are the package's imports, components and stylesheet.
+
+A site made with the Get started of 0.9.1 needs no other change. Another may:
+
+- **The docs page.** Where `app/docs/[[...slug]]/page.tsx` reads `page.data.body` and `page.data.toc`, as in older
+  sites, the build stops with `Property 'toc' does not exist`. Take both from
+  `const { body: MDX, toc } = await page.data.load();`.
+- **`fumadocs-ui`.** Fumadocs 17 has it on Base UI, so the command drops the alias `npm:@fumadocs/base-ui` that 16's
+  templates give it. To stay on Radix UI, install `fumadocs-ui@npm:@fumadocs/radix-ui@latest` in its place.
+- **The site's own `rehypeCodeOptions`.** Fumadocs 17 highlights with Highlights in place of Shiki. Take out `langs`,
+  `lazy` and `engine`, and give `themes` the names of themes: a TextMate theme leaves the code without colours.
+- **Collections in `source.config.ts`.** `fumadocs-mdx` 16 has them in `lib/source.ts`. Move `defineDocs` there,
+  imported from `fumadocs-mdx/macro`, as
+  [Get started](https://nevensky.github.io/fumadocs-fortran/docs/get-started/#source) has it. Take the command
+  `fumadocs-mdx`, which 16 no longer has, out of the scripts in `package.json`, `postinstall` first, or `npm ci` fails.
+  The alias of the `.source` folder in `tsconfig.json` goes too.
+- **`codeLinks` with a very large reference.** The build takes more memory than on 16: with all of stdlib, 16 GB are too
+  few. Leave `codeLinks` out there, as
+  [Large references](https://nevensky.github.io/fumadocs-fortran/docs/guides/large-references/#memory) says.
+- **Another Fumadocs site in the same npm workspace.** npm gives both one copy of fumadocs-fortran, which reads one
+  `fumadocs-core`. Take both to 17 together, or the build of one of them stops.
+
+Fumadocs' guides to [Fumadocs 17](https://www.fumadocs.dev/docs/next/upgrade/v17) and
+[Fumadocs MDX 16](https://www.fumadocs.dev/docs/next/upgrade/mdx) have the rest, for a site with styles, layouts or a
+search dialog of its own, and say what no build reports.
+
 ### Added
 
+- **Fumadocs 17.** Code blocks build on Fumadocs 17, which highlights with
+  [Highlights](https://diffs.com/docs#highlights) in place of Shiki. There Fumadocs' own lexers colour Fortran, and the
+  package adds directives, `!$` lines and fypp. The options of `grammars`, the notations, the tints and the links of
+  code blocks work as on 16. Ordinary code looks different: types, array names and punctuation have colours of their
+  own, and dummy arguments have none.
+  [Highlighting](https://nevensky.github.io/fumadocs-fortran/docs/reference/highlighting/) says what each of the two
+  gives and how a site on 17 keeps the colours of 16. The code blocks of a site on 16 look as before.
 - **Code blocks that a plugin of the site draws.**
   [`output.languages`](https://nevensky.github.io/fumadocs-fortran/docs/reference/cli/#languages), or
   `--languages feynman`, names the languages of code blocks that a remark plugin of the site draws, such as the
   `feynman` blocks of [fumadocs-feynman](https://nevensky.github.io/fumadocs-feynman/). Doc comments, the overview's
   introduction and FORD's pages keep them, on the generated pages and where `<auto-fortran>` embeds an entry. Every
-  other language that Shiki lacks still becomes `text`, as a site does not build with it. `init` writes the key for a
-  site with fumadocs-feynman.
+  other language that Fumadocs' highlighter lacks still becomes `text`, as a site does not build with it. `init` writes
+  the key for a site with fumadocs-feynman.
 
 ### Fixed
 
+- **The server bundle with Fumadocs MDX 16.** Fumadocs MDX 16 validates front matter in the site's own server bundle,
+  and `fortranPageSchema` brought the MDX plugins and the grammars into it. It brings the schema alone: the server code
+  of a site made with `create-fumadocs-app` 16.3.37 is 2.8 MB, not 8.2 MB.
+- **A later Fumadocs without a plugin that `withFortran` uses.** The site builds without what that plugin is for, and
+  its graphs are drawn all the same. One that was missing stopped every page. So did a `fumadocs-core` without the
+  module `mdx-plugins/stringifier`, which `remarkFortran` asks for.
+- **Vite's dev server on Fumadocs MDX 16.** In a React Router site, the browser loads `lib/source.ts` too, and with it
+  the MDX plugins that `fumadocs-fortran/mdx` imports. So it does in any site on Vite whose `tsconfig.json` sets
+  `verbatimModuleSyntax`. The dev server stopped every docs page there:
+  `Module "node:url" has been externalized for browser compatibility`. The browser gets the module without them.
+- **Graphs on React Router and TanStack Start.** There the browser renders a page again, and measures a graph's labels
+  with its own fonts, a fraction of a pixel off. In the dev server, React no longer reports that for each page with a
+  graph: `A tree hydrated but some attributes of the server rendered HTML didn't match the client properties`.
+- **The letters of a page made for `props`.** From Fumadocs 16.19 on, `getPage(slugs, { props })` makes the page's data
+  again. Its table of contents had lost the letters that `fortranPlugin` gives each entry. A table that comes to
+  `fortranToc` a second time no longer gets a second letter either.
+- **A page whose include, embed or reference was missing.** Next.js keeps compiled pages between builds, and `next dev`
+  while it runs. A page compiled before the file was there kept its text without the include, its name without a link or
+  its error, until the page itself changed. It is compiled again once the file is there, as are the links of
+  `codeLinks`.
+- **Output into a closed pipe.** `generate | head -1` or `generate | grep -q …` ended at times with Node.js's
+  `write EPIPE` and exit 1, although the pages were written. The command goes on to its end, and `generate --watch`
+  stops when its reader has gone.
+- **`check --render` with pnpm or Yarn.** It finds `@mdx-js/mdx` and `remark-gfm` also through `fumadocs-mdx` and
+  `fumadocs-core`, which depend on them. It exited with 2 where the site's own `package.json` does not name them: with
+  Yarn's Plug'n'Play, and with pnpm when run without pnpm's launcher.
+- **A page listed twice in the sidebar.** `fortranPlugin` puts a run of more than 60 generated pages into range folders.
+  A page of such a run was listed there and in the folder that claims it too, whose `meta.json` gives it as `pagesIndex`
+  or among its `pages`. It is in that folder alone, as Fumadocs has it. Runs are cut in the finished sidebar, so those
+  of two folders that a `meta.json` puts side by side, as `...a` and `...b`, are one run.
+- **`codeLinks` in a linked package.** Fumadocs MDX 16's loader for Node.js, its Rolldown plugin and Next.js on Bun
+  bundle the options of a site, together with a package that is linked into it. Code blocks then lost their links to
+  library routines without a word. They have them there too, and a registry that cannot be loaded gives a warning.
+- **Two copies of `fumadocs-core`.** The package can have another copy than the site, as where it is linked into the
+  site. `withFortran` then finds Fumadocs' plugins by their names. With `api`, or a function for `remarkPlugins`, the
+  search levels had no effect, and with `math` the site's own rehype plugins ran before `rehypeCode`.
 - **A function for `remarkPlugins` type-checks.** In a strict project, TypeScript refused
   `withFortran({ remarkPlugins: (defaults) => [myPlugin, ...defaults] })`, and `next build` stopped with it. `defaults`
   is now typed, alone and beside `api`, `math` and the other options, and so it is for `rehypePlugins`.
+- **Other options of `applyMdxPreset` type-check.** In a strict project, `withFortran` refused `preset: 'minimal'`,
+  `format: 'mdx'` and `remarkImageOptions: false`. It also refused functions whose parameters have no types, such as a
+  plugin written in the list, `remarkPlugins: [() => (tree) => { … }]`, a `filterElement` or a transformer's hook.
+  `applyMdxPreset` takes them all, and so does `withFortran`.
+- **A schema that refuses other keys.** A strict schema, such as `pageSchema.strict()`, refused the field `fortran`, and
+  the build stopped at every generated page. `fortranPageSchema` asks such a schema for the rest of the front matter.
 - **Conditions in a list of plugins.** With `api`, or with `math` for `rehypePlugins`, an entry that is false, as in
   `remarkPlugins: [draft && myPlugin]`, stopped the site's build. `withFortran` leaves it out, as `applyMdxPreset` does.
 - **`math` beside a function for `rehypePlugins`.** The function gets Fumadocs' own list, and KaTeX goes before
@@ -35,8 +128,10 @@ the components' props, so pin the version you use. The model that `dump` prints 
 - **`init` on a site with other collections.** The edits it prints and the `output` it writes are those of the docs,
   also where a blog's collection and loader come first. The docs collection is the one that the site's `loader` reads,
   or else the one named `docs` for `content/docs`. It can be in `lib/source.ts` beside a `source.config.ts` that has a
-  blog's, or only sets options for all collections. A `schema` with other options on its line is wrapped alone, one that
-  goes on over more lines gets a note, and a new one comes with the import of `pageSchema`.
+  blog's, or only sets options for all collections, or in a module that `lib/source.ts` imports it from, such as
+  `lib/collections.ts`. Where `init` finds none, the heading of those edits and a warning say so. A `schema` with other
+  options on its line is wrapped alone, and one that goes on over more lines gets a note. A new one comes with the
+  import of `pageSchema`.
 - **`init` on a site whose `loader` gets its source first.** `init` reads the site's route in `loader(source, { … })`,
   as recent Fumadocs templates write it. There it took the route for `/docs`, whatever `baseUrl` said. A `baseUrl` that
   the file imports has the value that its own module gives it. It had that of any file beside it with a constant of the
@@ -47,6 +142,24 @@ the components' props, so pin the version you use. The model that `dump` prints 
   sets an option counts, as in JavaScript. Where the files do not tell the route or the folder, as with a function that
   returns one of two objects, a warning says so. Where they do not tell the `loader`'s plugins, or the docs collection's
   schema or MDX options, a note stands in place of the lines.
+- **`init` on a site that Sätteri compiles.** `init` warns that `withFortran` does nothing for a docs collection with
+  `compiler: 'satteri'`. It printed its edits without a word of that, and the build stopped at the first page with
+  maths.
+- **`init` on a site that gets maths and graphs later.** Run again after
+  [Add maths and graphs](https://nevensky.github.io/fumadocs-fortran/docs/guides/site-setup/#packages) installed their
+  packages, `init` wrote a config with both. It said that `lib/source.ts` had its edits, although `withFortran()` there
+  lacked `math` and `graphs`, so the site's build stopped. It prints that line with the options that the call lacks, and
+  their imports. An option that the call sets, or that the site's own plugins stand for, is left alone. Where the file
+  does not tell the call's options, a note says so.
+- **`init` on a React Router, TanStack Start or Waku site.** `init` finds the loader, the components, the stylesheet and
+  the root module, which imports KaTeX's stylesheet, where Fumadocs' templates for these have them. It warned that a
+  React Router site has no `lib/source.ts`, and named `app/global.css` and `app/layout.tsx` for all three. It finds the
+  root layout of a Next.js site with languages, `app/[lang]/layout.tsx`, as well: it named `app/layout.tsx` there, and a
+  file with the one line that it gave stops the build.
+- **Empty pages on TanStack Start.** Its prerendering takes each link to an entry for a page of its own, and writes the
+  file of the entry's page again. A large page ended up empty or cut, in most builds and without a message. `init`
+  prints the filter that `vite.config.ts` needs, and
+  [Troubleshooting](https://nevensky.github.io/fumadocs-fortran/docs/guides/troubleshooting/#empty-page) shows it.
 - **A `remarkFortran` in a function for `remarkPlugins`.** `withFortran` moves it to the front and gives it the `api`,
   as it does one in a list. A plugin that the function put before it missed the code blocks that `{!file!}` and
   `<auto-fortran>` bring in, and the build stopped at a language that only that plugin draws. A plugin that writes
@@ -59,12 +172,31 @@ the components' props, so pin the version you use. The model that `dump` prints 
   Node.js 23 to 25, Fortran in upper case lost its colours late in a long build too. V8 no longer matches both cases
   there where an expression asks for them with `(?i:…)`, as Shiki's JavaScript engine does for a grammar's `(?i)`. The
   grammars name both cases instead.
+- **fypp in a unit's name.** In a code block on Fumadocs 16, all lines of `module m_${k}$` had the colour of plain text,
+  and so had those of a program or submodule. They have their own.
+- **Code blocks with Windows' line ends.** A comment line that holds a notation alone, such as `! [!code ++]`, marked
+  itself and stayed in the block as an empty comment. It goes, and the line after it has the mark, as with other line
+  ends.
+- **Wide formulas and long names on a phone.** A formula wider than the screen was cut off, on the generated pages and
+  on a site's own. It scrolls in its place. A long name in a heading made the page scroll sideways, and it breaks. The
+  rules are in `fumadocs-fortran/style.css`. A site's own rule for `.katex-display` wins over them, unless it is in a
+  cascade layer, as Tailwind's classes are.
+- **Formulas on a right-to-left page.** KaTeX sets the parts of a formula in the page's direction, so that `x = y + z`
+  read `z + y = x`. The stylesheet has every formula read left to right.
 - **Titled code blocks in doc comments.** A fenced block with words after its language, such as
   ```` ```fortran title="solve.f90" ````, is a code block with that title in Doxygen's and LAPACK's style too. Its
   fences and lines were text, and what stood between it and the next block was code. FORD's form with the words in
   braces, ```` ```{.fortran title="solve.f90"} ````, keeps its title, and words after braces that name no language no
   longer stop the site's build. `{python}` and `python{1,3}` name Python in every style. A command such as `\param` in
   the middle of a fenced line stays there.
+- **Languages that only Shiki has.** A doc comment's code block in one of them becomes `text`, since a site on Fumadocs
+  17 does not build with it: `closure-templates`, `fsl`, `jison`, `jssm`, `logo`, `nar`, `narrat`, `polar`, `rel`,
+  `soy`, `tasl`, `wenyan` and `文言`. For a site on 16,
+  [`output.languages`](https://nevensky.github.io/fumadocs-fortran/docs/reference/cli/#languages) keeps one of them,
+  with its colours. A block in `fortran-fixed` becomes `f77`, with its own, where it became `text`.
+- **Included files with capitals in their extension.** `<include>./solver.F90</include>` names its code block after the
+  file. Fumadocs 16 has no language `F90`, and 17 no `FYPP`, so the site's build stopped. `withFortran` writes the
+  language of each Fortran block in lower case, that of a ```` ```F90 ```` fence too.
 - **Summaries without code.** A code block, `\verbatim` included, ends a `\brief`, whose summary, on the overview and in
   a page's description, held the block's lines. In FORD's style, the summary of a comment that opens with a block is its
   first text. It was the block, where that has `~~~` marks, or the half after a blank line in it. A module's page then
@@ -117,6 +249,24 @@ the components' props, so pin the version you use. The model that `dump` prints 
   backticks in it. A backtick that opens no code breaks no `[[link]]` or maths beside it. A `[[link]]` in indented code
   or in a `<pre>` block stays as written. What follows `</pre>` on its line is read as a line of its own, where an
   `@endnote` showed as text. After `~~~ Title ~~~`, which is text, all of a comment in FORD's style showed as code.
+
+### Documentation
+
+- **Guides for the templates of Fumadocs 16 and 17.** The edits of Get started, Add maths and graphs and Publish on
+  GitHub Pages fit the files of `create-fumadocs-app` 16.3.37, whose sites have Fumadocs 17, as well as those of
+  16.3.19. The site's address goes into the docs pages' metadata, not into the root layout's, which the later template
+  has already. Large references names the releases of `fumadocs-ui` that need its hidden element.
+- **Examples in the form that Fumadocs' templates have.** The JavaScript API page defines the docs collection with
+  `fumadocs-mdx/macro`, the one way in `fumadocs-mdx` 16, and calls `loader` with the source first. It names the older
+  forms, and where they still work.
+- **Images in a static export.** Publish on GitHub Pages sets `images: { unoptimized: true }` in `next.config.mjs`, and
+  Move from FORD or Doxygen asks for it. On the site that Get started makes, `next dev` answered 500 at a page with an
+  image, such as the logo of a FORD project, and the built page lacked the image. A site that has followed the guides
+  needs the line.
+- **Files from above the site.** Troubleshooting has the message with which Next.js stops at a page that includes one,
+  and the setting with which it reads the file.
+- **A documentation site on Fumadocs 17.** Its code blocks and its generated pages have the colours that a site on 17
+  gets. A weekly run builds the site on 16.18.4 too.
 
 ## 0.9.1 (2026-12-11)
 

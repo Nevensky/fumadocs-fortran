@@ -122,7 +122,8 @@ info note (`alias-unknown`).
 
 An image from a URL, or from a path on the site that starts with `/`, stays an image. One under `|media|` stays when
 its file is in [`pages.media`](/docs/reference/configuration#pages-media), which `generate` copies. Any other image
-shows its alt text, in italics.
+shows its alt text, in italics. A static site, as [Get started](/docs/get-started) makes, shows images only with
+`images: { unoptimized: true }` in its `next.config.mjs`.
 
 ## Doxygen [#doxygen]
 

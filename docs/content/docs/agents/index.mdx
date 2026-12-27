@@ -22,8 +22,9 @@ Its command line, `fumadocs-fortran`, has six commands: `dump`, `generate`, `che
 ## Install [#install]
 
 The command line runs on Node.js 18 or later. The site needs Node.js 22.22 or a later 22 release, or 24.11 or later,
-and `fumadocs-core` and `fumadocs-ui` 16.18.4 or later, the oldest the pages are checked with. A project without a
-Fumadocs site creates one in `docs/` first, as [Create the site](/docs/get-started#create-the-site) does.
+and `fumadocs-core` and `fumadocs-ui` 16.18.4 or later, the oldest the pages are checked with. Fumadocs 17 needs a
+release after 0.9.1 (unreleased). A project without a Fumadocs site creates one in `docs/` first, as
+[Create the site](/docs/get-started#create-the-site) does.
 
 ```bash
 # in the site's folder, docs/
@@ -46,7 +47,7 @@ It prints what it found, the edits the site needs and the next commands. It make
 
 | Piece | Where | Get started |
 | --- | --- | --- |
-| `fortranPageSchema` and `withFortran`, from `fumadocs-fortran/mdx` | the docs collection's `schema`, and its `mdxOptions` inside `applyMdxPreset`, in `lib/source.ts` or `source.config.ts` | [Set up the content source](/docs/get-started#source) |
+| `fortranPageSchema` and `withFortran`, from `fumadocs-fortran/mdx` | the docs collection's `schema`, and its `mdxOptions` inside `applyMdxPreset`, in `lib/source.ts`, or in the `source.config.ts` of a site on `fumadocs-mdx` 15 | [Set up the content source](/docs/get-started#source) |
 | `fortranPlugin()`, from `fumadocs-fortran/source` | the loader's `plugins`, in `lib/source.ts` | [Set up the content source](/docs/get-started#source) |
 | `fortranComponents`, from `fumadocs-fortran/react` | the MDX components, after Fumadocs' own, in `components/mdx.tsx` | [Register the components](/docs/get-started#register) |
 | `fumadocs-fortran/style.css` | the global stylesheet, after Fumadocs' own, in `app/global.css` | [Import the stylesheet](/docs/get-started#stylesheet) |
@@ -163,15 +164,18 @@ the cause. Each message or symptom below has its fix on Troubleshooting:
 | Generating | `PAGE is N bytes of MDX, over the page budget` | [A note](/docs/guides/troubleshooting#page-over-budget) |
 | Generating | `files differ from what generate would write` | [Generate, and commit](/docs/guides/troubleshooting#drift) |
 | Generating | `generate --watch` misses a change | [Polling](/docs/guides/troubleshooting#watch) |
+| Building | `WebAssembly.Module.exports(): Argument 0 must be a WebAssembly.Module` | [Update the package](/docs/guides/troubleshooting#fumadocs-17) |
 | Building | `Could not parse expression with acorn` | [The maths plugins](/docs/guides/troubleshooting#acorn) |
 | Building | `Expected component FortranBadge to be defined`, or another component of the package | [Register the components](/docs/guides/troubleshooting#expected-component) |
 | Building | `Expected component Mermaid to be defined` | [Register Mermaid](/docs/guides/troubleshooting#expected-mermaid) |
 | Building | `metadataBase property in metadata export is not set` | [The site's address](/docs/guides/troubleshooting#metadatabase) |
 | Building | `Failed to collect configuration for /api/search` | [A static search route](/docs/guides/troubleshooting#api-search) |
 | Building | `Cannot find module '../../../app/api/search/route.js'` | [The old types](/docs/guides/troubleshooting#route-types) |
+| Building | `webpack loader path FILE is outside configured roots` | [Turbopack's root](/docs/guides/troubleshooting#outside-root) |
 | Building | `Failed to fetch Inter from Google Fonts` | [The font](/docs/guides/troubleshooting#font) |
 | Building | `Killed`, exit code 137, or `JavaScript heap out of memory` | [Memory](/docs/guides/troubleshooting#killed) |
 | Building | An error in a generated page, with its line | [The doc comment](/docs/guides/troubleshooting#generated-page) |
+| Building | A page of a TanStack Start site is empty or cut | [The prerendering's filter](/docs/guides/troubleshooting#empty-page) |
 | On the page | Graphs show as Mermaid code | [graphs in withFortran](/docs/guides/troubleshooting#graphs-as-code) |
 | On the page | Maths shows as code, in red or twice | [The maths setup](/docs/guides/troubleshooting#maths) |
 | On the page | No letters in the table of contents | [fortranPlugin and fortranPageSchema](/docs/guides/troubleshooting#no-letters) |

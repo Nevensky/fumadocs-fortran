@@ -36,6 +36,9 @@ export default async function ({ ok, eq }) {
   {
     const r = render('! [!code word:x:1]\nx = x + 1\nx = 2\n');
     eq(r.lines.map((l) => l.children.filter((s) => classes(s).includes('highlighted-word')).length), [2, 0], 'word:x:1 marks one line');
+    eq(r.text, ['x = x + 1', 'x = 2'], 'and the text beside a marked word stays');
+    const string = 'print *, "! [!code highlight]"';
+    eq(render(`${string}\n`).text, [string], 'a string holds no comment, so no notation');
   }
   eq(render('y = f(x) ! returns y [!code hl]\n').text, ['y = f(x) ! returns y'], 'a comment keeps its own text');
   eq(render('!$omp parallel ! [!code highlight]\n').text, ['!$omp parallel'], 'a notation after a directive');
@@ -53,6 +56,15 @@ export default async function ({ ok, eq }) {
     await hl.loadLanguage('python');
     const py = hl.codeToHast('x = 1  # [!code highlight]\n', { lang: 'python', theme: 'github-light', transformers: [transformerFortranNotation()] });
     ok(textOf(py).includes('[!code highlight]'), 'other languages are left to the transformers that know them');
+  }
+
+  {
+    const lines = ['x = 1 ! [!code highlight]', '! [!code ++]', 'y = 2', '!$', 'z = 3'];
+    const [lf, crlf] = ['\n', '\r\n'].map((end) => render(lines.join(end)));
+    eq([crlf.text, crlf.lineClasses], [lf.text, lf.lineClasses], "Windows' line ends: the same marks and text");
+    eq(lf.lineClasses, [['highlighted'], ['diff', 'add'], ['fdf-directive', 'fdf-kind-omp'], []], 'and those of each line');
+    // without a notation, no transformer has joined the lines with \n before the directives' one reads them
+    eq(render('!$\r\nx = 1').lineClasses, [['fdf-directive', 'fdf-kind-omp'], []], 'a line of a lone !$ before \\r\\n is one');
   }
 
   // ---- directive lines

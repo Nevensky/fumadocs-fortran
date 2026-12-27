@@ -187,9 +187,26 @@ export default async function ({ ok, eq }) {
   const PARA = 'p:has(> .fdf-ref)';
   const paraRule = (sel, decls, at) => at === FALLBACK
     && ((sel === PARA && decls.join() === 'position: relative') || /^p:has\(> \.fdf-ref\) > \.fdf-ref(?: \.fdf-[\w-]+)*$/.test(sel));
+  // On a phone of 375px a formula of Wannier90's ran 315px past the screen, where fumadocs' layout cuts it off, and a
+  // name of 30 letters in a heading made the page scroll sideways. The formulas scroll, and the names on the generated
+  // pages break: with no specificity, so that a rule of the site's own wins. KaTeX sets a numbered formula 2px past its
+  // box; without the padding each had a scroll bar.
+  const PAGE = ':is(article, #nd-page):has(.fdf-badges, .fdf-ref, .fdf-graph)';
+  const NARROW = {
+    ':where(.katex-display)': 'overflow-x: auto; overflow-y: hidden; padding: 0.25rem 2px',
+    [`:where(${PAGE})`]: 'overflow-wrap: break-word',
+    [`:where(${PAGE} :is(h1, h2, h3, h4, h5, h6, a p))`]: 'overflow-wrap: anywhere',
+  };
+  const narrowRule = (sel, decls, at) => !at && NARROW[sel] === decls.join('; ');
+  eq(rules.flatMap(([sels, decls, at]) => sels.filter((s) => narrowRule(s, decls, at))), Object.keys(NARROW),
+    'on a phone, a wide formula scrolls in its place, and a long name breaks in the headings and the text of a generated page');
+  // KaTeX sets a formula's parts in the page's direction: x = y + z read z + y = x on a right-to-left page
+  const FORMULA = ':where(.katex-display, .katex)';
+  const formulaRule = (sel, decls, at) => !at && sel === FORMULA && decls.join('; ') === 'direction: ltr; unicode-bidi: isolate';
+  ok(rules.some(([sels, decls, at]) => formulaRule(sels.join(), decls, at)), 'a formula reads left to right on any page');
   eq(rules.flatMap(([sels, decls, at]) => sels.filter((s) => !s.startsWith('.fdf-') && !pele(s) && !tokens(s, decls) && !peleVars(s, decls) && !meaningRule(s, decls)
-    && !alsoRule(s, decls) && !paraRule(s, decls, at))), [],
-    'style.css styles only .fdf-* classes and the fdf classes of graph nodes, sets only --fdf-* variables on :where(:root) and :where(.dark), only --pele-* variables on the graphs\' diagrams, only --fdf-mean on the terms and --fdf-also on a conditional badge, and, without anchor positioning, positions a paragraph that holds a FortranRef');
+    && !alsoRule(s, decls) && !paraRule(s, decls, at) && !narrowRule(s, decls, at) && !formulaRule(s, decls, at))), [],
+    'style.css styles only .fdf-* classes and the fdf classes of graph nodes, sets only --fdf-* variables on :where(:root) and :where(.dark), only --pele-* variables on the graphs\' diagrams, only --fdf-mean on the terms and --fdf-also on a conditional badge, positions a paragraph that holds a FortranRef, without anchor positioning, keeps formulas and names on a phone\'s screen, and has formulas read left to right');
   // Without these Pele draws its edges, arrowheads and edge labels for a light page whatever the theme: on a dark card
   // its #1f1f1f arrows were at 1.1:1, and its labels sat in white boxes. They are fumadocs' variables, as the docs site's
   // own mapping (docs/app/global.css) has them, through the shared values for the mono font and the border.

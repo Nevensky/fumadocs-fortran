@@ -7,7 +7,10 @@
 // withFortran with fumadocs-core itself, through fumadocs-mdx's applyMdxPreset and MDX, where those can be imported,
 // as in the docs site's node_modules. What cannot run is skipped with one line.
 import { createRequire } from 'node:module';
-import { composeMdx, remarkFortranCodeLinks, remarkFortranSearch, wrapSchema } from '../fumadocs/compose.js';
+import {
+  composeMdx, remarkFortranCodeLinks, remarkFortranFences, remarkFortranSearch,
+} from '../fumadocs/compose.js';
+import { wrapSchema } from '../fumadocs/schema.js';
 import { katexMacros } from '../src/docs/math.js';
 import { remarkFortran } from '../remark/index.js';
 
@@ -46,7 +49,10 @@ export default async function ({ ok, eq }) {
   const notation = { name: 'fumadocs-notation' };
   const plugins = {
     rehypeCode, remarkMdxMermaid, remarkStructure,
-    rehypeCodeDefaultOptions: { themes: { light: 'a', dark: 'b' }, defaultLanguage: 'plaintext', transformers: [notation] },
+    // fumadocs 16's: Shiki, by its default regex engine
+    rehypeCodeDefaultOptions: {
+      engine: 'js', themes: { light: 'a', dark: 'b' }, defaultLanguage: 'plaintext', transformers: [notation],
+    },
     remarkStructureDefaultOptions: { filterElement: (node) => /^(File|TypeTable|Callout|Card)$/.test(node.name ?? '') },
   };
   const compose = (options) => composeMdx(options, plugins);
@@ -59,12 +65,13 @@ export default async function ({ ok, eq }) {
   // the level the search levels' plugin of a list is given, for the pages whose front matter has none
   const levelIn = (list) => list.find((e) => Array.isArray(e) && e[0] === remarkFortranSearch)?.[1]?.level;
   const S = remarkFortranSearch;
+  const L = remarkFortranFences;
 
   {
     const o = compose();
     eq(Object.keys(o).sort(), ['rehypeCodeOptions', 'remarkPlugins', 'remarkStructureOptions'],
       'withFortran() sets the code blocks, the search records and the search levels only');
-    ok(same(o.remarkPlugins, [S]) && levelIn(o.remarkPlugins) === 'full',
+    ok(same(o.remarkPlugins, [L, S]) && levelIn(o.remarkPlugins) === 'full',
       'the search levels: a remark plugin, full for a page whose front matter gives no level');
     const code = o.rehypeCodeOptions;
     eq(code.themes, { light: 'a', dark: 'b' }, "the code blocks keep fumadocs' themes");
@@ -102,10 +109,36 @@ export default async function ({ ok, eq }) {
     eq(['Card', 'Accordion', 'FortranRef'].map((name) => noDefault.remarkStructureOptions.filterElement({ name })), [true, false, false],
       "without fumadocs' default filter, the same default");
   }
+  {
+    // fumadocs 17 highlights with Highlights, which takes no TextMate grammars, and its defaults name no engine. A
+    // later release's may name one that is not Shiki's
+    const { engine, ...defaults } = plugins.rehypeCodeDefaultOptions;
+    const mine = { name: 'mine', aliases: { mine: 1 }, wasm: '' }; // a Language of Highlights
+    const grammar = { name: 'x', scopeName: 'source.x', patterns: [] };
+    // a 16's: a name, a grammar, a list of them, as the packages of Shiki's languages export, and a condition's false
+    const langs = ['tsx', grammar, [grammar], false, mine];
+    for (const later of [defaults, { ...defaults, engine: 'highlights' }]) {
+      for (const own of [undefined, { engine: 'oniguruma', langAlias: { fypp: 'text' }, langs }]) {
+        const { rehypeCodeOptions: code } = composeMdx({ rehypeCodeOptions: own, grammars: { fixedLineLength: 132 } },
+          { ...plugins, rehypeCodeDefaultOptions: later });
+        const what = `fumadocs 17, defaults ${later.engine ?? 'without an engine'}, ${own ? "a 16's" : 'no'} options`;
+        eq([code.langs, code.tokenizeTimeLimit], [own ? [mine] : [], undefined],
+          `${what}: no grammars, no names of Shiki's languages, and no time limit`);
+        eq(code.transformers.map((t) => t.name),
+          ['fumadocs-fortran:syntax', 'fumadocs-notation', 'fumadocs-fortran:notation', 'fumadocs-fortran:directives'],
+          `${what}: the directives and fypp by a transformer, before every other`);
+        eq([code.langAlias.f23, code.langAlias.fypp, code.langAlias.ftn], ['f90', own ? 'text' : 'f90', 'f77'],
+          `${what}: the fence names that Highlights does not know, the site's own first`);
+        eq(code.themes, { light: 'a', dark: 'b' }, `${what}: fumadocs' themes`);
+      }
+    }
+    const none = composeMdx({}, { ...plugins, rehypeCodeDefaultOptions: {} }).rehypeCodeOptions;
+    eq([none.langs, none.transformers.length], [[], 3], 'empty defaults: no grammars');
+  }
   // maths and graphs
   {
     const o = compose({ math: { remarkMath, rehypeKatex }, graphs: true });
-    ok(same(o.remarkPlugins, [remarkMath, remarkMdxMermaid, S]), 'maths and graphs: remark-math and remarkMdxMermaid, then the search levels');
+    ok(same(o.remarkPlugins, [remarkMath, remarkMdxMermaid, L, S]), 'maths and graphs: remark-math and remarkMdxMermaid, then the search levels');
     ok(!('math' in o) && !('graphs' in o), 'math and graphs are not passed on');
     const list = o.rehypePlugins(rehypeDefaults());
     ok(same(list, [rehypeKatex, rehypeCode, rehypeToc, rehypeHeading]), 'KaTeX before the code blocks');
@@ -116,13 +149,13 @@ export default async function ({ ok, eq }) {
     const k = own.rehypePlugins(rehypeDefaults())[0][1];
     eq([k.strict, k.macros['\\norm'], k.macros['\\abs'] === katexMacros['\\abs']], [false, 'mine', true],
       "rehype-katex's own options, and its macros over katexMacros");
-    ok(same(compose({ graphs: true }).remarkPlugins, [remarkMdxMermaid, S]), 'graphs alone');
-    ok(same(compose({ graphs: false }).remarkPlugins, [S]), 'graphs: false adds no plugin of its own');
+    ok(same(compose({ graphs: true }).remarkPlugins, [remarkMdxMermaid, L, S]), 'graphs alone');
+    ok(same(compose({ graphs: false }).remarkPlugins, [L, S]), 'graphs: false adds no plugin of its own');
   }
   {
     // the site's own lists: after them, without what they have already
     const o = compose({ math: { remarkMath, rehypeKatex }, graphs: true, remarkPlugins: [mine, remarkMath], rehypePlugins: [mine] });
-    ok(same(o.remarkPlugins, [mine, remarkMath, remarkMdxMermaid, S]), "the site's remark list first, nothing twice, the search levels last");
+    ok(same(o.remarkPlugins, [mine, remarkMath, remarkMdxMermaid, L, S]), "the site's remark list first, nothing twice, the search levels last");
     ok(same(o.rehypePlugins(rehypeDefaults()), [rehypeKatex, rehypeCode, mine, rehypeToc, rehypeHeading]),
       "the site's rehype list where applyMdxPreset puts it, after rehypeCode");
     // a rehype-katex of the site's own list moves before rehypeCode, its options over math's, katexMacros under its own
@@ -135,7 +168,7 @@ export default async function ({ ok, eq }) {
     // function forms: the plugins go into the list they are given, and the search levels right before remarkStructure
     // in what the function makes of it
     const fn = compose({ graphs: true, math: { remarkMath, rehypeKatex }, remarkPlugins: (v) => [...v, mine], rehypePlugins: (v) => [mine, ...v] });
-    ok(same(fn.remarkPlugins(remarkDefaults()), [remarkGfm, remarkMath, remarkMdxMermaid, S, remarkStructure, mine]),
+    ok(same(fn.remarkPlugins(remarkDefaults()), [remarkGfm, remarkMath, remarkMdxMermaid, L, S, remarkStructure, mine]),
       'a remark function gets the list with the plugins before remarkStructure, and the search levels go right before it');
     ok(same(fn.rehypePlugins(rehypeDefaults()), [mine, rehypeKatex, rehypeCode, rehypeToc, rehypeHeading]),
       'KaTeX right before rehypeCode in what a rehype function makes');
@@ -159,9 +192,9 @@ export default async function ({ ok, eq }) {
       Array(3).fill(katexMacros['\\abs']), 'macros of the site that are none: katexMacros');
     eq(withMath(() => 'x'), 'x', 'a rehype function that makes no list: what it makes');
     const before = compose({ remarkPlugins: (v) => [...v.slice(0, -1), mine, v[v.length - 1]] });
-    ok(same(before.remarkPlugins(remarkDefaults()), [remarkGfm, mine, S, remarkStructure]),
+    ok(same(before.remarkPlugins(remarkDefaults()), [remarkGfm, mine, L, S, remarkStructure]),
       "a remark function's own plugin before remarkStructure: the search levels after it");
-    ok(same(compose({ remarkPlugins: () => [remarkGfm] }).remarkPlugins(remarkDefaults()), [remarkGfm, S]),
+    ok(same(compose({ remarkPlugins: () => [remarkGfm] }).remarkPlugins(remarkDefaults()), [remarkGfm, L, S]),
       'a list without remarkStructure: the search levels at its end');
     const minimal = compose({ preset: 'minimal', math: { remarkMath, rehypeKatex }, rehypePlugins: [mine] });
     ok(same(minimal.rehypePlugins, [rehypeKatex, mine]) && !('rehypeCodeOptions' in minimal),
@@ -171,10 +204,10 @@ export default async function ({ ok, eq }) {
   {
     // search: the level of the pages whose front matter gives none
     const o = compose({ search: 'entities', remarkPlugins: [mine] });
-    ok(same(o.remarkPlugins, [mine, S]) && levelIn(o.remarkPlugins) === 'entities' && !('search' in o),
+    ok(same(o.remarkPlugins, [mine, L, S]) && levelIn(o.remarkPlugins) === 'entities' && !('search' in o),
       'search: the level the plugin is given, and search is not passed on');
     const twice = compose(compose({ search: 'arguments' }));
-    ok(same(twice.remarkPlugins, [S]) && levelIn(twice.remarkPlugins) === 'arguments', 'withFortran twice: the plugin once, as first given');
+    ok(same(twice.remarkPlugins, [L, S]) && levelIn(twice.remarkPlugins) === 'arguments', 'withFortran twice: the plugin once, as first given');
   }
   {
     // api: remarkFortran first among fumadocs' remark plugins, before remarkHeading (here remarkGfm stands for those
@@ -184,40 +217,40 @@ export default async function ({ ok, eq }) {
     const a = compose({ api: 'content/docs/api' });
     ok(typeof a.remarkPlugins === 'function' && !('api' in a), 'api: remarkPlugins becomes a function form, and api is not passed on');
     const made = a.remarkPlugins(remarkDefaults());
-    ok(same(made, [F, remarkGfm, S, remarkStructure]), "api: remarkFortran first, the search levels before remarkStructure");
+    ok(same(made, [F, remarkGfm, L, S, remarkStructure]), "api: remarkFortran first, the search levels before remarkStructure");
     eq(optionsOf(made), { api: 'content/docs/api' }, 'remarkFortran gets the folders of api');
     const list = compose({ api: ['a', 'b'], graphs: true, remarkPlugins: [mine] });
-    ok(same(list.remarkPlugins(remarkDefaults()), [F, remarkGfm, mine, remarkMdxMermaid, S, remarkStructure]),
+    ok(same(list.remarkPlugins(remarkDefaults()), [F, remarkGfm, mine, remarkMdxMermaid, L, S, remarkStructure]),
       "the site's list where applyMdxPreset puts it, before remarkStructure, with the plugins withFortran adds");
     // entries that a condition makes false: left out, as fumadocs-mdx leaves them out of a list, not of a function's
     const some = compose({ api: 'a', math: { remarkMath, rehypeKatex }, remarkPlugins: [false, mine], rehypePlugins: [mine, null] });
-    ok(same(some.remarkPlugins(remarkDefaults()), [F, remarkGfm, mine, remarkMath, S, remarkStructure])
+    ok(same(some.remarkPlugins(remarkDefaults()), [F, remarkGfm, mine, remarkMath, L, S, remarkStructure])
       && same(some.rehypePlugins(rehypeDefaults()), [rehypeKatex, rehypeCode, mine, rehypeToc, rehypeHeading]),
     'a false entry of a list is left out where the list becomes a function form');
     // the site's own remarkFortran, with its options: moved first, its options over api's
     const moved = compose({ api: 'a', remarkPlugins: [mine, [F, { root: 'site', api: 'b' }]] }).remarkPlugins(remarkDefaults());
-    ok(same(moved, [F, remarkGfm, mine, S, remarkStructure]), "the site's own remarkFortran moves first, once");
+    ok(same(moved, [F, remarkGfm, mine, L, S, remarkStructure]), "the site's own remarkFortran moves first, once");
     eq(optionsOf(moved), { api: 'b', root: 'site' }, 'with its own options over those of api');
     const filled = compose({ api: 'a', remarkPlugins: [[F, { root: 'site' }]] }).remarkPlugins(remarkDefaults());
     eq(optionsOf(filled), { api: 'a', root: 'site' }, "and api's folders where it names none");
     const alone = compose({ remarkPlugins: [mine, F] }).remarkPlugins(remarkDefaults());
-    ok(same(alone, [F, remarkGfm, mine, S, remarkStructure]) && JSON.stringify(optionsOf(alone)) === '{}',
+    ok(same(alone, [F, remarkGfm, mine, L, S, remarkStructure]) && JSON.stringify(optionsOf(alone)) === '{}',
       "without api, the site's own remarkFortran moves first all the same");
     // a function form: remarkFortran before what it makes, with the options of one it makes, which moves there too, so
     // that a plugin the site puts first sees the code blocks of an embed or an include
     const fn = compose({ api: 'a', remarkPlugins: (v) => [...v, mine] });
-    ok(same(fn.remarkPlugins(remarkDefaults()), [F, remarkGfm, S, remarkStructure, mine]), 'a function form: remarkFortran before what it makes');
+    ok(same(fn.remarkPlugins(remarkDefaults()), [F, remarkGfm, L, S, remarkStructure, mine]), 'a function form: remarkFortran before what it makes');
     const theirs = compose({ api: 'a', remarkPlugins: (v) => [mine, [F, { root: 'x' }], ...v] }).remarkPlugins(remarkDefaults());
-    ok(same(theirs, [F, mine, remarkGfm, S, remarkStructure]), 'a function form with its own: that one, moved first');
+    ok(same(theirs, [F, mine, remarkGfm, L, S, remarkStructure]), 'a function form with its own: that one, moved first');
     eq(optionsOf(theirs), { api: 'a', root: 'x' }, "with its own options over api's, as in a list");
     const without = compose({ remarkPlugins: (v) => [mine, [F, { api: 'b' }], ...v] }).remarkPlugins(remarkDefaults());
-    ok(same(without, [F, mine, remarkGfm, S, remarkStructure]) && optionsOf(without).api === 'b', 'and without api all the same');
-    ok(same(compose({ remarkPlugins: (v) => [mine, ...v] }).remarkPlugins(remarkDefaults()), [mine, remarkGfm, S, remarkStructure]),
+    ok(same(without, [F, mine, remarkGfm, L, S, remarkStructure]) && optionsOf(without).api === 'b', 'and without api all the same');
+    ok(same(compose({ remarkPlugins: (v) => [mine, ...v] }).remarkPlugins(remarkDefaults()), [mine, remarkGfm, L, S, remarkStructure]),
       'a function form without one, and no api: as it makes it');
     const last = compose({ codeLinks: true, remarkPlugins: (v) => [...v, [F, { api: 'b' }]] }).remarkPlugins(remarkDefaults());
-    ok(same(last, [F, remarkGfm, remarkFortranCodeLinks, S, remarkStructure]), 'before the plugins of codeLinks and the search levels too');
+    ok(same(last, [F, remarkGfm, remarkFortranCodeLinks, L, S, remarkStructure]), 'before the plugins of codeLinks and the search levels too');
     const given = remarkDefaults();
-    ok(same(compose({ api: 'a', remarkPlugins: (v) => v }).remarkPlugins(given), [F, remarkGfm, S, remarkStructure])
+    ok(same(compose({ api: 'a', remarkPlugins: (v) => v }).remarkPlugins(given), [F, remarkGfm, L, S, remarkStructure])
       && same(given, [remarkGfm, remarkStructure]), "a function form that gives fumadocs' list back: that list stays as it was");
     eq(compose({ api: 'a', remarkPlugins: () => 'x' }).remarkPlugins(remarkDefaults()), 'x', 'a function form that makes no list: what it makes');
     // two of the site's own, as options put together from two places can have: neither's options are lost
@@ -232,15 +265,15 @@ export default async function ({ ok, eq }) {
     eq(optionsOf(compose({ remarkPlugins: [[F, { aliases: { a: 1 } }], [F, { aliases: 'x' }]] }).remarkPlugins(remarkDefaults())), { aliases: 'x' },
       'also beside an object');
     const twice = compose({ ...compose({ api: 'a' }), api: 'b' }).remarkPlugins(remarkDefaults());
-    ok(same(twice, [F, remarkGfm, S, remarkStructure]) && optionsOf(twice).api === 'a', 'withFortran twice: remarkFortran once, as first given');
+    ok(same(twice, [F, remarkGfm, L, S, remarkStructure]) && optionsOf(twice).api === 'a', 'withFortran twice: remarkFortran once, as first given');
     const again = compose({ ...compose({ remarkPlugins: (v) => [mine, [F, { root: 'x' }], ...v] }), api: 'b' }).remarkPlugins(remarkDefaults());
-    ok(same(again, [F, mine, remarkGfm, S, remarkStructure]), "withFortran twice, with the site's own in the first call's function form: once");
+    ok(same(again, [F, mine, remarkGfm, L, S, remarkStructure]), "withFortran twice, with the site's own in the first call's function form: once");
     eq(optionsOf(again), { api: 'b', root: 'x' }, "and with the second call's api");
     // without remark-structure: the site's list before the export of valueToExport, which applyMdxPreset puts last
     const exportValues = function exportValues() {};
     ok(same(compose({ api: 'a', remarkStructureOptions: false, valueToExport: ['x'], remarkPlugins: [mine] }).remarkPlugins([remarkGfm, exportValues]),
-      [F, remarkGfm, mine, exportValues]), 'without remark-structure, before the export of valueToExport');
-    ok(same(compose({ api: 'a', remarkStructureOptions: false, remarkPlugins: [mine] }).remarkPlugins([remarkGfm]), [F, remarkGfm, mine]),
+      [F, remarkGfm, mine, L, exportValues]), 'without remark-structure, before the export of valueToExport');
+    ok(same(compose({ api: 'a', remarkStructureOptions: false, remarkPlugins: [mine] }).remarkPlugins([remarkGfm]), [F, remarkGfm, mine, L]),
       'and at the end without it');
     // preset 'minimal': a list, remarkFortran first
     const minimal = compose({ preset: 'minimal', api: 'a', remarkPlugins: [mine] });
@@ -273,6 +306,17 @@ export default async function ({ ok, eq }) {
     eq([{ rehypePlugins: 'x' }, { preset: 'minimal', rehypePlugins: (v) => v }].map((o) =>
       throws(() => compose({ math: { remarkMath, rehypeKatex }, ...o }))), ['withFortran: rehypePlugins must be a list or a function',
       "withFortran: with preset 'minimal', rehypePlugins must be a list"], 'a rehypePlugins that is neither, or a function MDX cannot take, beside math');
+  }
+
+  // ---- the module for browsers: none of the package's plugins, in the form that mdx.js gives, which a site may read
+  {
+    const { withFortran } = await import('../fumadocs/mdx.browser.js');
+    const list = remarkDefaults();
+    const [none, some] = [withFortran(), withFortran({ api: 'content/docs/api', graphs: true, remarkPlugins: [mine],
+      rehypeCodeOptions: { transformers: [notation] } })];
+    eq([none, some].map((o) => [o.remarkPlugins(list) === list, o.rehypePlugins(list) === list, o.rehypeCodeOptions]),
+      [[true, true, { langs: [], transformers: [] }], [true, true, { langs: [], transformers: [notation] }]],
+      "in a browser, functions that return fumadocs' lists, and the site's own code options");
   }
 
   // ---------------------------------------------------------------- the search levels' plugin, on a tree made by hand
@@ -322,6 +366,38 @@ export default async function ({ ok, eq }) {
     eq(schema['~standard'].validate({ title: 'm', fortran, other: 1 }), { value: { title: 'm', fortran } }, 'keeps fortran, drops what the base drops');
     eq(schema['~standard'].validate({ title: 'Intro' }), { value: { title: 'Intro' } }, 'a page without fortran is the base\'s');
     eq(await wrapSchema(async)['~standard'].validate({ title: 'm', fortran }), { value: { title: 'm', fortran } }, 'an async base');
+    // a base that takes no keys but its own, as Zod's strictObject, with one issue for them all, and one that wants the field
+    const others = (v) => Object.keys(v).filter((key) => key !== 'title');
+    const strictly = (v) => (others(v).length ? issue(`Unrecognized: ${others(v)}`, []) : check(v));
+    const said = async (validate, value) => {
+      const result = await wrapSchema({ '~standard': { version: 1, vendor: 'stand-in', validate } })['~standard'].validate(value);
+      return result.value ?? result.issues.map((i) => [i.message, ...i.path].join(' '));
+    };
+    for (const validate of [strictly, async (v) => strictly(v)]) {
+      eq(await Promise.all([{ title: 'm', fortran }, { title: 'm', other: 1, fortran }, { title: 'm', fortran: { kind: 3 } }, { title: 'm' }]
+        .map((v) => said(validate, v))),
+      [{ title: 'm', fortran }, ['Unrecognized: other'], ['Expected a string fortran kind'], { title: 'm' }],
+      'a base that refuses other keys takes the field, and no other');
+    }
+    for (const path of ['fortran', { key: 'fortran' }]) {
+      const wants = (v) => {
+        const issues = [...(check(v).issues ?? []), ...(v.fortran ? [] : issue('Required', [path]).issues)];
+        return issues.length ? { issues } : check(v);
+      };
+      eq((await Promise.all([{ title: 'm', fortran }, { fortran }].map((v) => said(wants, v)))),
+        [{ title: 'm', fortran }, ['Required title']], 'a base that wants the field gets it');
+    }
+    // and one that has a rule about the field: of its kinds, or of what else a generated page has to have
+    for (const path of [['fortran', 'kind'], ['fortran'], ['title'], []]) {
+      const limits = (v) => (v.fortran?.kind === 'program' ? issue('No programs', path) : strictly({ title: v.title }));
+      eq(await Promise.all([limits, async (v) => limits(v)].flatMap((validate) => [{ kind: 'program' }, { kind: 'module' }]
+        .map((f) => said(validate, { title: 'm', fortran: f })))), [1, 2].flatMap(() => [[['No programs', ...path].join(' ')],
+        { title: 'm', fortran: { kind: 'module' } }]), `a base's own rule about the field holds, told of ${path.join('.') || 'the page'}`);
+    }
+    // an issue without a path, which Standard Schema allows
+    const no = { issues: [{ message: 'No' }] };
+    eq(await wrapSchema({ '~standard': { version: 1, vendor: 'stand-in', validate: () => no } })['~standard'].validate({ fortran }), no,
+      'an issue that has no path is told as it is');
     eq(schema['~standard'].validate({ title: 'm', fortran: { toc: [] } }), issue('Expected an object of anchors and kinds', ['fortran', 'toc']), 'a toc that is no object');
     eq(schema['~standard'].validate({ title: 'm', fortran: { kind: 3 } }), issue('Expected a string', ['fortran', 'kind']), 'a kind that is no string');
     eq(schema['~standard'].validate({ title: 'm', fortran: { toc: { a: 1 } } }), issue('Expected a string', ['fortran', 'toc', 'a']), 'a kind in toc that is no string');
@@ -345,6 +421,10 @@ export default async function ({ ok, eq }) {
       msg = e.message;
     }
     ok(/pageSchema from fumadocs-core\/source\/schema/.test(msg), 'no schema: it says what to give');
+    // ArkType's schemas are functions
+    const callable = wrapSchema(Object.assign((v) => check(v), base));
+    eq(await callable['~standard']?.validate({ title: 'm', fortran }), { value: { title: 'm', fortran } },
+      'a schema that is a function itself is a schema');
   }
 
   // ---------------------------------------------------------------- fortranPlugin and the components (React)
@@ -359,12 +439,13 @@ export default async function ({ ok, eq }) {
   const html = (node) => renderToStaticMarkup(React.createElement(React.Fragment, null, node));
   {
     const plugin = fortranPlugin();
-    eq([plugin.name, plugin.enforce, typeof plugin.transformStorage, typeof plugin.transformPageTree.file, typeof plugin.transformPageTree.folder],
-      ['fumadocs-fortran', 'pre', 'function', 'function', 'function'], 'a loader plugin that runs first');
+    const kindsOf = (transform) => ['file', 'folder', 'root'].map((name) => typeof transform[name]);
+    eq([plugin.name, plugin.enforce, typeof plugin.transformStorage, ...kindsOf(plugin.transformPageTree)],
+      ['fumadocs-fortran', 'pre', 'function', 'function', 'function', 'function'], 'a loader plugin that runs first');
     eq([fortranPlugin({ toc: false }).transformStorage, fortranPlugin({ sidebar: false }).transformPageTree], [undefined, undefined],
       'toc: false and sidebar: false leave their parts out');
-    eq([typeof fortranPlugin({ sidebar: { group: 0 } }).transformPageTree.file, fortranPlugin({ sidebar: { group: 0 } }).transformPageTree.folder],
-      ['function', undefined], 'sidebar: { group: 0 } keeps the letters and leaves runs whole');
+    eq(kindsOf(fortranPlugin({ sidebar: { group: 0 } }).transformPageTree), ['function', 'undefined', 'undefined'],
+      'sidebar: { group: 0 } keeps the letters and leaves runs whole');
     const groupError = (group) => {
       try {
         fortranPlugin({ sidebar: { group } });
@@ -400,7 +481,20 @@ export default async function ({ ok, eq }) {
         return Promise.resolve(lazyToc(items));
       },
     };
-    const files = new Map([['api/solver_kernels.mdx', { format: 'page', data: page }], ['index.mdx', { format: 'page', data: intro }],
+    // pages whose data getPage(slugs, { props }) makes again, with dataAt: as fumadocs-mdx does, which runs the page
+    // again for the props, eager and async, as a copy, whose toc has its letters, as the same data, and not at all
+    const { load, ...unloaded } = asyncPage;
+    const again = [
+      ['api/eager.mdx', lazyToc(items), () => lazyToc(items)],
+      ['api/async.mdx', { ...unloaded, load }, (params, { data }) => ({ ...data, load: async () => lazyToc(items) })],
+      ['api/copy.mdx', lazyToc(items), (params, { data }) => ({ ...data, title: params.title })],
+      ['api/same.mdx', lazyToc(items), function same() {
+        return this.data;
+      }],
+      ['api/none.mdx', lazyToc(items), () => undefined],
+    ];
+    const files = new Map([...again.map(([path, data, dataAt]) => [path, { format: 'page', data, dataAt }]),
+      ['api/solver_kernels.mdx', { format: 'page', data: page }], ['index.mdx', { format: 'page', data: intro }],
       ['api/gtsv.mdx', { format: 'page', data: asyncPage }], ['api/meta.json', { format: 'meta', data: { pages: [] } }]]);
     const storage = { getFiles: () => [...files.keys()], read: (p) => files.get(p) };
     plugin.transformStorage({ storage });
@@ -412,8 +506,31 @@ export default async function ({ ok, eq }) {
       '<span class="fdf-toc"><span class="fdf-toc-kind fdf-toc-interface" aria-hidden="true">i</span> <span class="fdf-toc-name">operator(+)</span></span>',
       'Types'], 'the entries get their letters, a heading without a kind none');
     ok(intro.toc === items, 'a page without fortran keeps its table of contents');
+    const letters = (list) => list.map((i) => html(i.title).split('fdf-toc-kind').length - 1);
+    const wrapped = () => [Object.getOwnPropertyDescriptor(page, 'toc').get, asyncPage.load,
+      ...again.map(([path]) => storage.read(path).dataAt)];
+    const first = wrapped();
     fortranPlugin().transformStorage({ storage });
-    eq(page.toc.map((i) => html(i.title).split('fdf-toc-kind').length - 1), [1, 1, 0], 'a second loader adds no second letter');
+    eq(letters(page.toc), [1, 1, 0], 'a second loader adds no second letter');
+    ok(wrapped().every((fn, i) => fn === first[i]), 'and nothing of its own to a page that has the letters');
+    const at = (path) => storage.read(path).dataAt({ title: 'copy' }, { props: {}, data: storage.read(path).data });
+    reads = 0;
+    const eager = at('api/eager.mdx');
+    eq([reads, letters(eager.toc), reads], [0, [1, 1, 0], 1],
+      'a page made again for props has its letters, and its table of contents is read when asked for');
+    eq(letters((await at('api/async.mdx').load()).toc), [1, 0, 0], "and so has what an async page's load() then gives");
+    const copy = at('api/copy.mdx');
+    eq([copy.title, letters(copy.toc)], ['copy', [1, 1, 0]], 'a copy of data with letters gets no second ones');
+    eq([letters(at('api/same.mdx').toc), at('api/none.mdx')], [[1, 1, 0], undefined],
+      'nor does the data itself, and none stays none');
+    ok(!('dataAt' in storage.read('api/solver_kernels.mdx')), 'a page that cannot be made again is left so');
+    {
+      const dataAt = () => lazyToc(items);
+      const kept = [Object.freeze({ format: 'page', data: lazyToc(items), dataAt }),
+        { format: 'page', data: lazyToc(items), get dataAt() { return dataAt; } }];
+      fortranPlugin().transformStorage({ storage: { getFiles: () => [0, 1], read: (i) => kept[i] } });
+      eq(kept.map(({ data }) => letters(data.toc)), Array(2).fill([1, 1, 0]), 'files that cannot be changed: their own data has the letters');
+    }
     const [a, b] = await Promise.all([asyncPage.load(), asyncPage.load()]);
     eq([loads, a === b, html(a.toc[0].title).includes('fdf-toc-subroutine')], [1, true, true], "an async page's load() gives the letters, and loads once");
 
@@ -428,6 +545,17 @@ export default async function ({ ok, eq }) {
     eq(file.call(ctx, node('solver_kernels', 'Box'), 'api/solver_kernels.mdx').icon, 'Box', 'a page with an icon keeps it');
     eq('icon' in file.call(ctx, node('intro'), 'index.mdx'), false, 'a page without fortran gets none');
     eq('icon' in file.call(ctx, node('x')), false, 'a node without a file gets none');
+    // entries that no page tree has yet
+    const odd = { type: 'root', children: ['text', null, { type: 'folder' }] };
+    const { folder, root } = plugin.transformPageTree;
+    eq(root.call(ctx, folder.call(ctx, structuredClone(odd))), odd, 'entries of no known kind stay as they are');
+    // a loader that hands its storage over in another way
+    const page60 = { type: 'folder', children: Array.from({ length: 61 }, (_, i) => ({ ...node(`p${i}`), $ref: 'api/gtsv.mdx' })) };
+    for (const context of [undefined, {}]) {
+      eq([file.call(context, node('gtsv'), 'api/gtsv.mdx'), folder.call(context, structuredClone(page60)),
+        root.call(context, structuredClone(page60))], [node('gtsv'), page60, page60],
+      `${context ? 'no storage' : 'no context'}: the page tree stays as it is`);
+    }
     // a part of a split unit (sidebar option B): named by its range, under its unit's folder, which has the letter
     files.set('api/big/mean.mdx', { format: 'page', data: { title: 'big: mean to median', fortran: { kind: 'module', part: 'big' } } });
     files.set('api/big/var.mdx', { format: 'page', data: { title: 'big: var', fortran: { kind: 'module', part: 'big' } } });
@@ -481,6 +609,10 @@ export default async function ({ ok, eq }) {
     eq(shape(sixty.children), ['API reference', '--- Modules', ...modules(60), '--- Programs', 'prog'], 'a run of 60: nothing changes');
     eq(shape(api(tree(reference(list), { sidebar: { group: 50 } })).children).slice(2, 5), ['m00–m04 (50)', 'm05–m09 (50)', 'm10–m12 (30)'],
       'sidebar: { group: 50 }: folders of 50');
+    eq(shape(api(tree(reference(list), { sidebar: { group: 65 } })).children).slice(2, 5), ['m00–m06 (65)', 'm0–m1 (65)', '--- Programs'],
+      'a run of two full folders: no empty third');
+    eq(shape(api(tree(reference(modules(70, (i) => `${i % 2 ? 'M' : 'm'}${String(i).padStart(3, '0')}`)))).children).slice(2, 4),
+      ['m00–M05 (60)', 'm060–M069 (10)'], "a folder's name: the first letters that differ in more than their case");
     eq(shape(api(tree(reference(list), { sidebar: { group: 0 } })).children).length, 134, 'group: 0 keeps the run whole');
     eq(shape(api(tree(reference(list), { sidebar: false })).children).length, 134, 'sidebar: false leaves the sidebar as it is');
     // another entry ends a run: a page written by hand, here among 140 modules
@@ -489,6 +621,44 @@ export default async function ({ ok, eq }) {
       ['index', ...split, '---Programs---', 'prog'])));
     eq(shape(hand.children), ['API reference', 'm00–m05 (60)', 'm060–m069 (10)', 'Guide', 'n00–n05 (60)', 'n060–n069 (10)', '--- Programs', 'prog'],
       'a page that is not generated ends a run, as a separator does');
+    // pages that another folder claims while the tree is built, after the reference's own folder is done: each is
+    // listed once, where it is without the plugin
+    const meta = (folder, data) => ({ type: 'meta', path: `${folder}meta.json`, data });
+    const claims = {
+      pagesIndex: [meta('work/', { pagesIndex: '../api/m005' })],
+      'a path among its pages': [meta('work/', { pages: ['../api/m005', '...'] })],
+      'the entries of the folder, in two others': [meta('', { pages: ['...api', 'work'] }),
+        meta('work/', { pages: ['...../api'] })],
+    };
+    for (const [how, metas] of Object.entries(claims)) {
+      const files = [...reference(list, [], ['index', '...']), pageFile('work/own.mdx', 'Own'), ...metas];
+      const listed = urls(tree(files).children);
+      eq([listed, new Set(listed).size], [urls(tree(files, { sidebar: false }).children), listed.length],
+        `pages claimed by another folder, ${how}: listed once, in the order without the plugin`);
+      if (how === 'pagesIndex') {
+        eq(shape(api(tree(files)).children), ['API reference', 'm00–m06 (60)', 'm0–m1 (60)', 'm–p (10)'],
+          "and the folders of the reference's own hold the others");
+      }
+    }
+    // the builder deletes $ref, which says what an entry is, before the tree is done; a plugin can make its nodes anew
+    const others = (options, ...plugins) => shape(api(loader({
+      baseUrl: '/docs', source: { files: reference(list) }, plugins: [fortranPlugin(), ...plugins], ...options,
+    }).pageTree).children);
+    eq(others({ pageTree: { noRef: true } }), shape(grouped.children), 'pageTree: { noRef: true }: the same folders');
+    const copies = { folder: (node) => ({ ...node, children: node.children.map((item) => ({ ...item })) }) };
+    eq(others({}, { transformPageTree: copies }), shape(grouped.children),
+      "and beside a plugin that copies a folder's entries");
+    // the letters of a page made again for props, in the versions whose getPage takes them
+    const solver = (title) => ({
+      ...pageFile('', title, { kind: 'module', toc: { solve: 'subroutine' } }).data,
+      toc: [{ title: 'solve', url: '#solve', depth: 3 }],
+    });
+    const dataAt = (_, { props }) => solver(props.title);
+    const file = { type: 'page', path: 'solver.mdx', data: solver('solver'), dataAt };
+    const { data } = loader({ baseUrl: '/docs', source: { files: [file] }, plugins: [fortranPlugin()] })
+      .getPage(['solver'], { props: { title: 'again' } }) ?? {};
+    if (data?.title !== 'again') console.log('getPage(slugs, { props }) skipped: fumadocs-core takes no props there');
+    else ok(html(data.toc[0].title).includes('fdf-toc-subroutine'), 'getPage(slugs, { props }): the letters');
     // names: as many first letters as tell the first and last apart
     const lapack = ['abs', 'cos', 'gbtrf', 'gesv', 'gesvx'];
     eq(shape(api(tree(reference(lapack), { sidebar: { group: 2 } })).children).slice(2, 5), ['a–c (2)', 'gb–ge (2)', 'gesvx (1)'],
@@ -552,6 +722,17 @@ export default async function ({ ok, eq }) {
     ok(/^<div class="fdf-mermaid fdf-mermaid-two not-prose"><div class="fdf-mermaid-wide"><svg[\s\S]*<div class="fdf-mermaid-narrow"><svg/.test(two),
       'narrow: a second layout for a narrow column');
     ok((two.match(/<svg/g) ?? []).length === 2, 'two diagrams, no more');
+    // a browser measures the labels with its own fonts, so its drawing is not the server's to the last digit
+    const quiet = [];
+    const Seen = (props) => {
+      const el = Mermaid(props);
+      for (const { props: p } of [el, ...[el.props.children ?? []].flat()]) {
+        if (p.dangerouslySetInnerHTML) quiet.push(p.suppressHydrationWarning);
+      }
+      return el;
+    };
+    html(h('div', null, h(Seen, { chart }), h(Seen, { chart: wide, narrow: 320 })));
+    eq(quiet, [true, true, true], 'React warns of no diagram where a page renders in the browser too');
     const bad = html(h(Mermaid, { chart: 'this is <not> a diagram' }));
     eq(bad, '<figure class="fdf-mermaid-code not-prose"><figcaption>Mermaid</figcaption><pre><code>this is &lt;not&gt; a diagram</code></pre></figure>',
       'a diagram Pele cannot draw: its code');

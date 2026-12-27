@@ -36,7 +36,7 @@ Edit their sources, not these files:
 | `snippets/doc-comments/*.mdx`, `snippets/generated/` | `scripts/gen-examples.mjs`, from the code | yes; `--check` fails when they differ |
 | `snippets/cli/help.txt` | `scripts/check-cli.mjs --write` | yes |
 | `public/schema/` | `scripts/copy-schema.mjs`, before each build | no |
-| `.source/`, `.next/`, `out/` | fumadocs-mdx and Next.js | no |
+| `.next/`, `out/` | Next.js | no |
 
 `npm run gen` runs both generators.
 

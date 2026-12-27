@@ -13,7 +13,7 @@ import path from 'node:path';
 // what a log must match, in place of the heading's words, for a heading with placeholders (PAGE, N) or with a name
 // that a run cannot give (fypp, which no run here has). A symptom's heading says what the page or the site shows, and
 // its check is the phase named, or the entry's below.
-const ENTRIES = {
+export const ENTRIES = {
   'docs-exists': { message: true },
   // the Git installs below: the page's command, npm 12 with and without --allow-git=root, npm 11.12.1, no Git on PATH
   // and a repository Git cannot read (Limits' npm matrix, which the entry links, has the rest)
@@ -45,6 +45,9 @@ const ENTRIES = {
   drift: { message: true },
   // FUMADOCS_FORTRAN_WATCH=poll, the fix: --watch says it polls; no run here has a network drive
   watch: {},
+  // 0.9.1 and older print it on Fumadocs 17, not the package of this repository
+  'fumadocs-17': { message: true, outside: 'the build of a site from create-fumadocs-app 16.3.37, whose template has '
+    + 'Fumadocs 17, with fumadocs-fortran 0.9.1' },
   acorn: { message: true, from: 'site-setup', words: ['Expecting Unicode escape sequence'] },
   // the component named is the first the first page built uses: FortranBadge or FortranArg, as the builds go
   'expected-component': { message: true, from: 'site-setup', pattern: /Expected component Fortran\w+ to be defined/,
@@ -56,6 +59,8 @@ const ENTRIES = {
   // development server's types left, on a site with one of them (--scaffold 16.3.9)
   'route-types': { message: true, outside: 'this test up to create-fumadocs-app 16.3.9, whose template has Next.js '
     + '16.4.6 (phase large-references)' },
+  // the heading's FILE stands for the file's path, which the message has in quotation marks
+  'outside-root': { message: true, pattern: /webpack loader path "[^"]+" is outside configured roots/ },
   font: { message: true, outside: 'a build of the tutorial\'s site with no network (docker run --network none), '
     + 'run by hand for the Troubleshooting page' },
   // no run here can be made to run out of memory as a reader's build does
@@ -63,6 +68,8 @@ const ENTRIES = {
     + '(rc/logs/007-stdlib-build-.log, exit 137), the page\'s Large codes' },
   // check --render on a page broken on purpose (Diagnose, below) names its file, line and column
   'generated-page': {},
+  // no run can make TanStack Start leave a page empty each time; init on a site of it prints the entry's line
+  'empty-page': {},
   'graphs-as-code': { from: 'site-setup' },
   maths: { from: 'site-setup' },
   'no-letters': { from: 'site-setup' },
@@ -450,7 +457,32 @@ export default {
         'with FUMADOCS_FORTRAN_WATCH=poll, --watch does not say it polls');
     }
 
-    // ---- building: the sidebar's meta.json, the search route
+    // ---- a TanStack Start site whose vite.config.ts has the entry's block without its marked line: init prints that
+    // line, and with it finds nothing to add to the file
+    {
+      const mark = ' // [!code ++]';
+      const lines = page.blocks.find((b) => b.sections.includes('empty-page'))?.body.split('\n') ?? [];
+      const added = lines.filter((l) => l.endsWith(mark)).map((l) => l.replace(mark, '').trim());
+      ctx.expect(added.length === 1, `#empty-page marks ${added.length} lines, not one`);
+      const init = (name, config) => {
+        const dir = ctx.scratch(name);
+        const site = path.join(dir, 'docs');
+        fs.cpSync(path.join(ctx.project, 'src'), path.join(dir, 'src'), { recursive: true });
+        fs.mkdirSync(site);
+        fs.writeFileSync(path.join(site, 'package.json'),
+          '{ "dependencies": { "@tanstack/react-start": "^1.170.0", "fumadocs-mdx": "^16.1.0" } }\n');
+        fs.writeFileSync(path.join(site, 'vite.config.ts'),
+          `export default defineConfig({ plugins: [\n${config.join('\n')}\n] });\n`);
+        return ctx.run(`${fdf} init --root ..`, { cwd: site, label: `init, ${name}` }).out;
+      };
+      const without = init('tanstack-start', lines.filter((l) => !l.endsWith(mark)));
+      ctx.expect(without.split('\n').some((l) => l.startsWith('  + ') && l.slice(4).trim() === added[0]),
+        `init on a TanStack Start site does not print ${added[0]}`);
+      const withIt = init('tanstack-start-filter', lines.map((l) => l.replace(mark, '')));
+      ctx.expect(withIt.includes('vite.config.ts has its edits already'), 'with the filter, init still prints an edit');
+    }
+
+    // ---- building: the sidebar's meta.json, a file from above the site, the search route
     {
       const meta = 'docs/content/docs/meta.json';
       ctx.write(meta, '{ "pages": ["index"] }\n');
@@ -464,6 +496,21 @@ export default {
       fs.rmSync(path.join(ctx.project, meta));
       ctx.expect(b1.code === 0 && b2.code === 0 && without === 0 && withIt > 0,
         `"API reference" in the first page's sidebar: ${without} without the folder in meta.json, ${withIt} with it`);
+
+      // the setting as the entry writes it
+      const root = /`(turbopack: [^`]+)`/.exec(page.text)?.[1];
+      ctx.write('notes.md', 'Notes of the project.\n');
+      ctx.write('docs/content/docs/notes.mdx', '---\ntitle: Notes\n---\n\n<include>../../../notes.md</include>\n');
+      const o1 = ctx.build({ label: 'a page that includes a file from above the site', allowFail: true });
+      const undo = ctx.seed('docs/next.config.mjs', (t) => `import path from 'node:path';\n${
+        t.replace('const config = {', `const config = {\n  ${root},`)}`);
+      const o2 = ctx.build({ label: 'the same page, with Turbopack\'s root' });
+      ctx.expect(o1.code !== 0 && ENTRIES['outside-root'].pattern.test(o1.out),
+        'a file from above the site did not stop the build');
+      ctx.expect(o2.code === 0 && (ctx.outHtml('/docs/notes') ?? '').includes('Notes of the project.'),
+        `with ${root}, the page lacks the file from above the site`);
+      undo();
+      for (const f of ['notes.md', 'docs/content/docs/notes.mdx']) fs.rmSync(path.join(ctx.project, f));
 
       // the template's route, whose path the message gives
       ctx.seed('docs/app/api/search/route.ts', (t) => t.replace('export const revalidate = false;\n', '')

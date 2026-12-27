@@ -207,8 +207,8 @@ const init = {
       out(wrapped(`the edits Get started makes to the site (${guide('get-started')}), which init does not make:`));
       for (const e of todo) {
         out('');
-        const note = e.missing ? " (the site has no such file: the lines of Fumadocs' template)" : '';
-        out(`${shown(path.join(site.dir, e.file))}: ${e.about}${note}`);
+        const note = e.missing ? ` (${e.file ? 'the site has no such file: ' : ''}the lines of Fumadocs' template)` : '';
+        out(`${e.file ? `${shown(path.join(site.dir, e.file))}: ` : ''}${e.about}${note}`);
         for (const l of e.lines) {
           out(l.op === 'note' ? wrapped(l.text, '  ', '    ') : l.op === '@' ? `  @@ ${l.text}` : `  ${l.op} ${l.text}`);
         }
@@ -282,7 +282,7 @@ function printSite(io, out, site, { math, graphs, languages }, shown) {
   const versions = ['fumadocs-core', 'fumadocs-mdx'].filter((n) => site.packages[n])
     .map((n) => `${n} ${site.packages[n].version ?? site.packages[n].spec}`);
   const mdx = site.api === 'macro' ? `the docs collection in ${site.mdxFile} (fumadocs-mdx/macro)`
-    : site.api === 'config' ? `the docs collection in ${site.mdxFile}` : 'no MDX configuration found';
+    : site.api === 'config' ? `the docs collection in ${site.mdxFile}` : 'no docs collection found';
   out('');
   out(wrapped(`site: ${dir}${versions.length ? `, ${versions.join(', ')}` : ''}; ${mdx}`, '', '  '));
   const has = (n) => Object.hasOwn(site.packages, n);
@@ -304,17 +304,20 @@ function printSite(io, out, site, { math, graphs, languages }, shown) {
     say(io, `warning: ${dir} has fumadocs-core ${core.version}, older than ${FUMADOCS_CORE_MIN}, the oldest the `
       + 'generated pages are checked with: update fumadocs-core and fumadocs-ui');
   }
+  if (site.satteri) {
+    say(io, `warning: Sätteri compiles the docs collection in ${shown(path.join(site.dir, site.mdxFile))}, and runs `
+      + "no remark or rehype plugin, so withFortran does nothing there: leave out compiler: 'satteri'");
+  }
   if (!site.told.contentDir) {
-    say(io, `warning: init cannot tell the docs' folder from ${shown(path.join(site.dir, site.mdxFile))}: check `
-      + 'output.dir');
+    say(io, `warning: init cannot tell the docs' folder from ${shown(path.join(site.dir, site.mdxFile
+      ?? site.loaderFile))}: check output.dir`);
   }
   if (!site.told.docsRoute) {
     say(io, `warning: init cannot tell the docs' route from ${shown(path.join(site.dir, site.loaderFile))}: check `
       + 'output.baseUrl');
   }
-  if (!site.api) {
-    say(io, `warning: ${dir} has no source.config.ts, and no lib/source.ts that uses fumadocs-mdx/macro: the edits `
-      + "name the template's files");
+  if (!site.api && !site.loaderFile) {
+    say(io, `warning: ${dir} has no source.config.ts and no lib/source.ts: the edits name the template's files`);
   }
 }
 

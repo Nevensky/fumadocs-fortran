@@ -279,7 +279,7 @@ export default async function ({ ok, eq, out }) {
   writeManifest(INVENTORY);
   const notation = { name: 'fumadocs-notation' };
   const remarkStructure = function remarkStructure() {};
-  const plugins = { remarkStructure, rehypeCodeDefaultOptions: { transformers: [notation] } };
+  const plugins = { remarkStructure, rehypeCodeDefaultOptions: { engine: 'js', transformers: [notation] } };
   {
     const o = composeMdx({ api, codeLinks: true }, plugins);
     const transformers = o.rehypeCodeOptions.transformers;
@@ -301,6 +301,9 @@ export default async function ({ ok, eq, out }) {
     await page([{ type: 'paragraph', children: [{ type: 'inlineCode', value: 'call dgemm(){:fortran}' }] }]);
     await page([{ type: 'code', lang: 'f90', value: 'call dgemm()' }]);
     eq(deps, [path.resolve(manifest), path.resolve(manifest)], 'a page with Fortran code (a block, or inline code) depends on the manifest');
+    await page([{ type: 'paragraph', children: [{ type: 'inlineCode', value: 'call dgemm(){:Fortran}' }] }]);
+    await page([{ type: 'code', lang: 'F77', value: '      CALL DGEMM()' }]);
+    eq(deps.length, 4, 'also where the language has capitals, which Highlights takes');
 
     const highlight = (options, code) => linksOf(hl.codeToHast(code, {
       lang: 'fortran', theme: 'github-light', transformers: options.rehypeCodeOptions.transformers.slice(1),

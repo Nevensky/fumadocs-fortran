@@ -51,18 +51,19 @@ names, and so do you.
 
 | Command | What it checks | CI job |
 | --- | --- | --- |
-| `npm test` | [test/run.mjs](https://github.com/Nevensky/fumadocs-fortran/blob/main/test/run.mjs): the parser's checks, then each `test/*.test.mjs`. A failing run keeps its scratch folder under `test/out` and prints its path. | Tests, on Node.js 18, 20, 22, 24 and 26 |
+| `npm test` | [test/run.mjs](https://github.com/Nevensky/fumadocs-fortran/blob/main/test/run.mjs): the parser's checks, then each `test/*.test.mjs`. A failing run keeps its scratch folder under `test/out` and prints its path. | Tests, on Node.js 18, 20, 22, 24 and 26; Docs, with the site's packages |
 | `node test/run.mjs remark site` | the parser's checks, then only the test files whose names hold a word given | — |
 | `npm run test:registry` | the HPC registry in `registry/`: counts, size, known entries, links, sources and notices, with no network | Tests |
 | `node bin/fumadocs-fortran.js check --render --config docs/showcase.config.mjs` | the committed Showcase: its files are what `examples/modern` gives, and each page renders | Tests |
-| `npm run test:shiki` | the grammars in `shiki/`, with Shiki, tm-grammars and `fumadocs-core` at the Shiki job's versions: that they are what `scripts/build-grammars.mjs` writes, their scopes and the code-block links | Shiki grammars |
+| `npm run test:shiki` | the grammars and transformers in `shiki/`, with Shiki, tm-grammars and `fumadocs-core` at the Shiki job's versions: that the grammars are what `scripts/build-grammars.mjs` writes, their scopes, what the transformers colour on Fumadocs 17, the code-block links and Highlighting's recipe for the colours of 16 on 17. `FUMADOCS_CORE` lists the installed copies of `fumadocs-core` to test | Shiki grammars |
 | `node scripts/gate.mjs` | the parser against the public codes that `scripts/fetch-corpus.sh` fetches into `.corpus/` | Parser gate |
 | `npm run --prefix docs check` | the documentation's five checks ([what they hold](#what-the-checks-hold-the-pages-to)) | Docs |
 
 With `react`, `react-dom`, `@mdx-js/mdx`, `remark-gfm` and `remark-math` installed, as CI installs them, `npm test`
 also runs the rendering and MDX checks. With `typescript`, it checks the declarations as a strict site uses them. The
-site's checks need its `node_modules`, which `scripts/docs.sh` keeps in a Docker volume. The parser gate runs on the
-fetched codes:
+site's checks and those with a real Fumadocs need the site's `node_modules`, which `scripts/docs.sh` keeps in a Docker
+volume. The Docs job runs these with the site's Fumadocs, and those of the integration with the last 16 too. The parser
+gate runs on the fetched codes:
 
 ```bash
 scripts/fetch-corpus.sh
@@ -98,9 +99,9 @@ docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/work \
 | --- | --- | --- | --- |
 | [Nightly](https://github.com/Nevensky/fumadocs-fortran/blob/main/.github/workflows/nightly.yml), corpus jobs | each night | `scripts/nightly/run.mjs <corpus>` for each pinned corpus: the model against the IR's schema, `generate`, `check --render`, the labelled doc blocks, and the counts against `scripts/nightly/baseline.json` | a lost file or unit, a failed check, or fewer than 38 of the 40 labelled doc blocks attached as labelled |
 | Nightly, scale jobs | Saturdays, or by hand with "weekly" | the site with all of stdlib or all of LAPACK, built with Large references' settings, trimmed, and reported by `scripts/scale/export-report.mjs` | over 1,000,000,000 bytes in all, 8,000,000 a page or 80,000 elements a page; for LAPACK, a registry routine without a heading or a sidebar over 80,000 bytes |
-| [Fumadocs canary](https://github.com/Nevensky/fumadocs-fortran/blob/main/.github/workflows/canary.yml) | Tuesdays | the site and the Fumadocs tests on the oldest Fumadocs the package supports, and on the latest | the run fails, and a maintainer files an issue with its cause |
+| [Fumadocs canary](https://github.com/Nevensky/fumadocs-fortran/blob/main/.github/workflows/canary.yml) | Tuesdays | the site and the Fumadocs tests on the oldest Fumadocs the package supports, on the last 16 and on the latest | the run fails, and a maintainer files an issue with its cause |
 | [External links](https://github.com/Nevensky/fumadocs-fortran/blob/main/.github/workflows/links.yml) | Wednesdays | every external URL of the showcases and the registry, through `scripts/links/check-external.mjs` | a 404, a 410 or a host that does not resolve; fix the link in `scripts/registry/` or in the generator |
-| [Docs site](https://github.com/Nevensky/fumadocs-fortran/blob/main/.github/workflows/docs.yml), weekly | Mondays, or by hand with "weekly" | Get started with the latest `create-fumadocs-app`, with Node.js 22 and 26, and with its install line as written, under npm 11 and 12 (the legs "npm install" and "npm install, npm 12", which skip with a notice until npm's latest is `package.json`'s version) | the page's commands fail on one of them |
+| [Docs site](https://github.com/Nevensky/fumadocs-fortran/blob/main/.github/workflows/docs.yml), weekly | Mondays, or by hand with "weekly" | Get started with the latest `create-fumadocs-app`, with Node.js 22 and 26, and with its install line as written, under npm 11 and 12 (the legs "npm install" and "npm install, npm 12", which skip with a notice while the changelog has a section `## Unreleased`, and until npm's latest is `package.json`'s version) | the page's commands fail on one of them |
 | [CI](https://github.com/Nevensky/fumadocs-fortran/blob/main/.github/workflows/ci.yml) | Mondays, besides each push and pull request | every CI job, so that the pinned corpora and the oldest Node.js keep being run | a job fails |
 
 `node scripts/nightly/run.mjs <corpus> --update` writes a corpus's baseline, which is committed by hand.
@@ -202,7 +203,7 @@ script's first lines list its options.
 | Headings | Sentence case, without code font. A step of a procedure is a heading that names its result, `## 1. Create the site [#create-the-site]`, which remarkSteps numbers: it needs its explicit id. |
 | Lines | Prose lines of at most 120 characters, front matter included. A description of at most 107 characters, quoted when it holds ': '. |
 | Shell blocks | One command each, without a `$` prompt. Commands run from the project's top folder, or the block's first comment says where. |
-| Code | Code first, the reason in a code comment. An edit to a file of up to 25 lines shows the whole file with `[!code ++]` marks, and a longer one a `diff` block. |
+| Code | Code first, the reason in a code comment. An edit to a file of up to 25 lines shows the whole file with `[!code ++]` marks. A longer file, or one that differs between the templates of supported Fumadocs releases, gets a `diff` block, whose other lines are the same in each of them. |
 | Output | Quoted only where the reader compares it, such as the count line of `generate`; the tests check each quote. Placeholders are in capitals, such as `OWNER`. |
 | Facts | One home for each fact, which other pages link to with at most a clause of context. What the code lists is generated or checked against the code. |
 | Links | `/docs/…` inside the site, and absolute addresses in the README and this file. The first mention of an outside tool is a link, and an acronym is spelled out at its first use on a page. |
@@ -264,7 +265,7 @@ A change to the code updates its page in the same pull request.
 | `react/` and `style.css` | [Components](https://nevensky.github.io/fumadocs-fortran/docs/reference/components/) |
 | `fumadocs/` (`withFortran`, `fortranPageSchema` and `fortranPlugin`) | [Get started](https://nevensky.github.io/fumadocs-fortran/docs/get-started/), [Add maths and graphs](https://nevensky.github.io/fumadocs-fortran/docs/guides/site-setup/), and [JavaScript API](https://nevensky.github.io/fumadocs-fortran/docs/reference/javascript/) |
 | `remark/` (`remarkFortran`) | [Use entries in your pages](https://nevensky.github.io/fumadocs-fortran/docs/guides/embed/), and [JavaScript API](https://nevensky.github.io/fumadocs-fortran/docs/reference/javascript/) |
-| `shiki/` and `src/emit/shiki-langs.js` | [Highlighting](https://nevensky.github.io/fumadocs-fortran/docs/reference/highlighting/) |
+| `shiki/`, `src/emit/code-langs.js` and `src/emit/fences.js` | [Highlighting](https://nevensky.github.io/fumadocs-fortran/docs/reference/highlighting/) |
 | `examples/modern/` | [Showcase](https://nevensky.github.io/fumadocs-fortran/docs/showcase/), through `docs/scripts/gen-showcase.mjs` |
 | `docs/app/`, `docs/components/`, `docs/lib/` and `docs/scripts/` | [docs/README.md](https://github.com/Nevensky/fumadocs-fortran/blob/main/docs/README.md), and [the checks](#what-the-checks-hold-the-pages-to) |
 | `CHANGELOG.md` | [Changelog](https://nevensky.github.io/fumadocs-fortran/docs/changelog/), which includes it |
@@ -324,8 +325,8 @@ the package's Settings on npmjs.com. npm tokens then cannot publish, and the tru
    show, and its copy in the README, which check-readme compares.
 5. Keep the install line of the README and Get started, `npm install fumadocs-fortran`. The Get started test puts the
    packed commit in its place. docs.yml's weekly legs "npm install" and "npm install, npm 12" run it as written, once
-   npm's latest is `package.json`'s version: until a maintainer approves this one on npmjs.com, they skip with a
-   notice.
+   `CHANGELOG.md` has no section `## Unreleased` and npm's latest is `package.json`'s version: until a maintainer
+   approves this one on npmjs.com, they skip with a notice.
 6. Generate the Showcase and the examples again, and commit what changed: `scripts/dev.sh npm run --prefix docs gen`.
 7. Check the release commit: CI passes on it, and so does docs.yml, run by hand from the Actions tab once as it is and
    once with "weekly".
@@ -345,7 +346,19 @@ the package's Settings on npmjs.com. npm tokens then cannot publish, and the tru
    pre-release such as `1.0.0-rc.1`. A version below the highest on npm, such as 0.9.1 after 1.0.0, fails to stage.
 10. On npmjs.com, open the Staged Packages tab of your account settings, review the staged version (its dist-tag, its
     publisher and its files) and approve it with 2FA. Check that the version's page shows its provenance.
-11. On GitHub, make a release from the tag, with the CHANGELOG section as its notes.
+11. Once npm's latest is the version, move `create-fumadocs-app` in
+    [Get started](https://nevensky.github.io/fumadocs-fortran/docs/get-started/#create-the-site) to the latest template
+    whose site the release builds. The two rows of
+    [Limits](https://nevensky.github.io/fumadocs-fortran/docs/agents/limits/#versions) that name it move in the same
+    commit. An earlier move breaks the page: its readers install npm's latest, which may not build on a later template.
+    This check follows Get started and the guides on the latest template. It keeps their site, whose
+    `project/docs/package.json` has the versions for the second row:
+
+    ```bash
+    node docs/scripts/test-get-started.mjs --scaffold latest --keep
+    ```
+
+12. On GitHub, make a release from the tag, with the CHANGELOG section as its notes.
 
 ### When a job fails
 

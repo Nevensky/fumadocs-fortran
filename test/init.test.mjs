@@ -1,12 +1,12 @@
 // init (SPEC §2.4, §1.4), on copies of examples/modern and of the fixture trees of test/fixtures/init/ (a site of
-// Fumadocs' static template, a site with source.config.ts, sources with every kind of cpp conditional) in the run's
-// scratch folder: what it detects (the sources and where they come from, their forms, the cpp names with their counts,
-// the HPC guards, OpenMP's !$ lines, fpm.toml and its [extra.ford], the site, its packages, MDX configuration, content
-// folder and docs route); the config it writes, which loadConfig loads and generate uses; --force; the .gitignore
-// lines; prebuild mode's .gitignore and package.json scripts; --from-ford on json-fortran's ford.md (its 13 ignored
-// settings and the differences from FORD); the edits it prints, which applied to the site leave nothing to print; the
-// settings of Large references over 200,000 lines; output.languages on a site with fumadocs-feynman; and its usage
-// errors.
+// Fumadocs' static template on Fumadocs 16 and one on 17, a site with source.config.ts, sources with every kind of cpp
+// conditional) in the run's scratch folder: what it detects (the sources and where they come from, their forms, the cpp
+// names with their counts, the HPC guards, OpenMP's !$ lines, fpm.toml and its [extra.ford], the site, its packages, MDX
+// configuration, content folder and docs route); the config it writes, which loadConfig loads and generate uses;
+// --force; the .gitignore lines; prebuild mode's .gitignore and package.json scripts; --from-ford on json-fortran's
+// ford.md (its 13 ignored settings and the differences from FORD); the edits it prints, which applied to the site leave
+// nothing to print, until the site has the packages of maths and graphs; the settings of Large references over 200,000
+// lines; output.languages on a site with fumadocs-feynman; and its usage errors.
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -161,6 +161,57 @@ export default async function ({ ok, eq, here, out }) {
   ok(r1b.code === 0 && r1b.stdout.includes('\nthe site has the edits Get started makes\n'), 'init then has none to print');
   eq(siteEdits(readSite(path.join(repo, 'docs')), { math: true, graphs: true }).filter((e) => !e.done).map((e) => e.file),
     [], 'this repository\'s docs site has every edit (createFortranComponents counts)');
+
+  // ---- the template of create-fumadocs-app 16.3.37, on Fumadocs 17: loader(…, { … }) with an empty list of plugins,
+  // and a layout with metadata; then the same site with its edits, and with the packages of maths and graphs
+  const t17 = tree({ src: modern, docs: path.join(fixtures, 'site-17') });
+  const apply17 = (options) => {
+    for (const e of siteEdits(readSite(path.join(t17, 'docs')), options)) applyEdit(path.join(t17, 'docs', e.file), e.lines);
+  };
+  const r17 = await run(t17, 'init');
+  ok(r17.code === 0 && r17.stderr === '' && r17.stdout.includes([
+    "docs/lib/source.ts: the docs collection's page schema and MDX options, and the loader's plugin",
+    "  + import { applyMdxPreset } from 'fumadocs-mdx/config';",
+    "  + import { fortranPageSchema, withFortran } from 'fumadocs-fortran/mdx';",
+    "  + import { fortranPlugin } from 'fumadocs-fortran/source';",
+    '  @@ defineDocs({ docs: { … } })',
+    '  -     schema: pageSchema,',
+    '  +     schema: fortranPageSchema(pageSchema),',
+    '  +     mdxOptions: applyMdxPreset(withFortran()),',
+    '  @@ loader(…, { … })',
+    '  -   plugins: [],',
+    '  +   plugins: [fortranPlugin()],',
+    '\n'].join('\n')), `the edits to the template of Fumadocs 17: ${r17.stdout}${r17.stderr}`);
+  apply17({ math: false, graphs: false });
+  ok((await run(t17, 'init', '--force')).stdout.includes('\nthe site has the edits Get started makes\n'), 'applied: none left');
+  const pkg17 = JSON.parse(read(t17, 'docs/package.json'));
+  Object.assign(pkg17.dependencies, { katex: '^0.16.47', pele: '1.13.0', 'rehype-katex': '^7.0.1', 'remark-math': '^6.0.0' });
+  fs.writeFileSync(path.join(t17, 'docs/package.json'), JSON.stringify(pkg17));
+  const second17 = await run(t17, 'init', '--force');
+  ok(second17.stdout.includes([
+    "docs/lib/source.ts: the docs collection's page schema and MDX options, and the loader's plugin",
+    "  + import remarkMath from 'remark-math';",
+    "  + import rehypeKatex from 'rehype-katex';",
+    '  @@ defineDocs({ docs: { … } })',
+    '  -     mdxOptions: applyMdxPreset(withFortran()),',
+    '  +     mdxOptions: applyMdxPreset(withFortran({ math: { remarkMath, rehypeKatex }, graphs: true })),',
+    '',
+    "docs/components/mdx.tsx: the components, after Fumadocs' own",
+    "  + import { Mermaid } from 'fumadocs-fortran/mermaid';",
+    '  @@ after ...defaultMdxComponents,',
+    '  +     Mermaid,',
+    '',
+    "docs/app/layout.tsx: KaTeX's stylesheet, before the site's own",
+    "  @@ before import './global.css';",
+    "  + import 'katex/dist/katex.css';",
+    '',
+    'docs/app/global.css has its edits already',
+    ''].join('\n')), `with the packages of maths and graphs, what the site lacks for these: ${second17.stdout}`);
+  apply17({ math: true, graphs: true });
+  ok(read(t17, 'docs/lib/source.ts').includes('    schema: fortranPageSchema(pageSchema),\n'
+    + '    mdxOptions: applyMdxPreset(withFortran({ math: { remarkMath, rehypeKatex }, graphs: true })),\n  },\n')
+    && (await run(t17, 'init', '--force')).stdout.includes('\nthe site has the edits Get started makes\n'),
+  `applied: none left again: ${read(t17, 'docs/lib/source.ts')}`);
 
   // ---- --force
   const again = await run(t1, 'init');
@@ -555,6 +606,34 @@ export default async function ({ ok, eq, here, out }) {
   const plan = makePlan({ project, site: found.site, root: t1 });
   eq(configText(plan), text1, 'configText(makePlan(…)) is what init writes');
 
+  // ---- a docs collection that Sätteri compiles, which runs none of withFortran's plugins: a warning, for this
+  // collection alone, also once the site has the edits
+  const satteri = (docs, blog) => `const blog = defineCollections({ type: 'doc', dir: 'content/blog', ${blog} });\n`
+    + `const docs = defineDocs({ dir: 'content/docs', docs: { ${docs} } });\n`;
+  const edited = 'schema: fortranPageSchema(pageSchema), mdxOptions: applyMdxPreset(withFortran()), ';
+  const compiled = [['', "compiler: 'satteri'"], ["compiler: 'mdx'", ''], ["compiler: 'satteri'", ''],
+    [`${edited}compiler: 'satteri' as const`, '']];
+  const warned = [];
+  for (const [docs, blog] of compiled) {
+    const ts = tree({ src: modern }, { 'docs/package.json': '{ "dependencies": { "fumadocs-mdx": "16.1.7" } }',
+      'docs/lib/source.ts': `import {} from 'fumadocs-mdx/macro';\n${satteri(docs, blog)}`
+        + "export const source = loader(docs.toFumadocsSource(), { baseUrl: '/docs' });\n" });
+    // and in a module of its own, which lib/source.ts imports it from
+    const own = tree({ src: modern }, { 'docs/package.json': '{ "dependencies": { "fumadocs-mdx": "16.1.7" } }',
+      'docs/lib/collections.ts': `import {} from 'fumadocs-mdx/macro';\n${satteri(docs, blog)}export { docs, blog };\n`,
+      'docs/lib/source.ts': "import { docs } from './collections';\n"
+        + "export const source = loader(docs.toFumadocsSource(), { baseUrl: '/docs' });\n" });
+    const lines = [];
+    for (const dir of [ts, own]) {
+      lines.push(...(await run(dir, 'init')).stderr.split('\n').filter((l) => l.includes('Sätteri')));
+    }
+    warned.push(lines);
+  }
+  const satteriIn = (file) => `fumadocs-fortran: warning: Sätteri compiles the docs collection in ${file}, and runs no `
+    + "remark or rehype plugin, so withFortran does nothing there: leave out compiler: 'satteri'";
+  eq(warned, [[], [], ...Array(2).fill(['docs/lib/source.ts', 'docs/lib/collections.ts'].map(satteriIn))],
+    'a docs collection that Sätteri compiles: a warning');
+
   // ---- a site that computes its folder and its route: the template's, and a warning for each
   const tu = tree({ src: modern, docs: site }, {
     'docs/source.config.ts': "export const docs = defineDocs({ dir: 'content/' + version });\n",
@@ -567,9 +646,28 @@ export default async function ({ ok, eq, here, out }) {
   ok(ru.stdout.includes('\n  output: docs/content/docs/api at /docs/api\n'), `with the template's: ${ru.stdout}`);
   const tn = tree({ src: modern }, { 'docs/package.json': '{ "dependencies": { "fumadocs-mdx": "16.0.0" } }' });
   eq((await run(tn, 'init')).stderr.trimEnd().split('\n'), ['docs depends on no fumadocs-core',
-    'docs has no source.config.ts, and no lib/source.ts that uses fumadocs-mdx/macro: the edits name '
-      + "the template's files"].map((s) => `fumadocs-fortran: warning: ${s}`),
-  'a site with neither file: no warning for its folder and route');
+    "docs has no source.config.ts and no lib/source.ts: the edits name the template's files"]
+    .map((s) => `fumadocs-fortran: warning: ${s}`), 'a site with neither file: no warning for its folder and route');
+  // a loader that reads a collection of a package: the lines for where the site has that, and a warning for its folder
+  const t18 = tree({ src: modern, docs: site }, { 'docs/lib/source.ts': "import { docs } from '@acme/content';\n"
+    + "export const source = loader(docs.toFumadocsSource(), {\n  baseUrl: '/docs',\n});\n" });
+  const r18 = await run(t18, 'init');
+  eq([r18.code, r18.stderr], [0, "fumadocs-fortran: warning: init cannot tell the docs' folder from docs/lib/source.ts: "
+    + 'check output.dir\n'], 'a collection that init does not find: a warning for its folder');
+  ok(r18.stdout.includes(`
+
+the docs collection, in a file that init does not find: its page schema and MDX options (the lines of Fumadocs' template)
+  + import { applyMdxPreset } from 'fumadocs-mdx/config';
+  + import { fortranPageSchema, withFortran } from 'fumadocs-fortran/mdx';
+  + import remarkMath from 'remark-math';
+  + import rehypeKatex from 'rehype-katex';
+  @@ defineDocs({ docs: { … } })
+  +     schema: fortranPageSchema(pageSchema),
+  +     mdxOptions: applyMdxPreset(withFortran({ math: { remarkMath, rehypeKatex }, graphs: true })),
+
+docs/lib/source.ts: the loader's plugin
+  + import { fortranPlugin } from 'fumadocs-fortran/source';
+`), `and no name of a file that the site does not have: ${r18.stdout}`);
 
   // ---- a site with fumadocs-feynman, whose plugin draws the feynman blocks: the config keeps their language
   const tf = tree({ src: modern, docs: site });
@@ -662,6 +760,7 @@ export default async function ({ ok, eq, here, out }) {
     && l.text === "wrap the docs collection's schema in fortranPageSchema(…)"), 'a schema over several lines: a note');
 
   const bare = { math: false, graphs: false };
+  const showing = { math: true, graphs: true };
   /** A site of a few files, as readSite reads it. */
   const siteOf = (files) => readSite(tree({}, { 'package.json': '{ "devDependencies": { "fumadocs-mdx": "15.6.3" } }\n', ...files }));
   /** The edits of the docs collection of a source.config.ts, as `op text`: the imports, the place, and those there. */
@@ -730,12 +829,20 @@ export default async function ({ ok, eq, here, out }) {
       "+ import { fortranPageSchema, withFortran } from 'fumadocs-fortran/mdx';",
       '- schema: pageSchema,', '+ schema: fortranPageSchema(pageSchema),', '+ mdxOptions: applyMdxPreset(withFortran()),'],
   ], 'the imports of the lines it adds, pageSchema among them, and the edits that the site has only in comments');
-  const named = '// pageSchema, remarkMath, rehypeKatex\nexport const docs = defineDocs({});\n';
-  eq(editsOf(named, { math: true, graphs: false }).imports.map((l) => /import \{? ?(\w+)/.exec(l)[1]),
-    ['applyMdxPreset', 'pageSchema', 'fortranPageSchema', 'remarkMath', 'rehypeKatex'], 'names in a comment');
+  // nor is one that is only a key, a member, a type or what another name stands for; one that is declared is
+  const allOf = ['applyMdxPreset', 'pageSchema', 'fortranPageSchema', 'remarkMath', 'rehypeKatex'];
+  for (const [before, names] of [['// pageSchema, remarkMath, rehypeKatex', allOf],
+    ['const blog = { math: { remarkMath: a, rehypeKatex: b }, of: c.pageSchema };', allOf],
+    ["import type { remarkMath, pageSchema } from './types';\nimport { type rehypeKatex, a } from './types';", allOf],
+    ["import { remarkMath as math } from './a';\nimport { rehypeKatex as katex, pageSchema as page } from './b';", allOf],
+    ["import remarkMath, { type A } from 'remark-math';\nconst rehypeKatex: Plugin = a;\nimport { b as pageSchema } from './b';",
+      ['applyMdxPreset', 'fortranPageSchema']]]) {
+    eq(editsOf(`${before}\nexport const docs = defineDocs({});\n`, { math: true, graphs: false }).imports
+      .map((l) => /import \{? ?(\w+)/.exec(l)[1]), names, `the names that a file has: ${before}`);
+  }
 
   /** The edits of a docs collection's mdxOptions, given its lines and those after the collection, as `op text`. */
-  const optionEdits = (own, options = { math: true, graphs: true }, after = '') =>
+  const optionEdits = (own, options = showing, after = '') =>
     collectionEdits('export const docs = defineDocs({\n  docs: {\n    schema: pageSchema,\n'
       + `${own.map((l) => `    ${l}\n`).join('')}  },\n});\n${after}`, options).slice(2);
   const both = 'math: { remarkMath, rehypeKatex }, graphs: true';
@@ -850,6 +957,101 @@ export default async function ({ ok, eq, here, out }) {
     `export const docs = defineDocs({ docs: {}, meta: { ${set} } });\n`]
     .map(collectionEdits), [add, add, ...Array(5).fill([wrapAny, giveAny()]), add],
   'and not where another collection has them, or only an import');
+
+  // withFortran is there, from before the site had the packages of maths and graphs: what it lacks for these
+  const lacked = (value, { before = '', after = '', options = showing } = {}) => {
+    const { imports, own } = editsOf(`${before}export const docs = defineDocs({\n  docs: {\n`
+      + `    schema: fortranPageSchema(a),\n    mdxOptions: ${value},\n  },\n});\n${after}`, options);
+    return [...imports, ...own];
+  };
+  const maths = ["+ import remarkMath from 'remark-math';", "+ import rehypeKatex from 'rehype-katex';"];
+  const inCall = (from, to) => [`- mdxOptions: ${from},`, `+ mdxOptions: ${to},`];
+  const blogsCall = (given) => `export const blog = defineCollections({ type: 'doc', mdxOptions: withFortran(${given}) });\n`;
+  const every = `withFortran({ ${both} })`;
+  for (const [from, to, more] of [
+    ['withFortran()', every],
+    ['withFortran({})', every],
+    ["withFortran({ api: 'a' })", `withFortran({ ${both}, api: 'a' })`],
+    ['withFortran({ graphs: false }, )', 'withFortran({ math: { remarkMath, rehypeKatex }, graphs: false }, )'],
+    ['theirs(withFortran<A>( { api } ), b)', `theirs(withFortran<A>( { ${both}, api } ), b)`],
+    ['withFortran({ ...own })', `withFortran({ ${both}, ...own })`, { before: "const own = { api: 'a' };\n" }],
+    // a blog's, before or after the docs', is not theirs
+    ['withFortran()', every, { before: blogsCall('{ math, graphs }') }],
+    ['withFortran()', every, { after: blogsCall('{ math, graphs }') }],
+    // by way of an import of the whole module
+    ['fortran.withFortran()', `fortran.${every}`, { before: "import * as fortran from 'fumadocs-fortran/mdx';\n" }],
+  ]) eq(lacked(from, more), [...maths, ...inCall(from, to)], `what ${from} lacks: ${JSON.stringify(more ?? {})}`);
+  eq(lacked("applyMdxPreset(\n      withFortran({\n        api: 'a',\n      }),\n    )").slice(2), [
+    '- mdxOptions: applyMdxPreset(', '- withFortran({', "- api: 'a',", '- }),', '- ),',
+    '+ mdxOptions: applyMdxPreset(', '+ withFortran({', '+ math: { remarkMath, rehypeKatex },', '+ graphs: true,',
+    "+ api: 'a',", '+ }),', '+ ),'], 'a call over several lines');
+  // only what the site's packages allow and its own plugins do not do, and no import that these lines do not name
+  const lists = 'remarkPlugins: [remarkMath], rehypePlugins: (v) => [rehypeKatex, ...v]';
+  eq([lacked('withFortran()', { options: bare }), lacked('withFortran()', { options: { math: false, graphs: true } }),
+    lacked('withFortran({ math: theirs })'), lacked(`withFortran({ ${lists} })`)], [[],
+    inCall('withFortran()', 'withFortran({ graphs: true })'),
+    inCall('withFortran({ math: theirs })', 'withFortran({ graphs: true, math: theirs })'),
+    inCall(`withFortran({ ${lists} })`, `withFortran({ graphs: true, ${lists} })`)], 'graphs alone, or neither');
+  eq(lacked('withFortran({ remarkPlugins: [remarkMath] })'), [maths[1], ...inCall('withFortran({ remarkPlugins: [remarkMath] })',
+    `withFortran({ ${both}, remarkPlugins: [remarkMath] })`)], 'maths with one of its two plugins alone');
+  // nothing for a call that has both, of its own or by way of a constant, or whose site draws them with its own plugins
+  for (const [value, more] of [
+    ['withFortran({ graphs: false, math: { remarkMath: a, rehypeKatex: b } })'],
+    ['withFortran({ graphs, math, ...shared })'],
+    ['withFortran(own)', { before: 'const own = { math: a, graphs: true };\n' }],
+    ['applyMdxPreset({ ...fortran, preset: a })', { after: 'const fortran = withFortran({ math, graphs });\n' }],
+    ['dev ? withFortran({ math, graphs }) : withFortran({ graphs: a, math: b })'],
+    [`withFortran({ ${lists.replace('Math', 'Math, remarkMdxMermaid')} })`],
+    ['withFortran({ math, graphs })', { after: blogsCall('') }],
+    ['withFortran({ math, graphs }), ...shared', { after: blogsCall('') }],
+    ['fortran.withFortran({ math, graphs })', { before: "import * as fortran from 'fumadocs-fortran/mdx';\n" }],
+  ]) eq(lacked(value, more), [], `nothing is lacking in ${value}`);
+  // a note where the call has no object of its own among the docs' options, on lines that no other edit changes, or is
+  // one of several
+  for (const [value, more] of [
+    ['applyMdxPreset(fortran)', { before: 'const fortran = withFortran();\n' }],
+    ['applyMdxPreset(fortran())', { after: 'function fortran() {\n  return withFortran();\n}\n' }],
+    ['withFortran(own)', { before: "const own = { api: 'a' };\n" }],
+    ['withFortran({ api } as Options)'],
+    ['dev ? withFortran() : withFortran({ math, graphs })'],
+    ['withFortran(), schema: fortranPageSchema(a)'],
+  ]) {
+    eq(lacked(value, more), [...maths, `note give withFortran { ${both} } beside the options it has`], `a note for ${value}`);
+  }
+  // the maths of one of its calls, also by way of a constant, are not the other's, as those of a list beside them are
+  const mathsOf = 'const math = { remarkMath, rehypeKatex };\n';
+  eq([lacked('dev ? withFortran({ math: { remarkMath, rehypeKatex }, graphs }) : withFortran({ graphs })'),
+    lacked('dev ? withFortran({ math, graphs }) : withFortran({ graphs })', { before: mathsOf }),
+    lacked('dev ? withFortran({ graphs }) : withFortran(own)', { before: `const own = { ${both} };\n` }),
+    lacked(`merge(withFortran({ graphs }), { ${lists} }, withFortran({ math, graphs }))`, { before: mathsOf })],
+  [...Array(3).fill(['note give withFortran { math: { remarkMath, rehypeKatex } } beside the options it has']), []],
+  'the maths of one call of two');
+  // and another where the file does not tell its options, or which call is the docs', as these can have both
+  const unless = (own) => [`note init cannot tell withFortran's options from this file: give it { ${own} } unless it has them`];
+  for (const [value, own = both] of [
+    ['withFortran(shared)'], ['withFortran({ ...shared, api })'], ['withFortran(dev ? a : b)'], ['use(withFortran)'],
+    ['withFortran({ graphs: true, ...shared })', 'math: { remarkMath, rehypeKatex }'],
+    ['dev ? withFortran() : withFortran(shared)'],
+    [`withFortran(dev ? {} : { ${both} })`], [`withFortran({ ...(dev ? {} : { ${both} }) })`],
+  ]) eq(lacked(value), unless(own), `init cannot tell the options of ${value}`);
+  eq(['', '{ math, graphs }'].map((given) => {
+    const { imports, own } = editsOf(`create({ docs: { ${set.replace(/withFortran\(/, `$&${given}`)} } });\n`, showing);
+    return [...imports, ...own];
+  }), [unless(both), []], 'a collection that init only guesses');
+  // the package's exports are there by another name too, or as members of all that a module exports
+  for (const [imported, schema, call] of [
+    ["import * as fdf from 'fumadocs-fortran/mdx';", 'fdf.fortranPageSchema', 'fdf.withFortran'],
+    ["import { fortranPageSchema as keep, withFortran as fortran } from 'fumadocs-fortran/mdx';", 'keep', 'fortran'],
+  ]) {
+    eq(['{ math, graphs }', ''].map((given) => {
+      const { imports, own } = editsOf(`${imported}\nexport const docs = defineDocs({\n  docs: {\n    schema: ${schema}(a),\n`
+        + `    mdxOptions: ${call}(${given}),\n  },\n});\n`, showing);
+      return [...imports, ...own];
+    }), [[], [...maths, ...inCall(`${call}()`, `${call}({ ${both} })`)]], `what the file calls the exports: ${imported}`);
+  }
+  eq([['* as fdf', 'fdf.fortranPlugin()'], ['{ fortranPlugin as letters }', 'letters()'], ['* as fdf', 'fdf.other()']]
+    .map(([name, plugin]) => siteEdits(siteOf({ 'lib/source.ts': `import ${name} from 'fumadocs-fortran/source';\n`
+      + `export const source = loader({ plugins: [${plugin}] });\n` }), bare)[1].done), [true, true, false], 'and fortranPlugin so');
 
   // a file without defineDocs: the docs are the defineCollections of type 'doc' for content/docs, or the only one
   const each = (name, dir, own) => `export const ${name} = defineCollections({\n  type: '${name === 'meta' ? 'meta' : 'doc'}',\n`
@@ -1190,14 +1392,15 @@ export default async function ({ ok, eq, here, out }) {
     [each('docs', 'content/docs', '') + each('api', 'content/api', '') + meta, reading('create(api, meta)'), 'content/api',
       "defineCollections({ dir: 'content/api', … })"],
     // of several that it reads, and of all where it reads none, the one named docs for content/docs; one with only the
-    // name or the folder is a guess
+    // name or the folder is a guess, but not one alone. One alone with neither can be a blog's
     [docsOf('docs', 'content/docs') + api, reading('multiple({ api, docs })'), 'content/docs', ofDocs],
     [guide + api, reading('multiple({ api, guide })', "import { api, guide } from '@/.source';"), 'not told', ofDocs],
     [docsOf('docs', 'content/api') + guide, reading('multiple({ docs, guide })', "import { docs, guide } from '@/.source';"),
       'not told', ofDocs],
     ...['create()', 'own.toFumadocsSource()'].flatMap((value) => [[guide + api, reading(value), 'not told', ofDocs],
-      [docsOf('docs', 'content/docs') + api, reading(value), 'content/docs', ofDocs], [api, reading(value), 'content/api',
-        'defineDocs({ docs: { … } })']]),
+      [docsOf('docs', 'content/docs') + api, reading(value), 'content/docs', ofDocs],
+      ...[['docs', 'content/api'], ['guide', 'content/docs'], ['api', 'content/api', 'not told']].map(([name, dir, told = dir]) =>
+        [docsOf(name, dir), reading(value), told, 'defineDocs({ docs: { … } })'])]),
     // a loader whose source its file does not tell reads nothing
     [guide + api, 'export const source = loader(own);\n', 'content/docs', ofDocs],
     // nor does one of two, or one whose source a spread can set, but a guess is not told there
@@ -1228,7 +1431,6 @@ export default async function ({ ok, eq, here, out }) {
   // the macro API in lib/source.ts, beside a source.config.ts that sets the options of all collections, or defines one
   const macro = `import { defineDocs } from 'fumadocs-mdx/macro';\n${docsOf('docs', 'content/handbook')}`;
   const beside = siteOf({ 'lib/source.ts': macro, 'source.config.ts': `import { defineConfig } from 'fumadocs-mdx/config';\n${shared}` });
-  const showing = { math: true, graphs: true };
   eq([beside.api, beside.contentDir, ...siteEdits(beside, showing).slice(0, 2).map((e) => [e.file, e.about,
     ...e.lines.map((l) => `${l.op} ${l.text.trim()}`)])], ['macro', 'content/handbook', [
     'lib/source.ts', "the docs collection's page schema, and the loader's plugin",
@@ -1237,6 +1439,11 @@ export default async function ({ ok, eq, here, out }) {
   ], ['source.config.ts', 'the MDX options of all collections', "+ import { withFortran } from 'fumadocs-fortran/mdx';",
     "+ import remarkMath from 'remark-math';", "+ import rehypeKatex from 'rehype-katex';", ...given]],
   "the collection's schema in its own file, and its MDX options in source.config.ts, which has them");
+  const early = siteOf({ 'lib/source.ts': macro, 'source.config.ts': config('withFortran()') });
+  eq(siteEdits(early, showing).slice(0, 2).map((e) => e.lines.map((l) => `${l.op} ${l.text.trim()}`).filter((l) => !l.includes('{ fortran'))),
+    [['@ defineDocs({ docs: { … } })', ...wrapped('docs'), '@ loader({ … })', '+ plugins: [fortranPlugin()],'],
+      [...maths, '@ defineConfig({ … })', ...inCall('withFortran()', every)]],
+    'and what a withFortran there lacks, in source.config.ts alone');
   applyEdit(path.join(beside.dir, 'source.config.ts'), siteEdits(beside, showing)[1].lines);
   ok(read(beside.dir, 'source.config.ts').endsWith(`defineConfig({\n  mdxOptions: withFortran({\n    math: { remarkMath, rehypeKatex },
     graphs: true,\n    remarkPlugins: [a],\n  }),\n});\n`) && siteEdits(beside, showing)[1].done,
@@ -1307,9 +1514,157 @@ export default async function ({ ok, eq, here, out }) {
       docsOf('api', 'content/api') + docsOf('guide', 'content/guide'), 'source.config.ts', 'content/docs'],
     [inMacro(docsOf('guide', 'content/docs'), docsOf('own', 'content/handbook'), reading('own', '')), shared, 'lib/source.ts',
       'content/handbook'],
+    // a defineCollections that the loader reads before the defineDocs of another
+    [inMacro(docsOf('blog', 'content/blog'), each('docs', 'content/handbook', ''), reading('docs', '')), shared, 'lib/source.ts',
+      'content/handbook'],
+    // and the defineDocs where the loader reads both
+    [inMacro(docsOf('docs', 'content/handbook'), each('blog', 'content/blog', ''), reading('multiple({ docs, blog })', '')), shared,
+      'lib/source.ts', 'content/handbook'],
+    [inMacro(), docsOf('blog', 'content/docs') + each('own', 'content/handbook', '') + reading('own'), 'source.config.ts', 'content/docs'],
   ]) {
     const found = siteOf({ 'lib/source.ts': source, 'source.config.ts': text });
     eq([found.mdxFile, found.contentDir], [file, dir], `the file that has the docs: ${source}, and in source.config.ts ${text}`);
+  }
+  // the docs in a module that the loader's file imports them from, whatever collections that and source.config.ts have
+  const own = "import { docs } from './collections';";
+  const collections = inMacro(docsOf('blog', 'content/blog'), docsOf('docs', 'content/handbook'));
+  const inModule = (text) => reading('docs.toFumadocsSource()', text);
+  const typeDoc = (name, dir) => `const ${name} = defineCollections({ type: 'doc', dir: '${dir}' });\n`;
+  for (const [files, file, dir] of [
+    [{ 'lib/collections.ts': collections, 'lib/source.ts': inModule(own) }, 'lib/collections.ts', 'content/handbook'],
+    [{ 'lib/collections.ts': inMacro(docsOf('guide', 'content/handbook')), 'lib/source.ts':
+      inModule("import { guide as docs } from '@/lib/collections';") }, 'lib/collections.ts', 'content/handbook'],
+    [{ 'src/lib/source.ts': inModule("import { docs } from '../content';"), 'src/content/index.ts': collections },
+      'src/content/index.ts', 'content/handbook'],
+    [{ 'lib/collections.ts': collections, 'lib/source.ts': inMacro(docsOf('blog', 'content/docs'), inModule(own)) },
+      'lib/collections.ts', 'content/handbook'],
+    [{ 'lib/collections.ts': collections, 'lib/source.ts': inModule(own), 'source.config.ts': shared }, 'lib/collections.ts',
+      'content/handbook'],
+    [{ 'lib/collections.ts': collections, 'lib/source.ts': inModule(own), 'source.config.ts': docsOf('docs', 'content/docs') },
+      'lib/collections.ts', 'content/handbook'],
+    // two of one module, and one where a spread can give the loader another source
+    [{ 'lib/collections.ts': collections, 'lib/source.ts': reading('multiple({ blog, docs })', "import { blog, docs } from './collections';") },
+      'lib/collections.ts', 'not told'],
+    [{ 'lib/collections.ts': inMacro(docsOf('docs', 'content/handbook')), 'lib/source.ts': reading('docs, ...more', own) },
+      'lib/collections.ts', 'content/handbook'],
+    // but what init cannot tell: a module that it does not find, or without the macro API; the loader's of two sources;
+    // one of two modules; and the other of two with that name
+    ...[{}, { 'lib/collections.ts': "export * from './docs';\n", 'lib/docs.ts': collections },
+      { 'lib/collections.ts': "// import { defineDocs } from 'fumadocs-mdx/macro';\nexport const docs = cms();\n" }]
+      .map((files) => [{ 'lib/source.ts': inModule(own), ...files }, null, 'not told']),
+    [{ 'lib/collections.ts': collections, 'lib/source.ts': `${inMacro(docsOf('blog', 'content/blog'))}${own}\n${
+      reading('multiple({ blog, docs })', '')}` }, 'lib/source.ts', 'not told'],
+    [{ 'lib/a.ts': inMacro(docsOf('a', 'content/a')), 'lib/b.ts': inMacro(docsOf('b', 'content/b')), 'lib/source.ts':
+      reading('multiple({ a, b })', "import { a } from './a';\nimport { b } from './b';") }, null, 'not told'],
+    [{ 'lib/blog.ts': collections, 'lib/source.ts': inModule("import { docs } from './cms';\nimport { docs as blog } from './blog';") },
+      null, 'not told'],
+    // a module that has a blog's collection alone, and the docs from another module; one that exports several by other
+    // names, or what it makes of them
+    ...["export { docs } from './docs';\n", "export * from './docs';\n", "import { docs } from './docs';\nexport { docs };\n",
+      "import { cms } from './cms';\nexport const docs = cms();\n"].map((docs) => [{ 'lib/source.ts': inModule(own),
+      'lib/collections/index.ts': docs + inMacro(docsOf('blog', 'content/blog')), 'lib/collections/docs.ts': collections }, null,
+    'not told']),
+    ...[['docs', 'export { docs as blog, guide as docs };\n'], ['blog', 'export const docs = guide.toFumadocsSource();\n'],
+      ['blog', 'export function docs() {\n  return guide;\n}\n'], ['blog', 'export { blog, guide as docs };\n'],
+      ['docs', 'export default guide;\n', "import { default as docs } from './collections';"]].map(([blog, end, text = own]) => [{
+      'lib/collections.ts': inMacro(docsOf(blog, 'content/blog'), docsOf('guide', 'content/handbook')).replaceAll('export ', '') + end,
+      'lib/source.ts': inModule(text) }, 'lib/collections.ts', 'content/handbook']),
+    // React Router's template has its @/ in app/
+    [{ 'app/lib/collections.ts': collections, 'app/lib/source.ts': inModule("import { docs } from '@/lib/collections';") },
+      'app/lib/collections.ts', 'content/handbook'],
+    // a source.config.ts that only sets options for all collections has none of the docs'
+    ...['', "import docs from './collections';", "import { docs } from 'our-docs';"].map((text) => [{ 'source.config.ts': shared,
+      'lib/source.ts': text ? inModule(text) : 'export const source = make();\n' }, null, 'not told']),
+    // of the loader's own file, a collection that it does not read, as a blog's beside docs from elsewhere, or beside a
+    // member with its name; one alone where it does not tell what it reads
+    [{ 'lib/source.ts': inMacro(docsOf('blog', 'content/blog'), reading('cms', "import { cms } from './cms';")) }, 'lib/source.ts',
+      'not told'],
+    [{ 'lib/source.ts': inMacro(docsOf('docs', 'content/blog'), reading('a.docs', "import * as a from './a';")) }, 'lib/source.ts',
+      'not told'],
+    [{ 'lib/source.ts': inMacro(docsOf('docs', 'content/blog'), docsOf('manual', 'content/docs'),
+      reading('more', "import { docs as more } from './more';")) }, 'lib/source.ts', 'not told'],
+    [{ 'lib/source.ts': inMacro(docsOf('docs', 'content/docs'), reading('cms', "import { cms } from './cms';")) }, 'lib/source.ts',
+      'content/docs'],
+    // where a function of the site's own makes the loader: a defineDocs, or a collection with the docs' name or folder
+    ...[[docsOf('own', 'content/handbook'), 'content/handbook'], [typeDoc('docs', 'content/own'), 'content/own'],
+      [typeDoc('own', 'content/docs'), 'content/docs'], [typeDoc('blog', 'content/blog'), 'not told']]
+      .map(([one, dir]) => [{ 'lib/source.ts': inMacro(one, 'export const source = make(all);\n') }, 'lib/source.ts', dir]),
+    // where another loader or a spread can give another source, one that the loader names, and no other
+    ...[['own', 'content/handbook'], ['cms', 'not told']].flatMap(([name, dir]) => [', ...more', ' })\n  ?? loader({ source: b']
+      .flatMap((end) => [docsOf, typeDoc].map((of) => [{ 'lib/source.ts': inMacro(of('own', 'content/handbook'),
+        reading(name + end, '')) }, 'lib/source.ts', dir]))),
+    [{ 'lib/source.ts': inMacro(reading("defineDocs({ dir: 'content/handbook' }).toFumadocsSource()", '')) }, 'lib/source.ts',
+      'content/handbook'],
+  ]) {
+    const found = siteOf(files);
+    eq([found.api, found.mdxFile, found.told.contentDir ? found.contentDir : 'not told'], [file && 'macro', file, dir],
+      `the file that has the docs: ${JSON.stringify(files)}`);
+  }
+  // a loader that reads a collection of source.config.ts and one of a module: a guess
+  const mixed = siteOf({ 'source.config.ts': docsOf('docs', 'content/docs'), 'lib/collections.ts': inMacro(docsOf('guide', 'content/guide')),
+    'lib/source.ts': reading('multiple({ docs, guide })', "import { docs } from '@/.source';\nimport { guide } from './collections';") });
+  eq([mixed.mdxFile, mixed.contentDir, mixed.told.contentDir], ['source.config.ts', 'content/docs', false],
+    'the docs of a loader that reads both a source.config.ts and a module');
+  eq(siteEdits(siteOf({ 'source.config.ts': shared, 'lib/source.ts': inModule("import docs from './collections';") }), bare)
+    .slice(0, 3).map((e) => [e.file, e.about]), [[null, 'the docs collection, in a file that init does not find: its page schema'],
+    ['lib/source.ts', "the loader's plugin"], ['source.config.ts', 'the MDX options of all collections']],
+  'the edits of a site whose docs init does not find, beside a source.config.ts with options');
+  const elsewhere = siteOf({ 'lib/collections.ts': collections.replace('    schema: docs',
+    '    mdxOptions: applyMdxPreset({ of: [a] }),\n$&'),
+  'lib/source.ts': `${own}\n${loaderOf('source', '/docs', `  source: docs.toFumadocsSource(),\n${plugins}`)}` });
+  eq([docsName(elsewhere, 'a'), ...siteEdits(elsewhere, bare).slice(0, 2).map((e) => [e.file, e.about,
+    ...e.lines.map((l) => `${l.op} ${l.text.trim()}`)])], [true, ['lib/collections.ts', "the docs collection's page schema and MDX options",
+    "+ import { fortranPageSchema, withFortran } from 'fumadocs-fortran/mdx';", "@ defineDocs({ dir: 'content/handbook', docs: { … } })",
+    '- mdxOptions: applyMdxPreset({ of: [a] }),', '+ mdxOptions: applyMdxPreset(withFortran({ of: [a] })),', ...wrapped('docs')],
+  ['lib/source.ts', "the loader's plugin", "+ import { fortranPlugin } from 'fumadocs-fortran/source';", '@ loader({ … })', ...after]],
+  'the edits of a collection in a module, in its file');
+  for (const e of siteEdits(elsewhere, bare).slice(0, 2)) applyEdit(path.join(elsewhere.dir, e.file), e.lines);
+  eq(siteEdits(elsewhere, bare).slice(0, 2).map((e) => e.done), [true, true], 'and the site has them once they are applied');
+  // a site with neither file: those of Fumadocs' template, which has both in lib/source.ts with Fumadocs MDX 16
+  eq(['15.6.3', '16.1.7', '^16.1.7', 'latest'].map((version) => siteEdits(siteOf({ 'package.json':
+    JSON.stringify({ dependencies: { 'fumadocs-mdx': version } }) }), bare).slice(0, 2).map((e) => [e.file, e.missing])),
+  [[['source.config.ts', true], ['lib/source.ts', true]], ...Array(3).fill([['lib/source.ts', true], ['components/mdx.tsx', true]])],
+  'the files that the edits name in a site with neither');
+  // the files of the templates for other frameworks: React Router's, TanStack Start's and Waku's
+  for (const [own, ...files] of [
+    ["before import './app.css';", 'app/lib/source.ts', 'app/components/mdx.tsx', 'app/app.css', 'app/root.tsx'],
+    [null, 'src/lib/source.ts', 'src/components/mdx.tsx', 'src/styles/app.css', 'src/routes/__root.tsx'],
+    ["before import '@/styles/globals.css';", 'src/lib/source.ts', 'src/components/mdx.tsx', 'src/styles/globals.css',
+      'src/pages/_root.tsx']]) {
+    const [source, components, sheet, root] = files;
+    const found = siteOf({ [source]: macro, [components]: '...defaultMdxComponents,\n', [sheet]: "@import 'tailwindcss';\n",
+      [root]: own ? `${own.slice(7)}\n` : "import appCss from '@/styles/app.css?url';\n" });
+    const edits = siteEdits(found, showing);
+    eq([found.api, found.contentDir, ...edits.map((e) => e.file)], ['macro', 'content/handbook', ...files],
+      `the files of a site with ${sheet}`);
+    eq(edits.at(-1).lines.map((l) => l.text), [own, "import 'katex/dist/katex.css';"].filter(Boolean),
+      `KaTeX's stylesheet in ${root}`);
+  }
+  // TanStack Start's prerendering writes a page again for each link to one of its entries, and can leave it empty
+  const filter = "filter: ({ path }) => !path.includes('#')";
+  const unsure = `note init cannot tell tanstackStart's prerender from this file: give it ${filter} unless it has one`;
+  const startOf = (options, dependencies = { '@tanstack/react-start': '1.170.0' }) => siteEdits(siteOf({ 'package.json':
+    JSON.stringify({ dependencies: { 'fumadocs-mdx': '16.1.7', ...dependencies } }), 'vite.config.ts':
+    `export default defineConfig({\n  plugins: [\n    fumadocsMdx(),\n    tanstackStart(${options}),\n  ],\n});\n` }), bare)
+    .filter((e) => e.file === 'vite.config.ts').map((e) => [e.done, ...e.lines.map((l) => `${l.op} ${l.text}`)]);
+  for (const [options, ...lines] of [
+    ['{\n      prerender: {\n        enabled: true,\n      },\n    }', '@ tanstackStart({ prerender: { … } })', `+         ${filter},`],
+    ['{\n      spa: {\n        enabled: true,\n        prerender: { crawlLinks: true },\n      },\n    }', '@ tanstackStart({ … })',
+      `+       prerender: { ${filter} },`],
+    ["{ prerender: { enabled: true, filter: ({ path }) => path !== '/og' } }",
+      "note have prerender's filter leave out a path with a #: !path.includes('#')"],
+    ...['options', '{ ...options }', '{ prerender }', '{ prerender: own }', '{ prerender: { ...own } }', '{ ...own, spa: { enabled: true } }']
+      .map((own) => [own, unsure]),
+    // a site that has one
+    [`{ prerender: { enabled: true, ${filter} } }`],
+    ['{ prerender: { enabled: true, filter: (page) => !/#/.test(page.path) } }'],
+  ]) eq(startOf(options), [[!lines.length, ...lines]], `the prerendering of tanstackStart(${options})`);
+  eq([startOf(''), startOf('{ router: {} }'), startOf('{ prerender: {} }', {})], [[], [], []],
+    'a TanStack Start site that prerenders nothing, and one of another framework');
+  for (const file of ['app', 'src/app'].flatMap((dir) => ['lang', 'locale'].map((name) => `${dir}/[${name}]/layout.tsx`))) {
+    const edit = siteEdits(siteOf({ [file]: "import '../global.css';\n" }), showing).at(-1);
+    eq([edit.file, edit.missing, edit.lines[0].text], [file, false, "before import '../global.css';"],
+      `and in the root layout of a site with languages, ${file}`);
   }
   eq(siteEdits(siteOf({ 'lib/source.ts': inMacro(guide, docsOf('own', 'content/handbook'), reading('own', '')) }), bare)[0].lines
     .find((l) => l.op === '@').text, "defineDocs({ dir: 'content/handbook', docs: { … } })", 'the edits of one that its own loader reads');

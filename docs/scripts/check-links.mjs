@@ -336,7 +336,8 @@ if (!baseUrls.size) {
   const pages = files.filter((x) => x.endsWith('.html') && x.startsWith(actions + path.sep) && !redirect(x));
   if (!pages.length) problem('page actions: the export has no docs pages', out, 'docs/');
   for (const f of pages) {
-    const html = fs.readFileSync(f, 'utf8');
+    // Next.js writes the payload into scripts one after another, and can cut it inside a URL: their strings are joined
+    const html = fs.readFileSync(f, 'utf8').replace(/"\]\)<\/script>[^]*?self\.__next_f\.push\(\[1,"/g, '');
     // the props as the payload's JSON has them, inside a script's string: \"markdownUrl\":\"/…/content.md\"
     const found = html.matchAll(/\\?"markdownUrl\\?":\\?"([^"\\]*)(\\?")?/g);
     const urls = new Set([...found].map((m) => (m[2] ? m[1] : null)));

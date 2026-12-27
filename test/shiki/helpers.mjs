@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHighlighter, createJavaScriptRegexEngine, createOnigurumaEngine, bundledLanguages } from 'shiki';
 import { fortranLanguages } from '../../shiki/index.js';
+import { SHIKI_ENGINES } from '../../shiki/syntax.js';
 
 export const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const THEMES = ['github-light', 'github-dark'];
@@ -49,6 +50,31 @@ export function lineWith(lines, code, needle) {
 /** The innermost scope of the token holding `text` in a line's tokens, or undefined. */
 export function scopeOf(tokens, text) {
   return tokens.find((t) => t.text.trim() === text)?.scopes.at(-1);
+}
+
+/**
+ * The packages that FUMADOCS_CORE lists whose rehypeCode highlights with Shiki, as in fumadocs 16, or for false with
+ * Highlights, as in 17. Without FUMADOCS_CORE, that is fumadocs-core, where it is installed.
+ */
+export async function fumadocsCores(shiki = true) {
+  const found = [];
+  for (const pkg of (process.env.FUMADOCS_CORE ?? 'fumadocs-core').split(/[\s,]+/).filter(Boolean)) {
+    const { rehypeCodeDefaultOptions } = await import(`${pkg}/mdx-plugins/rehype-code`).catch(() => ({}));
+    if (rehypeCodeDefaultOptions) {
+      if (SHIKI_ENGINES.has(rehypeCodeDefaultOptions.engine) === shiki) found.push(pkg);
+    } else if (process.env.FUMADOCS_CORE) throw new Error(`FUMADOCS_CORE: ${pkg} is not installed`);
+    else console.log(`  (skipped: ${pkg} is not installed)`);
+  }
+  return found;
+}
+
+/** A page of one code block, after a rehype plugin such as `rehypeCode(options)`. */
+export async function pageOf(plugin, lang, value) {
+  const properties = { className: [`language-${lang}`] };
+  const code = { type: 'element', tagName: 'code', properties, children: [{ type: 'text', value }] };
+  const tree = { type: 'root', children: [{ type: 'element', tagName: 'pre', properties: {}, children: [code] }] };
+  await plugin(tree, { data: {}, path: 'page.mdx', value: '' });
+  return tree;
 }
 
 export const fixture = (name) => fs.readFileSync(path.join(HERE, 'fixtures', name), 'utf8');

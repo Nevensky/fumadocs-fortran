@@ -179,13 +179,15 @@ const problem = (e, cwd) => (e?.code === 'output-unwritable' && e.path ? `cannot
 
 /**
  * generate --watch: the first run as generate's, then a run whenever what it reads changes, until SIGINT or SIGTERM
- * (a second one stops the process at once). Exit 0 when a signal stopped it; 2 when a setup error stopped the first run.
+ * (a second one stops the process at once), or until a reader closes its output. Exit 0 when one of these stopped it; 2
+ * when a setup error stopped the first run.
  */
 async function watching(config, flags, io, t0) {
   const controller = new AbortController();
   const stop = () => controller.abort();
   process.once('SIGINT', stop);
   process.once('SIGTERM', stop);
+  io.stdout.once?.('error', stop);
   // what the last run that wrote said: its log lines and diagnostics, which a later run prints only when new
   let before = null;
   const warned = new Set(config.warnings ?? []);
@@ -217,6 +219,7 @@ async function watching(config, flags, io, t0) {
   } finally {
     process.off('SIGINT', stop);
     process.off('SIGTERM', stop);
+    io.stdout.off?.('error', stop);
   }
 }
 

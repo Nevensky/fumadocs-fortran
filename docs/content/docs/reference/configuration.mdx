@@ -83,7 +83,7 @@ What the table leaves out:
 
 | Key | More |
 | --- | --- |
-| `output.languages` | (unreleased) The site needs a plugin that draws these blocks: without it, a page that holds one stops the build, unless Shiki has the language. |
+| `output.languages` | (unreleased) The site needs a plugin that draws these blocks: without it, a page that holds one stops the build, unless the site's highlighter has the language. |
 | `output.graphs` | Also `true` for `'mermaid'`, `false` for `'none'`, or `{ depth, maxNodes, calls }`: how deep the graphs go, the most nodes one draws, and `calls: false` for `'units'`. |
 | `output.split` | `false`, or `{ maxBytes }` with the page budget in bytes. |
 | `hpc.wrappers` | A library each: `mpi`, `openmp` or `omp`, `openacc` or `acc`, `cuda`, `coarray`, `blas`, `lapack` or `scalapack`; any other is a wrong value, which stops the command with exit 2. A reference to a wrapper as a function counts as a call, and the hpc page lists each wrapper called, with its callers. |

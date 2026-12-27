@@ -13,6 +13,15 @@ const withLinks = (svg, href) => (typeof href === 'function'
   ? svg.replace(SITE_LINK, (_, start, link) => `${start}${escapeAttr(href(link))}"`)
   : svg);
 
+/**
+ * A block of a drawing. Pele measures the labels with the browser's fonts in a browser and with its own tables on a
+ * server. Where a page renders on both, as with React Router, the two drawings differ by a fraction of a pixel, of which
+ * React is not to warn.
+ */
+const drawing = (props, svg) => h('div', {
+  ...props, suppressHydrationWarning: true, dangerouslySetInnerHTML: { __html: svg },
+});
+
 const escapeAttr = (s) => String(s).replace(/&(?!(?:[a-z]+|#\d+|#x[\da-f]+);)/gi, '&amp;').replace(/"/g, '&quot;')
   .replace(/</g, '&lt;');
 
@@ -32,13 +41,11 @@ export function Mermaid({ chart, href, narrow }) {
     const small = max > 0 ? render(code, { idPrefix: `${id}narrow`, maxWidth: max }) : null;
     // not-prose: prose's link style would underline the labels of the nodes that link
     if (!small || small.width >= wide.width) {
-      return h('div', {
-        className: 'fdf-mermaid not-prose', dangerouslySetInnerHTML: { __html: withLinks(wide.svg, href) },
-      });
+      return drawing({ className: 'fdf-mermaid not-prose' }, withLinks(wide.svg, href));
     }
     return h('div', { className: 'fdf-mermaid fdf-mermaid-two not-prose' },
-      h('div', { className: 'fdf-mermaid-wide', dangerouslySetInnerHTML: { __html: withLinks(wide.svg, href) } }),
-      h('div', { className: 'fdf-mermaid-narrow', dangerouslySetInnerHTML: { __html: withLinks(small.svg, href) } }));
+      drawing({ className: 'fdf-mermaid-wide' }, withLinks(wide.svg, href)),
+      drawing({ className: 'fdf-mermaid-narrow' }, withLinks(small.svg, href)));
   } catch {
     return h('figure', { className: 'fdf-mermaid-code not-prose' },
       h('figcaption', null, 'Mermaid'),

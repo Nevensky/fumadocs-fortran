@@ -17,9 +17,10 @@ can pass GitHub Pages' 1 GB. For sources over 200,000 lines, `init` points here.
 After its count line, `generate` prints `split N pages into M parts` when a page splits, and the level it chose:
 `search: LEVEL (N MB of index projected)`.
 
-A reference of stdlib's size stays over 8 MB at every level: stdlib's index is 21.41 MB at `entities`, and all of
-LAPACK's 17.10 MB. `generate` then says so:
-`search: entities (24 MB of index projected; no level is within 8 MB)`.
+A reference of stdlib's size stays over 8 MB at every level: stdlib's index is 15.7 MB at `entities`, and all of
+LAPACK's 12.6 MB. `generate` then says so:
+`search: entities (24 MB of index projected; no level is within 8 MB)`. From `fumadocs-core` 16.20 on, the index is a
+third smaller than projected.
 
 ### Split pages [#split]
 
@@ -101,8 +102,9 @@ it off in the sidebar; links in the text and the previous and next links still p
 
 ## 4. Give the table of contents its column from the first paint [#toc-column]
 
-Fumadocs gives the table of contents its column once the table arrives, after the article, so a long page shifts as
-it loads. A hidden element with the table's class, ahead of the page, gives the column from the start:
+Skip this step with `fumadocs-ui` 17.0.7 or later, which reserves the column itself. An older one, or
+`@fumadocs/radix-ui`, gives the table of contents its column once the table arrives, after the article, so a long
+page shifts as it loads. A hidden element with the table's class, ahead of the page, gives the column from the start:
 
 ```diff title="docs/app/docs/[[...slug]]/page.tsx"
    return (
@@ -125,12 +127,16 @@ Below the `xl` breakpoint the element does nothing. On a site with `fumadocs-mdx
 npm run --prefix docs build
 ```
 
-`docs/out/api/` holds `search.json` alone, and each page of the reference has the hidden element ahead of its article.
+`docs/out/api/` holds `search.json` alone, and the hidden element, where you added it, comes ahead of each article.
 
 ## Build with less memory [#memory]
 
-Next.js builds the pages in one worker per processor but one, and each worker holds pages in memory. On Linux, a build
-that runs out prints Killed and exits with 137. Fewer workers need less memory:
+On Linux, a build that runs out of memory prints Killed and exits with 137. What helps depends on when:
+
+| Killed | What needs less memory |
+| --- | --- |
+| before `Compiled successfully` | a site without `codeLinks`. From `fumadocs-mdx` 16.1.1 and `fumadocs-core` 16.20.3 on, a code block compiles to one string of HTML, but one with a link to JSX, up to three times as long. On Fumadocs 17 and 4 cores, all of stdlib compiles in 8.3 GB without `codeLinks`, and 16 GB are too few with it. With `fumadocs-mdx` 15, it takes 9.7 and 11.7 GB |
+| after it | fewer workers, as below. Next.js builds the pages in one per processor but one, and each holds pages in memory |
 
 ```diff title="docs/next.config.mjs"
    reactStrictMode: true,
@@ -140,10 +146,10 @@ that runs out prints Killed and exits with 137. Fewer workers need less memory:
 
 ## Develop with less memory [#dev-memory]
 
-`next dev` keeps a development stack for each element it renders, and Node.js, which it starts with
-`--enable-source-maps`, a source map for each stack. A page of many source blocks, whose highlighted code is thousands
-of elements, then holds over 1 GB until the server stops, and a 2 GB container is killed on the second such page.
-Start it without the source maps:
+`next dev` keeps a development stack for each element it renders, and Node.js, started with `--enable-source-maps`, a
+source map for each stack. Before `fumadocs-mdx` 16.1.1, and with `codeLinks` in any version, highlighted code is
+thousands of elements. A page of many source blocks then holds over 1 GB until the server stops, and a 2 GB container is
+killed on the second such page. Start it without the source maps:
 
 ```diff title="docs/package.json"
 -    "dev": "next dev",
@@ -152,8 +158,8 @@ Start it without the source maps:
 
 A page of 31 KB of Fortran then holds about 200 MB rather than 1.2 GB, though each page opened still adds to it.
 Restart the server after many, or generate with `--source link`, as [Make the pages smaller](#smaller-pages) shows.
-Turbopack also runs a loader worker for each CPU, each 120 to 270 MB outside the server's heap, so the container needs
-room for them too. `next build` keeps no such stacks.
+Turbopack also runs a loader worker for each CPU, each 120 to 270 MB outside the server's heap: give the container more.
+`next build` keeps no such stacks.
 
 ## Keep the export under 1 GB [#export-size]
 
@@ -165,8 +171,8 @@ export's size after a build:
 du -sh docs/out
 ```
 
-Each exported page holds its data four times: in its HTML, and in three files Next.js fetches to move between pages.
-Past 1 GB, lighten the reference's pages, the first change saving the most:
+Each exported page holds its data three times: in its HTML, and in two files Next.js fetches to move between pages
+(three up to Next.js 16.4). Past 1 GB, lighten the reference's pages, the first change saving the most:
 
 | Change | Where |
 | --- | --- |

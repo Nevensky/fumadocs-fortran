@@ -2,10 +2,13 @@
 // tests give it stand-ins. Not an entry point of the package.
 
 import path from 'node:path';
-import { fortranLanguages, fortranRehypeCode, transformerFortranLinks } from '../shiki/index.js';
+import { fortranRehypeCode, transformerFortranLinks } from '../shiki/index.js';
+import { isFortran, SHIKI_ENGINES } from '../shiki/syntax.js';
 import { katexMacros } from '../src/docs/math.js';
 import { remarkFortran } from '../remark/index.js';
-import { readInventory } from '../remark/inventory.js';
+import { dependOn, readInventory } from '../remark/inventory.js';
+import { remarkMermaid } from '../remark/mermaid.js';
+import { SEARCH_LEVELS, isObject } from './schema.js';
 
 // The elements of the generated pages' components (FortranArg, FortranBadge, FortranRef, …), whose search records
 // take their text rather than their tags
@@ -14,17 +17,25 @@ const FORTRAN_ELEMENT = /^Fortran[A-Z]/;
 // it as remarkStructureDefaultOptions.filterElement
 const STATIC_TAGS = /^(File|TypeTable|Callout|Card)$/;
 
-/** The search levels of a page, richest first: its front matter's `fortran.search`, or withFortran's `search`. */
-export const SEARCH_LEVELS = ['full', 'arguments', 'entities'];
-
 const pluginOf = (entry) => (Array.isArray(entry) ? entry[0] : entry);
 const hasPlugin = (list, plugin) => Array.isArray(list) && list.some((entry) => pluginOf(entry) === plugin);
 const usable = (p) => typeof p === 'function' || (Array.isArray(p) && typeof p[0] === 'function');
 
 /**
+ * Where a list has fumadocs' plugin `name`, or -1: the function that `plugins` has, else one of that name, as the list
+ * is from another copy of fumadocs-core where a site's node_modules has two.
+ */
+function placeOf(list, plugins, name) {
+  const find = (is) => list.findIndex((entry) => typeof pluginOf(entry) === 'function' && is(pluginOf(entry)));
+  const at = find((plugin) => plugin === plugins[name]);
+  return at < 0 ? find((plugin) => plugin.name === name) : at;
+}
+
+/**
  * The MDX options of withFortran: `options` as fumadocs-mdx's applyMdxPreset takes them, with `math`, `graphs`,
  * `grammars`, `search`, `api` and `codeLinks`, and `plugins`, from fumadocs-core/mdx-plugins: { rehypeCode,
- * rehypeCodeDefaultOptions, remarkMdxMermaid, remarkStructure, remarkStructureDefaultOptions }.
+ * rehypeCodeDefaultOptions, remarkMdxMermaid, remarkStructure, remarkStructureDefaultOptions }. A later fumadocs-core
+ * can lack any of them, which costs the pages at most what that one is for.
  */
 export function composeMdx(options = {}, plugins = {}) {
   if (!options || typeof options !== 'object') throw new TypeError('withFortran: options must be an object');
@@ -61,21 +72,21 @@ export function composeMdx(options = {}, plugins = {}) {
     const [plugin, own = {}] = Array.isArray(rehypeKatex) ? rehypeKatex : [rehypeKatex];
     katex = [plugin, { ...own, macros: { ...katexMacros, ...own.macros } }];
   }
-  if (graphs) {
-    if (typeof plugins.remarkMdxMermaid !== 'function') {
-      throw new Error('withFortran: fumadocs-core has no remarkMdxMermaid');
-    }
-    remark.push(plugins.remarkMdxMermaid);
-  }
+  if (graphs) remark.push(plugins.remarkMdxMermaid ?? remarkMermaid);
   if (remark.length) out.remarkPlugins = addRemark(rest.remarkPlugins, remark, plugins, minimal);
   if (katex) out.rehypePlugins = addKatex(rest.rehypePlugins, katex, plugins, minimal);
   if (minimal) return firstFortran(out, api, plugins, true);
 
-  // Fortran code blocks: the grammars and the two transformers, on fumadocs' options, as rehypeCode merges the ones it
-  // is given over its defaults and would otherwise lose its own transformers; with codeLinks, the links' transformer
-  // after them, and the remark plugin it needs
+  // Fortran code blocks: the grammars and the transformers, on fumadocs' options, as rehypeCode merges the ones it is
+  // given over its defaults and would otherwise lose its own transformers; with codeLinks, the links' transformer after
+  // them, and the remark plugin it needs; and the remark plugin of the blocks' languages
   if (rest.rehypeCodeOptions !== false) {
-    const code = fortranRehypeCode({ ...plugins.rehypeCodeDefaultOptions, ...rest.rehypeCodeOptions }, grammars);
+    // fumadocs 16 highlights with Shiki, and its defaults name one of Shiki's engines. 17 highlights with Highlights,
+    // on which a TextMate grammar stops the build, and its defaults name none. So the grammars go in only where one of
+    // Shiki's is named. The site's own options count for nothing here, as they may still hold the `engine` of a 16
+    const defaults = codeDefaults(plugins);
+    const highlighter = SHIKI_ENGINES.has(defaults.engine) ? 'shiki' : 'highlights';
+    const code = fortranRehypeCode({ ...defaults, ...rest.rehypeCodeOptions }, { ...grammars, highlighter });
     out.rehypeCodeOptions = code;
     if (codeLinks) {
       const folders = (api === undefined ? [] : [api].flat()).map((folder) => path.resolve(folder));
@@ -87,6 +98,7 @@ export function composeMdx(options = {}, plugins = {}) {
       out.rehypeCodeOptions = { ...code, transformers: [...code.transformers, links] };
       out.remarkPlugins = addRemark(out.remarkPlugins, [[remarkFortranCodeLinks, { api: folders }]], plugins, false);
     }
+    out.remarkPlugins = addLast(out.remarkPlugins, [remarkFortranFences], plugins);
   }
   // search: the components' text in the records, not their tags; the other elements as the site's filter, or
   // fumadocs' default, has them; and the records of the components by each page's search level
@@ -98,9 +110,26 @@ export function composeMdx(options = {}, plugins = {}) {
       ...own,
       filterElement: (node) => !FORTRAN_ELEMENT.test(node.name ?? '') && keep(node),
     };
-    out.remarkPlugins = addSearch(out.remarkPlugins, [remarkFortranSearch, { level: search ?? 'full' }], plugins);
+    out.remarkPlugins = addLast(out.remarkPlugins, [remarkFortranSearch, { level: search ?? 'full' }], plugins);
   }
   return firstFortran(out, api, plugins, false);
+}
+
+let told = false;
+/**
+ * fumadocs' options of its code blocks: an object, or a function that gives one, as that of
+ * fumadocs-core/mdx-plugins/rehype-code.core. Without them its own transformers are missing from every block, which a
+ * site shows by no error, so the terminal says it.
+ */
+function codeDefaults({ rehypeCodeDefaultOptions: given }) {
+  const defaults = typeof given === 'function' ? given() : given;
+  if (isObject(defaults)) return defaults;
+  if (!told) {
+    console.warn("withFortran: this fumadocs-core has no rehypeCodeDefaultOptions, so the site's code blocks lose what "
+      + "fumadocs' transformers do, such as [!code highlight]: update fumadocs-fortran");
+  }
+  told = true;
+  return {};
 }
 
 /**
@@ -138,7 +167,7 @@ function firstFortran(out, api, plugins, minimal) {
   return {
     ...out,
     remarkPlugins: (fumadocs) => {
-      let at = fumadocs.findIndex((e) => pluginOf(e) === plugins.remarkStructure);
+      let at = placeOf(fumadocs, plugins, 'remarkStructure');
       if (at < 0) at = exported ? fumadocs.length - 1 : fumadocs.length;
       return [...first, ...fumadocs.slice(0, at), ...theirs, ...fumadocs.slice(at)];
     },
@@ -161,16 +190,16 @@ function takePlugin(list, plugin, key, entry) {
 }
 
 /**
- * The remark plugins with the search levels' plugin right before remark-structure, after the site's own plugins and
- * those withFortran adds: at the end of a list, which applyMdxPreset places before remarkStructure, and into what a
- * function form makes of fumadocs' list.
+ * The remark plugins with one of withFortran's, that of the blocks' languages or of the search levels, right before
+ * remark-structure, after the site's own plugins and those added before: at the end of a list, which applyMdxPreset
+ * places before remarkStructure, and into what a function form makes of fumadocs' list.
  */
-function addSearch(own, entry, plugins) {
+function addLast(own, entry, plugins) {
   if (typeof own === 'function') {
     return (list) => {
       const made = own(list);
       if (!Array.isArray(made) || hasPlugin(made, entry[0])) return made;
-      const at = made.findIndex((item) => pluginOf(item) === plugins.remarkStructure);
+      const at = placeOf(made, plugins, 'remarkStructure');
       return at < 0 ? [...made, entry] : [...made.slice(0, at), entry, ...made.slice(at)];
     };
   }
@@ -188,7 +217,7 @@ function addRemark(own, extra, plugins, minimal) {
     if (minimal) throw new TypeError("withFortran: with preset 'minimal', remarkPlugins must be a list");
     return (list) => {
       const add = extra.filter((p) => !hasPlugin(list, pluginOf(p)));
-      const at = list.findIndex((entry) => pluginOf(entry) === plugins.remarkStructure);
+      const at = placeOf(list, plugins, 'remarkStructure');
       return own(at < 0 ? [...list, ...add] : [...list.slice(0, at), ...add, ...list.slice(at)]);
     };
   }
@@ -206,14 +235,13 @@ function addRemark(own, extra, plugins, minimal) {
  */
 function addKatex(own, katex, plugins, minimal) {
   const [plugin] = katex;
-  const isCode = (entry) => pluginOf(entry) === plugins.rehypeCode;
   if (typeof own === 'function') {
     if (minimal) throw new TypeError("withFortran: with preset 'minimal', rehypePlugins must be a list");
     return (fumadocs) => {
       const made = own(fumadocs);
       if (!Array.isArray(made)) return made;
       const { first, rest } = takePlugin(made, plugin, 'macros', katex);
-      const places = [made.findIndex((entry) => pluginOf(entry) === plugin), rest.findIndex(isCode)];
+      const places = [made.findIndex((entry) => pluginOf(entry) === plugin), placeOf(rest, plugins, 'rehypeCode')];
       const [at = 0] = places.filter((i) => i >= 0).sort((a, b) => a - b);
       return [...rest.slice(0, at), ...first, ...rest.slice(at)];
     };
@@ -223,8 +251,22 @@ function addKatex(own, katex, plugins, minimal) {
   const { first, rest } = takePlugin(list, plugin, 'macros', katex);
   if (minimal) return [...first, ...rest];
   return (fumadocs) => {
-    const at = fumadocs.findIndex(isCode) + 1;
+    const at = placeOf(fumadocs, plugins, 'rehypeCode') + 1;
     return [...first, ...fumadocs.slice(0, at), ...rest.filter(Boolean), ...fumadocs.slice(at)];
+  };
+}
+
+// ---------------------------------------------------------------- the languages of code blocks
+
+/**
+ * The remark plugin of the code blocks' languages, after the site's plugins: it writes a Fortran block's in lower case.
+ * <include>./solver.F90</include> names its block after the file's extension, and fumadocs' rehypeCode stops the build
+ * on F90 in 16, and on FYPP in 17.
+ */
+export function remarkFortranFences() {
+  return function visit(node) {
+    if (node.type === 'code' && isFortran(node.lang)) node.lang = node.lang.toLowerCase();
+    for (const child of node.children ?? []) visit(child);
   };
 }
 
@@ -232,14 +274,16 @@ function addKatex(own, katex, plugins, minimal) {
 
 // The HPC registry's lookup for codeLinks (src/emit/library.js), imported when a page with a Fortran code block is
 // first compiled. Its specifier is kept from bundlers: a site's own bundle imports this module, through the file that
-// calls withFortran, but never runs these plugins, and has no use for the registry's files.
-const LIBRARY = '../src/emit/library.js';
+// calls withFortran, but never runs these plugins, and has no use for the registry's files. It is by the package's
+// name, not by a path: where the package is linked into the site, fumadocs-mdx 16 bundles this module into a file of
+// the site's .source folder and runs it there, with its loader for Node.js, on Rolldown and on Bun.
+const LIBRARY = 'fumadocs-fortran/library';
 let library = null;
 let loading = null;
 const loadLibrary = () => {
   loading ??= import(/* webpackIgnore: true */ /* turbopackIgnore: true */ /* @vite-ignore */ LIBRARY).then((m) => {
     library = m;
-  }, () => {});
+  }, (e) => console.warn(`withFortran: codeLinks leaves out the links to library routines: ${e.message}`));
   return loading;
 };
 
@@ -253,15 +297,13 @@ function routineLink(name, { call }) {
   return card?.href ? { href: card.href, title: card.title } : null;
 }
 
-const FORTRAN_LANGS = new Set(fortranLanguages.filter((l) => l.name === 'fortran' || l.name === 'fortran-fixed')
-  .flatMap((l) => [l.name, ...(l.aliases ?? [])]));
 // fumadocs' inline code with a language, `x = 1{:fortran}`
 const INLINE_LANG = /\{:([\w-]+)\}$/;
 
 /** Whether a tree has a Fortran code block, or inline code marked as Fortran. */
 function hasFortranCode(node) {
-  if (node.type === 'code') return FORTRAN_LANGS.has(node.lang);
-  if (node.type === 'inlineCode') return FORTRAN_LANGS.has(INLINE_LANG.exec(node.value ?? '')?.[1]);
+  if (node.type === 'code') return isFortran(node.lang);
+  if (node.type === 'inlineCode') return isFortran(INLINE_LANG.exec(node.value ?? '')?.[1]);
   return (node.children ?? []).some(hasFortranCode);
 }
 
@@ -274,12 +316,7 @@ export function remarkFortranCodeLinks({ api = [] } = {}) {
   return async (tree, file) => {
     if (!hasFortranCode(tree)) return;
     await loadLibrary();
-    const compiler = file?.data?._compiler;
-    if (typeof compiler?.addDependency !== 'function') return;
-    for (const folder of api) {
-      const inventory = readInventory(folder);
-      if (inventory.exists) compiler.addDependency(inventory.manifest);
-    }
+    dependOn(file, api.map((folder) => readInventory(folder).manifest));
   };
 }
 
@@ -435,59 +472,4 @@ function codeSpan(value) {
   while (v.includes(fence)) fence += '`';
   const pad = v.startsWith('`') || v.endsWith('`') ? ' ' : '';
   return `${fence}${pad}${v}${pad}${fence}`;
-}
-
-// ---------------------------------------------------------------- the page schema
-
-const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
-
-/** The `fortran` field of a page's frontmatter: { value }, or { issues }. */
-function readFortran(data) {
-  if (!isObject(data) || data.fortran === undefined) return { value: undefined };
-  const f = data.fortran;
-  const issue = (message, ...path) => ({ issues: [{ message, path: ['fortran', ...path] }] });
-  if (!isObject(f)) return issue('Expected an object, as fumadocs-fortran writes it');
-  if (f.kind !== undefined && typeof f.kind !== 'string') return issue('Expected a string', 'kind');
-  if (f.toc !== undefined) {
-    if (!isObject(f.toc)) return issue('Expected an object of anchors and kinds', 'toc');
-    for (const [anchor, kind] of Object.entries(f.toc)) {
-      if (typeof kind !== 'string') return issue('Expected a string', 'toc', anchor);
-    }
-  }
-  if (f.search !== undefined && !SEARCH_LEVELS.includes(f.search)) {
-    return issue("Expected 'full', 'arguments' or 'entities'", 'search');
-  }
-  if (f.part !== undefined && typeof f.part !== 'string') return issue('Expected a string', 'part');
-  if (f.split !== undefined && typeof f.split !== 'boolean') return issue('Expected true or false', 'split');
-  return { value: f };
-}
-
-/**
- * A Standard Schema that validates as `base` does and keeps the `fortran` field, which a schema such as fumadocs'
- * pageSchema drops. `base` is a Standard Schema (Zod, Valibot, ArkType, …), or a function of fumadocs-mdx's context
- * that returns one.
- */
-export function wrapSchema(base) {
-  if (typeof base === 'function' && !('~standard' in base)) return (context) => wrapSchema(base(context));
-  const std = base?.['~standard'];
-  if (!std || typeof std.validate !== 'function') {
-    throw new TypeError('fortranPageSchema: give it the schema of your pages, such as pageSchema from '
-      + 'fumadocs-core/source/schema');
-  }
-  const merge = (result, own) => {
-    if (result.issues || own.issues) return { issues: [...(result.issues ?? []), ...(own.issues ?? [])] };
-    if (own.value === undefined || !isObject(result.value)) return result;
-    return { value: { ...result.value, fortran: own.value } };
-  };
-  return {
-    '~standard': {
-      version: 1,
-      vendor: 'fumadocs-fortran',
-      validate(value, ...rest) {
-        const own = readFortran(value);
-        const result = std.validate(value, ...rest);
-        return typeof result?.then === 'function' ? result.then((r) => merge(r, own)) : merge(result, own);
-      },
-    },
-  };
 }

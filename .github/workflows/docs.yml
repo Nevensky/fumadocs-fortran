@@ -164,7 +164,7 @@ jobs:
           - leg: Node.js 26
             node: 26
             args: ''
-          # the page's own install line, as a reader runs it: only once npm's latest is package.json's version
+          # the page's own install line, as a reader runs it: only while npm's latest is what the pages describe
           - leg: npm install
             node: 24
             args: --npm
@@ -185,14 +185,18 @@ jobs:
         if: matrix.npm
         run: npm install --global npm@${{ matrix.npm }}
       # the install line gets npm's latest, which the page's quoted outputs match only once it is package.json's
-      # version: before that (before release prep, or between the tag and the approval) the leg is skipped, not failed
+      # version: before that (between the tag and the approval) the leg is skipped, not failed. So it is while the
+      # changelog has unreleased changes, as the pages can describe those too
       - name: Check that npm has this version
         id: released
         if: matrix.released
         run: |
           want="$(node -p "require('./package.json').version")"
           have="$(npm view fumadocs-fortran@latest version 2>/dev/null || true)"
-          if [ "$want" = "$have" ]; then echo "match=true" >> "$GITHUB_OUTPUT"; else
+          if grep -q '^## Unreleased' CHANGELOG.md; then
+            echo "match=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::CHANGELOG.md has unreleased changes: this leg runs once npm's latest has them"
+          elif [ "$want" = "$have" ]; then echo "match=true" >> "$GITHUB_OUTPUT"; else
             echo "match=false" >> "$GITHUB_OUTPUT"
             echo "::notice::npm's latest is ${have:-none}, package.json has $want: this leg runs once $want is approved"
           fi

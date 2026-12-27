@@ -43,12 +43,19 @@ jobs:
         with:
           node-version: 24
       # the grammar pack's development tools, at the versions it was built and tested with (tm-grammars as pinned in
-      # scripts/build-grammars.mjs); installed without saving them, as the package keeps no devDependencies
-      - run: npm install --no-save --no-package-lock shiki@4.6.0 tm-grammars@1.32.22 fumadocs-core@16.19.5
+      # scripts/build-grammars.mjs), and a fumadocs-core with each highlighter, Shiki in 16 and Highlights in 17;
+      # installed without saving them, as the package keeps no devDependencies. The one without a number in its name has
+      # the site's major: a contributor's site gives the package the fumadocs-core that is here
+      # (docs/scripts/link-package.mjs), and with another major its build stops
+      - run: >-
+          npm install --no-save --no-package-lock shiki@4.6.0 tm-grammars@1.32.22
+          fumadocs-core-16@npm:fumadocs-core@16.19.5 fumadocs-core@17.0.7
       # that shiki/ is what scripts/build-grammars.mjs writes, scope snapshots on both regex engines, load orders in
       # Shiki and through fumadocs' rehypeCode, the transformers, code in upper case late in a long build (which only
       # Node.js 23 to 25 can lose the colours of), and what the directives and fypp add to tokenising time (at most 25%)
       - run: npm run test:shiki
+        env:
+          FUMADOCS_CORE: fumadocs-core-16 fumadocs-core
 
   gate:
     name: Parser gate
@@ -203,3 +210,20 @@ jobs:
         env:
           DOCS_EXPORT: '1'
           NEXT_PUBLIC_BASE_PATH: /fumadocs-fortran
+      # every test beside a real Fumadocs, which the Tests job has none of: the site's, on Highlights, then those of the
+      # integration beside the last on Shiki, as the canary's leg for it installs that; also when the build failed, so
+      # that a failure says whether the integration's own checks pass. A check whose package is not installed prints
+      # "… skipped: …" and passes; here such a line fails the step. A shell with a name has pipefail
+      - name: Run the tests with the site's Fumadocs
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          npm test | tee "$RUNNER_TEMP/tests.log"
+          ! grep ' skipped: ' "$RUNNER_TEMP/tests.log"
+      - name: Run the Fumadocs integration's tests with the last Fumadocs on Shiki
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          (cd docs && npm install --no-save fumadocs-core@16.20.6 "fumadocs-ui@npm:@fumadocs/base-ui@16.20.6" fumadocs-mdx@16.1.7)
+          node test/run.mjs fumadocs remark types | tee "$RUNNER_TEMP/tests.log"
+          ! grep ' skipped: ' "$RUNNER_TEMP/tests.log"

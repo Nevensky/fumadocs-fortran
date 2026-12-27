@@ -225,7 +225,7 @@ export const KEYS = [
   {
     key: 'output.languages', type: 'string[]', default: [], flag: '--languages', value: 'LIST', parse: list,
     summary: 'keep code blocks in these languages, comma-separated, as a plugin of the site draws them (feynman); a '
-      + 'block in another language that Shiki lacks becomes text',
+      + 'block in another language that Fumadocs 16 or 17 cannot highlight becomes text',
   },
   {
     key: 'output.source', type: "'embed' | 'link'", default: 'embed', flag: '--source', value: 'MODE',

@@ -168,8 +168,8 @@ code.
 `generate`, `check` · default: none · config: [`output.languages`](/docs/reference/configuration#output-languages)
 
 (unreleased) Keeps doc comments' code blocks in these languages, comma-separated, for a plugin of the site to draw, such
-as `feynman` for [fumadocs-feynman](https://nevensky.github.io/fumadocs-feynman/). Any other that Shiki lacks becomes
-`text`.
+as `feynman` for [fumadocs-feynman](https://nevensky.github.io/fumadocs-feynman/). Any other that Fumadocs 16 or 17
+cannot highlight becomes `text`.
 
 ### --source MODE [#source]
 
@@ -274,7 +274,8 @@ A changed, missing or stale file is drift: `check` names the first 20, and exits
 `check` · default: off · config: none
 
 Also compiles and renders each page as the site's build does, with `@mdx-js/mdx`, `remark-gfm`, React and `react-dom`
-from the site's folder. A page that fails exits with 1, and a package missing there with 2.
+from the site's folder. Where the site has the first two only through `fumadocs-mdx` and `fumadocs-core`, as with pnpm,
+they are found there. A page that fails exits with 1, and a package missing with 2.
 
 ## doctor [#doctor]
 
@@ -340,7 +341,9 @@ The model has [UnattachedBlock](/docs/agents/api#ir-unattachedblock) and [Diagno
 
 Writes `fumadocs-fortran.config.mjs` into the top folder, from what it finds there and in the site, and adds
 `.fumadocs-fortran-cache/` to `.gitignore`. It prints the edits [Get started](/docs/get-started) makes to the site,
-which it does not make, and the next commands.
+which it does not make, and the next commands. The edits are those the site lacks, with maths and graphs where it has
+their packages, and in a TanStack Start site a [filter for the prerendering](/docs/guides/troubleshooting#empty-page)
+(unreleased).
 
 ```bash
 npm exec --prefix docs -- fumadocs-fortran init
@@ -614,11 +617,12 @@ The messages on standard error, after `fumadocs-fortran: `, with the parts that 
 | `warning: TEXT` | A warning of the configuration, such as where the reference differs from FORD's; exit 1 with `--strict`. |
 | `warning: no Fortran source found in DIRS; if DIR is not the project's top folder, --root names it` | `init` found no source. |
 | `warning: DIR holds files the generator did not write: give output.dir another folder before generating, as generate would write its pages in among them` | `init`'s output folder holds other files. |
+| `warning: Sätteri compiles the docs collection in FILE, and runs no remark or rehype plugin, so withFortran does nothing there: leave out compiler: 'satteri'` | Without the line, Fumadocs MDX takes its default compiler. [Limits](/docs/agents/limits#edges) lists what the pages lack with Sätteri; maths stops the build. |
 | `warning: SITE depends on no fumadocs-core` | A site without fumadocs-core. |
 | `warning: SITE has fumadocs-core VERSION, older than 16.18.4, the oldest the generated pages are checked with: update fumadocs-core and fumadocs-ui` | An older fumadocs-core. |
-| `warning: init cannot tell the docs' folder from FILE: check output.dir` | The docs collection's `dir` is no string that `init` can read there, or the site has several collections and its `loader` does not tell which one has the docs. `output.dir` can be in the template's folder, `content/docs`. |
+| `warning: init cannot tell the docs' folder from FILE: check output.dir` | The docs collection's `dir` is no string that `init` can read there, or the site has several collections and its `loader` does not tell which one has the docs, or `init` finds none, as where a package has it. `output.dir` can be in the template's folder, `content/docs`. |
 | `warning: init cannot tell the docs' route from FILE: check output.baseUrl` | The same of the `baseUrl` of the site's `loader`, and of the template's `/docs`. |
-| `warning: SITE has no source.config.ts, and no lib/source.ts that uses fumadocs-mdx/macro: the edits name the template's files` | A site whose MDX configuration `init` does not find. |
+| `warning: SITE has no source.config.ts and no lib/source.ts: the edits name the template's files` | A site without either file. |
 | `warning: ROUTE has no page folders (with an index.html) but COUNT pages written as name.html: trim-export takes an export built with trailingSlash: true` | An export built without `trailingSlash: true`, which `trim-export` leaves alone. |
 
 ## Diagnostics [#diagnostics]

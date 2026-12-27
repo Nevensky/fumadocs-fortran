@@ -744,7 +744,8 @@ export function FortranVariant({ name, href, precision, current }) {
 
 /**
  * fumadocs' table of contents with a letter for each entity's kind: `kinds` maps anchors (without '#') to kinds, as
- * the generated frontmatter's fortran.toc does. Returns a new array; the items it has no kind for stay as they are.
+ * the generated frontmatter's fortran.toc does. Returns a new array; the items it has no kind for stay as they are, and
+ * so does one that has its letter, as a table of contents can come here twice.
  */
 export function fortranToc(toc, kinds) {
   if (!kinds || typeof kinds !== 'object' || !Array.isArray(toc)) return toc;
@@ -760,7 +761,7 @@ export function fortranToc(toc, kinds) {
   return toc.map((item) => {
     const url = typeof item?.url === 'string' ? item.url : '';
     const kind = text(kindOf(url.slice(url.indexOf('#') + 1))).toLowerCase();
-    if (!Object.hasOwn(LETTERS, kind)) return item;
+    if (!Object.hasOwn(LETTERS, kind) || item.title?.props?.className === 'fdf-toc') return item;
     return {
       ...item,
       title: h('span', { className: 'fdf-toc' },

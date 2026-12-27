@@ -66,6 +66,7 @@
     },
     "./mdx": {
       "types": "./types/mdx.d.ts",
+      "browser": "./fumadocs/mdx.browser.js",
       "default": "./fumadocs/mdx.js"
     },
     "./source": {
@@ -87,6 +88,7 @@
     "./shiki/*.json": "./shiki/*.json",
     "./schema/ir-1.json": "./schema/ir-1.json",
     "./style.css": "./style.css",
+    "./library": "./src/emit/library.js",
     "./package.json": "./package.json"
   },
   "types": "./types/index.d.ts",

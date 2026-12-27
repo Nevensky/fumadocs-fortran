@@ -20,9 +20,9 @@ const isObject = (v) => v !== null && typeof v === 'object';
 const fortranOf = (file) => (file?.format === 'page' && isObject(file.data) && isObject(file.data.fortran)
   ? file.data.fortran : undefined);
 
-// Marks the page data whose table of contents has its letters: a symbol of the registry, as a loader made again (the
-// development server reloading lib/source.ts) may get the same data, and the letters must not be added twice
-const LETTERED = Symbol.for('fumadocs-fortran.toc');
+// The getters of toc, the load() and the dataAt() made here, which are not wrapped again: a loader made again may get
+// the same page data, and with i18n each language's storage holds the pages it takes from the fallback language
+const lettered = new WeakSet();
 
 /**
  * Wraps the `toc` of a page's data so that it comes with the letters. fumadocs-mdx defines it as a getter that runs
@@ -30,24 +30,25 @@ const LETTERED = Symbol.for('fumadocs-fortran.toc');
  * table of contents in what load() resolves to, which is wrapped the same way.
  */
 function withLetters(data, kinds) {
-  if (data[LETTERED] || !Object.isExtensible(data)) return;
-  Object.defineProperty(data, LETTERED, { value: true });
+  if (!Object.isExtensible(data)) return;
   const own = Object.getOwnPropertyDescriptor(data, 'toc');
   if (own) {
-    if (!own.configurable && !own.writable) return;
+    if (lettered.has(own.get) || (!own.configurable && !own.writable)) return;
     const read = own.get ? () => own.get.call(data) : () => own.value;
     let value;
     let ready = false;
+    const get = () => {
+      if (!ready) {
+        value = fortranToc(read(), kinds);
+        ready = true;
+      }
+      return value;
+    };
+    lettered.add(get);
     Object.defineProperty(data, 'toc', {
       configurable: true,
       enumerable: own.enumerable ?? true,
-      get() {
-        if (!ready) {
-          value = fortranToc(read(), kinds);
-          ready = true;
-        }
-        return value;
-      },
+      get,
       set(v) {
         value = v;
         ready = true;
@@ -55,7 +56,7 @@ function withLetters(data, kinds) {
     });
     return;
   }
-  if (typeof data.load === 'function') {
+  if (typeof data.load === 'function' && !lettered.has(data.load)) {
     const load = data.load;
     let loading;
     data.load = function loadWithLetters(...args) {
@@ -65,6 +66,7 @@ function withLetters(data, kinds) {
       });
       return loading;
     };
+    lettered.add(data.load);
   }
 }
 
@@ -78,7 +80,9 @@ function withLetters(data, kinds) {
  * - a run of more than `sidebar.group` (default 60) generated pages, or folders whose index page is one, between
  *   separators, with no other entry among them, becomes folders of at most that many, in order, each named by the
  *   range of its names (`a–c`, or `gb–ge` where the first letters are the same), with an `$id` made from its first
- *   entry's, closed but for the one that holds the page shown. URLs do not change. `group: 0` keeps runs whole.
+ *   entry's, closed but for the one that holds the page shown. URLs do not change. `group: 0` keeps runs whole. This
+ *   is done to the finished tree: while it is built, a folder can claim a page of one that is done (pagesIndex, or a
+ *   path among its pages), and the builder takes it out of that one's children, not out of a folder made here.
  */
 export function fortranPlugin({ toc = true, sidebar = true } = {}) {
   const group = sidebarGroup(sidebar);
@@ -88,14 +92,25 @@ export function fortranPlugin({ toc = true, sidebar = true } = {}) {
       for (const path of storage.getFiles()) {
         const file = storage.read(path);
         const kinds = file?.format === 'page' && isObject(file.data) ? file.data.fortran?.toc : undefined;
-        if (isObject(kinds)) withLetters(file.data, kinds);
+        if (!isObject(kinds)) continue;
+        withLetters(file.data, kinds);
+        // getPage(slugs, { props }), in fumadocs-core 16.19 and later, makes the page's data again with it
+        const { dataAt } = file;
+        if (typeof dataAt !== 'function' || lettered.has(dataAt)) continue;
+        // an assignment would stop the build at a file that cannot be changed
+        Reflect.set(file, 'dataAt', function dataWithLetters(...args) {
+          const data = dataAt.apply(this, args);
+          withLetters(data, kinds);
+          return data;
+        });
+        lettered.add(file.dataAt);
       }
     };
   }
   if (sidebar) {
     plugin.transformPageTree = {
       file(node, filePath) {
-        const fortran = filePath ? fortranOf(this.storage?.read(filePath)) : undefined;
+        const fortran = filePath ? fortranOf(this?.storage?.read(filePath)) : undefined;
         if (!fortran) return node;
         if (typeof fortran.part === 'string') {
           const at = typeof node.name === 'string' ? node.name.indexOf(': ') : -1;
@@ -109,8 +124,20 @@ export function fortranPlugin({ toc = true, sidebar = true } = {}) {
       },
     };
     if (group > 0) {
+      // read in folder(), as pageTree: { noRef: true } deletes $ref before root()
+      const known = new WeakMap();
       plugin.transformPageTree.folder = function folder(node) {
-        if (Array.isArray(node?.children)) node.children = groupRuns(node.children, group, this?.storage);
+        for (const item of node?.children ?? []) if (isObject(item)) known.set(item, entryOf(item, this?.storage));
+        return node;
+      };
+      plugin.transformPageTree.root = function root(node) {
+        const entry = (item) => known.get(item) ?? entryOf(item, this?.storage);
+        const walk = (at) => {
+          if (!Array.isArray(at?.children)) return;
+          for (const item of at.children) if (item?.type === 'folder') walk(item);
+          at.children = groupRuns(at.children, group, entry);
+        };
+        walk(node);
         return node;
       };
     }
@@ -129,22 +156,23 @@ function sidebarGroup(sidebar) {
 }
 
 /**
- * A folder's entries with each run of more than `group` generated entries replaced by folders of at most `group`.
- * A generated entry is a page with `fortran.kind`, or a folder whose index page has it (a split unit); a separator
- * or any other entry ends a run. The entries as they are when no run is longer.
+ * What groupRuns asks of a folder's entry: its name, or its page's title, and whether it is generated: a page with
+ * `fortran.kind`, or a folder whose index page has it (a split unit).
  */
-function groupRuns(children, group, storage) {
-  const page = (item) => (item?.type === 'page' ? item : item?.type === 'folder' ? item.index : undefined);
-  const fileOf = (item) => {
-    const ref = page(item)?.$ref;
-    return typeof ref === 'string' ? storage?.read(ref) : undefined;
-  };
-  const generated = (item) => typeof fortranOf(fileOf(item))?.kind === 'string';
-  const nameOf = (item) => {
-    if (typeof item.name === 'string') return item.name;
-    const title = fileOf(item)?.data?.title;
-    return typeof title === 'string' ? title : '';
-  };
+function entryOf(item, storage) {
+  const page = item?.type === 'page' ? item : item?.type === 'folder' ? item.index : undefined;
+  const file = typeof page?.$ref === 'string' ? storage?.read(page.$ref) : undefined;
+  const name = typeof item?.name === 'string' ? item.name : file?.data?.title;
+  return { name: typeof name === 'string' ? name : '', generated: typeof fortranOf(file)?.kind === 'string' };
+}
+
+/**
+ * A folder's entries with each run of more than `group` generated entries replaced by folders of at most `group`.
+ * `entry` gives what entryOf says of one; a separator or any other entry ends a run. The entries as they are when no
+ * run is longer.
+ */
+function groupRuns(children, group, entry) {
+  const nameOf = (item) => entry(item).name;
   const out = [];
   let run = [];
   let changed = false;
@@ -165,7 +193,7 @@ function groupRuns(children, group, storage) {
     run = [];
   };
   for (const item of children) {
-    if (generated(item)) run.push(item);
+    if (entry(item).generated) run.push(item);
     else {
       flush();
       out.push(item);

@@ -32,7 +32,7 @@ import { groupBodies, mergeArgs, orderVariants, precisionOf } from './variants.j
  * @property {'katex'|'code'} [math] 'katex' (default) writes $…$ for remark-math; 'code' shows maths as code, for a
  *   site without remark-math
  * @property {string[]} [languages] the languages of the docs' code blocks that a plugin of the site draws ('feynman'),
- *   kept as written; any other that Shiki lacks becomes text (default none)
+ *   kept as written; any other that fumadocs' highlighters lack becomes text (default none)
  * @property {boolean} [defaultOpen] the output folder starts open in the sidebar
  * @property {(file: string) => string|null} [include] reads FORD's {!file!} includes (generate reads them relative to
  *   includeRoot, and only from under the root); without it they are dropped

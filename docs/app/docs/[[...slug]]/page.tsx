@@ -53,7 +53,8 @@ export default async function Page(props: PageProps<'/docs/[[...slug]]'>) {
   // 520 KB into the HTML of the longest pages, so a paint before it lays the article out without the column and then
   // moves it (a layout shift of up to 0.44). This hidden element carries the TOC's class ahead of DocsPage. A full
   // page shows no TOC and gets no column; a page without headings gets fumadocs-ui's placeholder, with the same class;
-  // below xl the class does nothing. check-docs.mjs holds it to fumadocs-ui's.
+  // below xl the class does nothing. check-docs.mjs holds it to fumadocs-ui's. fumadocs-ui 17.0.7 gives an article with
+  // data-reserve-toc the column itself, so the element is for the releases before it.
   return (
     <>
       {!page.data.full && <div hidden className="xl:layout:[--fd-toc-width:268px]" />}

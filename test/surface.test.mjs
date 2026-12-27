@@ -139,6 +139,24 @@ export default async function ({ ok, eq, here, out }) {
   const statics = fs.readdirSync(path.join(root, 'remark')).filter((f) => f.endsWith('.js'))
     .filter((f) => /^import\b[^;]*?from\s+['"]fumadocs-core/m.test(fs.readFileSync(path.join(root, 'remark', f), 'utf8')));
   eq(statics, [], 'no module of remark/ imports fumadocs-core statically');
+  // fumadocs-fortran/mdx has a module of its own for browsers, which load it as it is: with the same names, and without a
+  // module of Node.js or a package
+  const { browser } = pkg.exports['./mdx'];
+  ok(browser && Object.keys(pkg.exports['./mdx']).join() === 'types,browser,default',
+    'fumadocs-fortran/mdx has a module for browsers, before the one that every other reader gets');
+  const loaded = [path.join(root, browser)];
+  const outside = [];
+  for (const file of loaded) { // which grows as its modules are read
+    for (const [, from] of fs.readFileSync(file, 'utf8').matchAll(/^(?:import|export)\b(?:[^;'"=]*\bfrom)?\s*['"]([^'"]+)['"]/gm)) {
+      const next = path.join(path.dirname(file), from);
+      if (!from.startsWith('.')) outside.push(from);
+      else if (!loaded.includes(next)) loaded.push(next);
+    }
+  }
+  eq([outside, loaded.map((file) => path.basename(file))], [[], ['mdx.browser.js', 'schema.js']],
+    'which imports no module of Node.js and no package');
+  eq(Object.keys(await import(pathToFileURL(loaded[0]).href)).sort(), declared(pkg.exports['./mdx'].types),
+    'and exports the names its types declare');
   for (const [entry, target] of Object.entries(pkg.exports)) {
     if (typeof target !== 'object' || !target.types) continue;
     let mod;

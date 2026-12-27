@@ -207,9 +207,50 @@ export default async function ({ ok, eq, here, out }) {
   ok(nightly.includes("cron: '30 3 * * *'") && nightly.includes("github.event.schedule == '30 3 * * *'"),
     'the corpora run at 03:30 UTC');
   ok(/--max-total 1000000000 --max-page 8000000 \\\n\s+--max-elements 80000/.test(nightly), 'the weekly budgets');
+
+  // the canary's legs: the floor (SPEC §0.5), the last 16 and the latest. Up to 16 fumadocs-ui is Radix UI's, so those
+  // two install @fumadocs/base-ui under its name; 17's is Base UI's own
   const canary = fs.readFileSync(path.join(repo, '.github/workflows/canary.yml'), 'utf8');
-  ok(/leg: floor\n\s+core: 16\.18\.4\n\s+ui: 16\.18\.4\n\s+mdx: 15\.5\.3\n/.test(canary),
-    "the canary's floor: fumadocs-core and fumadocs-ui 16.18.4, fumadocs-mdx 15.5.3 (SPEC §0.5)");
+  const legs = [...canary.matchAll(/^ {10}- leg: (.+)\n((?: {12}\w+: .+\n)+)/gm)].map(([, leg, rest]) => ({ leg,
+    ...Object.fromEntries([...rest.matchAll(/(\w+): '?([^'\n]+)/g)].map(([, key, value]) => [key, value])) }));
+  const alias = 'npm:@fumadocs/base-ui@';
+  eq(legs, [
+    { leg: 'floor', core: '16.18.4', ui: '16.18.4', mdx: '15.5.3', alias },
+    { leg: 'last 16', core: '16.20.6', ui: '16.20.6', mdx: '16.1.7', alias },
+    { leg: 'latest', core: 'latest', ui: 'latest', mdx: 'latest' },
+  ], "the canary's legs");
+  ok(canary.includes('"fumadocs-core@$CORE" "fumadocs-ui@$ALIAS$UI" "fumadocs-mdx@$MDX"')
+    && ['ALIAS: ${{ matrix.alias }}', 'CORE: ${{ matrix.core }}', 'UI: ${{ matrix.ui }}', 'MDX: ${{ matrix.mdx }}']
+      .every((line) => canary.includes(`\n          ${line}\n`)), 'each leg installs its own versions, by its alias');
+  ok(/matrix\.leg == 'latest' \}\}\n\s+run: node test\/run\.mjs site\n/.test(canary),
+    "the latest leg runs the site's tests");
+  // each pull request runs them all with the site's Fumadocs, and the integration's with the last 16: a step whose last
+  // command prints that it skipped a check fails
+  const [, last16] = legs;
+  const ci = fs.readFileSync(path.join(repo, '.github/workflows/ci.yml'), 'utf8');
+  const runs = (...commands) => ci.includes(`        shell: bash\n        run: |\n          ${commands.join('\n          ')} | tee `
+    + `"$RUNNER_TEMP/tests.log"\n          ! grep ' skipped: ' "$RUNNER_TEMP/tests.log"\n`);
+  ok(runs('npm test'), "CI's Docs job runs every test with the site's Fumadocs, and none may be skipped");
+  ok(runs(`(cd docs && npm install --no-save fumadocs-core@${last16.core} "fumadocs-ui@${last16.alias}${last16.ui}" `
+    + `fumadocs-mdx@${last16.mdx})`, 'node test/run.mjs fumadocs remark types'), "and the integration's with the last 16's");
+  const limits = fs.readFileSync(path.join(repo, 'docs/content/docs/agents/limits.mdx'), 'utf8').split('\n');
+  eq(legs.filter(({ leg, core, mdx }) => {
+    const rows = limits.filter((line) => line.endsWith(`| the canary's ${leg} leg, weekly |`)).join('\n');
+    return !rows.includes(core) || !rows.includes(mdx);
+  }), [], "Limits' table has each leg's versions");
+  // docs.yml's weekly legs that install from npm: the pages describe more than npm's latest while the changelog has
+  // unreleased changes, and until npm has package.json's version
+  const weekly = fs.readFileSync(path.join(repo, '.github/workflows/docs.yml'), 'utf8');
+  const released = /\n {8}id: released\n {8}if: matrix\.released\n {8}run: \|\n((?: {10}.*\n)+)/.exec(weekly)?.[1] ?? '';
+  eq([...released.matchAll(/\b(?:el)?if (.+); then|(match=\w+)/g)].map(([, when, match]) => when ?? match),
+    ["grep -q '^## Unreleased' CHANGELOG.md", 'match=false', '[ "$want" = "$have" ]', 'match=true', 'match=false'],
+    'the weekly legs that install from npm run once npm has all that the pages describe');
+  // a contributor installs the Shiki job's packages into the top folder, whose fumadocs-core a site built there gives
+  // the package (docs/scripts/link-package.mjs): with another major than the site's, the build stops
+  const shikiJob = fs.readFileSync(path.join(repo, '.github/workflows/ci.yml'), 'utf8').split('\n  shiki:\n')[1] ?? '';
+  const site = JSON.parse(fs.readFileSync(path.join(repo, 'docs/package.json'), 'utf8')).dependencies['fumadocs-core'];
+  eq(/\sfumadocs-core@(\d+)\./.exec(shikiJob)?.[1], site.split('.')[0],
+    "the fumadocs-core of ci.yml's Shiki job has the site's major");
 
   // ---------------------------------------------------------------- check-external.mjs: the URLs
 

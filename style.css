@@ -334,12 +334,6 @@
 
 .fdf-arg-doc > :last-child { margin-bottom: 0; }
 
-/* a wide formula scrolls in its place, rather than widening the table */
-.fdf-arg-doc .katex-display {
-  overflow-x: auto;
-  overflow-y: hidden;
-}
-
 .fdf-arg-fields {
   display: flex;
   flex-direction: column;
@@ -1489,7 +1483,29 @@
   stroke-dasharray: 5 3 !important;
 }
 
-/* ---- right to left: Fortran reads left to right on any page ---- */
+/* ---- a phone's screen: wide formulas and long names ---- */
+
+/* fumadocs' layout cuts off what is wider than the screen. A formula scrolls in its place, on the site's own pages too:
+   KaTeX does no more than set it. The padding keeps the top of an exponent, which overflow-y: hidden would cut, and the
+   2px that KaTeX sets a numbered formula past its box, which would give it a scroll bar on any screen. These rules are
+   in :where(), so that any of the site's own outside a cascade layer wins. */
+:where(.katex-display) {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.25rem 2px;
+}
+
+/* A Fortran name has no place to break at, and neither has the file beside it. On a page with badges, a card or a graph
+   it breaks where the line ends. In a heading, and in the links to the pages before and after, which fumadocs sets as
+   flex boxes, only anywhere lets it; in a table, anywhere would set a name as a column of letters. A page is an article
+   with the id nd-page, and in fumadocs' Glass layout another element with that id. */
+:where(:is(article, #nd-page):has(.fdf-badges, .fdf-ref, .fdf-graph)) { overflow-wrap: break-word; }
+
+:where(:is(article, #nd-page):has(.fdf-badges, .fdf-ref, .fdf-graph) :is(h1, h2, h3, h4, h5, h6, a p)) {
+  overflow-wrap: anywhere;
+}
+
+/* ---- right to left: Fortran and formulas read left to right on any page ---- */
 
 /* Each piece of code is set apart from the text around it, so that a right-to-left page neither reorders it
    (=> dense_matvec as dense_matvec <=) nor mirrors its brackets. */
@@ -1506,6 +1522,13 @@
    doc in a right-to-left script reads and aligns as one on any page; so does the card of a pill, a shape, a length or
    a type parameter's kind or len (above, with its look), whose meaning a site may give in its own language. */
 .fdf-arg-type, .fdf-ref-detail, .fdf-ref-note { unicode-bidi: plaintext; }
+
+/* KaTeX sets the parts of a formula in the direction of the page: x = y + z read z + y = x on a right-to-left one, the
+   site's own pages included. */
+:where(.katex-display, .katex) {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
 
 /* ---- print: paper does not open ---- */
 

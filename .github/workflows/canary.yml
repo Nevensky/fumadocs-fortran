@@ -1,14 +1,19 @@
-# The Fumadocs canary (SPEC §3.4): the docs site and the Fumadocs integration's tests against two sets of Fumadocs
+# The Fumadocs canary (SPEC §3.4): the docs site and the Fumadocs integration's tests against three sets of Fumadocs
 # releases, each week and by hand.
-# - floor: the oldest Fumadocs the package supports, fumadocs-core 16.18.4 and fumadocs-ui 16.18.4 (the site's
-#   fumadocs-ui is @fumadocs/base-ui, by an alias), with fumadocs-mdx 15.5.3, the release that pairs with them (the
-#   last of the 15.5 line, which shipped with core 16.18; SPEC §0.5 item 4);
+# - floor: the oldest Fumadocs the package supports, fumadocs-core 16.18.4 and fumadocs-ui 16.18.4, with fumadocs-mdx
+#   15.5.3, the release that pairs with them (the last of the 15.5 line, which shipped with core 16.18; SPEC §0.5
+#   item 4);
+# - last 16: the last fumadocs-core and fumadocs-ui on Shiki, 16.20.6, with the newest fumadocs-mdx that takes them,
+#   16.1.7;
 # - latest: each of them @latest.
+# The site's components are Base UI's. fumadocs-ui is Base UI from 17 on, and Radix UI before it, so the first two legs
+# install @fumadocs/base-ui as fumadocs-ui, by an alias.
 # Each leg installs the site's packages (npm ci), then its Fumadocs over them (npm install --no-save), generates the
 # showcases from their pinned sources, builds the static export under a base path, whose postbuild checks every link
 # (docs/scripts/check-links.mjs), and runs `node test/run.mjs fumadocs remark`, and `types` on its own, against those
-# versions (the repository's node_modules is the site's, linked by the site's postinstall). The versions go into the job
-# summary. A failure fails the run, and a maintainer files it as an issue with its cause.
+# versions (the repository's node_modules is the site's, linked by the site's postinstall). The latest leg runs the
+# site's tests too. The versions go into the job summary. A failure fails the run, and a maintainer files it as an issue
+# with its cause.
 name: Fumadocs canary
 
 on:
@@ -36,6 +41,12 @@ jobs:
             core: 16.18.4
             ui: 16.18.4
             mdx: 15.5.3
+            alias: 'npm:@fumadocs/base-ui@'
+          - leg: last 16
+            core: 16.20.6
+            ui: 16.20.6
+            mdx: 16.1.7
+            alias: 'npm:@fumadocs/base-ui@'
           - leg: latest
             core: latest
             ui: latest
@@ -56,8 +67,9 @@ jobs:
       - name: Install Fumadocs (${{ matrix.leg }})
         id: install
         working-directory: docs
-        run: npm install --no-save "fumadocs-core@$CORE" "fumadocs-ui@npm:@fumadocs/base-ui@$UI" "fumadocs-mdx@$MDX"
+        run: npm install --no-save "fumadocs-core@$CORE" "fumadocs-ui@$ALIAS$UI" "fumadocs-mdx@$MDX"
         env:
+          ALIAS: ${{ matrix.alias }}
           CORE: ${{ matrix.core }}
           UI: ${{ matrix.ui }}
           MDX: ${{ matrix.mdx }}
@@ -96,3 +108,7 @@ jobs:
       - name: Check a strict site's options against Fumadocs MDX's types
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node test/run.mjs types
+      # the site's own code and its search records, which the tests above do not reach
+      - name: Run the site's tests
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && matrix.leg == 'latest' }}
+        run: node test/run.mjs site
