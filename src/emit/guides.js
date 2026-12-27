@@ -475,6 +475,7 @@ const isFile = (p) => {
  * @property {{ dir: string, files: Set<string> } | null} [media] the copied media: their folder (absolute) and their
  *   paths relative to it
  * @property {'katex' | 'code'} [math]
+ * @property {string[]} [languages] buildPages' languages
  */
 
 /**
@@ -654,7 +655,7 @@ export function buildGuides(pages, options = {}) {
     if (first >= 0 && !code[first]) lines[first] = lines[first].replace(DOC_META, '$1\\:');
     // ---- the body, a FORD doc, with |media| the path from this page to the media
     const doc = renderDoc([{ dir: 'before', line: page.start, lines }], {
-      style: 'ford', resolve, aliases, math: options.math, headings: { ids: new Set() },
+      style: 'ford', resolve, aliases, math: options.math, languages: options.languages, headings: { ids: new Set() },
       report: (d) => note({ code: d.code, severity: d.severity, file,
         line: expanded.origins[d.line - page.start] ?? page.start, message: d.message }),
     });

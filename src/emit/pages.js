@@ -30,6 +30,8 @@ import { groupBodies, mergeArgs, orderVariants, precisionOf } from './variants.j
  * @property {string} [sourceRoot] shown before file paths (default: nothing)
  * @property {'katex'|'code'} [math] 'katex' (default) writes $…$ for remark-math; 'code' shows maths as code, for a
  *   site without remark-math
+ * @property {string[]} [languages] the languages of the docs' code blocks that a plugin of the site draws ('feynman'),
+ *   kept as written; any other that Shiki lacks becomes text (default none)
  * @property {boolean} [defaultOpen] the output folder starts open in the sidebar
  * @property {(file: string) => string|null} [include] reads FORD's {!file!} includes (generate reads them relative to
  *   includeRoot, and only from under the root); without it they are dropped
@@ -657,6 +659,8 @@ export function buildPages(ir, opts = {}) {
   // each page; the inventory's is relative to the manifest's folder)
   const MEDIA = './media';
   if (opts.pages?.media) aliases.media = MEDIA;
+  // what every doc is rendered with
+  const docOptions = { math: opts.math, languages: opts.languages, include: opts.include, aliases };
   // the copied media's files, for the images kept (lifter, below)
   const mediaFiles = new Set((Array.isArray(opts.mediaFiles) ? opts.mediaFiles : [])
     .filter((f) => typeof f === 'string' && f).map((f) => f.replace(/\\/g, '/').replace(/^(?:\.\/)+/, '')));
@@ -852,7 +856,7 @@ export function buildPages(ir, opts = {}) {
   const summaries = new WeakMap();
   const summaryOf = (x) => {
     if (!summaries.has(x)) {
-      const how = { resolve, name: x.name, math: opts.math, include: opts.include, aliases };
+      const how = { ...docOptions, resolve, name: x.name };
       const s = x.doc?.blocks?.length ? plainText(renderDoc(x.doc.blocks, how).summary) : '';
       summaries.set(x, s ? clip(s, 200) : '');
     }
@@ -862,7 +866,7 @@ export function buildPages(ir, opts = {}) {
   const plainSummaries = new WeakMap();
   const plainSummary = (x) => {
     if (!plainSummaries.has(x)) {
-      const how = { resolve, name: x.name, math: opts.math, include: opts.include, aliases };
+      const how = { ...docOptions, resolve, name: x.name };
       plainSummaries.set(x, x.doc?.blocks?.length ? plainText(renderDoc(x.doc.blocks, how).summary) : '');
     }
     return plainSummaries.get(x);
@@ -1032,8 +1036,8 @@ export function buildPages(ir, opts = {}) {
     const lift = lifter();
     const blocks = lift.active ? x?.doc?.blocks?.map((b) => ({ ...b, lines: lift.lines(b.lines) })) : x?.doc?.blocks;
     return lift.restore(renderDoc(blocks, {
-      resolve: linker(x?.id ? { entity: x } : host ? { host } : null), name, math: opts.math, ns: `n${++seq}`,
-      include: opts.include, aliases, report: (d) => note({ ...d, file }),
+      ...docOptions, resolve: linker(x?.id ? { entity: x } : host ? { host } : null), name, ns: `n${++seq}`,
+      report: (d) => note({ ...d, file }),
     }));
   };
   const repoHref = (e) => {
@@ -1568,8 +1572,8 @@ export function buildPages(ir, opts = {}) {
       const lift = lifter(true);
       const lines = introLines(opts.intro.replace(/\r/g, '').split('\n'));
       head.push(lift.restore(renderDoc([{ dir: 'before', line: 1, lines: lift.lines(lines) }], {
-        style: 'ford', resolve: projectLink, math: opts.math, ns: 'intro', include: opts.include, aliases,
-        headings: { ids }, report: (d) => note({ ...d, file: 'output.intro' }),
+        ...docOptions, style: 'ford', resolve: projectLink, ns: 'intro', headings: { ids },
+        report: (d) => note({ ...d, file: 'output.intro' }),
       })).body);
     }
     return {
@@ -2012,7 +2016,7 @@ export function buildPages(ir, opts = {}) {
    * Rendered apart from the page (its own `ns`), so that the page's footnote labels stay as they are.
    */
   function variantDoc(b) {
-    const how = { resolve, math: opts.math, ns: 'v', include: opts.include, aliases };
+    const how = { ...docOptions, resolve, ns: 'v' };
     const own = renderDoc(b.doc?.blocks, { ...how, name: b.name });
     const vars = [...(b.args ?? []), ...(b.result ? [b.result] : [])];
     const docs = vars.map((v) => (v.doc?.blocks?.length ? renderDoc(v.doc.blocks, { ...how, name: v.name }).body : ''));

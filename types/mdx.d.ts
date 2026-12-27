@@ -11,8 +11,9 @@ import type { FortranLanguageOptions } from './shiki.js';
 export interface FortranMdxOptions {
   /**
    * Maths: the default exports of remark-math and rehype-katex, which the site installs, for the $…$ and $$…$$ of the
-   * pages. KaTeX runs before fumadocs' code blocks, with katexMacros under the macros of the site's own options (as
-   * `rehypeKatex: [rehypeKatex, { macros }]`, or a rehype-katex in the site's own rehypePlugins, which moves first).
+   * pages. KaTeX runs before fumadocs' code blocks, also in what the site's function for rehypePlugins makes, with
+   * katexMacros under the macros of the site's own options (as `rehypeKatex: [rehypeKatex, { macros }]`, or a
+   * rehype-katex in the site's own rehypePlugins, which moves there).
    */
   math?: { remarkMath: Pluggable; rehypeKatex: Pluggable };
   /**
@@ -37,10 +38,10 @@ export interface FortranMdxOptions {
    * The folders generate wrote, a folder or a list, relative to the current folder, whose inventories the site's own
    * pages use: [[links]] to their entities, FORD's |aliases|, {!file!} includes and <auto-fortran entity="…" /> embeds
    * (remarkFortran, of fumadocs-fortran/remark, with `{ api }`). It goes first among fumadocs' remark plugins, after
-   * fumadocs-mdx's remarkInclude and before remarkHeading, so that the table of contents, the heading ids, images and
-   * the search records see what it puts in; a remarkFortran in the site's own remarkPlugins list, with its own
-   * options (aliases, root), moves there too, and gets this `api` unless it names its own. remarkPlugins then becomes
-   * a function form, which places the rest of the list where applyMdxPreset places a list.
+   * fumadocs-mdx's remarkInclude and before remarkHeading, so that the table of contents, the heading ids, images, the
+   * search records and the site's own plugins see what it puts in; a remarkFortran in the site's own remarkPlugins, a
+   * list or a function form, with its own options (aliases, root), moves there too, and gets this `api` unless it
+   * names its own. A list then becomes a function form, which places the rest of it where applyMdxPreset places one.
    */
   api?: string | readonly string[];
   /**
@@ -65,7 +66,9 @@ export interface FortranMdxOptions {
  * `search` other than the three levels, for an `api` that is neither a folder nor a list of folders, and for a
  * `codeLinks` other than true or false.
  */
-export declare function withFortran<T extends object = {}>(options?: T & FortranMdxOptions): MdxOptions<T>;
+export declare function withFortran<T extends object = {}>(
+  options?: T & FortranMdxOptions & OwnPlugins<T>,
+): MdxOptions<T>;
 
 /**
  * A page schema that validates as `base` does and keeps the `fortran` field of the generated pages, which a schema
@@ -77,6 +80,28 @@ export declare function fortranPageSchema<S extends StandardSchema<any, any>>(ba
 
 /** A remark or rehype plugin, or a plugin with its options. */
 type Pluggable = ((...args: any[]) => any) | [(...args: any[]) => any, ...any[]];
+
+/**
+ * The site's own plugins, as applyMdxPreset takes them, so that the parameter of a function form has a type. Those that
+ * T has are left out, and FortranMdxOptions has none: a parameter that two types declare gets neither's, and a site's
+ * options can have applyMdxPreset's type, in withFortran<DefaultMDXOptions>(…) or in a constant that is
+ * DefaultMDXOptions & FortranMdxOptions.
+ */
+type OwnPlugins<T> =
+  & ('remarkPlugins' extends keyof T ? {} : {
+    /**
+     * The site's own remark plugins: a list, which goes among fumadocs' plugins, or a function that takes fumadocs'
+     * list and returns the whole one, `(defaults) => [myPlugin, ...defaults]`.
+     */
+    remarkPlugins?: Plugins;
+  })
+  & ('rehypePlugins' extends keyof T ? {} : {
+    /** The site's own rehype plugins, likewise. */
+    rehypePlugins?: Plugins;
+  });
+
+/** A list, whose entries can be conditions, or a function of fumadocs' list; MDX itself takes null and undefined. */
+type Plugins = readonly unknown[] | ((defaults: Pluggable[]) => readonly unknown[]) | null | undefined;
 
 /** The site's options with withFortran's: those it sets, typed loosely, as applyMdxPreset takes them. */
 type MdxOptions<T> = Omit<T, 'math' | 'graphs' | 'grammars' | 'search' | 'api' | 'codeLinks'> & {

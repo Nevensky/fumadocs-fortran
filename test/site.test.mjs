@@ -128,6 +128,27 @@ export default async function ({ ok, eq, here, out }) {
       + `passes the link with its slash and the one off the site: ${found.join('\n')}`);
   }
 
+  // ---- check-links on an llms file's links to the site's origin, on a small export under a base path: another
+  // project's pages there are left alone, where a link without the base path, to a page or a folder of the export, and
+  // one to a page the export lacks are each a problem
+  {
+    const root = path.join(out, 'site-links-export');
+    fs.rmSync(root, { recursive: true, force: true });
+    fs.mkdirSync(path.join(root, 'docs'), { recursive: true });
+    for (const file of ['index.html', 'docs/index.html', 'about.html']) fs.writeFileSync(path.join(root, file), '');
+    const origin = 'https://owner.github.io';
+    const good = ['/my-docs/', '/my-docs/docs/', '/other-docs/', '/other-docs', '/other/docs/page#anchor', '/my-docs-2/'];
+    const bad = [['/docs/', 'without the base path'], ['/docs/page/#a', 'without the base path'],
+      ['/about', 'without the base path'], ['/', 'without the base path'], ['/my-docs/docs/page/', 'to nothing']];
+    fs.writeFileSync(path.join(root, 'llms.txt'),
+      [...good, ...bad.map(([href]) => href)].map((href) => `- [a](${origin}${href})`).join('\n'));
+    const r = spawnSync(process.execPath, [path.join(docs, 'scripts', 'check-links.mjs'), root, '/my-docs', origin],
+      { encoding: 'utf8' });
+    const said = `${r.stdout}${r.stderr}`.split('\n').filter((l) => l.startsWith('absolute Markdown link'));
+    eq(said.sort(), bad.map(([href, what]) => `absolute Markdown link (llms) ${what}: ${href}  [llms.txt]`).sort(),
+      "check-links finds an llms file's links that lost the base path or lead to no page, and no other project's");
+  }
+
   // a section of a page: its heading's line (an explicit [#id] after it, and a step's number before it, are left out
   // of the match) and what follows, up to the next heading as deep or deeper
   const sectionOf = (text, heading) => {

@@ -46,6 +46,94 @@ export default async function ({ ok, eq, out }) {
   eq(safeMarkdown('```Python title="x.py"\nprint(1)\n```'), '```python title="x.py"\nprint(1)\n```', 'a fence keeps its meta');
   ok(renderDoc(block('\\brief Code.\n\\code{.unparsed}\nx\n\\endcode', 'before')).body.includes('```text\nx\n```'), 'Doxygen \\code{.unparsed} becomes text');
 
+  // ---- and those a plugin of the site draws (output.languages), kept as the option writes them
+  {
+    const languages = ['feynman', 'D2'];
+    eq(['feynman', 'Feynman', '{.feynman}', 'd2', 'python', 'nosuch', ''].map((l) => codeLang(l, { languages })),
+      ['feynman', 'feynman', 'feynman', 'D2', 'python', 'text', ''], 'a language of the option stays; the others as ever');
+    eq([codeLang('fpp', { languages: ['fpp'] }), codeLang('math', { math: 'code', languages: ['math'] }), codeLang('feynman')],
+      ['fpp', 'math', 'text'], 'before the Fortran names and maths as code; text without the option');
+    const code = 'fan-migdal dressed vertex=disk';
+    const diagram = `\`\`\`feynman caption="The self-energy $\\Sigma$"\n${code}\n\`\`\``;
+    const asText = diagram.replace('feynman', 'text');
+    eq([safeMarkdown(diagram, { languages }), safeMarkdown(diagram)], [diagram, asText],
+      'a fence keeps its language with its meta; without the option it becomes text');
+    const styles = { ford: `The self-energy.\n\n${diagram}`, doxygen: `\\brief The self-energy.\n\\details\n${diagram}`,
+      lapack: `\\brief The self-energy.\n\\param[in] N\n\\verbatim\n  N is INTEGER\n\\endverbatim\n\\details\n${diagram}` };
+    for (const [style, text] of Object.entries(styles)) {
+      const [kept, plain] = [renderDoc(block(text, 'before'), { languages }), renderDoc(block(text, 'before'))];
+      eq([kept.style, kept.summary, kept.body.includes(diagram), plain.body.includes(asText)],
+        [style, 'The self-energy.', true, true], `${style}: a fence in a doc comment: ${kept.body}`);
+    }
+    ok(renderDoc(block(`\\brief A diagram.\n\\code{.feynman}\n${code}\n\\endcode`, 'before'), { languages }).body
+      .includes(`\`\`\`feynman\n${code}\n\`\`\``), 'and Doxygen\'s \\code{.feynman}');
+  }
+  // ---- a fence's info string: the language, bare or in braces, then the words, but for the classes and ids in braces;
+  // both styles read it alike, and where it names no language that is Fortran in Doxygen's, and text in FORD's before
+  // words, whose first MDX would read as one
+  const doxygen = (text) => renderDoc(block(text, 'before'));
+  for (const [info, ford, dox = ford] of [
+    ['fortran title="solve.f90"', 'f90 title="solve.f90"'], ['Python title="x.py"', 'python title="x.py"'],
+    [' python', 'python'], ['c++', 'c++'], ['js {1,3} title="x.js"', 'js {1,3} title="x.js"'], ['', '', 'f90'],
+    ['python{1,3-5}', 'python {1,3-5}'], ['{1,3}', 'text {1,3}', 'f90 {1,3}'], ['{2}', 'text {2}', 'f90 {2}'],
+    ['title="my x.f90"', 'text title="my x.f90"', 'f90 title="my x.f90"'],
+    ['{title="x.f90"}', 'text title="x.f90"', 'f90 title="x.f90"'], ['{#fig:one}', '', 'f90'], ['{}', '', 'f90'],
+    ['{.py #fig:one .wide title="x.py"}', 'py title="x.py"'], ['{#fig:one .py title="a } b"}', 'py title="a } b"'],
+    ['{ .py .numberLines }', 'py'], ['{.py', 'py'], ['{.py title="x.py"', 'py title="x.py"'],
+    ['{.f90 lineNumbers} {1,3}', 'f90 lineNumbers {1,3}'], ['{.f90 title="x"}{1,3}', 'f90 title="x" {1,3}'],
+    ["{title='Step #1 {a .mod file}' .fortran}", "f90 title='Step #1 {a .mod file}'"],
+    ['{python}', 'python'], ['{ python title="a .b"}', 'python title="a .b"'], ['{.nosuch title="x"}', 'text title="x"'],
+    ['{#one} title="x"', 'text title="x"', 'f90 title="x"'], ['python:solve.py', 'text'], ['sh,ignore', 'text'],
+    ['  python  title="x"', 'python  title="x"'],
+  ]) {
+    eq([safeMarkdown(`\`\`\`${info}\nx = 1\n\`\`\``), doxygen(`\\brief Code.\n\n\`\`\`${info}\nx = 1\n\`\`\``).body],
+      [`\`\`\`${ford}\nx = 1\n\`\`\``, `Code.\n\n\`\`\`${dox}\nx = 1\n\`\`\``], `a fence's info string: ${JSON.stringify(info)}`);
+  }
+  const ruled = doxygen('\\brief Ruled.\n\\details\n~~~~ Title ~~~~\nText.\n~~~~~~~~~~~~~~~').body;
+  ok(ruled.includes(' Title ') && ruled.includes(' Text. ') && !ruled.includes('```'),
+    `a line ruled at both ends opens no fence: ${ruled}`);
+  eq(['printing ~~~', '~~~ rules'].map((title) => doxygen(`\\brief Tildes.\n\\details\n~~~cpp title="${title}"\n\\param x\n~~~`).body),
+    ['printing ~~~', '~~~ rules'].map((title) => `Tildes.\n\n\`\`\`cpp title="${title}"\n\\param x\n\`\`\``),
+    'but one with tildes in its title does');
+  const ticks = '~~~cpp title="uses `std::vector`"\nstd::vector<int> v;\n~~~';
+  eq(doxygen(`\\brief Ticks.\n\\details\n${ticks}`).body, `Ticks.\n\n${ticks}`,
+    'words with a backtick keep the tildes: MDX reads no such fence of backticks');
+  const quoted = '```fortran title="With \\param lines"\n!> \\param[in] a the \\note\nfunction add(a, b)\n```';
+  eq(doxygen(`\\brief Adds.\n\\details\n${quoted}`).body, `Adds.\n\n${quoted.replace('fortran', 'f90')}`,
+    'the commands in a fence start no section');
+  eq(doxygen('\\param[in] a as in\n  ```fortran title="a.f90"\n  call s(a)\n  ```').params.a,
+    'as in\n\n```f90 title="a.f90"\ncall s(a)\n```', "an indented fence under a \\param stays in the argument's text");
+  ok(doxygen('\\brief Solves.\n\n```call s``` solves it.\n```\nx = 1\n```').body
+    .endsWith(' solves it.\n\n```f90\nx = 1\n```'), 'a line that opens with inline ```code``` opens no fence');
+  const nested = '````text\n```\nx = 1\n```\n````';
+  eq(doxygen(`\\brief Nested.\n\n${nested}`).body, `Nested.\n\n${nested}`, 'a fence of four marks holds one of three');
+  eq(['A.\n', '\\brief A.\n'].map((a) => renderDoc(block(`${a}\n\`\`\`math\nx\n\`\`\``), { math: 'code' }).body),
+    Array(2).fill('A.\n\n```text\nx\n```'), 'maths as code: a ```math block is text');
+
+  // ---- a summary holds no code: a block ends the brief, and the first paragraph is one of prose
+  for (const code of ['```fortran title="x.f90"\ncall s(x)\n```', '\\code\ncall s(x)\n\\endcode', '<pre>\ncall s(x)\n</pre>',
+    '\\verbatim\n  call s(x)\n    b = 1\n\\endverbatim']) {
+    const d = doxygen(`\\brief Solves.\n\n${code}\n\nMore.`);
+    ok(d.summary === 'Solves.' && /^Solves\.\n\n```(f90|text).*\ncall s\(x\)\n(  b = 1\n)?```\n\nMore\.$/.test(d.body),
+      `a code block after a brief: ${JSON.stringify([d.summary, d.body])}`);
+  }
+  eq(['\\code\ncall s(x)\n\\endcode\n', ''].map((code) => doxygen(`\\brief Solves.\n${code}It writes x.\n\\details By hand.`).body),
+    ['Solves.\n\n```f90\ncall s(x)\n```\n\nIt writes x.\n\nBy hand.', 'Solves. It writes x.\n\nBy hand.'],
+    'a \\details after the text that follows a block, as after the brief: a paragraph of its own');
+  for (const [text, summary] of [['~~~text\ncode\n~~~\n\nProse.', 'Prose.'], ['```text\none\n\ntwo\n```\n\nProse.', 'Prose.'],
+    ['Prose.\n```text\ncode\n```\nMore.', 'Prose.'], ['```text\ncode\n```', '']]) {
+    const d = renderDoc(block(text, 'before'));
+    eq([d.style, d.summary, d.body], ['ford', summary, text], `the summary of ${JSON.stringify(text)}`);
+  }
+  // indented text in a block of HTML is prose: rendered text has its code in fences
+  eq(renderDoc(block('<div class="abstract">\n    Solves sparse linear systems.\n</div>\n\nWritten by hand.', 'before')).summary,
+    'Solves sparse linear systems.', 'the summary of an indented text in HTML');
+  eq(['The energy is\n$$E = m c^2$$\nin full.', '\\brief The energy is \\f[ E = m c^2 \\f] in full.'].map((text) =>
+    ['katex', 'code'].map((math) => plainText(renderDoc(block(text), { math }).summary))),
+  Array(2).fill(Array(2).fill('The energy is E = m c^2 in full.')), 'a formula in a summary, as code without its language');
+  eq(['``a\nb`` c', '`a\nb` c', '  ```latex\n  x\n  ``` c', 'a ```b\nc``` d', '```a ` b\nc``` d'].map((md) => plainText(md)),
+    ['a b c', 'a b c', 'x c', 'a b c d', 'a ` b c d'], 'a code span over two lines keeps both; a fenced block loses its first alone');
+
   // ---- HTML: phrasing tags pair within their paragraph, block elements stand as blocks, the rest is text
   eq(safeMarkdown('Valid when a<b and b>c holds.'), 'Valid when a&lt;b and b>c holds.', 'a comparison is not a tag');
   eq(safeMarkdown('Unclosed <b>bold and <i>it</i>.'), 'Unclosed &lt;b&gt;bold and <i>it</i>.', 'a tag that does not pair is text');

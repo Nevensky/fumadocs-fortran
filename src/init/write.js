@@ -126,6 +126,7 @@ export function makePlan({ project, site, root, mode = 'commit', ford }) {
   const has = (name) => Object.hasOwn(site.packages, name);
   const math = has('remark-math') && has('rehype-katex');
   const graphs = has('pele');
+  const languages = has('fumadocs-feynman') ? ['feynman'] : [];
   const output = contentFolder(site, ['api', 'fortran', 'fortran-api']);
   // FORD's page_dir: its pages go into the site's content folder. media_dir alone needs no folder of pages: generate
   // copies the media into the reference's folder, <output.dir>/media, FORD's place
@@ -151,6 +152,7 @@ export function makePlan({ project, site, root, mode = 'commit', ford }) {
       taken: output.taken,
       mode,
       math,
+      languages,
       graphs,
     },
     pages: pages ? { out: rel(pages.dir), abs: pages.dir, baseUrl: pages.baseUrl } : null,
@@ -245,6 +247,10 @@ export function configText(plan) {
     out.push(...comment(II, 'the site has no remark-math and rehype-katex: maths shown as code'));
     out.push(`${II}math: 'code',`);
   }
+  if (o.languages.length) {
+    out.push(...comment(II, "the site has fumadocs-feynman, which draws the doc comments' ```feynman blocks"));
+    out.push(`${II}languages: ${list(o.languages)},`);
+  }
   if (!o.graphs) {
     out.push(...comment(II, 'the site has no pele, which draws the graphs: none'));
     out.push(`${II}graphs: 'none',`);
@@ -308,7 +314,7 @@ export function summaryLines(plan) {
   }
   const o = plan.output;
   const notes = [o.mode === 'prebuild' ? 'prebuild mode' : null, o.math ? null : 'maths as code',
-    o.graphs ? null : 'no graphs'].filter(Boolean);
+    o.languages.length ? `${and(o.languages)} blocks kept` : null, o.graphs ? null : 'no graphs'].filter(Boolean);
   lines.push(`output: ${o.dir} at ${o.baseUrl}${notes.length ? `, ${notes.join(', ')}` : ''}`);
   if (plan.pages) lines.push(`pages: ${plan.pages.out} at ${plan.pages.baseUrl} (FORD's page_dir)`);
   if (plan.media) {

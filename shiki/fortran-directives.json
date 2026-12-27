@@ -41,15 +41,15 @@
           "name": "string.quoted.double.fortran"
         },
         {
-          "match": "(?i)\\.(?:true|false)\\.(?:_\\w+)?",
+          "match": "\\.(?:[Tt][Rr][Uu][Ee]|[Ff][Aa][Ll][Ss][Ee])\\.(?:_\\w+)?",
           "name": "constant.language.logical.fortran"
         },
         {
-          "match": "(?i)(?<![\\w.])(?:\\d+\\.?\\d*|\\.\\d+)(?:[de][-+]?\\d+)?(?:_\\w+)?",
+          "match": "(?<![\\w.])(?:\\d+\\.?\\d*|\\.\\d+)(?:[DdEe][-+]?\\d+)?(?:_\\w+)?",
           "name": "constant.numeric.fortran"
         },
         {
-          "match": "(?i)\\.(?:and|or|not|eqv|neqv|eq|ne|lt|le|gt|ge)\\.",
+          "match": "\\.(?:[Aa][Nn][Dd]|[Oo][Rr]|[Nn][Oo][Tt]|[Ee][Qq][Vv]|[Nn][Ee][Qq][Vv]|[Ee][Qq]|[Nn][Ee]|[Ll][Tt]|[Ll][Ee]|[Gg][Tt]|[Gg][Ee])\\.",
           "name": "keyword.operator.logical.fortran"
         },
         {
@@ -92,7 +92,7 @@
           ]
         },
         {
-          "match": "(?i)\\b(?:need_device_addr|need_device_ptr|mutexinoutset|unconstrained|firstprivate|nonmonotonic|ref_ptr_ptee|reproducible|allocatable|compilation|conditional|prefer_type|concurrent|device_num|targetsync|aggregate|execution|monotonic|ancestor|fallback|inoutset|iterator|parallel|ref_ptee|acq_rel|default|dynamic|nothing|pointer|present|primary|private|ref_ptr|relaxed|release|runtime|seq_cst|storage|warning|always|attach|delete|depobj|guided|inscan|mapper|master|nohost|scalar|shared|source|spread|static|strict|target|thread|tofrom|alloc|close|fatal|inout|never|saved|teams|auto|from|host|iand|ieor|none|self|simd|sink|step|task|uval|all|any|ior|max|min|out|ref|val|in|to)\\b(?=[ \\t]*[:,()])",
+          "match": "\\b(?:[Nn][Ee][Ee][Dd]_[Dd][Ee][Vv][Ii][Cc][Ee]_[Aa][Dd][Dd][Rr]|[Nn][Ee][Ee][Dd]_[Dd][Ee][Vv][Ii][Cc][Ee]_[Pp][Tt][Rr]|[Mm][Uu][Tt][Ee][Xx][Ii][Nn][Oo][Uu][Tt][Ss][Ee][Tt]|[Uu][Nn][Cc][Oo][Nn][Ss][Tt][Rr][Aa][Ii][Nn][Ee][Dd]|[Ff][Ii][Rr][Ss][Tt][Pp][Rr][Ii][Vv][Aa][Tt][Ee]|[Nn][Oo][Nn][Mm][Oo][Nn][Oo][Tt][Oo][Nn][Ii][Cc]|[Rr][Ee][Ff]_[Pp][Tt][Rr]_[Pp][Tt][Ee][Ee]|[Rr][Ee][Pp][Rr][Oo][Dd][Uu][Cc][Ii][Bb][Ll][Ee]|[Aa][Ll][Ll][Oo][Cc][Aa][Tt][Aa][Bb][Ll][Ee]|[Cc][Oo][Mm][Pp][Ii][Ll][Aa][Tt][Ii][Oo][Nn]|[Cc][Oo][Nn][Dd][Ii][Tt][Ii][Oo][Nn][Aa][Ll]|[Pp][Rr][Ee][Ff][Ee][Rr]_[Tt][Yy][Pp][Ee]|[Cc][Oo][Nn][Cc][Uu][Rr][Rr][Ee][Nn][Tt]|[Dd][Ee][Vv][Ii][Cc][Ee]_[Nn][Uu][Mm]|[Tt][Aa][Rr][Gg][Ee][Tt][Ss][Yy][Nn][Cc]|[Aa][Gg][Gg][Rr][Ee][Gg][Aa][Tt][Ee]|[Ee][Xx][Ee][Cc][Uu][Tt][Ii][Oo][Nn]|[Mm][Oo][Nn][Oo][Tt][Oo][Nn][Ii][Cc]|[Aa][Nn][Cc][Ee][Ss][Tt][Oo][Rr]|[Ff][Aa][Ll][Ll][Bb][Aa][Cc][Kk]|[Ii][Nn][Oo][Uu][Tt][Ss][Ee][Tt]|[Ii][Tt][Ee][Rr][Aa][Tt][Oo][Rr]|[Pp][Aa][Rr][Aa][Ll][Ll][Ee][Ll]|[Rr][Ee][Ff]_[Pp][Tt][Ee][Ee]|[Aa][Cc][Qq]_[Rr][Ee][Ll]|[Dd][Ee][Ff][Aa][Uu][Ll][Tt]|[Dd][Yy][Nn][Aa][Mm][Ii][Cc]|[Nn][Oo][Tt][Hh][Ii][Nn][Gg]|[Pp][Oo][Ii][Nn][Tt][Ee][Rr]|[Pp][Rr][Ee][Ss][Ee][Nn][Tt]|[Pp][Rr][Ii][Mm][Aa][Rr][Yy]|[Pp][Rr][Ii][Vv][Aa][Tt][Ee]|[Rr][Ee][Ff]_[Pp][Tt][Rr]|[Rr][Ee][Ll][Aa][Xx][Ee][Dd]|[Rr][Ee][Ll][Ee][Aa][Ss][Ee]|[Rr][Uu][Nn][Tt][Ii][Mm][Ee]|[Ss][Ee][Qq]_[Cc][Ss][Tt]|[Ss][Tt][Oo][Rr][Aa][Gg][Ee]|[Ww][Aa][Rr][Nn][Ii][Nn][Gg]|[Aa][Ll][Ww][Aa][Yy][Ss]|[Aa][Tt][Tt][Aa][Cc][Hh]|[Dd][Ee][Ll][Ee][Tt][Ee]|[Dd][Ee][Pp][Oo][Bb][Jj]|[Gg][Uu][Ii][Dd][Ee][Dd]|[Ii][Nn][Ss][Cc][Aa][Nn]|[Mm][Aa][Pp][Pp][Ee][Rr]|[Mm][Aa][Ss][Tt][Ee][Rr]|[Nn][Oo][Hh][Oo][Ss][Tt]|[Ss][Cc][Aa][Ll][Aa][Rr]|[Ss][Hh][Aa][Rr][Ee][Dd]|[Ss][Oo][Uu][Rr][Cc][Ee]|[Ss][Pp][Rr][Ee][Aa][Dd]|[Ss][Tt][Aa][Tt][Ii][Cc]|[Ss][Tt][Rr][Ii][Cc][Tt]|[Tt][Aa][Rr][Gg][Ee][Tt]|[Tt][Hh][Rr][Ee][Aa][Dd]|[Tt][Oo][Ff][Rr][Oo][Mm]|[Aa][Ll][Ll][Oo][Cc]|[Cc][Ll][Oo][Ss][Ee]|[Ff][Aa][Tt][Aa][Ll]|[Ii][Nn][Oo][Uu][Tt]|[Nn][Ee][Vv][Ee][Rr]|[Ss][Aa][Vv][Ee][Dd]|[Tt][Ee][Aa][Mm][Ss]|[Aa][Uu][Tt][Oo]|[Ff][Rr][Oo][Mm]|[Hh][Oo][Ss][Tt]|[Ii][Aa][Nn][Dd]|[Ii][Ee][Oo][Rr]|[Nn][Oo][Nn][Ee]|[Ss][Ee][Ll][Ff]|[Ss][Ii][Mm][Dd]|[Ss][Ii][Nn][Kk]|[Ss][Tt][Ee][Pp]|[Tt][Aa][Ss][Kk]|[Uu][Vv][Aa][Ll]|[Aa][Ll][Ll]|[Aa][Nn][Yy]|[Ii][Oo][Rr]|[Mm][Aa][Xx]|[Mm][Ii][Nn]|[Oo][Uu][Tt]|[Rr][Ee][Ff]|[Vv][Aa][Ll]|[Ii][Nn]|[Tt][Oo])\\b(?=[ \\t]*[:,()])",
           "name": "keyword.other.modifier.openmp.fortran"
         },
         {
@@ -107,7 +107,7 @@
       ]
     },
     "openmp": {
-      "begin": "(?i)^(?:([c*!]\\$ompx?)|[ \\t]*(!\\$ompx?))(?![\\w$])",
+      "begin": "^(?:([Cc*!]\\$[Oo][Mm][Pp][Xx]?)|[ \\t]*(!\\$[Oo][Mm][Pp][Xx]?))(?![\\w$])",
       "beginCaptures": {
         "1": {
           "name": "keyword.control.directive.openmp.fortran"
@@ -123,7 +123,7 @@
           "include": "source.fortran.fypp.fd#inline"
         },
         {
-          "begin": "(?i)\\G[ \\t]*(?:(&)[ \\t]*)?((?:end[ \\t]+)?(?:begin(?:[ \\t]+|_)declare(?:[ \\t]+|_)variant|begin(?:[ \\t]+|_)declare(?:[ \\t]+|_)target|begin(?:[ \\t]+|_)metadirective|cancellation(?:[ \\t]+|_)point|declare(?:[ \\t]+|_)induction|declare(?:[ \\t]+|_)reduction|target(?:[ \\t]+|_)enter(?:[ \\t]+|_)data|target(?:[ \\t]+|_)exit(?:[ \\t]+|_)data|declare(?:[ \\t]+|_)variant|declare(?:[ \\t]+|_)mapper|declare(?:[ \\t]+|_)target|task(?:[ \\t]+|_)iteration|begin(?:[ \\t]+|_)assumes|target(?:[ \\t]+|_)update|declare(?:[ \\t]+|_)simd|target(?:[ \\t]+|_)data|(?:workdistribute|distribute|workshare|parallel|sections|taskloop|masked|master|target|teams|loop|simd|do)(?:[ \\t]+(?:workdistribute|distribute|workshare|parallel|sections|taskloop|masked|master|target|teams|loop|simd|do))*|metadirective|threadprivate|groupprivate|interchange|allocators|taskgraph|taskgroup|taskyield|allocate|critical|dispatch|requires|taskwait|assumes|barrier|flatten|interop|nothing|ordered|reverse|section|assume|atomic|cancel|depobj|single|stripe|unroll|error|flush|scope|split|fuse|scan|task|tile))[ \\t]*(\\()",
+          "begin": "\\G[ \\t]*(?:(&)[ \\t]*)?((?:[Ee][Nn][Dd][ \\t]+)?(?:[Bb][Ee][Gg][Ii][Nn](?:[ \\t]+|_)[Dd][Ee][Cc][Ll][Aa][Rr][Ee](?:[ \\t]+|_)[Vv][Aa][Rr][Ii][Aa][Nn][Tt]|[Bb][Ee][Gg][Ii][Nn](?:[ \\t]+|_)[Dd][Ee][Cc][Ll][Aa][Rr][Ee](?:[ \\t]+|_)[Tt][Aa][Rr][Gg][Ee][Tt]|[Bb][Ee][Gg][Ii][Nn](?:[ \\t]+|_)[Mm][Ee][Tt][Aa][Dd][Ii][Rr][Ee][Cc][Tt][Ii][Vv][Ee]|[Cc][Aa][Nn][Cc][Ee][Ll][Ll][Aa][Tt][Ii][Oo][Nn](?:[ \\t]+|_)[Pp][Oo][Ii][Nn][Tt]|[Dd][Ee][Cc][Ll][Aa][Rr][Ee](?:[ \\t]+|_)[Ii][Nn][Dd][Uu][Cc][Tt][Ii][Oo][Nn]|[Dd][Ee][Cc][Ll][Aa][Rr][Ee](?:[ \\t]+|_)[Rr][Ee][Dd][Uu][Cc][Tt][Ii][Oo][Nn]|[Tt][Aa][Rr][Gg][Ee][Tt](?:[ \\t]+|_)[Ee][Nn][Tt][Ee][Rr](?:[ \\t]+|_)[Dd][Aa][Tt][Aa]|[Tt][Aa][Rr][Gg][Ee][Tt](?:[ \\t]+|_)[Ee][Xx][Ii][Tt](?:[ \\t]+|_)[Dd][Aa][Tt][Aa]|[Dd][Ee][Cc][Ll][Aa][Rr][Ee](?:[ \\t]+|_)[Vv][Aa][Rr][Ii][Aa][Nn][Tt]|[Dd][Ee][Cc][Ll][Aa][Rr][Ee](?:[ \\t]+|_)[Mm][Aa][Pp][Pp][Ee][Rr]|[Dd][Ee][Cc][Ll][Aa][Rr][Ee](?:[ \\t]+|_)[Tt][Aa][Rr][Gg][Ee][Tt]|[Tt][Aa][Ss][Kk](?:[ \\t]+|_)[Ii][Tt][Ee][Rr][Aa][Tt][Ii][Oo][Nn]|[Bb][Ee][Gg][Ii][Nn](?:[ \\t]+|_)[Aa][Ss][Ss][Uu][Mm][Ee][Ss]|[Tt][Aa][Rr][Gg][Ee][Tt](?:[ \\t]+|_)[Uu][Pp][Dd][Aa][Tt][Ee]|[Dd][Ee][Cc][Ll][Aa][Rr][Ee](?:[ \\t]+|_)[Ss][Ii][Mm][Dd]|[Tt][Aa][Rr][Gg][Ee][Tt](?:[ \\t]+|_)[Dd][Aa][Tt][Aa]|(?:[Ww][Oo][Rr][Kk][Dd][Ii][Ss][Tt][Rr][Ii][Bb][Uu][Tt][Ee]|[Dd][Ii][Ss][Tt][Rr][Ii][Bb][Uu][Tt][Ee]|[Ww][Oo][Rr][Kk][Ss][Hh][Aa][Rr][Ee]|[Pp][Aa][Rr][Aa][Ll][Ll][Ee][Ll]|[Ss][Ee][Cc][Tt][Ii][Oo][Nn][Ss]|[Tt][Aa][Ss][Kk][Ll][Oo][Oo][Pp]|[Mm][Aa][Ss][Kk][Ee][Dd]|[Mm][Aa][Ss][Tt][Ee][Rr]|[Tt][Aa][Rr][Gg][Ee][Tt]|[Tt][Ee][Aa][Mm][Ss]|[Ll][Oo][Oo][Pp]|[Ss][Ii][Mm][Dd]|[Dd][Oo])(?:[ \\t]+(?:[Ww][Oo][Rr][Kk][Dd][Ii][Ss][Tt][Rr][Ii][Bb][Uu][Tt][Ee]|[Dd][Ii][Ss][Tt][Rr][Ii][Bb][Uu][Tt][Ee]|[Ww][Oo][Rr][Kk][Ss][Hh][Aa][Rr][Ee]|[Pp][Aa][Rr][Aa][Ll][Ll][Ee][Ll]|[Ss][Ee][Cc][Tt][Ii][Oo][Nn][Ss]|[Tt][Aa][Ss][Kk][Ll][Oo][Oo][Pp]|[Mm][Aa][Ss][Kk][Ee][Dd]|[Mm][Aa][Ss][Tt][Ee][Rr]|[Tt][Aa][Rr][Gg][Ee][Tt]|[Tt][Ee][Aa][Mm][Ss]|[Ll][Oo][Oo][Pp]|[Ss][Ii][Mm][Dd]|[Dd][Oo]))*|[Mm][Ee][Tt][Aa][Dd][Ii][Rr][Ee][Cc][Tt][Ii][Vv][Ee]|[Tt][Hh][Rr][Ee][Aa][Dd][Pp][Rr][Ii][Vv][Aa][Tt][Ee]|[Gg][Rr][Oo][Uu][Pp][Pp][Rr][Ii][Vv][Aa][Tt][Ee]|[Ii][Nn][Tt][Ee][Rr][Cc][Hh][Aa][Nn][Gg][Ee]|[Aa][Ll][Ll][Oo][Cc][Aa][Tt][Oo][Rr][Ss]|[Tt][Aa][Ss][Kk][Gg][Rr][Aa][Pp][Hh]|[Tt][Aa][Ss][Kk][Gg][Rr][Oo][Uu][Pp]|[Tt][Aa][Ss][Kk][Yy][Ii][Ee][Ll][Dd]|[Aa][Ll][Ll][Oo][Cc][Aa][Tt][Ee]|[Cc][Rr][Ii][Tt][Ii][Cc][Aa][Ll]|[Dd][Ii][Ss][Pp][Aa][Tt][Cc][Hh]|[Rr][Ee][Qq][Uu][Ii][Rr][Ee][Ss]|[Tt][Aa][Ss][Kk][Ww][Aa][Ii][Tt]|[Aa][Ss][Ss][Uu][Mm][Ee][Ss]|[Bb][Aa][Rr][Rr][Ii][Ee][Rr]|[Ff][Ll][Aa][Tt][Tt][Ee][Nn]|[Ii][Nn][Tt][Ee][Rr][Oo][Pp]|[Nn][Oo][Tt][Hh][Ii][Nn][Gg]|[Oo][Rr][Dd][Ee][Rr][Ee][Dd]|[Rr][Ee][Vv][Ee][Rr][Ss][Ee]|[Ss][Ee][Cc][Tt][Ii][Oo][Nn]|[Aa][Ss][Ss][Uu][Mm][Ee]|[Aa][Tt][Oo][Mm][Ii][Cc]|[Cc][Aa][Nn][Cc][Ee][Ll]|[Dd][Ee][Pp][Oo][Bb][Jj]|[Ss][Ii][Nn][Gg][Ll][Ee]|[Ss][Tt][Rr][Ii][Pp][Ee]|[Uu][Nn][Rr][Oo][Ll][Ll]|[Ee][Rr][Rr][Oo][Rr]|[Ff][Ll][Uu][Ss][Hh]|[Ss][Cc][Oo][Pp][Ee]|[Ss][Pp][Ll][Ii][Tt]|[Ff][Uu][Ss][Ee]|[Ss][Cc][Aa][Nn]|[Tt][Aa][Ss][Kk]|[Tt][Ii][Ll][Ee]))[ \\t]*(\\()",
           "beginCaptures": {
             "1": {
               "name": "keyword.operator.line-continuation.fortran"
@@ -148,7 +148,7 @@
           ]
         },
         {
-          "match": "(?i)\\G[ \\t]*(?:(&)[ \\t]*)?((?:end[ \\t]+)?(?:begin(?:[ \\t]+|_)declare(?:[ \\t]+|_)variant|begin(?:[ \\t]+|_)declare(?:[ \\t]+|_)target|begin(?:[ \\t]+|_)metadirective|cancellation(?:[ \\t]+|_)point|declare(?:[ \\t]+|_)induction|declare(?:[ \\t]+|_)reduction|target(?:[ \\t]+|_)enter(?:[ \\t]+|_)data|target(?:[ \\t]+|_)exit(?:[ \\t]+|_)data|declare(?:[ \\t]+|_)variant|declare(?:[ \\t]+|_)mapper|declare(?:[ \\t]+|_)target|task(?:[ \\t]+|_)iteration|begin(?:[ \\t]+|_)assumes|target(?:[ \\t]+|_)update|declare(?:[ \\t]+|_)simd|target(?:[ \\t]+|_)data|(?:workdistribute|distribute|workshare|parallel|sections|taskloop|masked|master|target|teams|loop|simd|do)(?:[ \\t]+(?:workdistribute|distribute|workshare|parallel|sections|taskloop|masked|master|target|teams|loop|simd|do))*|metadirective|threadprivate|groupprivate|interchange|allocators|taskgraph|taskgroup|taskyield|allocate|critical|dispatch|requires|taskwait|assumes|barrier|flatten|interop|nothing|ordered|reverse|section|assume|atomic|cancel|depobj|single|stripe|unroll|error|flush|scope|split|fuse|scan|task|tile))(?![\\w$])",
+          "match": "\\G[ \\t]*(?:(&)[ \\t]*)?((?:[Ee][Nn][Dd][ \\t]+)?(?:[Bb][Ee][Gg][Ii][Nn](?:[ \\t]+|_)[Dd][Ee][Cc][Ll][Aa][Rr][Ee](?:[ \\t]+|_)[Vv][Aa][Rr][Ii][Aa][Nn][Tt]|[Bb][Ee][Gg][Ii][Nn](?:[ \\t]+|_)[Dd][Ee][Cc][Ll][Aa][Rr][Ee](?:[ \\t]+|_)[Tt][Aa][Rr][Gg][Ee][Tt]|[Bb][Ee][Gg][Ii][Nn](?:[ \\t]+|_)[Mm][Ee][Tt][Aa][Dd][Ii][Rr][Ee][Cc][Tt][Ii][Vv][Ee]|[Cc][Aa][Nn][Cc][Ee][Ll][Ll][Aa][Tt][Ii][Oo][Nn](?:[ \\t]+|_)[Pp][Oo][Ii][Nn][Tt]|[Dd][Ee][Cc][Ll][Aa][Rr][Ee](?:[ \\t]+|_)[Ii][Nn][Dd][Uu][Cc][Tt][Ii][Oo][Nn]|[Dd][Ee][Cc][Ll][Aa][Rr][Ee](?:[ \\t]+|_)[Rr][Ee][Dd][Uu][Cc][Tt][Ii][Oo][Nn]|[Tt][Aa][Rr][Gg][Ee][Tt](?:[ \\t]+|_)[Ee][Nn][Tt][Ee][Rr](?:[ \\t]+|_)[Dd][Aa][Tt][Aa]|[Tt][Aa][Rr][Gg][Ee][Tt](?:[ \\t]+|_)[Ee][Xx][Ii][Tt](?:[ \\t]+|_)[Dd][Aa][Tt][Aa]|[Dd][Ee][Cc][Ll][Aa][Rr][Ee](?:[ \\t]+|_)[Vv][Aa][Rr][Ii][Aa][Nn][Tt]|[Dd][Ee][Cc][Ll][Aa][Rr][Ee](?:[ \\t]+|_)[Mm][Aa][Pp][Pp][Ee][Rr]|[Dd][Ee][Cc][Ll][Aa][Rr][Ee](?:[ \\t]+|_)[Tt][Aa][Rr][Gg][Ee][Tt]|[Tt][Aa][Ss][Kk](?:[ \\t]+|_)[Ii][Tt][Ee][Rr][Aa][Tt][Ii][Oo][Nn]|[Bb][Ee][Gg][Ii][Nn](?:[ \\t]+|_)[Aa][Ss][Ss][Uu][Mm][Ee][Ss]|[Tt][Aa][Rr][Gg][Ee][Tt](?:[ \\t]+|_)[Uu][Pp][Dd][Aa][Tt][Ee]|[Dd][Ee][Cc][Ll][Aa][Rr][Ee](?:[ \\t]+|_)[Ss][Ii][Mm][Dd]|[Tt][Aa][Rr][Gg][Ee][Tt](?:[ \\t]+|_)[Dd][Aa][Tt][Aa]|(?:[Ww][Oo][Rr][Kk][Dd][Ii][Ss][Tt][Rr][Ii][Bb][Uu][Tt][Ee]|[Dd][Ii][Ss][Tt][Rr][Ii][Bb][Uu][Tt][Ee]|[Ww][Oo][Rr][Kk][Ss][Hh][Aa][Rr][Ee]|[Pp][Aa][Rr][Aa][Ll][Ll][Ee][Ll]|[Ss][Ee][Cc][Tt][Ii][Oo][Nn][Ss]|[Tt][Aa][Ss][Kk][Ll][Oo][Oo][Pp]|[Mm][Aa][Ss][Kk][Ee][Dd]|[Mm][Aa][Ss][Tt][Ee][Rr]|[Tt][Aa][Rr][Gg][Ee][Tt]|[Tt][Ee][Aa][Mm][Ss]|[Ll][Oo][Oo][Pp]|[Ss][Ii][Mm][Dd]|[Dd][Oo])(?:[ \\t]+(?:[Ww][Oo][Rr][Kk][Dd][Ii][Ss][Tt][Rr][Ii][Bb][Uu][Tt][Ee]|[Dd][Ii][Ss][Tt][Rr][Ii][Bb][Uu][Tt][Ee]|[Ww][Oo][Rr][Kk][Ss][Hh][Aa][Rr][Ee]|[Pp][Aa][Rr][Aa][Ll][Ll][Ee][Ll]|[Ss][Ee][Cc][Tt][Ii][Oo][Nn][Ss]|[Tt][Aa][Ss][Kk][Ll][Oo][Oo][Pp]|[Mm][Aa][Ss][Kk][Ee][Dd]|[Mm][Aa][Ss][Tt][Ee][Rr]|[Tt][Aa][Rr][Gg][Ee][Tt]|[Tt][Ee][Aa][Mm][Ss]|[Ll][Oo][Oo][Pp]|[Ss][Ii][Mm][Dd]|[Dd][Oo]))*|[Mm][Ee][Tt][Aa][Dd][Ii][Rr][Ee][Cc][Tt][Ii][Vv][Ee]|[Tt][Hh][Rr][Ee][Aa][Dd][Pp][Rr][Ii][Vv][Aa][Tt][Ee]|[Gg][Rr][Oo][Uu][Pp][Pp][Rr][Ii][Vv][Aa][Tt][Ee]|[Ii][Nn][Tt][Ee][Rr][Cc][Hh][Aa][Nn][Gg][Ee]|[Aa][Ll][Ll][Oo][Cc][Aa][Tt][Oo][Rr][Ss]|[Tt][Aa][Ss][Kk][Gg][Rr][Aa][Pp][Hh]|[Tt][Aa][Ss][Kk][Gg][Rr][Oo][Uu][Pp]|[Tt][Aa][Ss][Kk][Yy][Ii][Ee][Ll][Dd]|[Aa][Ll][Ll][Oo][Cc][Aa][Tt][Ee]|[Cc][Rr][Ii][Tt][Ii][Cc][Aa][Ll]|[Dd][Ii][Ss][Pp][Aa][Tt][Cc][Hh]|[Rr][Ee][Qq][Uu][Ii][Rr][Ee][Ss]|[Tt][Aa][Ss][Kk][Ww][Aa][Ii][Tt]|[Aa][Ss][Ss][Uu][Mm][Ee][Ss]|[Bb][Aa][Rr][Rr][Ii][Ee][Rr]|[Ff][Ll][Aa][Tt][Tt][Ee][Nn]|[Ii][Nn][Tt][Ee][Rr][Oo][Pp]|[Nn][Oo][Tt][Hh][Ii][Nn][Gg]|[Oo][Rr][Dd][Ee][Rr][Ee][Dd]|[Rr][Ee][Vv][Ee][Rr][Ss][Ee]|[Ss][Ee][Cc][Tt][Ii][Oo][Nn]|[Aa][Ss][Ss][Uu][Mm][Ee]|[Aa][Tt][Oo][Mm][Ii][Cc]|[Cc][Aa][Nn][Cc][Ee][Ll]|[Dd][Ee][Pp][Oo][Bb][Jj]|[Ss][Ii][Nn][Gg][Ll][Ee]|[Ss][Tt][Rr][Ii][Pp][Ee]|[Uu][Nn][Rr][Oo][Ll][Ll]|[Ee][Rr][Rr][Oo][Rr]|[Ff][Ll][Uu][Ss][Hh]|[Ss][Cc][Oo][Pp][Ee]|[Ss][Pp][Ll][Ii][Tt]|[Ff][Uu][Ss][Ee]|[Ss][Cc][Aa][Nn]|[Tt][Aa][Ss][Kk]|[Tt][Ii][Ll][Ee]))(?![\\w$])",
           "captures": {
             "1": {
               "name": "keyword.operator.line-continuation.fortran"
@@ -167,7 +167,7 @@
           }
         },
         {
-          "begin": "(?i)\\b(atomic_default_mem_order|unified_shared_memory|no_openmp_constructs|dynamic_allocators|no_openmp_routines|dyn_groupprivate|has_device_addr|reverse_offload|unified_address|use_device_addr|uses_allocators|no_parallelism|task_reduction|use_device_ptr|dist_schedule|init_complete|is_device_ptr|firstprivate|in_reduction|thread_limit|adjust_args|append_args|copyprivate|device_type|graph_reset|initializer|lastprivate|nontemporal|notinbranch|num_threads|permutation|transparent|defaultmap|novariants|replayable|allocator|collector|exclusive|grainsize|inclusive|induction|looprange|mergeable|no_openmp|nocontext|num_tasks|num_teams|otherwise|proc_bind|reduction|self_maps|taskgroup|threadset|affinity|allocate|collapse|combiner|contains|doacross|graph_id|inbranch|indirect|inductor|memscope|parallel|priority|safesync|schedule|sections|severity|acq_rel|acquire|aligned|capture|compare|default|destroy|interop|message|nogroup|ordered|partial|private|relaxed|release|safelen|seq_cst|simdlen|threads|uniform|absent|copyin|counts|depend|detach|device|filter|linear|nowait|shared|untied|update|align|apply|depth|enter|final|holds|local|match|order|shift|sizes|write|bind|fail|from|full|hint|init|link|read|simd|weak|when|map|use|at|do|if|to|ompx_\\w*)[ \\t]*(\\()",
+          "begin": "\\b([Aa][Tt][Oo][Mm][Ii][Cc]_[Dd][Ee][Ff][Aa][Uu][Ll][Tt]_[Mm][Ee][Mm]_[Oo][Rr][Dd][Ee][Rr]|[Uu][Nn][Ii][Ff][Ii][Ee][Dd]_[Ss][Hh][Aa][Rr][Ee][Dd]_[Mm][Ee][Mm][Oo][Rr][Yy]|[Nn][Oo]_[Oo][Pp][Ee][Nn][Mm][Pp]_[Cc][Oo][Nn][Ss][Tt][Rr][Uu][Cc][Tt][Ss]|[Dd][Yy][Nn][Aa][Mm][Ii][Cc]_[Aa][Ll][Ll][Oo][Cc][Aa][Tt][Oo][Rr][Ss]|[Nn][Oo]_[Oo][Pp][Ee][Nn][Mm][Pp]_[Rr][Oo][Uu][Tt][Ii][Nn][Ee][Ss]|[Dd][Yy][Nn]_[Gg][Rr][Oo][Uu][Pp][Pp][Rr][Ii][Vv][Aa][Tt][Ee]|[Hh][Aa][Ss]_[Dd][Ee][Vv][Ii][Cc][Ee]_[Aa][Dd][Dd][Rr]|[Rr][Ee][Vv][Ee][Rr][Ss][Ee]_[Oo][Ff][Ff][Ll][Oo][Aa][Dd]|[Uu][Nn][Ii][Ff][Ii][Ee][Dd]_[Aa][Dd][Dd][Rr][Ee][Ss][Ss]|[Uu][Ss][Ee]_[Dd][Ee][Vv][Ii][Cc][Ee]_[Aa][Dd][Dd][Rr]|[Uu][Ss][Ee][Ss]_[Aa][Ll][Ll][Oo][Cc][Aa][Tt][Oo][Rr][Ss]|[Nn][Oo]_[Pp][Aa][Rr][Aa][Ll][Ll][Ee][Ll][Ii][Ss][Mm]|[Tt][Aa][Ss][Kk]_[Rr][Ee][Dd][Uu][Cc][Tt][Ii][Oo][Nn]|[Uu][Ss][Ee]_[Dd][Ee][Vv][Ii][Cc][Ee]_[Pp][Tt][Rr]|[Dd][Ii][Ss][Tt]_[Ss][Cc][Hh][Ee][Dd][Uu][Ll][Ee]|[Ii][Nn][Ii][Tt]_[Cc][Oo][Mm][Pp][Ll][Ee][Tt][Ee]|[Ii][Ss]_[Dd][Ee][Vv][Ii][Cc][Ee]_[Pp][Tt][Rr]|[Ff][Ii][Rr][Ss][Tt][Pp][Rr][Ii][Vv][Aa][Tt][Ee]|[Ii][Nn]_[Rr][Ee][Dd][Uu][Cc][Tt][Ii][Oo][Nn]|[Tt][Hh][Rr][Ee][Aa][Dd]_[Ll][Ii][Mm][Ii][Tt]|[Aa][Dd][Jj][Uu][Ss][Tt]_[Aa][Rr][Gg][Ss]|[Aa][Pp][Pp][Ee][Nn][Dd]_[Aa][Rr][Gg][Ss]|[Cc][Oo][Pp][Yy][Pp][Rr][Ii][Vv][Aa][Tt][Ee]|[Dd][Ee][Vv][Ii][Cc][Ee]_[Tt][Yy][Pp][Ee]|[Gg][Rr][Aa][Pp][Hh]_[Rr][Ee][Ss][Ee][Tt]|[Ii][Nn][Ii][Tt][Ii][Aa][Ll][Ii][Zz][Ee][Rr]|[Ll][Aa][Ss][Tt][Pp][Rr][Ii][Vv][Aa][Tt][Ee]|[Nn][Oo][Nn][Tt][Ee][Mm][Pp][Oo][Rr][Aa][Ll]|[Nn][Oo][Tt][Ii][Nn][Bb][Rr][Aa][Nn][Cc][Hh]|[Nn][Uu][Mm]_[Tt][Hh][Rr][Ee][Aa][Dd][Ss]|[Pp][Ee][Rr][Mm][Uu][Tt][Aa][Tt][Ii][Oo][Nn]|[Tt][Rr][Aa][Nn][Ss][Pp][Aa][Rr][Ee][Nn][Tt]|[Dd][Ee][Ff][Aa][Uu][Ll][Tt][Mm][Aa][Pp]|[Nn][Oo][Vv][Aa][Rr][Ii][Aa][Nn][Tt][Ss]|[Rr][Ee][Pp][Ll][Aa][Yy][Aa][Bb][Ll][Ee]|[Aa][Ll][Ll][Oo][Cc][Aa][Tt][Oo][Rr]|[Cc][Oo][Ll][Ll][Ee][Cc][Tt][Oo][Rr]|[Ee][Xx][Cc][Ll][Uu][Ss][Ii][Vv][Ee]|[Gg][Rr][Aa][Ii][Nn][Ss][Ii][Zz][Ee]|[Ii][Nn][Cc][Ll][Uu][Ss][Ii][Vv][Ee]|[Ii][Nn][Dd][Uu][Cc][Tt][Ii][Oo][Nn]|[Ll][Oo][Oo][Pp][Rr][Aa][Nn][Gg][Ee]|[Mm][Ee][Rr][Gg][Ee][Aa][Bb][Ll][Ee]|[Nn][Oo]_[Oo][Pp][Ee][Nn][Mm][Pp]|[Nn][Oo][Cc][Oo][Nn][Tt][Ee][Xx][Tt]|[Nn][Uu][Mm]_[Tt][Aa][Ss][Kk][Ss]|[Nn][Uu][Mm]_[Tt][Ee][Aa][Mm][Ss]|[Oo][Tt][Hh][Ee][Rr][Ww][Ii][Ss][Ee]|[Pp][Rr][Oo][Cc]_[Bb][Ii][Nn][Dd]|[Rr][Ee][Dd][Uu][Cc][Tt][Ii][Oo][Nn]|[Ss][Ee][Ll][Ff]_[Mm][Aa][Pp][Ss]|[Tt][Aa][Ss][Kk][Gg][Rr][Oo][Uu][Pp]|[Tt][Hh][Rr][Ee][Aa][Dd][Ss][Ee][Tt]|[Aa][Ff][Ff][Ii][Nn][Ii][Tt][Yy]|[Aa][Ll][Ll][Oo][Cc][Aa][Tt][Ee]|[Cc][Oo][Ll][Ll][Aa][Pp][Ss][Ee]|[Cc][Oo][Mm][Bb][Ii][Nn][Ee][Rr]|[Cc][Oo][Nn][Tt][Aa][Ii][Nn][Ss]|[Dd][Oo][Aa][Cc][Rr][Oo][Ss][Ss]|[Gg][Rr][Aa][Pp][Hh]_[Ii][Dd]|[Ii][Nn][Bb][Rr][Aa][Nn][Cc][Hh]|[Ii][Nn][Dd][Ii][Rr][Ee][Cc][Tt]|[Ii][Nn][Dd][Uu][Cc][Tt][Oo][Rr]|[Mm][Ee][Mm][Ss][Cc][Oo][Pp][Ee]|[Pp][Aa][Rr][Aa][Ll][Ll][Ee][Ll]|[Pp][Rr][Ii][Oo][Rr][Ii][Tt][Yy]|[Ss][Aa][Ff][Ee][Ss][Yy][Nn][Cc]|[Ss][Cc][Hh][Ee][Dd][Uu][Ll][Ee]|[Ss][Ee][Cc][Tt][Ii][Oo][Nn][Ss]|[Ss][Ee][Vv][Ee][Rr][Ii][Tt][Yy]|[Aa][Cc][Qq]_[Rr][Ee][Ll]|[Aa][Cc][Qq][Uu][Ii][Rr][Ee]|[Aa][Ll][Ii][Gg][Nn][Ee][Dd]|[Cc][Aa][Pp][Tt][Uu][Rr][Ee]|[Cc][Oo][Mm][Pp][Aa][Rr][Ee]|[Dd][Ee][Ff][Aa][Uu][Ll][Tt]|[Dd][Ee][Ss][Tt][Rr][Oo][Yy]|[Ii][Nn][Tt][Ee][Rr][Oo][Pp]|[Mm][Ee][Ss][Ss][Aa][Gg][Ee]|[Nn][Oo][Gg][Rr][Oo][Uu][Pp]|[Oo][Rr][Dd][Ee][Rr][Ee][Dd]|[Pp][Aa][Rr][Tt][Ii][Aa][Ll]|[Pp][Rr][Ii][Vv][Aa][Tt][Ee]|[Rr][Ee][Ll][Aa][Xx][Ee][Dd]|[Rr][Ee][Ll][Ee][Aa][Ss][Ee]|[Ss][Aa][Ff][Ee][Ll][Ee][Nn]|[Ss][Ee][Qq]_[Cc][Ss][Tt]|[Ss][Ii][Mm][Dd][Ll][Ee][Nn]|[Tt][Hh][Rr][Ee][Aa][Dd][Ss]|[Uu][Nn][Ii][Ff][Oo][Rr][Mm]|[Aa][Bb][Ss][Ee][Nn][Tt]|[Cc][Oo][Pp][Yy][Ii][Nn]|[Cc][Oo][Uu][Nn][Tt][Ss]|[Dd][Ee][Pp][Ee][Nn][Dd]|[Dd][Ee][Tt][Aa][Cc][Hh]|[Dd][Ee][Vv][Ii][Cc][Ee]|[Ff][Ii][Ll][Tt][Ee][Rr]|[Ll][Ii][Nn][Ee][Aa][Rr]|[Nn][Oo][Ww][Aa][Ii][Tt]|[Ss][Hh][Aa][Rr][Ee][Dd]|[Uu][Nn][Tt][Ii][Ee][Dd]|[Uu][Pp][Dd][Aa][Tt][Ee]|[Aa][Ll][Ii][Gg][Nn]|[Aa][Pp][Pp][Ll][Yy]|[Dd][Ee][Pp][Tt][Hh]|[Ee][Nn][Tt][Ee][Rr]|[Ff][Ii][Nn][Aa][Ll]|[Hh][Oo][Ll][Dd][Ss]|[Ll][Oo][Cc][Aa][Ll]|[Mm][Aa][Tt][Cc][Hh]|[Oo][Rr][Dd][Ee][Rr]|[Ss][Hh][Ii][Ff][Tt]|[Ss][Ii][Zz][Ee][Ss]|[Ww][Rr][Ii][Tt][Ee]|[Bb][Ii][Nn][Dd]|[Ff][Aa][Ii][Ll]|[Ff][Rr][Oo][Mm]|[Ff][Uu][Ll][Ll]|[Hh][Ii][Nn][Tt]|[Ii][Nn][Ii][Tt]|[Ll][Ii][Nn][Kk]|[Rr][Ee][Aa][Dd]|[Ss][Ii][Mm][Dd]|[Ww][Ee][Aa][Kk]|[Ww][Hh][Ee][Nn]|[Mm][Aa][Pp]|[Uu][Ss][Ee]|[Aa][Tt]|[Dd][Oo]|[Ii][Ff]|[Tt][Oo]|[Oo][Mm][Pp][Xx]_\\w*)[ \\t]*(\\()",
           "beginCaptures": {
             "1": {
               "name": "entity.other.attribute-name.clause.openmp.fortran"
@@ -189,7 +189,7 @@
           ]
         },
         {
-          "match": "(?i)\\b(?:atomic_default_mem_order|unified_shared_memory|no_openmp_constructs|dynamic_allocators|no_openmp_routines|dyn_groupprivate|has_device_addr|reverse_offload|unified_address|use_device_addr|uses_allocators|no_parallelism|task_reduction|use_device_ptr|dist_schedule|init_complete|is_device_ptr|firstprivate|in_reduction|thread_limit|adjust_args|append_args|copyprivate|device_type|graph_reset|initializer|lastprivate|nontemporal|notinbranch|num_threads|permutation|transparent|defaultmap|novariants|replayable|allocator|collector|exclusive|grainsize|inclusive|induction|looprange|mergeable|no_openmp|nocontext|num_tasks|num_teams|otherwise|proc_bind|reduction|self_maps|taskgroup|threadset|affinity|allocate|collapse|combiner|contains|doacross|graph_id|inbranch|indirect|inductor|memscope|parallel|priority|safesync|schedule|sections|severity|acq_rel|acquire|aligned|capture|compare|default|destroy|interop|message|nogroup|ordered|partial|private|relaxed|release|safelen|seq_cst|simdlen|threads|uniform|absent|copyin|counts|depend|detach|device|filter|linear|nowait|shared|untied|update|align|apply|depth|enter|final|holds|local|match|order|shift|sizes|write|bind|fail|from|full|hint|init|link|read|simd|weak|when|map|use|at|do|if|to|ompx_\\w*)\\b",
+          "match": "\\b(?:[Aa][Tt][Oo][Mm][Ii][Cc]_[Dd][Ee][Ff][Aa][Uu][Ll][Tt]_[Mm][Ee][Mm]_[Oo][Rr][Dd][Ee][Rr]|[Uu][Nn][Ii][Ff][Ii][Ee][Dd]_[Ss][Hh][Aa][Rr][Ee][Dd]_[Mm][Ee][Mm][Oo][Rr][Yy]|[Nn][Oo]_[Oo][Pp][Ee][Nn][Mm][Pp]_[Cc][Oo][Nn][Ss][Tt][Rr][Uu][Cc][Tt][Ss]|[Dd][Yy][Nn][Aa][Mm][Ii][Cc]_[Aa][Ll][Ll][Oo][Cc][Aa][Tt][Oo][Rr][Ss]|[Nn][Oo]_[Oo][Pp][Ee][Nn][Mm][Pp]_[Rr][Oo][Uu][Tt][Ii][Nn][Ee][Ss]|[Dd][Yy][Nn]_[Gg][Rr][Oo][Uu][Pp][Pp][Rr][Ii][Vv][Aa][Tt][Ee]|[Hh][Aa][Ss]_[Dd][Ee][Vv][Ii][Cc][Ee]_[Aa][Dd][Dd][Rr]|[Rr][Ee][Vv][Ee][Rr][Ss][Ee]_[Oo][Ff][Ff][Ll][Oo][Aa][Dd]|[Uu][Nn][Ii][Ff][Ii][Ee][Dd]_[Aa][Dd][Dd][Rr][Ee][Ss][Ss]|[Uu][Ss][Ee]_[Dd][Ee][Vv][Ii][Cc][Ee]_[Aa][Dd][Dd][Rr]|[Uu][Ss][Ee][Ss]_[Aa][Ll][Ll][Oo][Cc][Aa][Tt][Oo][Rr][Ss]|[Nn][Oo]_[Pp][Aa][Rr][Aa][Ll][Ll][Ee][Ll][Ii][Ss][Mm]|[Tt][Aa][Ss][Kk]_[Rr][Ee][Dd][Uu][Cc][Tt][Ii][Oo][Nn]|[Uu][Ss][Ee]_[Dd][Ee][Vv][Ii][Cc][Ee]_[Pp][Tt][Rr]|[Dd][Ii][Ss][Tt]_[Ss][Cc][Hh][Ee][Dd][Uu][Ll][Ee]|[Ii][Nn][Ii][Tt]_[Cc][Oo][Mm][Pp][Ll][Ee][Tt][Ee]|[Ii][Ss]_[Dd][Ee][Vv][Ii][Cc][Ee]_[Pp][Tt][Rr]|[Ff][Ii][Rr][Ss][Tt][Pp][Rr][Ii][Vv][Aa][Tt][Ee]|[Ii][Nn]_[Rr][Ee][Dd][Uu][Cc][Tt][Ii][Oo][Nn]|[Tt][Hh][Rr][Ee][Aa][Dd]_[Ll][Ii][Mm][Ii][Tt]|[Aa][Dd][Jj][Uu][Ss][Tt]_[Aa][Rr][Gg][Ss]|[Aa][Pp][Pp][Ee][Nn][Dd]_[Aa][Rr][Gg][Ss]|[Cc][Oo][Pp][Yy][Pp][Rr][Ii][Vv][Aa][Tt][Ee]|[Dd][Ee][Vv][Ii][Cc][Ee]_[Tt][Yy][Pp][Ee]|[Gg][Rr][Aa][Pp][Hh]_[Rr][Ee][Ss][Ee][Tt]|[Ii][Nn][Ii][Tt][Ii][Aa][Ll][Ii][Zz][Ee][Rr]|[Ll][Aa][Ss][Tt][Pp][Rr][Ii][Vv][Aa][Tt][Ee]|[Nn][Oo][Nn][Tt][Ee][Mm][Pp][Oo][Rr][Aa][Ll]|[Nn][Oo][Tt][Ii][Nn][Bb][Rr][Aa][Nn][Cc][Hh]|[Nn][Uu][Mm]_[Tt][Hh][Rr][Ee][Aa][Dd][Ss]|[Pp][Ee][Rr][Mm][Uu][Tt][Aa][Tt][Ii][Oo][Nn]|[Tt][Rr][Aa][Nn][Ss][Pp][Aa][Rr][Ee][Nn][Tt]|[Dd][Ee][Ff][Aa][Uu][Ll][Tt][Mm][Aa][Pp]|[Nn][Oo][Vv][Aa][Rr][Ii][Aa][Nn][Tt][Ss]|[Rr][Ee][Pp][Ll][Aa][Yy][Aa][Bb][Ll][Ee]|[Aa][Ll][Ll][Oo][Cc][Aa][Tt][Oo][Rr]|[Cc][Oo][Ll][Ll][Ee][Cc][Tt][Oo][Rr]|[Ee][Xx][Cc][Ll][Uu][Ss][Ii][Vv][Ee]|[Gg][Rr][Aa][Ii][Nn][Ss][Ii][Zz][Ee]|[Ii][Nn][Cc][Ll][Uu][Ss][Ii][Vv][Ee]|[Ii][Nn][Dd][Uu][Cc][Tt][Ii][Oo][Nn]|[Ll][Oo][Oo][Pp][Rr][Aa][Nn][Gg][Ee]|[Mm][Ee][Rr][Gg][Ee][Aa][Bb][Ll][Ee]|[Nn][Oo]_[Oo][Pp][Ee][Nn][Mm][Pp]|[Nn][Oo][Cc][Oo][Nn][Tt][Ee][Xx][Tt]|[Nn][Uu][Mm]_[Tt][Aa][Ss][Kk][Ss]|[Nn][Uu][Mm]_[Tt][Ee][Aa][Mm][Ss]|[Oo][Tt][Hh][Ee][Rr][Ww][Ii][Ss][Ee]|[Pp][Rr][Oo][Cc]_[Bb][Ii][Nn][Dd]|[Rr][Ee][Dd][Uu][Cc][Tt][Ii][Oo][Nn]|[Ss][Ee][Ll][Ff]_[Mm][Aa][Pp][Ss]|[Tt][Aa][Ss][Kk][Gg][Rr][Oo][Uu][Pp]|[Tt][Hh][Rr][Ee][Aa][Dd][Ss][Ee][Tt]|[Aa][Ff][Ff][Ii][Nn][Ii][Tt][Yy]|[Aa][Ll][Ll][Oo][Cc][Aa][Tt][Ee]|[Cc][Oo][Ll][Ll][Aa][Pp][Ss][Ee]|[Cc][Oo][Mm][Bb][Ii][Nn][Ee][Rr]|[Cc][Oo][Nn][Tt][Aa][Ii][Nn][Ss]|[Dd][Oo][Aa][Cc][Rr][Oo][Ss][Ss]|[Gg][Rr][Aa][Pp][Hh]_[Ii][Dd]|[Ii][Nn][Bb][Rr][Aa][Nn][Cc][Hh]|[Ii][Nn][Dd][Ii][Rr][Ee][Cc][Tt]|[Ii][Nn][Dd][Uu][Cc][Tt][Oo][Rr]|[Mm][Ee][Mm][Ss][Cc][Oo][Pp][Ee]|[Pp][Aa][Rr][Aa][Ll][Ll][Ee][Ll]|[Pp][Rr][Ii][Oo][Rr][Ii][Tt][Yy]|[Ss][Aa][Ff][Ee][Ss][Yy][Nn][Cc]|[Ss][Cc][Hh][Ee][Dd][Uu][Ll][Ee]|[Ss][Ee][Cc][Tt][Ii][Oo][Nn][Ss]|[Ss][Ee][Vv][Ee][Rr][Ii][Tt][Yy]|[Aa][Cc][Qq]_[Rr][Ee][Ll]|[Aa][Cc][Qq][Uu][Ii][Rr][Ee]|[Aa][Ll][Ii][Gg][Nn][Ee][Dd]|[Cc][Aa][Pp][Tt][Uu][Rr][Ee]|[Cc][Oo][Mm][Pp][Aa][Rr][Ee]|[Dd][Ee][Ff][Aa][Uu][Ll][Tt]|[Dd][Ee][Ss][Tt][Rr][Oo][Yy]|[Ii][Nn][Tt][Ee][Rr][Oo][Pp]|[Mm][Ee][Ss][Ss][Aa][Gg][Ee]|[Nn][Oo][Gg][Rr][Oo][Uu][Pp]|[Oo][Rr][Dd][Ee][Rr][Ee][Dd]|[Pp][Aa][Rr][Tt][Ii][Aa][Ll]|[Pp][Rr][Ii][Vv][Aa][Tt][Ee]|[Rr][Ee][Ll][Aa][Xx][Ee][Dd]|[Rr][Ee][Ll][Ee][Aa][Ss][Ee]|[Ss][Aa][Ff][Ee][Ll][Ee][Nn]|[Ss][Ee][Qq]_[Cc][Ss][Tt]|[Ss][Ii][Mm][Dd][Ll][Ee][Nn]|[Tt][Hh][Rr][Ee][Aa][Dd][Ss]|[Uu][Nn][Ii][Ff][Oo][Rr][Mm]|[Aa][Bb][Ss][Ee][Nn][Tt]|[Cc][Oo][Pp][Yy][Ii][Nn]|[Cc][Oo][Uu][Nn][Tt][Ss]|[Dd][Ee][Pp][Ee][Nn][Dd]|[Dd][Ee][Tt][Aa][Cc][Hh]|[Dd][Ee][Vv][Ii][Cc][Ee]|[Ff][Ii][Ll][Tt][Ee][Rr]|[Ll][Ii][Nn][Ee][Aa][Rr]|[Nn][Oo][Ww][Aa][Ii][Tt]|[Ss][Hh][Aa][Rr][Ee][Dd]|[Uu][Nn][Tt][Ii][Ee][Dd]|[Uu][Pp][Dd][Aa][Tt][Ee]|[Aa][Ll][Ii][Gg][Nn]|[Aa][Pp][Pp][Ll][Yy]|[Dd][Ee][Pp][Tt][Hh]|[Ee][Nn][Tt][Ee][Rr]|[Ff][Ii][Nn][Aa][Ll]|[Hh][Oo][Ll][Dd][Ss]|[Ll][Oo][Cc][Aa][Ll]|[Mm][Aa][Tt][Cc][Hh]|[Oo][Rr][Dd][Ee][Rr]|[Ss][Hh][Ii][Ff][Tt]|[Ss][Ii][Zz][Ee][Ss]|[Ww][Rr][Ii][Tt][Ee]|[Bb][Ii][Nn][Dd]|[Ff][Aa][Ii][Ll]|[Ff][Rr][Oo][Mm]|[Ff][Uu][Ll][Ll]|[Hh][Ii][Nn][Tt]|[Ii][Nn][Ii][Tt]|[Ll][Ii][Nn][Kk]|[Rr][Ee][Aa][Dd]|[Ss][Ii][Mm][Dd]|[Ww][Ee][Aa][Kk]|[Ww][Hh][Ee][Nn]|[Mm][Aa][Pp]|[Uu][Ss][Ee]|[Aa][Tt]|[Dd][Oo]|[Ii][Ff]|[Tt][Oo]|[Oo][Mm][Pp][Xx]_\\w*)\\b",
           "name": "entity.other.attribute-name.clause.openmp.fortran"
         },
         {
@@ -222,7 +222,7 @@
           ]
         },
         {
-          "match": "(?i)\\b(?:alwaysout|alwaysin|readonly|capture|present|always|devnum|length|queues|static|force|iand|ieor|none|zero|dim|ior|max|min|num)\\b(?=[ \\t]*[:,()])",
+          "match": "\\b(?:[Aa][Ll][Ww][Aa][Yy][Ss][Oo][Uu][Tt]|[Aa][Ll][Ww][Aa][Yy][Ss][Ii][Nn]|[Rr][Ee][Aa][Dd][Oo][Nn][Ll][Yy]|[Cc][Aa][Pp][Tt][Uu][Rr][Ee]|[Pp][Rr][Ee][Ss][Ee][Nn][Tt]|[Aa][Ll][Ww][Aa][Yy][Ss]|[Dd][Ee][Vv][Nn][Uu][Mm]|[Ll][Ee][Nn][Gg][Tt][Hh]|[Qq][Uu][Ee][Uu][Ee][Ss]|[Ss][Tt][Aa][Tt][Ii][Cc]|[Ff][Oo][Rr][Cc][Ee]|[Ii][Aa][Nn][Dd]|[Ii][Ee][Oo][Rr]|[Nn][Oo][Nn][Ee]|[Zz][Ee][Rr][Oo]|[Dd][Ii][Mm]|[Ii][Oo][Rr]|[Mm][Aa][Xx]|[Mm][Ii][Nn]|[Nn][Uu][Mm])\\b(?=[ \\t]*[:,()])",
           "name": "keyword.other.modifier.openacc.fortran"
         },
         {
@@ -237,7 +237,7 @@
       ]
     },
     "openacc": {
-      "begin": "(?i)^(?:([c*!]\\$acc)|[ \\t]*(!\\$acc))(?![\\w$])",
+      "begin": "^(?:([Cc*!]\\$[Aa][Cc][Cc])|[ \\t]*(!\\$[Aa][Cc][Cc]))(?![\\w$])",
       "beginCaptures": {
         "1": {
           "name": "keyword.control.directive.openacc.fortran"
@@ -253,7 +253,7 @@
           "include": "source.fortran.fypp.fd#inline"
         },
         {
-          "begin": "(?i)\\G[ \\t]*(?:(&)[ \\t]*)?((?:end[ \\t]+)?(?:enter(?:[ \\t]+|_)data|exit(?:[ \\t]+|_)data|host(?:[ \\t]+|_)data|(?:parallel|kernels|serial|loop)(?:[ \\t]+(?:parallel|kernels|serial|loop))*|shutdown|declare|routine|atomic|update|cache|data|init|wait|set))[ \\t]*(\\()",
+          "begin": "\\G[ \\t]*(?:(&)[ \\t]*)?((?:[Ee][Nn][Dd][ \\t]+)?(?:[Ee][Nn][Tt][Ee][Rr](?:[ \\t]+|_)[Dd][Aa][Tt][Aa]|[Ee][Xx][Ii][Tt](?:[ \\t]+|_)[Dd][Aa][Tt][Aa]|[Hh][Oo][Ss][Tt](?:[ \\t]+|_)[Dd][Aa][Tt][Aa]|(?:[Pp][Aa][Rr][Aa][Ll][Ll][Ee][Ll]|[Kk][Ee][Rr][Nn][Ee][Ll][Ss]|[Ss][Ee][Rr][Ii][Aa][Ll]|[Ll][Oo][Oo][Pp])(?:[ \\t]+(?:[Pp][Aa][Rr][Aa][Ll][Ll][Ee][Ll]|[Kk][Ee][Rr][Nn][Ee][Ll][Ss]|[Ss][Ee][Rr][Ii][Aa][Ll]|[Ll][Oo][Oo][Pp]))*|[Ss][Hh][Uu][Tt][Dd][Oo][Ww][Nn]|[Dd][Ee][Cc][Ll][Aa][Rr][Ee]|[Rr][Oo][Uu][Tt][Ii][Nn][Ee]|[Aa][Tt][Oo][Mm][Ii][Cc]|[Uu][Pp][Dd][Aa][Tt][Ee]|[Cc][Aa][Cc][Hh][Ee]|[Dd][Aa][Tt][Aa]|[Ii][Nn][Ii][Tt]|[Ww][Aa][Ii][Tt]|[Ss][Ee][Tt]))[ \\t]*(\\()",
           "beginCaptures": {
             "1": {
               "name": "keyword.operator.line-continuation.fortran"
@@ -278,7 +278,7 @@
           ]
         },
         {
-          "match": "(?i)\\G[ \\t]*(?:(&)[ \\t]*)?((?:end[ \\t]+)?(?:enter(?:[ \\t]+|_)data|exit(?:[ \\t]+|_)data|host(?:[ \\t]+|_)data|(?:parallel|kernels|serial|loop)(?:[ \\t]+(?:parallel|kernels|serial|loop))*|shutdown|declare|routine|atomic|update|cache|data|init|wait|set))(?![\\w$])",
+          "match": "\\G[ \\t]*(?:(&)[ \\t]*)?((?:[Ee][Nn][Dd][ \\t]+)?(?:[Ee][Nn][Tt][Ee][Rr](?:[ \\t]+|_)[Dd][Aa][Tt][Aa]|[Ee][Xx][Ii][Tt](?:[ \\t]+|_)[Dd][Aa][Tt][Aa]|[Hh][Oo][Ss][Tt](?:[ \\t]+|_)[Dd][Aa][Tt][Aa]|(?:[Pp][Aa][Rr][Aa][Ll][Ll][Ee][Ll]|[Kk][Ee][Rr][Nn][Ee][Ll][Ss]|[Ss][Ee][Rr][Ii][Aa][Ll]|[Ll][Oo][Oo][Pp])(?:[ \\t]+(?:[Pp][Aa][Rr][Aa][Ll][Ll][Ee][Ll]|[Kk][Ee][Rr][Nn][Ee][Ll][Ss]|[Ss][Ee][Rr][Ii][Aa][Ll]|[Ll][Oo][Oo][Pp]))*|[Ss][Hh][Uu][Tt][Dd][Oo][Ww][Nn]|[Dd][Ee][Cc][Ll][Aa][Rr][Ee]|[Rr][Oo][Uu][Tt][Ii][Nn][Ee]|[Aa][Tt][Oo][Mm][Ii][Cc]|[Uu][Pp][Dd][Aa][Tt][Ee]|[Cc][Aa][Cc][Hh][Ee]|[Dd][Aa][Tt][Aa]|[Ii][Nn][Ii][Tt]|[Ww][Aa][Ii][Tt]|[Ss][Ee][Tt]))(?![\\w$])",
           "captures": {
             "1": {
               "name": "keyword.operator.line-continuation.fortran"
@@ -297,7 +297,7 @@
           }
         },
         {
-          "begin": "(?i)\\b(present_or_copyout|present_or_copyin|present_or_create|device_resident|present_or_copy|default_async|vector_length|firstprivate|device_type|independent|num_workers|device_num|if_present|use_device|deviceptr|no_create|num_gangs|reduction|collapse|finalize|pcopyout|capture|copyout|default|pcopyin|pcreate|present|private|attach|copyin|create|delete|detach|device|nohost|update|vector|worker|async|dtype|pcopy|write|auto|bind|copy|gang|host|link|read|self|tile|wait|seq|if)[ \\t]*(\\()",
+          "begin": "\\b([Pp][Rr][Ee][Ss][Ee][Nn][Tt]_[Oo][Rr]_[Cc][Oo][Pp][Yy][Oo][Uu][Tt]|[Pp][Rr][Ee][Ss][Ee][Nn][Tt]_[Oo][Rr]_[Cc][Oo][Pp][Yy][Ii][Nn]|[Pp][Rr][Ee][Ss][Ee][Nn][Tt]_[Oo][Rr]_[Cc][Rr][Ee][Aa][Tt][Ee]|[Dd][Ee][Vv][Ii][Cc][Ee]_[Rr][Ee][Ss][Ii][Dd][Ee][Nn][Tt]|[Pp][Rr][Ee][Ss][Ee][Nn][Tt]_[Oo][Rr]_[Cc][Oo][Pp][Yy]|[Dd][Ee][Ff][Aa][Uu][Ll][Tt]_[Aa][Ss][Yy][Nn][Cc]|[Vv][Ee][Cc][Tt][Oo][Rr]_[Ll][Ee][Nn][Gg][Tt][Hh]|[Ff][Ii][Rr][Ss][Tt][Pp][Rr][Ii][Vv][Aa][Tt][Ee]|[Dd][Ee][Vv][Ii][Cc][Ee]_[Tt][Yy][Pp][Ee]|[Ii][Nn][Dd][Ee][Pp][Ee][Nn][Dd][Ee][Nn][Tt]|[Nn][Uu][Mm]_[Ww][Oo][Rr][Kk][Ee][Rr][Ss]|[Dd][Ee][Vv][Ii][Cc][Ee]_[Nn][Uu][Mm]|[Ii][Ff]_[Pp][Rr][Ee][Ss][Ee][Nn][Tt]|[Uu][Ss][Ee]_[Dd][Ee][Vv][Ii][Cc][Ee]|[Dd][Ee][Vv][Ii][Cc][Ee][Pp][Tt][Rr]|[Nn][Oo]_[Cc][Rr][Ee][Aa][Tt][Ee]|[Nn][Uu][Mm]_[Gg][Aa][Nn][Gg][Ss]|[Rr][Ee][Dd][Uu][Cc][Tt][Ii][Oo][Nn]|[Cc][Oo][Ll][Ll][Aa][Pp][Ss][Ee]|[Ff][Ii][Nn][Aa][Ll][Ii][Zz][Ee]|[Pp][Cc][Oo][Pp][Yy][Oo][Uu][Tt]|[Cc][Aa][Pp][Tt][Uu][Rr][Ee]|[Cc][Oo][Pp][Yy][Oo][Uu][Tt]|[Dd][Ee][Ff][Aa][Uu][Ll][Tt]|[Pp][Cc][Oo][Pp][Yy][Ii][Nn]|[Pp][Cc][Rr][Ee][Aa][Tt][Ee]|[Pp][Rr][Ee][Ss][Ee][Nn][Tt]|[Pp][Rr][Ii][Vv][Aa][Tt][Ee]|[Aa][Tt][Tt][Aa][Cc][Hh]|[Cc][Oo][Pp][Yy][Ii][Nn]|[Cc][Rr][Ee][Aa][Tt][Ee]|[Dd][Ee][Ll][Ee][Tt][Ee]|[Dd][Ee][Tt][Aa][Cc][Hh]|[Dd][Ee][Vv][Ii][Cc][Ee]|[Nn][Oo][Hh][Oo][Ss][Tt]|[Uu][Pp][Dd][Aa][Tt][Ee]|[Vv][Ee][Cc][Tt][Oo][Rr]|[Ww][Oo][Rr][Kk][Ee][Rr]|[Aa][Ss][Yy][Nn][Cc]|[Dd][Tt][Yy][Pp][Ee]|[Pp][Cc][Oo][Pp][Yy]|[Ww][Rr][Ii][Tt][Ee]|[Aa][Uu][Tt][Oo]|[Bb][Ii][Nn][Dd]|[Cc][Oo][Pp][Yy]|[Gg][Aa][Nn][Gg]|[Hh][Oo][Ss][Tt]|[Ll][Ii][Nn][Kk]|[Rr][Ee][Aa][Dd]|[Ss][Ee][Ll][Ff]|[Tt][Ii][Ll][Ee]|[Ww][Aa][Ii][Tt]|[Ss][Ee][Qq]|[Ii][Ff])[ \\t]*(\\()",
           "beginCaptures": {
             "1": {
               "name": "entity.other.attribute-name.clause.openacc.fortran"
@@ -319,7 +319,7 @@
           ]
         },
         {
-          "match": "(?i)\\b(?:present_or_copyout|present_or_copyin|present_or_create|device_resident|present_or_copy|default_async|vector_length|firstprivate|device_type|independent|num_workers|device_num|if_present|use_device|deviceptr|no_create|num_gangs|reduction|collapse|finalize|pcopyout|capture|copyout|default|pcopyin|pcreate|present|private|attach|copyin|create|delete|detach|device|nohost|update|vector|worker|async|dtype|pcopy|write|auto|bind|copy|gang|host|link|read|self|tile|wait|seq|if)\\b",
+          "match": "\\b(?:[Pp][Rr][Ee][Ss][Ee][Nn][Tt]_[Oo][Rr]_[Cc][Oo][Pp][Yy][Oo][Uu][Tt]|[Pp][Rr][Ee][Ss][Ee][Nn][Tt]_[Oo][Rr]_[Cc][Oo][Pp][Yy][Ii][Nn]|[Pp][Rr][Ee][Ss][Ee][Nn][Tt]_[Oo][Rr]_[Cc][Rr][Ee][Aa][Tt][Ee]|[Dd][Ee][Vv][Ii][Cc][Ee]_[Rr][Ee][Ss][Ii][Dd][Ee][Nn][Tt]|[Pp][Rr][Ee][Ss][Ee][Nn][Tt]_[Oo][Rr]_[Cc][Oo][Pp][Yy]|[Dd][Ee][Ff][Aa][Uu][Ll][Tt]_[Aa][Ss][Yy][Nn][Cc]|[Vv][Ee][Cc][Tt][Oo][Rr]_[Ll][Ee][Nn][Gg][Tt][Hh]|[Ff][Ii][Rr][Ss][Tt][Pp][Rr][Ii][Vv][Aa][Tt][Ee]|[Dd][Ee][Vv][Ii][Cc][Ee]_[Tt][Yy][Pp][Ee]|[Ii][Nn][Dd][Ee][Pp][Ee][Nn][Dd][Ee][Nn][Tt]|[Nn][Uu][Mm]_[Ww][Oo][Rr][Kk][Ee][Rr][Ss]|[Dd][Ee][Vv][Ii][Cc][Ee]_[Nn][Uu][Mm]|[Ii][Ff]_[Pp][Rr][Ee][Ss][Ee][Nn][Tt]|[Uu][Ss][Ee]_[Dd][Ee][Vv][Ii][Cc][Ee]|[Dd][Ee][Vv][Ii][Cc][Ee][Pp][Tt][Rr]|[Nn][Oo]_[Cc][Rr][Ee][Aa][Tt][Ee]|[Nn][Uu][Mm]_[Gg][Aa][Nn][Gg][Ss]|[Rr][Ee][Dd][Uu][Cc][Tt][Ii][Oo][Nn]|[Cc][Oo][Ll][Ll][Aa][Pp][Ss][Ee]|[Ff][Ii][Nn][Aa][Ll][Ii][Zz][Ee]|[Pp][Cc][Oo][Pp][Yy][Oo][Uu][Tt]|[Cc][Aa][Pp][Tt][Uu][Rr][Ee]|[Cc][Oo][Pp][Yy][Oo][Uu][Tt]|[Dd][Ee][Ff][Aa][Uu][Ll][Tt]|[Pp][Cc][Oo][Pp][Yy][Ii][Nn]|[Pp][Cc][Rr][Ee][Aa][Tt][Ee]|[Pp][Rr][Ee][Ss][Ee][Nn][Tt]|[Pp][Rr][Ii][Vv][Aa][Tt][Ee]|[Aa][Tt][Tt][Aa][Cc][Hh]|[Cc][Oo][Pp][Yy][Ii][Nn]|[Cc][Rr][Ee][Aa][Tt][Ee]|[Dd][Ee][Ll][Ee][Tt][Ee]|[Dd][Ee][Tt][Aa][Cc][Hh]|[Dd][Ee][Vv][Ii][Cc][Ee]|[Nn][Oo][Hh][Oo][Ss][Tt]|[Uu][Pp][Dd][Aa][Tt][Ee]|[Vv][Ee][Cc][Tt][Oo][Rr]|[Ww][Oo][Rr][Kk][Ee][Rr]|[Aa][Ss][Yy][Nn][Cc]|[Dd][Tt][Yy][Pp][Ee]|[Pp][Cc][Oo][Pp][Yy]|[Ww][Rr][Ii][Tt][Ee]|[Aa][Uu][Tt][Oo]|[Bb][Ii][Nn][Dd]|[Cc][Oo][Pp][Yy]|[Gg][Aa][Nn][Gg]|[Hh][Oo][Ss][Tt]|[Ll][Ii][Nn][Kk]|[Rr][Ee][Aa][Dd]|[Ss][Ee][Ll][Ff]|[Tt][Ii][Ll][Ee]|[Ww][Aa][Ii][Tt]|[Ss][Ee][Qq]|[Ii][Ff])\\b",
           "name": "entity.other.attribute-name.clause.openacc.fortran"
         },
         {
@@ -360,7 +360,7 @@
       ]
     },
     "cuf": {
-      "begin": "(?i)^(?:([c*!]\\$cuf)|[ \\t]*(!\\$cuf))(?![\\w$])",
+      "begin": "^(?:([Cc*!]\\$[Cc][Uu][Ff])|[ \\t]*(!\\$[Cc][Uu][Ff]))(?![\\w$])",
       "beginCaptures": {
         "1": {
           "name": "keyword.control.directive.cuf.fortran"
@@ -373,7 +373,7 @@
       "name": "meta.directive.cuf.fortran",
       "patterns": [
         {
-          "begin": "(?i)\\G[ \\t]*(?:(&)[ \\t]*)?(kernel(?:[ \\t]+|_)do|kernel)[ \\t]*(\\()",
+          "begin": "\\G[ \\t]*(?:(&)[ \\t]*)?([Kk][Ee][Rr][Nn][Ee][Ll](?:[ \\t]+|_)[Dd][Oo]|[Kk][Ee][Rr][Nn][Ee][Ll])[ \\t]*(\\()",
           "beginCaptures": {
             "1": {
               "name": "keyword.operator.line-continuation.fortran"
@@ -398,7 +398,7 @@
           ]
         },
         {
-          "match": "(?i)\\G[ \\t]*(?:(&)[ \\t]*)?(kernel(?:[ \\t]+|_)do|kernel)(?![\\w$])",
+          "match": "\\G[ \\t]*(?:(&)[ \\t]*)?([Kk][Ee][Rr][Nn][Ee][Ll](?:[ \\t]+|_)[Dd][Oo]|[Kk][Ee][Rr][Nn][Ee][Ll])(?![\\w$])",
           "captures": {
             "1": {
               "name": "keyword.operator.line-continuation.fortran"
@@ -426,7 +426,7 @@
       ]
     },
     "compiler": {
-      "begin": "(?i)^(?:([c*!](?:cdir\\$|dec\\$|dir\\$|gcc\\$|ibm\\*|nec\\$|pgi\\$|ms\\$))|[ \\t]*(!(?:cdir\\$|dec\\$|dir\\$|gcc\\$|ibm\\*|nec\\$|pgi\\$|ms\\$)))",
+      "begin": "^(?:([Cc*!](?:[Cc][Dd][Ii][Rr]\\$|[Dd][Ee][Cc]\\$|[Dd][Ii][Rr]\\$|[Gg][Cc][Cc]\\$|[Ii][Bb][Mm]\\*|[Nn][Ee][Cc]\\$|[Pp][Gg][Ii]\\$|[Mm][Ss]\\$))|[ \\t]*(!(?:[Cc][Dd][Ii][Rr]\\$|[Dd][Ee][Cc]\\$|[Dd][Ii][Rr]\\$|[Gg][Cc][Cc]\\$|[Ii][Bb][Mm]\\*|[Nn][Ee][Cc]\\$|[Pp][Gg][Ii]\\$|[Mm][Ss]\\$)))",
       "beginCaptures": {
         "1": {
           "name": "keyword.control.directive.compiler.fortran"
@@ -439,7 +439,7 @@
       "name": "meta.directive.compiler.fortran",
       "patterns": [
         {
-          "begin": "(?i)\\G[ \\t]*(?:(&)[ \\t]*)?([a-z_]\\w*)[ \\t]*(\\()",
+          "begin": "\\G[ \\t]*(?:(&)[ \\t]*)?([A-Za-z_]\\w*)[ \\t]*(\\()",
           "beginCaptures": {
             "1": {
               "name": "keyword.operator.line-continuation.fortran"
@@ -464,7 +464,7 @@
           ]
         },
         {
-          "match": "(?i)\\G[ \\t]*(?:(&)[ \\t]*)?([a-z_]\\w*)(?![\\w$])",
+          "match": "\\G[ \\t]*(?:(&)[ \\t]*)?([A-Za-z_]\\w*)(?![\\w$])",
           "captures": {
             "1": {
               "name": "keyword.operator.line-continuation.fortran"
@@ -491,7 +491,7 @@
           }
         },
         {
-          "match": "(?i)\\b[a-z_]\\w*\\b",
+          "match": "\\b[A-Za-z_]\\w*\\b",
           "name": "entity.other.attribute-name.compiler.fortran"
         },
         {
@@ -500,7 +500,7 @@
       ]
     },
     "conditional": {
-      "match": "(?i)^(?:([c*!]\\$)(?=[ \\t\\d]|$)|[ \\t]*(!\\$)(?=[ \\t&]|$)|[ \\t]*(!@cuf)(?=[ \\t&]|$))",
+      "match": "^(?:([Cc*!]\\$)(?=[ \\t\\d]|$)|[ \\t]*(!\\$)(?=[ \\t&]|$)|[ \\t]*(!@[Cc][Uu][Ff])(?=[ \\t&]|$))",
       "captures": {
         "1": {
           "name": "keyword.control.directive.conditional.fortran"
@@ -533,7 +533,7 @@
       ]
     },
     "gate": {
-      "begin": "(?i)^(?=(?:(?:[c*!]\\$ompx?)|[ \\t]*(?:!\\$ompx?))(?![\\w$])|(?:(?:[c*!]\\$acc)|[ \\t]*(?:!\\$acc))(?![\\w$])|(?:(?:[c*!]\\$cuf)|[ \\t]*(?:!\\$cuf))(?![\\w$])|(?:(?:[c*!](?:cdir\\$|dec\\$|dir\\$|gcc\\$|ibm\\*|nec\\$|pgi\\$|ms\\$))|[ \\t]*(?:!(?:cdir\\$|dec\\$|dir\\$|gcc\\$|ibm\\*|nec\\$|pgi\\$|ms\\$)))|(?:(?:[c*!]\\$)(?=[ \\t\\d]|$)|[ \\t]*(?:!\\$)(?=[ \\t&]|$)|[ \\t]*(?:!@cuf)(?=[ \\t&]|$)))",
+      "begin": "^(?=(?:(?:[Cc*!]\\$[Oo][Mm][Pp][Xx]?)|[ \\t]*(?:!\\$[Oo][Mm][Pp][Xx]?))(?![\\w$])|(?:(?:[Cc*!]\\$[Aa][Cc][Cc])|[ \\t]*(?:!\\$[Aa][Cc][Cc]))(?![\\w$])|(?:(?:[Cc*!]\\$[Cc][Uu][Ff])|[ \\t]*(?:!\\$[Cc][Uu][Ff]))(?![\\w$])|(?:(?:[Cc*!](?:[Cc][Dd][Ii][Rr]\\$|[Dd][Ee][Cc]\\$|[Dd][Ii][Rr]\\$|[Gg][Cc][Cc]\\$|[Ii][Bb][Mm]\\*|[Nn][Ee][Cc]\\$|[Pp][Gg][Ii]\\$|[Mm][Ss]\\$))|[ \\t]*(?:!(?:[Cc][Dd][Ii][Rr]\\$|[Dd][Ee][Cc]\\$|[Dd][Ii][Rr]\\$|[Gg][Cc][Cc]\\$|[Ii][Bb][Mm]\\*|[Nn][Ee][Cc]\\$|[Pp][Gg][Ii]\\$|[Mm][Ss]\\$)))|(?:(?:[Cc*!]\\$)(?=[ \\t\\d]|$)|[ \\t]*(?:!\\$)(?=[ \\t&]|$)|[ \\t]*(?:!@[Cc][Uu][Ff])(?=[ \\t&]|$)))",
       "end": "(?!\\G)",
       "name": "meta.directive.fortran",
       "patterns": [

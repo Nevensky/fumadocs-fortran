@@ -5,6 +5,72 @@ All notable changes to fumadocs-fortran are listed here, in a section for each r
 the components' props, so pin the version you use. The model that `dump` prints is IR 1.x from 0.9.0 on, which a later
 1.x only extends.
 
+## Unreleased
+
+### Added
+
+- **Code blocks that a plugin of the site draws.**
+  [`output.languages`](https://nevensky.github.io/fumadocs-fortran/docs/reference/cli/#languages), or
+  `--languages feynman`, names the languages of code blocks that a remark plugin of the site draws, such as the
+  `feynman` blocks of [fumadocs-feynman](https://nevensky.github.io/fumadocs-feynman/). Doc comments, the overview's
+  introduction and FORD's pages keep them, on the generated pages and where `<auto-fortran>` embeds an entry. Every
+  other language that Shiki lacks still becomes `text`, as a site does not build with it. `init` writes the key for a
+  site with fumadocs-feynman.
+
+### Fixed
+
+- **A function for `remarkPlugins` type-checks.** In a strict project, TypeScript refused
+  `withFortran({ remarkPlugins: (defaults) => [myPlugin, ...defaults] })`, and `next build` stopped with it. `defaults`
+  is now typed, alone and beside `api`, `math` and the other options, and so it is for `rehypePlugins`.
+- **Conditions in a list of plugins.** With `api`, or with `math` for `rehypePlugins`, an entry that is false, as in
+  `remarkPlugins: [draft && myPlugin]`, stopped the site's build. `withFortran` leaves it out, as `applyMdxPreset` does.
+- **`math` beside a function for `rehypePlugins`.** The function gets Fumadocs' own list, and KaTeX goes before
+  `rehypeCode` in what it makes. It got a list that began with KaTeX, so one that takes `rehypeCode` off the start, as
+  shadcn/ui's does, removed KaTeX instead. One that took `rehypeCode` out as the second plugin, with
+  `plugins.splice(1, 1)`, takes out `rehypeToc` instead: use `plugins.shift()`.
+- **`init` on a site that has MDX options.** Where the docs collection sets `mdxOptions: applyMdxPreset({ … })`, or
+  `defineConfig` sets `mdxOptions: { … }`, as fumadocs-feynman's `init` writes them, `init` prints those lines with
+  their options given to `withFortran`. It printed a second `mdxOptions`, which would have replaced the first. For
+  options in another form it prints a note alone. It says where the docs still lack fumadocs-feynman's plugin.
+- **`init` on a site with other collections.** The edits it prints and the `output` it writes are those of the docs,
+  also where a blog's collection and loader come first. The docs collection is the one that the site's `loader` reads,
+  or else the one named `docs` for `content/docs`. It can be in `lib/source.ts` beside a `source.config.ts` that has a
+  blog's, or only sets options for all collections. A `schema` with other options on its line is wrapped alone, one that
+  goes on over more lines gets a note, and a new one comes with the import of `pageSchema`.
+- **`init` on a site whose `loader` gets its source first.** `init` reads the site's route in `loader(source, { … })`,
+  as recent Fumadocs templates write it. There it took the route for `/docs`, whatever `baseUrl` said. A `baseUrl` that
+  the file imports has the value that its own module gives it. It had that of any file beside it with a constant of the
+  same name.
+- **`init` on a site that computes its options.** `init` took the first part of a route or a folder for the whole, as in
+  `baseUrl: '/docs' + version`. Where `loader` gets its options from a function or from several objects, it could print
+  those of another loader. It reads those of the file's constants and functions, and of several objects the last that
+  sets an option counts, as in JavaScript. Where the files do not tell the route or the folder, as with a function that
+  returns one of two objects, a warning says so. Where they do not tell the `loader`'s plugins, or the docs collection's
+  schema or MDX options, a note stands in place of the lines.
+- **A `remarkFortran` in a function for `remarkPlugins`.** `withFortran` moves it to the front and gives it the `api`,
+  as it does one in a list. A plugin that the function put before it missed the code blocks that `{!file!}` and
+  `<auto-fortran>` bring in, and the build stopped at a language that only that plugin draws. A plugin that writes
+  `[[links]]` or `<auto-fortran>` elements has to run before `remarkFortran`: put it in front of what `withFortran`
+  makes, as [`remarkFortran`](https://nevensky.github.io/fumadocs-fortran/docs/reference/javascript/#remarkfortran)
+  shows.
+- **Code that lost its colours in some builds.** Shiki stops highlighting a line after 500 ms, which a busy machine
+  reaches: the rest of the line lost its colours, in one theme or in both, on other lines in each build. `withFortran`
+  and `fortranRehypeCode` turn that limit off, unless the site's `rehypeCodeOptions` set `tokenizeTimeLimit`. On
+  Node.js 23 to 25, Fortran in upper case lost its colours late in a long build too. V8 no longer matches both cases
+  there where an expression asks for them with `(?i:…)`, as Shiki's JavaScript engine does for a grammar's `(?i)`. The
+  grammars name both cases instead.
+- **Titled code blocks in doc comments.** A fenced block with words after its language, such as
+  ```` ```fortran title="solve.f90" ````, is a code block with that title in Doxygen's and LAPACK's style too. Its
+  fences and lines were text, and what stood between it and the next block was code. FORD's form with the words in
+  braces, ```` ```{.fortran title="solve.f90"} ````, keeps its title, and words after braces that name no language no
+  longer stop the site's build. `{python}` and `python{1,3}` name Python in every style. A command such as `\param` in
+  the middle of a fenced line stays there.
+- **Summaries without code.** A code block, `\verbatim` included, ends a `\brief`, whose summary, on the overview and in
+  a page's description, held the block's lines. In FORD's style, the summary of a comment that opens with a block is its
+  first text. It was the block, where that has `~~~` marks, or the half after a blank line in it. A module's page then
+  lacked a `~~~` block, or showed all that follows as code. With `output.math: 'code'`, the word "latex" stood before a
+  display formula in a summary. A `\details` begins a paragraph, also after the text of a `\pre` or a `\par`.
+
 ## 0.9.1 (2026-12-11)
 
 Corrects the links that library cards have to Intel oneMKL and to GCC's libgomp manual; the rest of the package is as in

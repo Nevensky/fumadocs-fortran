@@ -98,18 +98,36 @@ const PLAIN = new Set(['text', 'txt', 'plain', 'plaintext', 'ansi']);
 /**
  * A code block's language as Shiki knows it, for the first word of a fence's info string (FORD's {.python} and
  * .python included) or Doxygen's \code{.x}: the Fortran names become f90 or f77, and a language Shiki lacks becomes
- * text, since a fumadocs site's build fails on it. ```math stays for rehype-katex, unless math is 'code'.
+ * text, since a fumadocs site's build fails on it. ```math stays for rehype-katex, unless math is 'code'. A name in
+ * `languages`, whose blocks a plugin of the site draws, comes before all of these and stays, as it is written there.
  */
-export function codeLang(name, { math = 'katex' } = {}) {
+export function codeLang(name, { math = 'katex', languages = [] } = {}) {
   let l = String(name ?? '').trim();
-  const braced = /^\{([^}]*)\}?$/.exec(l);
-  if (braced) l = /(?:^|\s)\.([^\s.#}]+)/.exec(braced[1])?.[1] ?? '';
+  if (l.startsWith('{')) l = /[{\s]\.([^\s.#}]+)/.exec(l.replace(/"[^"]*"|'[^']*'/g, ''))?.[1] ?? '';
   l = l.replace(/^\./, '').toLowerCase();
   if (!l) return '';
+  const drawn = languages.find((x) => x.toLowerCase() === l);
+  if (drawn) return drawn;
   if (/^(f|for|ftn|f77|fortran77|fortranfixed|fortran-fixed-form)$/.test(l)) return 'f77';
   if (/^(fortran|fortran9[05]|fortran20\d\d|fortran-free-form|f9\d|f0\d|f1\d|f2\d|fpp|fypp)$/.test(l)) return 'f90';
   if (l === 'math') return math === 'code' ? 'text' : 'math';
   return PLAIN.has(l) || SHIKI_LANGS.has(l) ? l : 'text';
+}
+
+/**
+ * What follows a fence's marks, for MDX: the language as codeLang writes it, then the words, first those in its braces
+ * but for classes and ids ({.python #id title="…"}). Where they name no language, `none` stands for it, or else `text`
+ * before words, as MDX would take the first of them for one.
+ */
+export function fenceInfo(info, opts, none = '') {
+  let [, name, rest] = /^\s*(\{(?:"[^"]*"|'[^']*'|[^}])*\}?|[^\s{]*)(.*)$/.exec(info);
+  // title="…" and the lines to mark, {1,3}, are no language, and {python} is {.python}
+  if (/^[\w-]+=|^\{\s*\d[\d,\s-]*\}/.test(name)) [name, rest] = ['', name + rest];
+  else if (!codeLang(name)) name = name.replace(/^\{\s*(?=[\w+#-]+(?:[\s}]|$))/, '{.');
+  const inside = !name.startsWith('{') ? '' : name.slice(1).replace(/\}$/, '')
+    .replace(/"[^"]*"|'[^']*'|(?<=^|\s)[.#]\S*/g, (w) => (/^["']/.test(w) ? w : '')).trim();
+  const words = [inside, rest].map((w) => (/^\S/.test(w) ? ` ${w}` : w)).join('');
+  return `${codeLang(name, opts) || none || (words.trim() ? 'text' : '')}${words}`;
 }
 
 // ---------------------------------------------------------------- Markdown
@@ -222,8 +240,8 @@ export function stripHtmlComments(lines) {
 
 /**
  * Makes Markdown (FORD's dialect) safe for MDX while keeping it Markdown:
- * - fenced code is kept, its language as Shiki knows it (```fortran becomes ```f90); indented code (4 columns past
- *   the list level, as Python-Markdown nests lists) and <pre> blocks become fenced code;
+ * - fenced code is kept, its language as Shiki knows it (```fortran becomes ```f90) or as `languages` lists it;
+ *   indented code (4 columns past the list level, as Python-Markdown nests lists) and <pre> blocks become fenced code;
  * - in text, `{`, `}` and `$` are escaped, `<` that does not open a known HTML tag becomes &lt;, HTML comments are
  *   dropped, `<https://…>` autolinks become links, headings become bold paragraphs, and `import` and `export` at the
  *   start of a line are neutralised;
@@ -233,7 +251,7 @@ export function stripHtmlComments(lines) {
  * Maths must be lifted out first (extractMath in src/docs/math-spans.js): a `$` that reaches this function is a
  * dollar.
  * @param {string} md
- * @param {{ math?: 'katex'|'code' }} [opts]
+ * @param {{ math?: 'katex'|'code', languages?: string[] }} [opts]
  */
 export function safeMarkdown(md, opts = {}) {
   const lines = stripHtmlComments(md.replace(/\r/g, '').split('\n'));
@@ -299,9 +317,7 @@ export function safeMarkdown(md, opts = {}) {
       marks = f[2];
       open = f[1];
       item = items.length ? items[items.length - 1] : 0;
-      const info = /^\s*(\{[^}]*\}?|\S*)(.*)$/.exec(f[3]);
-      const lang = codeLang(info[1], opts);
-      push(`${f[1]}${f[2]}${lang}${lang && info[2] && !/^\s/.test(info[2]) ? ' ' : ''}${info[2]}`, 'fence');
+      push(`${f[1]}${f[2]}${fenceInfo(f[3], opts)}`, 'fence');
       para = -1;
       table = false;
       continue;
@@ -777,7 +793,10 @@ export function plainText(md) {
         p = q;
       }
       if (close < 0) { s += md.slice(k, j); k = j; continue; }
-      keep.push(md.slice(j, close).replace(/\s+/g, ' ').trim());
+      let text = md.slice(j, close);
+      // a fenced block, as maths shown as code is, without the language after its marks, which has no backtick
+      if (run > 2 && !md.slice(md.lastIndexOf('\n', k) + 1, k).trim()) text = text.replace(/^[^`\n]*\n/, '');
+      keep.push(text.replace(/\s+/g, ' ').trim());
       s += `\uE020${keep.length - 1}\uE021`;
       k = close + run;
       continue;

@@ -47,12 +47,13 @@ export function getFortranLanguages(options?: FortranLanguageOptions): FortranLa
  * Options for fumadocs' rehypeCode, for fumadocs-mdx's `applyMdxPreset({ rehypeCodeOptions })`: `base` with the
  * grammars added to its `langs` and the two transformers to its `transformers`. Pass `rehypeCodeDefaultOptions` (from
  * fumadocs-core/mdx-plugins) or your own options as `base`, since rehypeCode replaces its default transformers with
- * the ones given.
+ * the ones given. Shiki's `tokenizeTimeLimit` is 0, no limit, unless `base` sets it: a busy machine reaches the default
+ * of 500 ms a line, and the rest of the line loses its colours.
  */
 export function fortranRehypeCode<T extends object = {}>(
   base?: T,
   options?: FortranLanguageOptions,
-): WithoutKeys<T, 'langs' | 'transformers'> & { langs: any[]; transformers: any[] };
+): WithoutKeys<T, 'langs' | 'transformers'> & { langs: any[]; transformers: any[]; tokenizeTimeLimit: number };
 
 /**
  * Omit for each member of a union: fumadocs' RehypeCodeOptions is one (a single theme or several), and a plain Omit

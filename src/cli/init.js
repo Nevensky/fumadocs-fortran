@@ -19,7 +19,7 @@ import {
   CACHE_ENTRY, CONFIG_FILE, addIgnore, addScripts, configText, dirsText, fordReport, makePlan, number, shellWord,
   shownPath, summaryLines, writeFile,
 } from '../init/write.js';
-import { siteEdits } from '../init/edits.js';
+import { docsName, siteEdits } from '../init/edits.js';
 
 /** The documentation site's address, for the guides init names. */
 const HOMEPAGE = JSON.parse(fs.readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).homepage
@@ -197,9 +197,8 @@ const init = {
     } else for (const w of project.config.warnings) say(io, `warning: ${w}`);
 
     // the site, and the edits Get started makes to it
-    const math = plan.output.math;
-    const graphs = plan.output.graphs;
-    printSite(io, out, site, { math, graphs }, shown);
+    const { math, graphs, languages } = plan.output;
+    printSite(io, out, site, { math, graphs, languages }, shown);
     const edits = siteEdits(site, { math, graphs });
     const todo = edits.filter((e) => !e.done);
     out('');
@@ -278,7 +277,7 @@ function printPrebuild(out, p, shown) {
 }
 
 /** The site: its folder, versions, MDX configuration, and what its packages let the pages show. */
-function printSite(io, out, site, { math, graphs }, shown) {
+function printSite(io, out, site, { math, graphs, languages }, shown) {
   const dir = shown(site.dir);
   const versions = ['fumadocs-core', 'fumadocs-mdx'].filter((n) => site.packages[n])
     .map((n) => `${n} ${site.packages[n].version ?? site.packages[n].spec}`);
@@ -293,11 +292,25 @@ function printSite(io, out, site, { math, graphs }, shown) {
       + `(${guide('guides/site-setup')})`, '  ', '    '));
   out(wrapped(graphs ? 'graphs: pele'
     : 'graphs: no pele, so the config leaves the graphs out; Add maths and graphs adds it', '  ', '    '));
+  if (languages.includes('feynman')) {
+    const drawn = docsName(site, 'remarkFeynman');
+    out(wrapped(`diagrams: fumadocs-feynman, so the config keeps the doc comments' feynman blocks${drawn ? ''
+      : '; give withFortran its remarkFeynman in remarkPlugins, and add its Feynman to the components, or a page with '
+        + 'one stops the build'}`, '  ', '    '));
+  }
   const core = site.packages['fumadocs-core'];
   if (!core) say(io, `warning: ${dir} depends on no fumadocs-core`);
   else if (core.version && compareVersions(core.version, FUMADOCS_CORE_MIN) < 0) {
     say(io, `warning: ${dir} has fumadocs-core ${core.version}, older than ${FUMADOCS_CORE_MIN}, the oldest the `
       + 'generated pages are checked with: update fumadocs-core and fumadocs-ui');
+  }
+  if (!site.told.contentDir) {
+    say(io, `warning: init cannot tell the docs' folder from ${shown(path.join(site.dir, site.mdxFile))}: check `
+      + 'output.dir');
+  }
+  if (!site.told.docsRoute) {
+    say(io, `warning: init cannot tell the docs' route from ${shown(path.join(site.dir, site.loaderFile))}: check `
+      + 'output.baseUrl');
   }
   if (!site.api) {
     say(io, `warning: ${dir} has no source.config.ts, and no lib/source.ts that uses fumadocs-mdx/macro: the edits `

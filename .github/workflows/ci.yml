@@ -46,8 +46,8 @@ jobs:
       # scripts/build-grammars.mjs); installed without saving them, as the package keeps no devDependencies
       - run: npm install --no-save --no-package-lock shiki@4.6.0 tm-grammars@1.32.22 fumadocs-core@16.19.5
       # that shiki/ is what scripts/build-grammars.mjs writes, scope snapshots on both regex engines, load orders in
-      # Shiki and through fumadocs' rehypeCode, the transformers, and what the directives and fypp add to tokenising
-      # time (at most 25%)
+      # Shiki and through fumadocs' rehypeCode, the transformers, code in upper case late in a long build (which only
+      # Node.js 23 to 25 can lose the colours of), and what the directives and fypp add to tokenising time (at most 25%)
       - run: npm run test:shiki
 
   gate:
@@ -81,6 +81,7 @@ jobs:
             --types node types/index.d.ts types/extract.d.ts types/pages.d.ts types/model.d.ts types/config.d.ts \
             types/math.d.ts types/react.d.ts types/shiki.d.ts types/mdx.d.ts types/source.d.ts types/mermaid.d.ts \
             types/remark.d.ts
+          node test/run.mjs types
       # what would be published, and that it holds the entry points' folders: remark/ (fumadocs-fortran/remark) and
       # schema/ (the IR's JSON Schema)
       - name: List what would be published

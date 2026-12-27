@@ -67,6 +67,8 @@ export default async function ({ ok, eq }) {
   eq(options.langs.map((l) => (typeof l === 'string' ? l : l.name)), ['python', 'fortran', 'fortran-fixed', 'fortran-directives', 'fortran-fypp'], 'langs');
   eq(options.transformers.map((t) => t.name), ['site', 'fumadocs-fortran:notation', 'fumadocs-fortran:directives'], 'transformers');
   ok(!('langAlias' in options), 'no langAlias');
+  eq([undefined, 0, 900].map((own) => fortranRehypeCode({ tokenizeTimeLimit: own }).tokenizeTimeLimit).concat(options.tokenizeTimeLimit),
+    [0, 0, 900, 0], "no time limit for a line, or the site's own");
   eq(base.langs, ['python'], 'base is not changed');
   eq(fortranRehypeCode().langs.length, 4, 'no base');
   ok(fortranRehypeCode({}, { fixedLineLength: 132 }).langs[1] === wide, 'options reach the grammars');

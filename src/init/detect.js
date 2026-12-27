@@ -15,6 +15,7 @@ import { FORD_DEFAULTS, fordSettings, readFordFile } from '../config/ford.js';
 import { discover, readText, toPosix } from '../source/files.js';
 import { resolveForm } from '../source/form.js';
 import { HAS_CPP, lineCount } from '../source/command.js';
+import { codeOf, constant, docsOf, entryOf, givenOf, linksOf, loaderOf, tells, uncommented } from './code.js';
 
 /**
  * The HPC guards: the cpp names of OpenMP, OpenACC, MPI and CUDA builds. Those the sources test go into the config's
@@ -260,7 +261,8 @@ export function fordPreprocessing(settings) {
 // ---------------------------------------------------------------- the site
 
 /** The packages init looks for in a site. */
-const PACKAGES = ['fumadocs-core', 'fumadocs-mdx', 'fumadocs-fortran', 'remark-math', 'rehype-katex', 'katex', 'pele'];
+const PACKAGES = ['fumadocs-core', 'fumadocs-mdx', 'fumadocs-fortran', 'remark-math', 'rehype-katex', 'katex', 'pele',
+  'fumadocs-feynman'];
 
 /** A version's three numbers, from a version or a range's first version (`^16.18.4`, `npm:@x/y@16.19.4`); or null. */
 export function versionOf(spec) {
@@ -297,10 +299,44 @@ function installedVersion(dir, name, top) {
 /** The first of some files of a folder that exists, as written (relative to it), or null. */
 const firstFile = (dir, names) => names.find((n) => isFile(path.join(dir, n))) ?? null;
 
-/** A string's value assigned to a name in a TypeScript text (`export const docsRoute = '/docs';`), or null. */
-const constant = (text, name) => new RegExp(
-  `\\b(?:const|let|var)\\s+${name}\\s*(?::[^=]+)?=\\s*(['"\`])([^'"\`\\n]*)\\1`,
-).exec(text ?? '')?.[2] ?? null;
+/** The file that a file of a site imports as `from`: by its path, or by the site's @/; null for any other. */
+function moduleFile(dir, file, from) {
+  const bases = /^\.\.?(?:\/|$)/.test(from) ? [path.resolve(path.dirname(file), from)]
+    : /^[@~]\//.test(from) ? ['', 'src'].map((d) => path.join(dir, d, from.slice(2))) : [];
+  const names = ['.ts', '.tsx', '.mts', '.js', '.jsx', '.mjs'].map((ext) => (base) => base + ext);
+  return bases.map((base) => base.replace(/\.[cm]?[jt]sx?$/, ''))
+    .flatMap((base) => [...names.map((name) => name(base)), ...names.map((name) => name(path.join(base, 'index')))])
+    .find(isFile) ?? null;
+}
+
+/**
+ * The string that a file of a site has under a name that it imports: that of the constant in the module, or in one that
+ * the module gets it from, as with `export * from './routes'`. Null or undefined where these do not tell.
+ */
+function importedString(dir, file, name, seen = new Set()) {
+  const link = linksOf(readFile(file) ?? '').find((l) => l.kind === 'import' && l.as === name);
+  return link && exportedString(dir, moduleFile(dir, file, link.from), link.name, seen);
+}
+
+/** The same of a name that a module exports: null for another value, and undefined where it exports none of that name. */
+function exportedString(dir, file, name, seen) {
+  const text = file && !seen.has(`${file} ${name}`) ? readFile(file) : null;
+  if (text === null) return undefined;
+  seen.add(`${file} ${name}`);
+  const exports = linksOf(text).filter((l) => l.kind === 'export');
+  const link = exports.find((l) => l.as === name);
+  if (link?.from) return exportedString(dir, moduleFile(dir, file, link.from), link.name, seen);
+  // one of its own, or with export { route as baseUrl } one that it imports, comes before those of an export *
+  if (link || new RegExp(`\\bexport\\s+(?:const|let|var)\\s+${name}(?![\\w$])`).test(codeOf(text))) {
+    const own = constant(text, link?.name ?? name);
+    return own === undefined ? importedString(dir, file, link?.name, seen) ?? null : own;
+  }
+  for (const { as, from } of exports) {
+    const string = as === '*' ? exportedString(dir, moduleFile(dir, file, from), name, seen) : undefined;
+    if (string !== undefined) return string;
+  }
+  return undefined;
+}
 
 /**
  * A folder read as a Fumadocs site, or null when it is none: a site's package.json depends on fumadocs-mdx.
@@ -309,8 +345,9 @@ const constant = (text, name) => new RegExp(
  * @returns {object|null} `dir`; `packages`: name → `{ spec, version }` of those of PACKAGES it depends on (`version`
  *   the installed one, else the one its range starts at, else null); `api`: `config` (source.config.ts) or `macro`
  *   (lib/source.ts with fumadocs-mdx/macro), or null; `mdxFile`, the file that defines the docs collection;
- *   `loaderFile`, the one that calls loader(); `contentDir`; `docsRoute`; `files`: the components, the global
- *   stylesheet and the root layout (each relative to the site, the template's name when the site has none);
+ *   `sourceConfig`, its source.config.ts; `loaderFile`, the one that calls loader(); `contentDir` and `docsRoute`, and
+ *   in `told` whether the two files tell them, as the template's stand for them otherwise; `files`: the components, the
+ *   global stylesheet and the root layout (each relative to the site, the template's name when the site has none);
  *   `scripts`, package.json's
  */
 export function readSite(dir, top = dir) {
@@ -328,42 +365,30 @@ export function readSite(dir, top = dir) {
   const loaderFile = firstFile(dir, ['lib/source.ts', 'src/lib/source.ts', 'lib/source.tsx', 'src/lib/source.tsx',
     'lib/source.js', 'src/lib/source.js']);
   const loaderText = loaderFile ? readFile(path.join(dir, loaderFile)) : null;
-  let api = null;
-  let mdxFile = null;
-  if (sourceConfig) {
-    api = 'config';
-    mdxFile = sourceConfig;
-  } else if (loaderText && /['"]fumadocs-mdx\/macro['"]/.test(loaderText)) {
-    api = 'macro';
-    mdxFile = loaderFile;
-  }
-  const mdxText = mdxFile ? readFile(path.join(dir, mdxFile)) : null;
-  const contentDir = /\bdefineDocs\s*\(\s*\{[\s\S]*?\bdir\s*:\s*(['"`])([^'"`\n]+)\1/.exec(mdxText ?? '')?.[2]
-    ?? 'content/docs';
-  // the loader's baseUrl: a string, or a constant of the loader's file or of a file beside it (lib/shared.ts)
-  let docsRoute = null;
-  const base = /\bloader\s*\(\s*\{[\s\S]*?\bbaseUrl\s*:\s*(?:(['"`])([^'"`\n]*)\1|([A-Za-z_$][\w$]*))/
-    .exec(loaderText ?? '');
-  if (base?.[2] !== undefined) docsRoute = base[2];
-  else if (base?.[3]) {
-    docsRoute = constant(loaderText, base[3]);
-    const near = path.join(dir, path.dirname(loaderFile));
-    let names = [];
-    try {
-      names = fs.readdirSync(near).filter((n) => /\.(?:[cm]?[jt]sx?)$/.test(n)).sort();
-    } catch {
-      // no folder: the default route
-    }
-    for (const n of names) docsRoute ??= constant(readFile(path.join(near, n)), base[3]);
-  }
+  const configText = sourceConfig ? readFile(path.join(dir, sourceConfig)) : null;
+  const { options, reads } = loaderOf(codeOf(loaderText ?? ''));
+  // beside a lib/source.ts with the macro API, a source.config.ts can hold other collections, or only the MDX options
+  // for them all. The docs are in the one whose collections come first here: those that the loader reads, content/docs,
+  // a defineDocs, others, none; of two alike they are in lib/source.ts, whose loader reads its own
+  const macro = /['"]fumadocs-mdx\/macro['"]/.test(uncommented(loaderText ?? ''));
+  const [inConfig, inLoader] = [configText, loaderText].map((text, i) => docsOf(text ?? '', reads, i === 1));
+  const api = sourceConfig && (!macro || inConfig.rank > inLoader.rank) ? 'config' : macro ? 'macro' : null;
+  const mdxFile = api === 'config' ? sourceConfig : api && loaderFile;
+  const docs = api === 'macro' ? inLoader : inConfig;
+  // the docs' loader's baseUrl: a string, or a constant of the loader's file, or one that it imports (lib/shared.ts)
+  const base = givenOf(loaderText ?? '', entryOf(options, 'baseUrl'));
+  const docsRoute = base.string ?? (base.name && importedString(dir, path.join(dir, loaderFile), base.name));
   return {
     dir,
     packages,
     api,
     mdxFile,
+    sourceConfig,
     loaderFile,
-    contentDir: contentDir.replace(/^\.\//, '').replace(/\/+$/, ''),
+    contentDir: docs.dir ?? 'content/docs',
     docsRoute: docsRoute ?? '/docs',
+    told: { contentDir: !api || (docs.told && docs.dir !== undefined && !(inConfig.isRead && inLoader.isRead)),
+      docsRoute: loaderText === null || (!!docsRoute && tells(options, 'baseUrl')) },
     files: {
       components: firstFile(dir, ['components/mdx.tsx', 'src/components/mdx.tsx', 'mdx-components.tsx',
         'src/mdx-components.tsx', 'components/mdx.jsx', 'src/components/mdx.jsx']) ?? 'components/mdx.tsx',

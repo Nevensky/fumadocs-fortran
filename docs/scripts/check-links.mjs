@@ -6,8 +6,9 @@
 //   path fumadocs-ui adds to it (import.meta.env.BASE_URL, which the build writes into the client chunk of the page
 //   actions), is that page's own Markdown copy, with the base path once;
 // - the absolute URLs of the metadata (canonical links, og:url, og:image and twitter:image), of sitemap.xml's <loc>
-//   and of the llms files are on the site's origin, and lead to a page or file of the export as its links must. A site
-//   with app/sitemap.ts must have exported sitemap.xml;
+//   and of the llms files are on the site's origin, and lead to a page or file of the export as its links must, but for
+//   an llms file's links to another site on that origin, as GitHub Pages serves an owner's projects. A site with
+//   app/sitemap.ts must have exported sitemap.xml;
 // - on this site's own export (out/), each page that moved (movedPages in docs/lib/shared.ts) is a redirect: a page
 //   whose meta refresh leads, at once, to its new address with the base path and the trailing slash, whose page and
 //   anchor exist; and no link leads to a moved page's old address;
@@ -143,6 +144,17 @@ function checkAbsolute(url, where, kind) {
 }
 
 /**
+ * Whether an absolute URL on the site's origin leads to another site there, as fumadocs-feynman's is beside this one on
+ * GitHub Pages: its path starts with neither the base path nor a page or folder of the export, which the path of a link
+ * that lost the base path does.
+ */
+function onAnotherSite(url) {
+  const [first] = url.slice(origin.length + 1).split(/[/?#]/);
+  if (!base || !first || `/${first}` === base.split('/', 2).join('/')) return false;
+  return !fs.existsSync(path.join(out, first)) && !fs.existsSync(path.join(out, `${first}.html`));
+}
+
+/**
  * One link to the site: the base path once, a trailing slash on pages, and the page and anchor exist. Returns false
  * when it found a problem.
  */
@@ -245,8 +257,8 @@ for (const f of files) {
     ];
     for (const [re, kind] of kinds) {
       for (const m of text.matchAll(re)) {
-        if (kind.startsWith('absolute')) checkAbsolute(m[1], f, `${kind} (llms)`);
-        else check(m[1], f, `${kind} (llms)`);
+        if (!kind.startsWith('absolute')) check(m[1], f, `${kind} (llms)`);
+        else if (!onAnotherSite(m[1])) checkAbsolute(m[1], f, `${kind} (llms)`);
       }
     }
   }

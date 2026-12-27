@@ -19,7 +19,7 @@ const SOURCE = [
   '!> Aliases: |proj|, |url|, |page|/tutorial/start.html, |page|/tutorial/index.html#top, |media|/logo.png, \\|proj| and |nope|.',
   'module geometry',
   '  implicit none',
-  '  !> A point.',
+  '  !> A point of |proj|.',
   '  type :: point',
   '    real :: x = 0',
   '    real :: y = 0',
@@ -142,6 +142,9 @@ export default async function ({ ok, eq, out }) {
   // <out>/media, where generate copies the media), an escaped one, an unknown one
   ok(geo.includes('Aliases: Geometry, /docs/api, /docs/guide/tutorial/start, /docs/guide/tutorial#top, '
     + './media/logo.png, \\|proj| and |nope|.'), 'the three built-in aliases and FORD\'s page links');
+  eq([built.inventory.entities.find((e) => e.name === 'point' && e.kind === 'type').summary,
+    geo.includes('"detail":"A point of Geometry."')], ['A point of Geometry.', true],
+  "in a type's summary too: the inventory's, and the one on its hover card");
   const noPages = buildPages(ir, { baseUrl: '/docs/api' }).pages.find((x) => x.path === 'geometry.mdx').mdx;
   ok(noPages.includes('Aliases: |proj|, /docs/api, |page|/tutorial/start.html'), 'without pages, |page| is no alias');
 

@@ -503,7 +503,7 @@ export async function buildOutputs(options) {
   // manifest
   if (scan) {
     const g = buildGuides(pages, { root, scan, resolve: result.resolve, aliases: result.inventory?.aliases, include,
-      read: readIncluded, out, baseUrl: base || '/', media, math: options.math });
+      read: readIncluded, out, baseUrl: base || '/', media, math: options.math, languages: options.languages });
     const guideKey = (rel) => toPosix(path.relative(root, path.join(guidesOut, rel)));
     const mine = [];
     for (const p of g.pages) {

@@ -190,7 +190,9 @@ The MDX options and the page schema of a Fumadocs site's docs collection, for `d
 ```ts
 import { withFortran } from 'fumadocs-fortran/mdx';
 
-function withFortran<T extends object = {}>(options?: T & FortranMdxOptions): MdxOptions<T>;
+function withFortran<T extends object = {}>(
+  options?: T & FortranMdxOptions & OwnPlugins<T>,
+): MdxOptions<T>;
 ```
 
 The site's own MDX options with what the generated pages need, for `applyMdxPreset()` or the `mdxOptions` of
@@ -215,14 +217,18 @@ const docs = defineDocs({
 | `api?` | `string \| readonly string[]` | none | The folders `generate` wrote, relative to the folder the site builds in, for [`remarkFortran`](#remarkfortran): the site's own pages link and embed their entities. |
 | `codeLinks?` | `boolean` | `false` | Links in the site's own Fortran code blocks: a name of the `api` folders' entities links to its page, else a library routine to the page its card links to. |
 
+The site's own `remarkPlugins` and `rehypePlugins` are lists, or functions of Fumadocs' list such as
+`(defaults) => [myPlugin, ...defaults]`, as `applyMdxPreset` takes them. `OwnPlugins<T>` gives such a function's
+parameter its type.
+
 Of the site's options, it sets these:
 
 | Option | What `withFortran` does |
 | --- | --- |
-| `rehypeCodeOptions` | Fumadocs' `rehypeCodeDefaultOptions` with the site's own over them, through [`fortranRehypeCode`](#fortranrehypecode): the Fortran grammars and transformers, and with `codeLinks` [`transformerFortranLinks`](#transformerfortranlinks). |
+| `rehypeCodeOptions` | Fumadocs' `rehypeCodeDefaultOptions` with the site's own over them, through [`fortranRehypeCode`](#fortranrehypecode): the Fortran grammars and transformers, no time limit for a line, and with `codeLinks` [`transformerFortranLinks`](#transformerfortranlinks). |
 | `remarkStructureOptions` | A `filterElement` that gives the search records the text of the `Fortran…` components, not their tags, and keeps other elements as the site's own filter does, or else Fumadocs' default. |
-| `remarkPlugins` | `remarkFortran` first, with `api`. remark-math and `remarkMdxMermaid` after the site's own plugins, with `math` and `graphs`, and with `codeLinks` a plugin that rebuilds a page when its references change. The search levels' plugin right before remark-structure. |
-| `rehypePlugins` | rehype-katex before `rehypeCode`, with `math`, so that KaTeX sets a maths block. A rehype-katex in the site's own list moves there, its options over those of `math`. |
+| `remarkPlugins` | `remarkFortran` first, with `api`. remark-math and `remarkMdxMermaid` after the site's own list, or in the one its function gets, with `math` and `graphs`, and with `codeLinks` a plugin that rebuilds a page when its references change. The search levels' plugin right before remark-structure. |
+| `rehypePlugins` | rehype-katex before `rehypeCode`, with `math`, so that KaTeX sets a maths block: in Fumadocs' list, or in what the site's function makes of it. A rehype-katex of the site's own moves there, its options over those of `math`. |
 
 `rehypeCodeOptions: false` and `remarkStructureOptions: false` stay `false`. A `TypeError` names an option of the
 wrong type, and `codeLinks` without Fumadocs' code blocks.
@@ -275,8 +281,8 @@ It reads the `fortran` field of a generated page's front matter, which `fortranP
 | `toc?` | `boolean` | `true` | `false` leaves the tables of contents as they are. |
 | `sidebar?` | `boolean \| { group?: number }` | `true` | `false` leaves the sidebar as it is. `group` is the longest run kept whole, 60 by default; `0` keeps every run whole. |
 
-It runs before the site's other plugins, so an icon plugin such as `lucideIconsPlugin` leaves the letters be. A
-`TypeError` names a `group` that is not a whole number of at least 0.
+Wherever it stands in the list, it runs before every plugin without `enforce: 'pre'`, so an icon plugin such as
+`lucideIconsPlugin` leaves the letters be. A `TypeError` names a `group` that is not a whole number of at least 0.
 
 ## fumadocs-fortran/remark [#fumadocs-fortran-remark]
 
@@ -293,7 +299,18 @@ function remarkFortran(options?: RemarkFortranOptions): (tree: object, file: obj
 It reads `[[links]]`, FORD's `|aliases|`, `{!file!}` lines and `<auto-fortran entity="…" />` elements in a site's
 own pages. [Use entries in your pages](/docs/guides/embed) shows each. [`withFortran`](#withfortran)'s `api` places it
 first among Fumadocs' remark plugins, before `remarkHeading`, where it must run. A `remarkFortran` in the site's own
-list moves there too.
+`remarkPlugins`, a list or a function, moves there too, so that the site's other plugins see the code blocks it puts in.
+
+A plugin of the site that writes `[[links]]` or `<auto-fortran>` elements has to run before it. Put that one in front of
+what `withFortran` makes:
+
+```ts title="lib/source.ts"
+const fortran = withFortran({ api: 'content/docs/api' });
+const mdxOptions = applyMdxPreset({
+  ...fortran,
+  remarkPlugins: (defaults) => [myPlugin, ...fortran.remarkPlugins(defaults)],
+});
+```
 
 | `RemarkFortranOptions` | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -600,12 +617,15 @@ import { fortranRehypeCode } from 'fumadocs-fortran/shiki';
 function fortranRehypeCode<T extends object = {}>(
   base?: T,
   options?: FortranLanguageOptions,
-): WithoutKeys<T, 'langs' | 'transformers'> & { langs: any[]; transformers: any[] };
+): WithoutKeys<T, 'langs' | 'transformers'> & { langs: any[]; transformers: any[]; tokenizeTimeLimit: number };
 ```
 
 Options for Fumadocs' `rehypeCode`: `base` with the grammars added to its `langs`, and the notation and directive
 transformers to its `transformers`. `rehypeCode` replaces its default transformers with those it gets, so pass
 `rehypeCodeDefaultOptions` as `base`. `withFortran` calls it; a site calls it only for grammars with other options.
+
+Shiki stops highlighting a line after 500 ms, a time that a busy machine reaches, and the rest of the line loses its
+colours. `fortranRehypeCode` turns that limit off, unless `base` sets a `tokenizeTimeLimit`.
 
 ### transformerFortranNotation [#transformerfortrannotation]
 

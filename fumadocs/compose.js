@@ -106,43 +106,58 @@ export function composeMdx(options = {}, plugins = {}) {
 /**
  * The options with remarkFortran (fumadocs-fortran/remark) first among the remark plugins, after fumadocs-mdx's
  * remarkInclude and before remarkHeading, remarkImage and remark-structure, which must see the headings, images and
- * text it puts in: withFortran's, from `api`, or the site's own in a list of its remarkPlugins, moved there, with
- * `api` for its folders unless it names its own. A list becomes a function form, which places the rest of it where
- * applyMdxPreset places a list, before remarkStructure (before the export of valueToExport without remarkStructure);
- * a function form gets remarkFortran before what it makes, unless that has one. With preset 'minimal', a list, with
+ * text it puts in, and before the site's own plugins, which must see its code blocks: withFortran's, from `api`, or the
+ * site's own in its remarkPlugins, a list or a function form, moved there, with `api` for its folders unless it names
+ * its own. A list becomes a function form, which places the rest of it where applyMdxPreset places a list, before
+ * remarkStructure (before the export of valueToExport without remarkStructure). With preset 'minimal', a list, with
  * remarkFortran first.
  */
 function firstFortran(out, api, plugins, minimal) {
   const own = out.remarkPlugins;
   const entry = api === undefined ? undefined : [remarkFortran, { api }];
   if (typeof own === 'function') {
-    if (!entry) return out;
     if (minimal) throw new TypeError("withFortran: with preset 'minimal', remarkPlugins must be a list");
     return {
       ...out,
-      remarkPlugins: (list) => {
-        const made = own(list);
-        return !Array.isArray(made) || hasPlugin(made, remarkFortran) ? made : [entry, ...made];
+      remarkPlugins: (fumadocs) => {
+        const made = own(fumadocs);
+        if (!Array.isArray(made)) return made;
+        const { first, rest } = takePlugin(made, remarkFortran, 'aliases', entry);
+        return [...first, ...rest];
       },
     };
   }
   const list = own ?? [];
   if (!Array.isArray(list)) throw new TypeError('withFortran: remarkPlugins must be a list or a function');
-  const theirs = list.find((e) => pluginOf(e) === remarkFortran);
-  if (!entry && !theirs) return out;
-  const options = { ...entry?.[1], ...(Array.isArray(theirs) ? theirs[1] : undefined) };
-  const first = [remarkFortran, options];
-  const rest = list.filter((e) => pluginOf(e) !== remarkFortran);
-  if (minimal) return { ...out, remarkPlugins: [first, ...rest] };
+  const { first, rest } = takePlugin(list, remarkFortran, 'aliases', entry);
+  if (!first.length) return out;
+  if (minimal) return { ...out, remarkPlugins: [...first, ...rest] };
+  // fumadocs-mdx leaves the false entries of a list out, as conditions make them, but not those a function gives
+  const theirs = rest.filter(Boolean);
   const exported = Array.isArray(out.valueToExport) && out.valueToExport.length > 0;
   return {
     ...out,
     remarkPlugins: (fumadocs) => {
       let at = fumadocs.findIndex((e) => pluginOf(e) === plugins.remarkStructure);
       if (at < 0) at = exported ? fumadocs.length - 1 : fumadocs.length;
-      return [first, ...fumadocs.slice(0, at), ...rest, ...fumadocs.slice(at)];
+      return [...first, ...fumadocs.slice(0, at), ...theirs, ...fumadocs.slice(at)];
     },
   };
+}
+
+/**
+ * One plugin's entries in a list as a list of one, `first`: its options over those of `entry`, withFortran's own, and
+ * its `key`, an object among them, over the entry's. The options of two in the list go together likewise, the later
+ * one's over the earlier one's. `first` is empty where neither has the plugin; `rest` is the list without it.
+ */
+function takePlugin(list, plugin, key, entry) {
+  const theirs = list.filter((e) => pluginOf(e) === plugin);
+  if (!entry && !theirs.length) return { first: [], rest: list };
+  const given = [entry, ...theirs].map((e) => (Array.isArray(e) ? e[1] : undefined));
+  const options = Object.assign({}, ...given);
+  const all = given.map((o) => o?.[key]).filter(Boolean);
+  if (all.length && all.every(isObject)) options[key] = Object.assign({}, ...all);
+  return { first: [[plugin, options]], rest: list.filter((e) => pluginOf(e) !== plugin) };
 }
 
 /**
@@ -183,30 +198,33 @@ function addRemark(own, extra, plugins, minimal) {
 }
 
 /**
- * The rehype plugins with rehype-katex first, before rehypeCode, so that a maths block is set by KaTeX rather than
- * highlighted as code. A list of the site's own goes where applyMdxPreset would place it, after rehypeCode, but for a
- * rehype-katex of its own, which moves to the front, its options over those of `math` and katexMacros under its
- * macros; a function form gets the list with KaTeX in it.
+ * The rehype plugins with rehype-katex before rehypeCode, so that a maths block is set by KaTeX rather than highlighted
+ * as code. With a list of the site's own it goes first, and the list where applyMdxPreset would place it, after
+ * rehypeCode. A function form gets fumadocs' list, and KaTeX goes into what it makes: right before rehypeCode, or first
+ * without it. A rehype-katex of the site's own is that one, its options over those of `math` and katexMacros under its
+ * macros; one that a function puts further ahead stays there.
  */
 function addKatex(own, katex, plugins, minimal) {
-  if (Array.isArray(own) && hasPlugin(own, katex[0])) {
-    const at = own.findIndex((entry) => pluginOf(entry) === katex[0]);
-    const theirs = (Array.isArray(own[at]) ? own[at][1] : undefined) ?? {};
-    katex = [katex[0], { ...katex[1], ...theirs, macros: { ...katex[1].macros, ...theirs.macros } }];
-    own = [...own.slice(0, at), ...own.slice(at + 1)];
+  const [plugin] = katex;
+  const isCode = (entry) => pluginOf(entry) === plugins.rehypeCode;
+  if (typeof own === 'function') {
+    if (minimal) throw new TypeError("withFortran: with preset 'minimal', rehypePlugins must be a list");
+    return (fumadocs) => {
+      const made = own(fumadocs);
+      if (!Array.isArray(made)) return made;
+      const { first, rest } = takePlugin(made, plugin, 'macros', katex);
+      const places = [made.findIndex((entry) => pluginOf(entry) === plugin), rest.findIndex(isCode)];
+      const [at = 0] = places.filter((i) => i >= 0).sort((a, b) => a - b);
+      return [...rest.slice(0, at), ...first, ...rest.slice(at)];
+    };
   }
-  if (minimal) {
-    if (typeof own === 'function') {
-      throw new TypeError("withFortran: with preset 'minimal', rehypePlugins must be a list");
-    }
-    return [katex, ...(own ?? [])];
-  }
-  if (typeof own === 'function') return (list) => own(hasPlugin(list, katex[0]) ? list : [katex, ...list]);
-  const mine = own ?? [];
-  if (!Array.isArray(mine)) throw new TypeError('withFortran: rehypePlugins must be a list or a function');
-  return (list) => {
-    const at = list.findIndex((entry) => pluginOf(entry) === plugins.rehypeCode) + 1;
-    return [katex, ...list.slice(0, at), ...mine, ...list.slice(at)];
+  const list = own ?? [];
+  if (!Array.isArray(list)) throw new TypeError('withFortran: rehypePlugins must be a list or a function');
+  const { first, rest } = takePlugin(list, plugin, 'macros', katex);
+  if (minimal) return [...first, ...rest];
+  return (fumadocs) => {
+    const at = fumadocs.findIndex(isCode) + 1;
+    return [...first, ...fumadocs.slice(0, at), ...rest.filter(Boolean), ...fumadocs.slice(at)];
   };
 }
 
