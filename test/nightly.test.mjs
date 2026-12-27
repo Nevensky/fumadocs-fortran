@@ -238,6 +238,13 @@ export default async function ({ ok, eq, here, out }) {
     const rows = limits.filter((line) => line.endsWith(`| the canary's ${leg} leg, weekly |`)).join('\n');
     return !rows.includes(core) || !rows.includes(mdx);
   }), [], "Limits' table has each leg's versions");
+  // docs.yml's weekly legs that install from npm: the pages describe more than npm's latest while the changelog has
+  // unreleased changes, and until npm has package.json's version
+  const weekly = fs.readFileSync(path.join(repo, '.github/workflows/docs.yml'), 'utf8');
+  const released = /\n {8}id: released\n {8}if: matrix\.released\n {8}run: \|\n((?: {10}.*\n)+)/.exec(weekly)?.[1] ?? '';
+  eq([...released.matchAll(/\b(?:el)?if (.+); then|(match=\w+)/g)].map(([, when, match]) => when ?? match),
+    ["grep -q '^## Unreleased' CHANGELOG.md", 'match=false', '[ "$want" = "$have" ]', 'match=true', 'match=false'],
+    'the weekly legs that install from npm run once npm has all that the pages describe');
   // a contributor installs the Shiki job's packages into the top folder, whose fumadocs-core a site built there gives
   // the package (docs/scripts/link-package.mjs): with another major than the site's, the build stops
   const shikiJob = fs.readFileSync(path.join(repo, '.github/workflows/ci.yml'), 'utf8').split('\n  shiki:\n')[1] ?? '';
