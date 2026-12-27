@@ -6,8 +6,8 @@
 # runs Get started as a reader would, then fetches the showcases' sources and generates them, builds the static site,
 # whose postbuild checks every link, anchor and page action of the export (docs/scripts/check-links.mjs), checks that
 # the export fits GitHub Pages, and only then uploads and deploys it. Once a week, and by hand with "weekly", the Get
-# started test runs in other ways instead (the latest create-fumadocs-app, Node.js 22 and 26, the page's install line
-# itself, from npm), and reports without deploying.
+# started test runs in other ways instead (the latest create-fumadocs-app, one with Fumadocs 16, Node.js 22 and 26, the
+# page's install line itself, from npm), and reports without deploying.
 name: Docs site
 
 on:
@@ -157,6 +157,10 @@ jobs:
           - leg: create-fumadocs-app@latest
             node: 24
             args: --scaffold latest
+          # a site on Fumadocs 16, which the guides fit too: the template that Get started had until 0.10.0
+          - leg: Fumadocs 16
+            node: 24
+            args: --scaffold 16.3.19
           # Node.js 22, the oldest release line the page names, and 26, the newest
           - leg: Node.js 22
             node: 22
