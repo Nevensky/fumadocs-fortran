@@ -5,7 +5,7 @@ All notable changes to fumadocs-fortran are listed here, in a section for each r
 the components' props, so pin the version you use. The model that `dump` prints is IR 1.x from 0.9.0 on, which a later
 1.x only extends.
 
-## Unreleased
+## 0.10.0 (2026-12-27)
 
 Builds on Fumadocs 17 as well as on 16, from 16.18.4 on, so a site can stay on 16. The generated pages change: after the
 update, run your reference script again and commit what it writes, on 16 too. Where no page of a reference changes, its
@@ -209,10 +209,10 @@ search dialog of its own, and say what no build reports.
   text ends a summary, also after a `\brief`. A comment that is a list alone has its first item for summary, and one
   laid out as a man page what stands after `NAME`. A paragraph may begin with a tag such as `<b>`.
 - **Headings in doc comments.** A heading is a bold paragraph of its own, where it ran into the text above and below it.
-  An underline makes a heading of one line, not of the whole paragraph above it. An HTML heading alone on its line, such
-  as `<h2>Method</h2>`, is a heading in every style, where its tags showed as text. In FORD's, so is `##Method`, with no
-  blank after its marks. A heading in a list item stays in the item. Lines indented as code right below a heading, a
-  rule or a block of code are code.
+  An underline makes a heading of a line that stands alone, no longer of a whole paragraph above it. An HTML heading
+  alone on its line, such as `<h2>Method</h2>`, is a heading in every style, where its tags showed as text. In FORD's,
+  so is `##Method`, with no blank after its marks. A heading in a list item stays in the item. Lines indented as code
+  right below a heading, a rule or a block of code are code.
 - **HTML in doc comments.** In FORD's style, three or more `<li>` items or `<tr>` rows without end tags, each on its
   line, stopped `generate` and `check` with a TypeError. An indented table, or a list in a list, showed its tags as text
   or as code. Bold around an HTML list, or text beside a `<p>` in a `<div>`, made a page that did not compile. So did

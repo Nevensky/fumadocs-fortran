@@ -5,8 +5,8 @@ Fortran API reference for [Fumadocs](https://www.fumadocs.dev/), the documentati
 comments in FORD, Doxygen or LAPACK style. Its pages, which your Fumadocs site builds with its own, show what
 high-performance computing (HPC) code uses: OpenMP, OpenACC, MPI and calls into BLAS, LAPACK and ScaLAPACK.
 
-fumadocs-fortran 0.9.1 installs from npm; its pages, options and components can still change before 1.0.0, while the
-model that dump writes stays at IR 1.x.
+fumadocs-fortran 0.10.0 installs from npm, for Fumadocs 16 and 17; its pages, options and components can still change
+before 1.0.0, while the model that dump writes stays at IR 1.x.
 
 ## Try it
 
