@@ -42,6 +42,14 @@ export default async function ({ ok, eq, here, out }) {
       "docs/scripts/phases/troubleshooting.mjs has a check for each entry of Troubleshooting");
   }
 
+  // ---- a command that updates the package names @latest. Without it, npm keeps to what package.json asks for: a range
+  // such as ^0.9.1, which ends before 0.10.0, or a GitHub spec. The guides' test cannot tell, as it installs a tarball
+  for (const rel of ['docs/content/docs/guides/site-setup.mdx', 'CHANGELOG.md']) {
+    const updates = read(rel).split('\n').filter((l) => /^\s*npm install\b.*\sfumadocs-fortran\b/.test(l));
+    ok(updates.length > 0 && updates.every((l) => /\sfumadocs-fortran@latest(\s|$)/.test(l)),
+      `${rel} updates the package to npm's latest: ${updates.join('; ')}`);
+  }
+
   // ---- the dev server: docs/package.json's dev script starts next dev without source maps, which the Showcase's
   // large pages need, and scripts/docs.sh dev runs that script rather than a next dev of its own
   ok(/\bnext dev\b.*--disable-source-maps/.test(JSON.parse(read('docs/package.json')).scripts?.dev ?? ''),

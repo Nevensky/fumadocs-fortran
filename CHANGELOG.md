@@ -7,9 +7,16 @@ the components' props, so pin the version you use. The model that `dump` prints 
 
 ## 0.10.0 (2026-12-27)
 
-Builds on Fumadocs 17 as well as on 16, from 16.18.4 on, so a site can stay on 16. The generated pages change: after the
-update, run your reference script again and commit what it writes, on 16 too. Where no page of a reference changes, its
-manifest does, which records the version.
+Builds on Fumadocs 17 as well as on 16, from 16.18.4 on, so a site can stay on 16. There, update the package alone, in
+the site's folder:
+
+```bash
+npm install fumadocs-fortran@latest
+```
+
+Without `@latest`, which the guides lacked, npm keeps to the range in `package.json`, and `^0.9.1` ends before 0.10.0.
+The generated pages change: after the update, run your reference script again and commit what it writes, on 16 too.
+Where no page of a reference changes, its manifest does, which records the version.
 
 ### Upgrading to Fumadocs 17
 
@@ -306,7 +313,7 @@ four weeks and no nightly run has lost a file. The first release on npm since 0.
 folder, replace the GitHub spec in its `package.json`:
 
 ```bash
-npm install fumadocs-fortran
+npm install fumadocs-fortran@latest
 ```
 
 Then run your reference script again, and commit what it writes: the pages change with the cards, tables and anchors
