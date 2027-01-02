@@ -1,12 +1,12 @@
 // FORD's page_dir and media_dir as MDX pages (SPEC §2.9, src/emit/guides.js), on test/fixtures/pages (page_dir doc,
 // media_dir doc/media, inside it as in stdlib): FORD's page metadata as front matter; each folder's meta.json
 // (ordered_subpage, then by title); headings with ids; links to the reference and between pages ([[links]], |page|,
-// relative .html and .md links, FORD's links one folder up); the includes (from md_base_dir, from the page's folder,
-// inside code); the files copied with the pages and the media copied into the reference's folder, as bytes, where
-// remark-image imports them (compiled with fumadocs-core's remarkImage where it can be imported); the diagnostics; a
-// run that changes nothing, then one that removes what is stale; pages.out on the output folder; a missing pages.dir;
-// media without pages (json-fortran's case); output.languages in the pages and the reference; FORD's metadata reader
-// and what is never copied into a content folder.
+// relative .html and .md links, FORD's links one folder up; those to a heading, from the reference too, checked); the
+// includes (from md_base_dir, from the page's folder, inside code); the files copied with the pages and the media copied
+// into the reference's folder, as bytes, where remark-image imports them (compiled with fumadocs-core's remarkImage
+// where it can be imported); the diagnostics; a run that changes nothing, then one that removes what is stale; pages.out
+// on the output folder; a missing pages.dir; media without pages (json-fortran's case); output.languages in the pages
+// and the reference; FORD's metadata reader and what is never copied into a content folder.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -214,8 +214,9 @@ export default async function ({ ok, eq, out }) {
   'pages.out on the output folder');
   ok(clash.files.get(`${A}/index.mdx`)?.includes('title: "API reference"'), 'and the reference\'s overview stays');
   const gone = await buildOutputs({ ...options, pages: { dir: 'nope', out: G } });
-  eq(gone.diagnostics.map(lines), ['src/geometry.f90:1 warning link-unresolved: [[install(page)]] links to nothing: no page '
-    + 'from pages.dir', 'pages.dir warning pages-folder: no folder nope: no page is converted'],
+  eq(gone.diagnostics.map(lines), [...['|page|/tutorial/index.html', '[[install(page)]]'].map((link) => 'src/geometry.f90:1 warning '
+    + `link-unresolved: ${link} links to nothing: no page from pages.dir`), 'pages.dir warning pages-folder: no folder nope: '
+    + 'no page is converted'],
   'a pages.dir that is not there: the reference\'s links to its pages name nothing');
   ok(![...gone.files.keys()].some((k) => k.startsWith(`${G}/`)), 'and no page');
 
@@ -260,6 +261,52 @@ export default async function ({ ok, eq, out }) {
     'doc/index.md:15 warning link-unresolved: ../module/gone.html links to nothing: no module gone in the project',
     'doc/index.md:41 warning link-unresolved: ../module/none.html links to nothing: no module none in the project',
   ], 'a link one folder up to nothing: link-unresolved at its line, a source file without repo.url told apart');
+
+  // ---- links to a page's heading, from a doc comment, the introduction and another page: one that is not there leads
+  // to the page, and is named at its line
+  const at = path.join(out, 'guides-headings');
+  fs.rmSync(at, { recursive: true, force: true });
+  fs.mkdirSync(path.join(at, 'src'), { recursive: true });
+  fs.mkdirSync(path.join(at, 'doc/specs'), { recursive: true });
+  fs.writeFileSync(path.join(at, 'src/m.f90'), ['!> [Here](../page/specs/solver.html#solve), [gone](../page/specs/solver.html#gone),',
+    '!> |page|/specs/solver.html#own. |page|/specs/solver.html#lost. `|page|/specs/solver.html#code`',
+    '!> [None](../page/specs/none.html#solve), |page|/none.html and [folder](../page/index.html#to-solver).',
+    '!>', '!> [f](../page/specs/solver.html#f(x)) (|page|/specs/solver.html#f(x)) [g](<../page/specs/solver.html#g>).',
+    'module m', 'end module m', ''].join('\n'));
+  fs.copyFileSync(path.join(FIXTURE, 'doc/logo.png'), path.join(at, 'doc/logo.png'));
+  fs.writeFileSync(path.join(at, 'doc/index.md'), ['title: Guide', '', '## To [[solver(page)]]', '', '[Good](specs/solver.html#solve),',
+    '[bad](specs/solver.html?q=1#bad), [up](../page/specs/solver.html#up), [alias](|page|/specs/solver.html#alias)', '',
+    '[Top](specs/solver.html#top), [empty](specs/solver.html#), [ref][r], [gone](../page/gone.html#x).', '',
+    '[r]: specs/solver.html#ref', ''].join('\n'));
+  // as FORD 7.0.13 has them: a formula gives its TeX, an image nothing
+  const tags = ['<a name="named"></a> <span id="span">s</span> <a name="f(x)"></a>', '<div id="div">', 'In it.', '</div>'];
+  fs.writeFileSync(path.join(at, 'doc/specs/solver.md'), ['title: Solver', '', '## Solve', '', '## The $x^2$ of `f(x)`', '',
+    '## Logo ![A logo](../logo.png)', '', '## Own {#own}', '', ...tags, ''].join('\n'));
+  const S = '/docs/guide/specs/solver';
+  const linked = await buildOutputs({ root: at, sources: ['src'], out: 'api', baseUrl: '/docs/api',
+    intro: '[Solve](page/specs/solver.html#solve) and [no](page/specs/solver.html#no).\n\n'
+      + ['the-x2-of-fx', 'logo', 'named', 'span', 'div'].map((id) => `[${id}](page/specs/solver.html#${id})`).join(' '),
+    pages: { dir: 'doc', out: 'guide', baseUrl: '/docs/guide' } });
+  const hrefs = (file) => [...(linked.files.get(file) ?? '').matchAll(/\]\(([^)]*)\)/g)].map((m) => m[1]);
+  eq(hrefs('api/m.mdx'), [`${S}#solve`, S, '/docs/guide/specs/none#solve', '/docs/guide#to-solver', `${S}#f(x`, S],
+    'from a doc comment: to a heading, to the page for want of one, to a page that is not there as before');
+  ok(linked.files.get('api/m.mdx').includes(`\n${S}#own. ${S}. \`|page|/specs/solver.html#code\`\n`), 'and so with |page|, outside code');
+  ok(linked.files.get('api/m.mdx').includes(`\n[f](${S}#f(x)) (${S}#f(x)) [g](${S}).\n`), 'parentheses pair in an id');
+  eq(hrefs('api/index.mdx').filter((u) => u.startsWith(S)), [`${S}#solve`, S, ...['the-x2-of-fx', 'logo', 'named', 'span', 'div']
+    .map((id) => `${S}#${id}`)], "from the introduction, to the page's HTML too");
+  eq(hrefs('guide/index.mdx'), [S, `${S}#solve`, `${S}?q=1`, S, S, `${S}#top`, `${S}#`, '../page/gone.html#x'],
+    'from another page; # and #top are the top of each page');
+  ok(linked.files.get('guide/index.mdx').includes(`\n[r]: ${S}\n`), 'and from a link definition');
+  eq(linked.diagnostics.map(lines), [
+    ['output.intro:1', 'page/specs/solver.html#no'], ['src/m.f90:1', '../page/specs/solver.html#gone'],
+    ['src/m.f90:2', '|page|/specs/solver.html#lost'],
+    ['src/m.f90:3', '../page/specs/none.html#solve', 'no page specs/none'], ['src/m.f90:3', '|page|/none.html', 'no page none'],
+    ['src/m.f90:5', '../page/specs/solver.html#g'],
+    ['doc/index.md:6', 'specs/solver.html?q=1#bad'], ['doc/index.md:6', '../page/specs/solver.html#up'],
+    ['doc/index.md:6', '|page|/specs/solver.html#alias'], ['doc/index.md:8', '../page/gone.html#x', 'no page or file gone.html'],
+    ['doc/index.md:10', 'specs/solver.html#ref'],
+  ].map(([at, link, none]) => `${at} warning link-unresolved: ${link} links to ${none ? `nothing: ${none} in pages.dir`
+    : `the page, which has no ${/#.*/.exec(link)[0]}`}`), 'each named as it is written, at its line');
 
   // ---- media without pages (json-fortran: media_dir, no page_dir): copied into the reference's folder all the same
   const jf = path.join(out, 'guides-media');

@@ -123,7 +123,7 @@ outside code. Doxygen and LAPACK comments keep it as written.
 | Alias | Value | Set by |
 | --- | --- | --- |
 | `\|url\|` | The reference's URL, `output.baseUrl`. | built in |
-| `\|page\|` | The converted pages' URL, `pages.baseUrl`. `\|page\|/a/b.html` leads to the page `a/b` under it and `\|page\|/a/index.html` to `a`, anchors kept. So does a comment's link to `../page/a/b.html`, as FORD's output needs it. | built in, with `pages.dir` |
+| `\|page\|` | The converted pages' URL, `pages.baseUrl`. `\|page\|/a/b.html` leads to the page `a/b` under it and `\|page\|/a/index.html` to `a`, anchors kept. So does a comment's link to `../page/a/b.html`, as FORD's output needs it. Broken ones are reported as in [Pages](#pages) (unreleased). | built in, with `pages.dir` |
 | `\|media\|` | The path from the page to `<output.dir>/media`, where `pages.media` is copied: `./media` from a unit's page, the overview and the hpc page, `../media` from a split unit's pages. | built in, with `pages.media` |
 | `\|NAME\|` of an external project | That project's address, when it is an `http` or `https` one. | `external` |
 | `\|NAME\|` | Its text. | `docs.aliases` (FORD's `alias`) |
@@ -149,11 +149,11 @@ FORD's `page_dir` (`pages.dir`) becomes MDX pages under `pages.out`, at `pages.b
 | URLs | `pages.baseUrl`, then the page's folders and name, each encoded as Fumadocs encodes slugs; an `index.md` has its folder's URL. |
 | Metadata | Read as in a project file: `title`, `author`, `date`, `ordered_subpage` and `copy_subdir`, other keys ignored. A page without a title is named after its file, an `index.md` after its folder. |
 | Order | Each folder's sidebar lists `ordered_subpage`'s entries first, then the other pages and folders by title. An entry that names nothing is `subpage-missing` (warning). |
-| Body | Read as a FORD doc: headings kept, with FORD's ids, such as `solve` for `## Solver {#solve}`, made unique on the page; `[TOC]` dropped; `[[links]]` and aliases as in doc comments; notes as callouts; maths. |
+| Body | Read as a FORD doc: headings kept, with FORD's ids, such as `solve` for `## Solver {#solve}` and `the-x2-norm` for `## The $x^2$ norm`, made unique on the page; `[TOC]` dropped; `[[links]]` and aliases as in doc comments; notes as callouts; maths. |
 | Includes | `{!file!}` is read on every line, code blocks included, as FORD's markdown-include does: from `md_base_dir` (`docs.includeRoot`) first, then from the page's folder. Only from under the root, and never a file into itself. |
 | Links | Relative links of Markdown links, images, reference definitions and HTML `href` and `src`: `x.html`, `x.md`, `x/` and `x/index.html` lead to that page, anchors kept. |
 | FORD's links | One folder up: `../index.html` leads to the reference's overview, `../page/…` to the pages, `../media/…` to the media, and `../module/x.html` (or `type`, `interface`, `proc`, `program`, `blockdata`, `sourcefile`) to the entity. |
-| Broken links | A relative link to no page or file is `link-unresolved` (warning), at the page's line. |
+| Broken links | A relative link to no page or file is `link-unresolved` (warning), at the page's line. So is one to an anchor that its page lacks, neither a heading's id nor one of its HTML, and it leads to the page without the anchor (unreleased). The links that doc comments and the overview's introduction have to the pages are held to the same (unreleased). |
 | Images | Kept when their files are copied or are in the media, an HTML `<img>` with a relative `src` as a Markdown image. An image whose file is not written shows its alt text. |
 | Copies | To the same place under `pages.out`: the other files of a folder that holds a page, the folders a page's `copy_subdir` names, and any file under `pages.dir` that a page links to or shows. |
 | Never copied | A file Fumadocs reads as content (`.md`, `.mdx`, `.json`, `.yaml`, `meta.js`, `meta.ts`): `copy-skipped` (info). Dot files and folders, `name~` backups, `node_modules`, the output folders and `pages.media` are left out. |

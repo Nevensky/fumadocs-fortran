@@ -582,6 +582,13 @@ export function htmlTag(s) {
   };
 }
 
+// where a link's address starts, after ]( or a definition's ]:, and one in angle brackets, which may hold blanks
+const ADDRESS_START = /(?:(?<!\\)\]\(|^[\s>]*\[(?!\^)(?:[^\]\\]|\\.)+\]:)\s*$/;
+const BRACKETED = /^<((?:[^<>\\]|\\.)*)>(?=\s*\)|\s+["'(]|\s*$)/;
+/** An image, with its alt text and its address, in angle brackets or as it is, where parentheses pair. */
+export const IMAGE = new RegExp(/!\[((?:[^[\]\\]|\\.)*)\]\(\s*(?:<([^<>]*)>|(?!<)((?:[^\s()\\]|\\\S|\([^\s()]*\))*))/.source
+  + /(?:\s+(?:"[^"]*"|'[^']*'|\([^()]*\)))?\s*\)/.source, 'y');
+
 // one line of Markdown text, escaped for MDX; HTML tags become markers resolved by resolveTags
 function inline(line, tags) {
   let out = '';
@@ -617,8 +624,9 @@ function inline(line, tags) {
     // an image from a URL or a site path stays; one from a relative path or a FORD alias (|media|/logo.png), which a
     // fumadocs site's build would fail to import, is shown as its alt text
     if (c === '!' && line[k + 1] === '[') {
-      const img = /^!\[((?:[^\[\]\\]|\\.)*)\]\(\s*<?([^\s)>]*)>?(?:\s+(?:"[^"]*"|'[^']*'))?\s*\)/.exec(line.slice(k));
-      if (img && !/^(https?:|data:|\/)/i.test(img[2])) {
+      IMAGE.lastIndex = k;
+      const img = IMAGE.exec(line);
+      if (img && !/^(https?:|data:|\/)/i.test(img[2] ?? img[3])) {
         if (img[1].trim()) out += `*${inline(img[1].trim(), tags)}*`;
         k += img[0].length;
         continue;
@@ -631,6 +639,13 @@ function inline(line, tags) {
           k = end + 3;
           continue;
         }
+      }
+      const address = BRACKETED.exec(line.slice(k));
+      if (address && ADDRESS_START.test(line.slice(0, k))) {
+        out += address[1] === '' ? '<>' : address[1].replace(/\\.|[ ()]|[{}$]/g, (c) => (c.length > 1 ? c : /[ ()]/.test(c)
+          ? `%${c.charCodeAt(0).toString(16)}` : `\\${c}`));
+        k += address[0].length;
+        continue;
       }
       const auto = /^<((?:https?|ftp|mailto):[^\s<>]+)>/.exec(line.slice(k));
       if (auto) {

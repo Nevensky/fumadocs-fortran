@@ -3550,3 +3550,66 @@ x = 1
 - two
 
 </Callout>
+
+==== a command in a formula is TeX
+@note The phase $\theta = \arg G$ of [[green]]. @endnote
+Or \( \arg G \), and alone:
+$$
+\theta =
+\arg G
+$$
+---- page
+<Callout type="info" title="Note">
+
+The phase $\theta = \arg G$ of `green`.
+
+</Callout>
+
+Or $\arg G$, and alone:
+$$
+\theta =
+\arg G
+$$
+
+==== a command in code is shown
+Solves [[solve]], where Doxygen has `a \param x`:
+
+~~~fortran
+!> \brief Solves.
+!! @param x The x.
+~~~
+---- page
+Solves `solve`, where Doxygen has `a \param x`:
+
+~~~f90
+!> \brief Solves.
+!! @param x The x.
+~~~
+
+==== a link's address in angle brackets is one, its blanks as %20
+See [it](<https://a.org/x(1)>), [a file](<https://a.org/my {file}.pdf> "The file") and [[green]] in [b](<#b>).
+![A plot](<https://a.org/a plot.png>) and ![its source](<a plot.py>), as in [the paper].
+
+[the paper]: <https://a.org/p?a=1&b=2>
+
+But <https://a.org/> and [1]: <https://a.org/>, and x\](<b>) and [x](<b>y</b>).
+---- page
+See [it](https://a.org/x%281%29), [a file](https://a.org/my%20\{file\}.pdf "The file") and `green` in [b](#b).
+![A plot](https://a.org/a%20plot.png) and *its source*, as in [the paper].
+
+[the paper]: https://a.org/p?a=1&b=2
+
+But [https://a.org/](https://a.org/) and [1]: [https://a.org/](https://a.org/), and x\](&lt;b&gt;) and [x](<b>y</b>).
+
+==== an address holds no maths, and parentheses pair in it
+See [norm](https://en.wikipedia.org/wiki/Norm_\(mathematics\)) with \(x\), [it](https://a.org/$p$q) and <https://a.org/$r$s>,
+or <a href="https://a.org/$t$u">this</a> and [that], but [1](\(n\)) is $n$.
+![A plot](plots/plot(1).png "One") and [none](<> "T").
+
+[that]: https://a.org/\(v\)
+---- page
+See [norm](https://en.wikipedia.org/wiki/Norm_\(mathematics\)) with $x$, [it](https://a.org/\$p\$q) and [https://a.org/\$r\$s](https://a.org/$r$s),
+or [this](https://a.org/$t$u) and [that], but [1]($n$) is $n$.
+*A plot* and [none](<> "T").
+
+[that]: https://a.org/\(v\)

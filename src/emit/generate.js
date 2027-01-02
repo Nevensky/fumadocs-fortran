@@ -10,7 +10,7 @@ import { extract } from '../extract.js';
 import { loadExternal } from '../model/external.js';
 import { readIR } from '../model/ir.js';
 import { readText, toPosix } from '../source/files.js';
-import { buildGuides, copySkipped, GUIDES_OUT, mediaFiles, scanGuides } from './guides.js';
+import { buildGuides, copySkipped, guideFiles, GUIDES_OUT, mediaFiles, scanGuides } from './guides.js';
 import { modulesJsonText } from './inventory.js';
 import { buildPages } from './pages.js';
 import { searchLine } from './search.js';
@@ -457,7 +457,6 @@ export async function buildOutputs(options) {
         + 'their own, so none is written');
     } else scan = scanGuides(pages, { root, exclude: [out, guidesOut, options.public] });
   }
-  const pageFiles = options.pageFiles ?? scan?.pageFiles ?? (pages?.dir ? [] : undefined);
   // FORD's media_dir: copied as it is into the output folder's media folder, where FORD puts it, listed in its manifest.
   // Read before the pages, which keep an image of a file that is copied (mediaFiles) and show any other as its alt text
   let media = null;
@@ -477,6 +476,12 @@ export async function buildOutputs(options) {
       for (const s of found.skipped) guideNotes.push(copySkipped(shown(s.from), s.kind));
     }
   }
+  const base = String(options.baseUrl ?? '/docs/api').replace(/\/$/, '');
+  const guideOptions = { root, scan, include, read: readIncluded, out, baseUrl: base || '/', media, math: options.math,
+    languages: options.languages };
+  // the pages that the docs' links go to, with what the links to their headings are checked against
+  const guidePages = scan && guideFiles(pages, guideOptions);
+  const pageFiles = options.pageFiles ?? guidePages ?? (pages?.dir ? [] : undefined);
   const result = buildPages(ir, { ...options, include, readSource, externalProjects, pageFiles,
     ...(media ? { mediaFiles: [...media.files] } : {}) });
 
@@ -495,15 +500,14 @@ export async function buildOutputs(options) {
     files.set(key(`media/${c.path}`), c.bytes);
     own.push(`media/${c.path}`);
   }
-  const base = String(options.baseUrl ?? '/docs/api').replace(/\/$/, '');
   const repo = options.repo?.url ? { url: options.repo.url, rev: options.repo.rev ?? 'main',
     ...(options.repo.root ? { root: options.repo.root } : {}) } : undefined;
   files.set(key(MANIFEST), manifestText(own, { baseUrl: base || '/', repo, inventory: result.inventory }));
   // FORD's page_dir: the converted pages, their folders' meta.json, the files copied with them, and their folder's own
   // manifest
   if (scan) {
-    const g = buildGuides(pages, { root, scan, resolve: result.resolve, aliases: result.inventory?.aliases, include,
-      read: readIncluded, out, baseUrl: base || '/', media, math: options.math, languages: options.languages });
+    const g = buildGuides(pages, { ...guideOptions, pageFiles: guidePages, resolve: result.resolve,
+      aliases: result.inventory?.aliases });
     const guideKey = (rel) => toPosix(path.relative(root, path.join(guidesOut, rel)));
     const mine = [];
     for (const p of g.pages) {

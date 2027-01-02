@@ -8,14 +8,14 @@
 // Doxygen and LAPACK text is not Markdown, so it is escaped as plain text: `B(LDB,*)` must not become emphasis.
 
 import {
-  escapeText, safeMarkdown, plainText, inlineCode, stripHtmlComments, codeLang, fenceInfo, headingParts, headingText,
-  mdLink, htmlTag, resolveTags, tidy, decodeRefs,
+  IMAGE, escapeText, safeMarkdown, plainText, inlineCode, stripHtmlComments, codeLang, fenceInfo, headingParts,
+  headingText, mdLink, htmlTag, resolveTags, tidy, decodeRefs,
 } from '../emit/mdx.js';
 import {
   HEADING, HTML_HEADING, LIST_ITEM, RULE, TABLE_DELIM, blockTags, codeLines, codeSpans, columns, detab, escapeTicks,
   fenceAt, fenceOf, fencedLines, inSpan, joinAddresses, joinSpans, textStart,
 } from './markdown.js';
-import { extractMath, restoreMath, mathAsText, cleanControls } from './math-spans.js';
+import { extractMath, restoreMath, mathAsText, mathAsWritten, cleanControls } from './math-spans.js';
 
 /**
  * @typedef {{ dir: string, line: number, lines: string[] }} DocBlock
@@ -98,6 +98,10 @@ const FORD_META = new Set([
 // Doxygen: a structural command, an admonition in its backslash form (@note and its kin are FORD environments), an
 // inline command with its argument, or Doxygen's maths
 const DOXY = /(^|\s)[@\\](brief|short|details|param|tparam|returns?|retval|author|authors|date|version|ingroup|defgroup|addtogroup|file|par|verbatim|code|see|sa|deprecated|since|pre|post|invariant|copyright|fn|exception|throws?)\b|(^|\s)\\(note|warning|todo|bug|attention|remarks?|li|arg)\b|(^|\s)[@\\](b|c|e|p|a|em)\s+\S|[@\\]f[$[]|^\s*[@\\](?:\{\s*$|\})/m;
+// Doxygen's maths, which stays a sign of it where the maths is lifted out
+const DOXY_MATH = /[@\\]f[$[]/;
+// where maths or code can start
+const NO_PROSE = /[$`]|~~~|\\[([]|\\begin\{|\.\. math::/;
 const ENV = { note: ['info', 'Note'], warning: ['warn', 'Warning'], todo: ['info', 'To do'], bug: ['error', 'Bug'], history: ['info', 'History'], attention: ['warn', 'Attention'], remark: ['info', 'Remark'], remarks: ['info', 'Remarks'], deprecated: ['warn', 'Deprecated'] };
 
 /**
@@ -106,15 +110,19 @@ const ENV = { note: ['info', 'Note'], warning: ['warn', 'Warning'], todo: ['info
  * @param {{ resolve?: (name: string, child?: string, how?: { kind?: string, childKind?: string }) => LinkTarget,
  *   style?: string, name?: string, math?: 'katex'|'code', languages?: string[], ns?: string,
  *   include?: (file: string) => string|null, aliases?: Record<string, string>,
+ *   page?: (path: string, hash: string, written: string) => Exclude<LinkTarget, string | null>, top?: boolean,
  *   headings?: boolean | { ids?: Set<string> },
  *   report?: (d: { code: string, severity: 'warning'|'info', message: string, line: number }) => void }} [opts]
  *   resolve: a name's link (FORD's [[links]] pass the kinds they name, lower-case); math: 'code' shows maths as code,
  *   for a site without remark-math; languages: the code blocks a plugin of the site draws, which keep their language
  *   (codeLang); ns: a prefix, unique on the page, for the doc's footnote and link labels; include: reads a FORD
  *   {!file!} include; aliases: FORD's |name| aliases (|page|/a/b.html becomes the page's URL when `page` is one);
- *   headings: Markdown headings stay headings, each with a unique id ([#id]), instead of bold paragraphs (ids taken
- *   from `ids`, which gets them); report: a [[link]] that names nothing (link-unresolved, a warning) and an alias that
- *   is none (alias-unknown, info), at the line of the doc block that holds it
+ *   page: what a link to one of FORD's pages leads to (pageLinker), by its path, /a/b.html, its #id and the link as
+ *   written; top: the doc is a project file's text, which stands at the top of FORD's output, so that its links to
+ *   those pages are page/a/b.html, not ../page/a/b.html; headings: Markdown headings stay headings, each with a unique
+ *   id ([#id]), instead of bold paragraphs (ids taken from `ids`, which gets them); report: a [[link]] that names
+ *   nothing or a link that `page` finds broken (link-unresolved, a warning) and an alias that is none (alias-unknown,
+ *   info), at the line of the doc block that holds it
  * @returns {Doc}
  */
 export function renderDoc(blocks, opts = {}) {
@@ -140,17 +148,30 @@ export function renderDoc(blocks, opts = {}) {
   while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
   if (!lines.length) return empty;
   const text = lines.join('\n');
-  const style = opts.style ?? (DOXY.test(text) ? (/\\verbatim/.test(text) && /\\param\[/.test(text) ? 'lapack' : 'doxygen') : 'ford');
+  const style = opts.style ?? (isDoxygen(text) ? (/\\verbatim/.test(text) && /\\param\[/.test(text) ? 'lapack' : 'doxygen') : 'ford');
   // maths is lifted out before anything is escaped, and put back at the end
   const { text: lifted, spans } = extractMath(text, { doxygen: style !== 'ford' });
   const lifts = lifted.split('\n');
-  const doc = style === 'ford' ? renderFord(lifts, opts) : renderDoxygen(lifts, style, opts);
+  const doc = style === 'ford' ? renderFord(lifts, { ...opts, maths: spans }) : renderDoxygen(lifts, style, opts);
   if (!spans.length) return doc;
   const back = (s) => (typeof s === 'string' ? restoreMath(s, spans, opts.math) : s);
   const params = {}, paramTypes = {};
   for (const [k, v] of Object.entries(doc.params)) params[k] = back(v);
   for (const [k, v] of Object.entries(doc.paramTypes)) paramTypes[k] = mathAsText(v, spans);
   return { ...doc, summary: back(doc.summary), body: back(doc.body), returns: back(doc.returns), params, paramTypes };
+}
+
+/**
+ * Whether a doc is Doxygen's: its prose holds a command, or it has Doxygen's maths. A formula's `\arg G` is TeX, and
+ * code only shows what a comment can say. A command before any of these is in the prose, which needs no second reading.
+ */
+function isDoxygen(text) {
+  const command = DOXY.exec(text);
+  if (!command) return false;
+  const other = text.search(NO_PROSE);
+  if (other < 0 || command.index + command[0].length <= other) return true;
+  const { text: prose, spans } = extractMath(text, { prose: true });
+  return DOXY.test(prose) || spans.some((s) => DOXY_MATH.test(s.src));
 }
 
 /** Removes the indentation every non-blank line shares. */
@@ -164,10 +185,14 @@ export function dedent(lines) {
   return min === Infinity || min === 0 ? lines.slice() : lines.map((l) => l.slice(Math.min(min, l.length - l.trimStart().length)));
 }
 
-/** The line of the first block line that holds `text`; the first block's line when none does. */
+/**
+ * The line of the first block line that holds `text`, whose last word goes on no further there (`x.html#a` is not in
+ * `x.html#ab`); the first block's line when none does.
+ */
 function lineOf(blocks, text) {
+  const whole = new RegExp(`${text.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')}${/\w$/.test(text) ? '(?![\\w-])' : ''}`);
   for (const b of blocks) {
-    const k = b.lines.findIndex((l) => l.includes(text));
+    const k = b.lines.findIndex((l) => whole.test(l));
     if (k >= 0) return b.line + k;
   }
   return blocks[0]?.line ?? 0;
@@ -298,7 +323,7 @@ function renderFord(lines, opts) {
   }
   let rest = joinSpans(joinAddresses(lines.slice(i)).lines);
   while (rest.length && !rest[0].trim()) rest.shift();
-  if (opts.aliases) rest = fordAliases(rest, opts.aliases, opts.diag);
+  if (opts.aliases) rest = fordAliases(rest, opts);
   if (opts.ns) rest = namespaceLabels(rest, opts.ns);
   const conv = (s) => safeMarkdown(fordLinks(s, opts), { math: opts.math, languages: opts.languages });
   // with `headings`, the headings of the text (not of a note) are lifted out before it is made safe, and put back as
@@ -312,8 +337,13 @@ function renderFord(lines, opts) {
     for (const h of lifted.heads) if (h.id) h.id = uniqueId(h.id, ids);
     return conv(lifted.text).replace(HEADING_MARK, (m, k) => {
       const h = lifted.heads[Number(k)];
-      const inner = conv(h.text).replace(/\s*\n\s*/g, ' ').trim();
-      return `${'#'.repeat(h.depth)} ${inner} [#${h.id ?? uniqueId(headingSlug(plainText(inner)), ids)}]`;
+      const title = (t) => conv(t).replace(/\s*\n\s*/g, ' ').trim();
+      const inner = title(h.text);
+      const slug = () => {
+        const bare = withoutImages(h.text);
+        return headingSlug(mathAsWritten(plainText(bare === h.text ? inner : title(bare)), opts.maths));
+      };
+      return `${'#'.repeat(h.depth)} ${inner} [#${h.id ?? uniqueId(slug(), ids)}]`;
     });
   };
   // a note's callout stands where the note does, in its list item for one
@@ -446,28 +476,46 @@ function fordLinks(s, opts) {
 /** A resolver's answer as a URL, or null (Doxygen's \ref, \see and \copydoc). */
 const urlOf = (r) => (typeof r === 'string' ? r : r?.url ?? null);
 
+// one of FORD's pages after page_dir's address: its path, /a/b.html, and its #id, in which parentheses pair, without
+// the punctuation after that
+const PAIR = String.raw`\([^\s|()"'<>]*\)`;
+const PAGE = String.raw`(\/[^\s|)"'<>]*?\.html(?![\w/-]))`
+  + String.raw`(#(?:(?:[^\s|()"'<>]|${PAIR})*(?:[^\s|()"'<>.,;:!?]|${PAIR}))?)?`;
+const pageLink = (up) => new RegExp(String.raw`(\]\(\s*<?|\bhref\s*=\s*["'])(${up}page${PAGE})`, 'g');
 /** A link from an entity's page to one of page_dir's: FORD's output has both one folder down, the latter in `page`. */
-const UP_TO_PAGE = /(\]\(\s*<?|\bhref\s*=\s*["'])\.\.\/+page(?=\/[^\s)"'<>]*\.html)/g;
+const UP_TO_PAGE = pageLink(String.raw`\.\.\/+`);
+/** And from a project file's text, at the top of the output. */
+const TOP_TO_PAGE = pageLink(String.raw`(?:\.\.?\/+)?`);
+const ALIAS = new RegExp(String.raw`(?<!\\)\|([^ |][^|]*?)\|(?:${PAGE})?`, 'g');
+
+/** The URL under `base` that FORD's page at `path` has: /a/b.html is a/b, and /a/index.html the folder a. */
+const pageUrl = (base, path) => `${base}${path.replace(/\.html$/, '').replace(/\/index$/, '')}` || '/';
 
 /**
  * FORD's |name| aliases, outside code. FORD's `|page|/a/b.html` becomes the page's URL, `<page>/a/b` (and
- * `|page|/a/index.html` the folder's, `<page>/a`), and so does a link to `../page/a/b.html`. A name that is no alias
- * stays as written, and is reported (alias-unknown) when it reads as a name, outside a table row.
+ * `|page|/a/index.html` the folder's, `<page>/a`), and so does a link to `../page/a/b.html` (`page/a/b.html` at the
+ * `top`), both as `page` says. A name that is no alias stays as written, and is reported (alias-unknown) when it reads
+ * as a name, outside a table row.
  */
-function fordAliases(lines, aliases, diag) {
+function fordAliases(lines, { aliases, page, top, diag }) {
   const code = codeLines(lines);
+  const toPage = (path, hash, written) => {
+    const to = page?.(path, hash, written) ?? { url: pageUrl(aliases.page, path) + hash };
+    if (to.unresolved) diag('link-unresolved', 'warning', to.unresolved, path + hash);
+    return to.url;
+  };
   return lines.map((line, i) => {
     if (code[i]) return line;
     const l = aliases.page === undefined ? line
-      : line.replace(UP_TO_PAGE, (m, open, at) => (inSpan(codeSpans(line), at) ? m : `${open}|page|`));
+      : line.replace(top ? TOP_TO_PAGE : UP_TO_PAGE, (m, open, written, path, hash = '', at) => (
+        inSpan(codeSpans(line), at) ? m : `${open}${toPage(path, hash, written)}`));
     if (!l.includes('|')) return l;
     const spans = codeSpans(l);
     const row = /^\s*\||\|\s*$/.test(l);
-    return l.replace(/(?<!\\)\|([^ |][^|]*?)\|(\/[^\s|)"'<>]*?\.html(?![\w/-]))?/g, (m, name, html, at) => {
+    return l.replace(ALIAS, (m, name, path, hash = '', at) => {
       if (inSpan(spans, at)) return m;
       if (Object.hasOwn(aliases, name)) {
-        if (html && name === 'page') return `${aliases.page}${html.replace(/\.html$/, '').replace(/\/index$/, '')}`;
-        return `${aliases[name]}${html ?? ''}`;
+        return path && name === 'page' ? toPage(path, hash, m) : `${aliases[name]}${path ?? ''}${hash}`;
       }
       if (!row && /^[A-Za-z_][\w.-]*$/.test(name)) diag('alias-unknown', 'info', `|${name}| is no alias: it stays as written`, `|${name}|`);
       return m;
@@ -475,8 +523,66 @@ function fordAliases(lines, aliases, diag) {
   });
 }
 
+/**
+ * Whether a page with these ids has the place that a link's hash names: `#` and `#top` are the top of every page.
+ * @param {Set<string>} ids
+ * @param {string} hash
+ */
+function hasPlace(ids, hash) {
+  if (/^#(?:top)?$/i.test(hash)) return true;
+  try {
+    return ids.has(decodeURIComponent(hash.slice(1)));
+  } catch {
+    return ids.has(hash.slice(1));
+  }
+}
+
+/**
+ * The hash of a link to one of FORD's pages, or, when the page lacks the place it names, none and the message.
+ * @param {{ ids?: (links: object) => Set<string> }} file the page, as buildPages' pageFiles has it
+ * @param {{ hash: string, written: string, links: object }} link `links`: what the pages' [[links]] and aliases are
+ * @returns {{ hash: string, unresolved?: string }}
+ */
+export function pageHash(file, { hash, written, links }) {
+  if (!hash || !file.ids || hasPlace(file.ids(links), hash)) return { hash };
+  return { hash: '', unresolved: `${written} links to the page, which has no ${hash}` };
+}
+
+/**
+ * renderDoc's `page` for the pages of page_dir: each at its URL under `base`. A link to a page that is not there is
+ * reported, and so is one to a place that the page lacks, which leads to the page then.
+ * @param {Array<{ file: string, ids?: (links: object) => Set<string> }>} files buildPages' pageFiles
+ * @param {string} base pages.baseUrl
+ * @param {object} links the `resolve` and `aliases` that the pages are rendered with
+ */
+export function pageLinker(files, base, links) {
+  const byPath = new Map(files.map((f) => [f.file.replace(/\.md$/i, ''), f]));
+  return (path, hash, written) => {
+    const url = pageUrl(base, path);
+    let name = path.replace(/^\/+|\.html$/g, '');
+    try {
+      name = decodeURIComponent(name);
+    } catch { /* as written */ }
+    const file = byPath.get(name);
+    if (!file) {
+      return { url: url + hash, unresolved: `${written} links to nothing: no page ${files.length ? `${name} in` : 'from'} pages.dir` };
+    }
+    const to = pageHash(file, { hash, written, links });
+    return { url: url + to.hash, unresolved: to.unresolved };
+  };
+}
+
 // ---------------------------------------------------------------- headings (the `headings` option)
 
+// an image that the caller lifted out of the text, to put it back into the rendered text
+const IMAGE_MARK = /\uE050\d+\uE051/g;
+const ANY_IMAGE = new RegExp(`${IMAGE.source}|${/!\[(?:[^[\]\\]|\\.)*\]\[[^\]]*\]/.source}`, 'g');
+/** A heading's text with a mark in the place of each image outside code, which headingSlug passes over. */
+function withoutImages(text) {
+  if (!text.includes('![')) return text;
+  const spans = codeSpans(text);
+  return text.replace(ANY_IMAGE, (...m) => (inSpan(spans, m.at(-2)) ? m[0] : '\uE0500\uE051'));
+}
 /** A lifted heading's place in the text: a line of its own, which the rendered text gets back as a heading. */
 const HEADING_MARK = /^(\d+)$/gm;
 
@@ -531,10 +637,11 @@ function liftHeadings(md) {
  * A heading's id, as FORD makes it with Python-Markdown's toc (FORD 7.0.13 with `md_extensions:
  * markdown.extensions.toc`), so that FORD's own links to it hold: NFKD, then only ASCII (an accent goes, and so do
  * Cyrillic and CJK letters and ß), what is not a word character, a space or `-` dropped, lower case, and each run of
- * `-` and spaces one `-` (`a - b` gives `a-b`). Empty for a heading with nothing left.
+ * `-` and spaces one `-` (`a - b` gives `a-b`). A formula gives its TeX, `$x^2$` x2, and an image nothing. Empty for a
+ * heading with nothing left.
  */
 function headingSlug(text) {
-  return text.normalize('NFKD').replace(/[^\x00-\x7F]/g, '').replace(/[^\w\s-]/g, '').trim().toLowerCase()
+  return text.replace(IMAGE_MARK, '').normalize('NFKD').replace(/[^\x00-\x7F]/g, '').replace(/[^\w\s-]/g, '').trim().toLowerCase()
     .replace(/[-\s]+/g, '-');
 }
 
@@ -997,9 +1104,9 @@ function firstSentence(md) {
   return p.trim();
 }
 
-// the links of Doxygen's text: an <a> with its address, and Markdown's [text](https://…)
+// the links of Doxygen's text: an <a> with its address, and Markdown's [text](https://…), whose parentheses pair
 const ANCHOR = /<a\s[^>]*?\bhref\s*=\s*(?:"(?<href>[^"]*)"|'(?<href1>[^']*)')[^>]*>(?<atext>.*?)<\/a\s*>/.source;
-const MD_LINK = /(?<![!\]\w\\])\[(?<mdtext>[^[\]]+)\]\((?<mdhref>(?:https?|ftp):\/\/[^\s()]+)\)/.source;
+const MD_LINK = /(?<![!\]\w\\])\[(?<mdtext>[^[\]]+)\]\(<?(?<mdhref>(?:https?|ftp):\/\/(?:[^\s()<>]|\([^\s()<>]*\))+)>?\)/.source;
 const LINKS = new RegExp(`${ANCHOR}|${MD_LINK}`, 'gi');
 
 /**

@@ -148,8 +148,8 @@ pages of the site, at `/docs/guide`. The sidebar follows `ordered_subpage`, and 
 beside them. The files of `media_dir` go into the reference's folder, where FORD puts them.
 
 Links between the pages, FORD's links into the reference such as `../module/solver.html` and a doc comment's links to
-the pages such as `../page/solver.html` lead to the new addresses. A page's link that leads nowhere is a
-`link-unresolved` warning at its line.
+the pages such as `../page/solver.html` lead to the new addresses. A link that leads nowhere is a `link-unresolved`
+warning at its line. One to a heading that its page lacks is too, and leads to the page (unreleased).
 [Pages](/docs/agents/ford-doxygen#pages) has the complete rules.
 
 Doxygen's `\mainpage` and `\page` blocks are not converted: write them as pages of the site. In those, `[[links]]`,

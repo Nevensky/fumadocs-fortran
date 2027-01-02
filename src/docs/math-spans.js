@@ -28,10 +28,18 @@ const DISPLAY_ENVS = new Set([
   'aligned', 'alignedat', 'gathered', 'CD',
 ]);
 
+// a link's address, from the ]( or ]: before it: one in angle brackets, a web address, a path, an anchor or a FORD
+// alias, in which parentheses pair or have a backslash; an address that is a link of its own; and an <a> or <img> tag
+const ADDRESS = new RegExp([
+  /\][(:][ \t]*(?:<[^<>\n]*>|(?:[a-z][a-z\d+.-]*:|\.{0,2}\/|[#|])(?:[^\s()\\]|\\\S|\([^\s()]*\))*)/.source,
+  /<[a-z][a-z\d+.-]*:[^\s<>]*>|<(?:a|img)\s[^<>\n]*>/.source,
+].join('|'), 'iy');
+
 /**
  * Lifts the maths out of a doc.
  * @param {string} text
- * @param {{ doxygen?: boolean }} [opts] doxygen: also skip \verbatim, \code and \htmlonly blocks
+ * @param {{ doxygen?: boolean, prose?: boolean }} [opts] doxygen: also skip \verbatim, \code and \htmlonly blocks;
+ *   prose: put a ` in the place of code too, which leaves the prose
  * @returns {{ text: string, spans: Array<{ tex: string, display: boolean, src: string }> }} src: the span as written
  */
 export function extractMath(text, opts = {}) {
@@ -80,7 +88,7 @@ export function extractMath(text, opts = {}) {
       const rows = text.slice(k).split('\n');
       const fence = fenceAt(rows, 0);
       if (fence?.end > 0) return k + rows.slice(0, fence.end + 1).join('\n').length;
-      return fence && !opts.doxygen ? n : -1;
+      return fence && !opts.doxygen && !opts.prose ? n : -1;
     }
     const block = opts.doxygen ? CODE_COMMAND.exec(line) : null;
     if (!block) return -1;
@@ -122,7 +130,7 @@ export function extractMath(text, opts = {}) {
       }
       const end = codeEnd(i, line);
       if (end >= 0) {
-        out += text.slice(i, end);
+        out += opts.prose ? '`' : text.slice(i, end);
         i = end;
         atLineStart = false;
         continue;
@@ -135,6 +143,15 @@ export function extractMath(text, opts = {}) {
       continue;
     }
     atLineStart = false;
+    // an address holds no maths: the \( and \) of …/wiki/Norm_\(mathematics\) are parentheses
+    if (c === ']' || c === '<') {
+      ADDRESS.lastIndex = i;
+      if (ADDRESS.test(text)) {
+        out += text.slice(i, ADDRESS.lastIndex);
+        i = ADDRESS.lastIndex;
+        continue;
+      }
+    }
     // reStructuredText's :math:`…` role
     if (c === ':' && text.startsWith(':math:`', i)) {
       const k = text.indexOf('`', i + 7);
@@ -145,7 +162,7 @@ export function extractMath(text, opts = {}) {
       if (i >= room) room = spanRoom(text, lineStart(i));
       let end = i + spanEnd(text.slice(i, room), 0);
       if (end < i) for (end = i; text[end] === '`';) end++;
-      out += text.slice(i, end);
+      out += opts.prose ? '`' : text.slice(i, end);
       i = end;
       continue;
     }
@@ -347,6 +364,9 @@ function asWrittenInCode(text, spans) {
 export function mathAsText(text, spans) {
   return text.replace(PLACEHOLDER, (m, a, b) => normaliseTex(spans[Number(a ?? b)]?.tex ?? '', { inline: true }).replace(/\s+/g, ' ').trim());
 }
+
+/** Puts the TeX back in the place of the maths, as written: FORD makes a heading's id from it. */
+export const mathAsWritten = (text, spans) => text.replace(PLACEHOLDER, (m, a, b) => spans[Number(a ?? b)]?.tex ?? '');
 
 function codeSpan(s) {
   let fence = '`';

@@ -1825,3 +1825,33 @@ Say
 - two
 
 </Callout>
+
+==== formulas between \f$ make a comment Doxygen's
+The sum \f$ \sum x \f$ of [[x]], for $5.
+---- page
+The sum $\sum x$ of \[\[x\]\], for \$5.
+
+==== and so does a command beside a formula and code that hold one
+The phase $\theta = \arg G$ of \c g, and `a \param x`.
+---- page
+The phase $\theta = \arg G$ of `g`, and `a \param x`.
+
+==== a Markdown link's address in angle brackets is one
+\brief Solves, see [the paper](<https://a.org/p?a=1&b=2>).
+\see [the code](<https://a.org/c>)
+---- page
+Solves, see [the paper](https://a.org/p?a=1&amp;b=2).
+
+**See also:** [the code](https://a.org/c)
+---- summary
+Solves, see [the paper](https://a.org/p?a=1&amp;b=2).
+
+==== parentheses pair in a Markdown link's address, which holds no maths
+\brief A [Givens rotation](https://en.wikipedia.org/wiki/Givens_(rotation)), and [it](https://a.org/$p$q) for $x$.
+\see [norms](https://en.wikipedia.org/wiki/Norm_(mathematics))
+---- page
+A [Givens rotation](https://en.wikipedia.org/wiki/Givens_%28rotation%29), and [it](https://a.org/$p$q) for $x$.
+
+**See also:** [norms](https://en.wikipedia.org/wiki/Norm_%28mathematics%29)
+---- summary
+A [Givens rotation](https://en.wikipedia.org/wiki/Givens_%28rotation%29), and [it](https://a.org/$p$q) for $x$.

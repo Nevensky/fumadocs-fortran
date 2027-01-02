@@ -162,6 +162,7 @@ export default async function ({ ok, eq, out }) {
     'geometry.f90:7 warning link-unresolved: [[point(bogus)]] links to nothing: bogus is no kind of entity FORD links to',
     'geometry.f90:8 warning link-unresolved: [[other.f90]] links to nothing: no source file other.f90',
     'geometry.f90:9 warning link-unresolved: [[absent(page)]] links to nothing: no page absent in pages.dir',
+    'geometry.f90:10 warning link-unresolved: |page|/tutorial/start.html links to nothing: no page tutorial/start in pages.dir',
     'geometry.f90:10 info alias-unknown: |nope| is no alias: it stays as written',
     'geometry.f90:44 warning link-unresolved: [[nothing]] links to nothing: no nothing in the project',
   ], 'each link that names nothing and each alias that is none, once, at its line');

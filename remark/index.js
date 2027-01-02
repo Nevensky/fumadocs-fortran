@@ -455,12 +455,20 @@ class Page {
     }
     if (!out.length && aliased === value) return null;
     if (last < aliased.length) out.push({ type: 'text', value: aliased.slice(last) });
-    // the search records and the processed Markdown, sliced from the source: the same, from the text as written
+    // the search records and the processed Markdown, sliced from the source: the same, from the text as written. From
+    // fumadocs-core 17.0.10 on, an edit of a node reads what its edit before gave, so the first leaves the text as it
+    // is while the one for search reads it
     if (this.stringifier && node.position) {
       const { replaceSource } = this.stringifier;
       const md = (s, linked) => (inLink ? this.alias(s.stringify(node)) : this.markdown(s.stringify(node), linked));
-      replaceSource(this.file, node, (s) => md(s, true));
-      replaceSource(this.file, node, (s) => md(s, false), 'search');
+      let search = false;
+      replaceSource(this.file, node, (s) => (search ? s.stringify(node) : md(s, true)));
+      replaceSource(this.file, node, (s) => {
+        search = true;
+        const text = md(s, false);
+        search = false;
+        return text;
+      }, 'search');
     }
     return out;
   }

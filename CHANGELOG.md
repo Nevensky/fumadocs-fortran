@@ -5,6 +5,37 @@ All notable changes to fumadocs-fortran are listed here, in a section for each r
 the components' props, so pin the version you use. The model that `dump` prints is IR 1.x from 0.9.0 on, which a later
 1.x only extends.
 
+## Unreleased
+
+Generated pages change where a comment or a page of FORD's has what an entry below names: after the update, run your
+reference script again and commit what it writes.
+
+### Fixed
+
+- **Search on Fumadocs 17.0.10 and later.** In the search records of a site's own pages, a `[[link]]` is its name, as on
+  the page. With these versions of Fumadocs, 0.10.0 gave its address too: ``[`solve`](/docs/api/linalg#solve)``.
+- **`{!file!}` below a list or a quote.** The include ends the list and puts the file after it, also on the line right
+  below an item. It stopped the build with `Could not parse expression with acorn`, and in a `.md` page it stayed as
+  text. Indented as the item's text is, it belongs to the item.
+- **Links to a heading of FORD's pages.** `generate` checks the links that doc comments, the overview's introduction and
+  the pages of `page_dir` have to another page. One to a heading that the page lacks leads to the page, where it kept
+  an anchor that names nothing. A `link-unresolved` warning names it at its line, and a comment's link to a page that is
+  not there too. A run with `--strict` fails on them.
+- **The ids of headings with a formula or an image.** On a page of FORD's, `## The $x^2$ norm` has the id `the-x2-norm`,
+  and an image adds nothing, as in FORD, so that links to these headings hold. The ids had a number in the place of
+  each.
+- **FORD comments with a formula such as `$\theta = \arg G$`.** They are read as FORD's, as are those that show a
+  Doxygen command in code. The command made the whole comment Doxygen's: its `[[links]]` stayed as written, and
+  `@endnote` was text.
+- **Links with brackets or parentheses in the address.** `[the paper](<https://example.com/a paper.pdf>)` leads there,
+  in a FORD comment and on FORD's pages, and so do an image and a link reference with such an address. It led to an
+  address with the brackets, or with a link of its own in it. In `https://en.wikipedia.org/wiki/Norm_\(mathematics\)`,
+  the word in parentheses was a formula. In Doxygen's style, a Markdown link was text when its address stood in angle
+  brackets or had parentheses, as Wikipedia's do.
+- **An argument whose diagram shows its source.** At the search level `arguments`, the record of such an argument has
+  its text. It had the first line of the code block that the plugin made, such as fumadocs-feynman's for a diagram
+  with `source`.
+
 ## 0.10.0 (2026-12-27)
 
 Builds on Fumadocs 17 as well as on 16, from 16.18.4 on, so a site can stay on 16. There, update the package alone, in

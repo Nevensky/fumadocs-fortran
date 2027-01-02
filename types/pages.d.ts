@@ -279,7 +279,8 @@ export interface PageOptions {
   extraMods?: Record<string, string>;
   /**
    * The Markdown files of `pages.dir`, relative to it, with their titles: `[[name(page)]]` links to
-   * `<pages.baseUrl>/<file without .md>` (an `index.md` to its folder), titled. `generate` lists them.
+   * `<pages.baseUrl>/<file without .md>` (an `index.md` to its folder), titled. A link to a page that is not listed,
+   * `|page|/a/b.html` or `../page/a/b.html`, is `link-unresolved`. `generate` lists them.
    */
   pageFiles?: Array<{ file: string; title?: string }>;
   /**
@@ -509,7 +510,8 @@ export interface FortranFrontmatter {
  * of the type `point`'s name. `[[file.f90]]` and `[[name(sourcefile)]]` link to a source file's page in `repo`, or show
  * its path as code; `[[name(page)]]` to a page of `pageFiles`. An entity without a heading of its own links to the
  * heading that shows it (a component or a binding to its type's). A link that names nothing is code, with a
- * `link-unresolved` warning; `[[name:child]]` whose child its parent lacks links to the parent, with the warning.
+ * `link-unresolved` warning; `[[name:child]]` whose child its parent lacks links to the parent, with the warning, and
+ * so does a link to a page's heading that the page lacks to the page (as `buildOutputs` knows the headings).
  * `diagnostics` holds these, and the `alias-unknown` notes (info), once each, at the doc block's file and line (the
  * overview's introduction's at `output.intro`), before the `page-over-budget` notes.
  *
