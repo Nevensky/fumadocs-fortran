@@ -100,6 +100,8 @@ const FORD_META = new Set([
 const DOXY = /(^|\s)[@\\](brief|short|details|param|tparam|returns?|retval|author|authors|date|version|ingroup|defgroup|addtogroup|file|par|verbatim|code|see|sa|deprecated|since|pre|post|invariant|copyright|fn|exception|throws?)\b|(^|\s)\\(note|warning|todo|bug|attention|remarks?|li|arg)\b|(^|\s)[@\\](b|c|e|p|a|em)\s+\S|[@\\]f[$[]|^\s*[@\\](?:\{\s*$|\})/m;
 // Doxygen's maths, which stays a sign of it where the maths is lifted out
 const DOXY_MATH = /[@\\]f[$[]/;
+// where maths or code can start
+const NO_PROSE = /[$`]|~~~|\\[([]|\\begin\{|\.\. math::/;
 const ENV = { note: ['info', 'Note'], warning: ['warn', 'Warning'], todo: ['info', 'To do'], bug: ['error', 'Bug'], history: ['info', 'History'], attention: ['warn', 'Attention'], remark: ['info', 'Remark'], remarks: ['info', 'Remarks'], deprecated: ['warn', 'Deprecated'] };
 
 /**
@@ -161,10 +163,13 @@ export function renderDoc(blocks, opts = {}) {
 
 /**
  * Whether a doc is Doxygen's: its prose holds a command, or it has Doxygen's maths. A formula's `\arg G` is TeX, and
- * code only shows what a comment can say.
+ * code only shows what a comment can say. A command before any of these is in the prose, which needs no second reading.
  */
 function isDoxygen(text) {
-  if (!DOXY.test(text)) return false;
+  const command = DOXY.exec(text);
+  if (!command) return false;
+  const other = text.search(NO_PROSE);
+  if (other < 0 || command.index + command[0].length <= other) return true;
   const { text: prose, spans } = extractMath(text, { prose: true });
   return DOXY.test(prose) || spans.some((s) => DOXY_MATH.test(s.src));
 }
