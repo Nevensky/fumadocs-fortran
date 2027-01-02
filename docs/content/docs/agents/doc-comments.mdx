@@ -234,7 +234,7 @@ A `|name|` alias in a FORD comment is replaced outside code, as [Aliases](/docs/
 | `\copydoc`, `\copybrief`, `\copydetails name` | a line See `name`, linked when it has an entry |
 | `\b word`; `\c word`, `\p word`; `\e word`, `\em word`, `\a word` | bold; code; emphasis |
 | `<b>`, `<strong>`; `<tt>`, `<code>`; `<i>`, `<em>` | bold; code; emphasis |
-| `<a href="…">`, `[text](https://…)`, also as `[text](<https://…>)` (unreleased) | a link, except a `javascript:` one |
+| `<a href="…">`, `[text](https://…)`, also as `[text](<https://…>)` or with parentheses that pair in the address (unreleased) | a link, except a `javascript:` one |
 | `\ref name`, `\ref name "title"` | a link to the entry of `name`, else the name in code; the title stands in its place |
 | `\cite key` | `[key]` |
 | `\n` | a line break |
@@ -272,9 +272,9 @@ block, and for each argument a `\param` with a `\verbatim` block.
 ## Maths [#maths]
 
 Maths never crosses a blank line, but in a `.. math::` block's indented lines. Code is left alone: code spans, fenced
-code, `\verbatim` and `\code`. The pages write maths for remark-math and KaTeX; with
-[`output.math`](/docs/reference/configuration#output-math) `'code'` (`--math code`), it is code, inline and in `latex`
-blocks. In a page's description and in hover cards, maths is its TeX, as plain text.
+code, `\verbatim` and `\code`. So is a link's address (unreleased). The pages write maths for remark-math and KaTeX;
+with [`output.math`](/docs/reference/configuration#output-math) `'code'` (`--math code`), it is code, inline and in
+`latex` blocks. In a page's description and in hover cards, maths is its TeX, as plain text.
 
 | Written | Read as |
 | --- | --- |

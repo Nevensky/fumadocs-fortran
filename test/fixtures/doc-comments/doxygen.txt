@@ -1845,3 +1845,13 @@ Solves, see [the paper](https://a.org/p?a=1&amp;b=2).
 **See also:** [the code](https://a.org/c)
 ---- summary
 Solves, see [the paper](https://a.org/p?a=1&amp;b=2).
+
+==== parentheses pair in a Markdown link's address, which holds no maths
+\brief A [Givens rotation](https://en.wikipedia.org/wiki/Givens_(rotation)), and [it](https://a.org/$p$q) for $x$.
+\see [norms](https://en.wikipedia.org/wiki/Norm_(mathematics))
+---- page
+A [Givens rotation](https://en.wikipedia.org/wiki/Givens_%28rotation%29), and [it](https://a.org/$p$q) for $x$.
+
+**See also:** [norms](https://en.wikipedia.org/wiki/Norm_%28mathematics%29)
+---- summary
+A [Givens rotation](https://en.wikipedia.org/wiki/Givens_%28rotation%29), and [it](https://a.org/$p$q) for $x$.

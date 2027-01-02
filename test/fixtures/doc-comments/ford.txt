@@ -3600,3 +3600,16 @@ See [it](https://a.org/x%281%29), [a file](https://a.org/my%20\{file\}.pdf "The 
 [the paper]: https://a.org/p?a=1&b=2
 
 But [https://a.org/](https://a.org/) and [1]: [https://a.org/](https://a.org/), and x\](&lt;b&gt;) and [x](<b>y</b>).
+
+==== an address holds no maths, and parentheses pair in it
+See [norm](https://en.wikipedia.org/wiki/Norm_\(mathematics\)) with \(x\), [it](https://a.org/$p$q) and <https://a.org/$r$s>,
+or <a href="https://a.org/$t$u">this</a> and [that], but [1](\(n\)) is $n$.
+![A plot](plots/plot(1).png "One") and [none](<> "T").
+
+[that]: https://a.org/\(v\)
+---- page
+See [norm](https://en.wikipedia.org/wiki/Norm_\(mathematics\)) with $x$, [it](https://a.org/\$p\$q) and [https://a.org/\$r\$s](https://a.org/$r$s),
+or [this](https://a.org/$t$u) and [that], but [1]($n$) is $n$.
+*A plot* and [none](<> "T").
+
+[that]: https://a.org/\(v\)

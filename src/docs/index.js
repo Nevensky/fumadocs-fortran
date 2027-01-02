@@ -1088,9 +1088,9 @@ function firstSentence(md) {
   return p.trim();
 }
 
-// the links of Doxygen's text: an <a> with its address, and Markdown's [text](https://…)
+// the links of Doxygen's text: an <a> with its address, and Markdown's [text](https://…), whose parentheses pair
 const ANCHOR = /<a\s[^>]*?\bhref\s*=\s*(?:"(?<href>[^"]*)"|'(?<href1>[^']*)')[^>]*>(?<atext>.*?)<\/a\s*>/.source;
-const MD_LINK = /(?<![!\]\w\\])\[(?<mdtext>[^[\]]+)\]\(<?(?<mdhref>(?:https?|ftp):\/\/[^\s()<>]+)>?\)/.source;
+const MD_LINK = /(?<![!\]\w\\])\[(?<mdtext>[^[\]]+)\]\(<?(?<mdhref>(?:https?|ftp):\/\/(?:[^\s()<>]|\([^\s()<>]*\))+)>?\)/.source;
 const LINKS = new RegExp(`${ANCHOR}|${MD_LINK}`, 'gi');
 
 /**
