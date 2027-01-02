@@ -98,6 +98,8 @@ const FORD_META = new Set([
 // Doxygen: a structural command, an admonition in its backslash form (@note and its kin are FORD environments), an
 // inline command with its argument, or Doxygen's maths
 const DOXY = /(^|\s)[@\\](brief|short|details|param|tparam|returns?|retval|author|authors|date|version|ingroup|defgroup|addtogroup|file|par|verbatim|code|see|sa|deprecated|since|pre|post|invariant|copyright|fn|exception|throws?)\b|(^|\s)\\(note|warning|todo|bug|attention|remarks?|li|arg)\b|(^|\s)[@\\](b|c|e|p|a|em)\s+\S|[@\\]f[$[]|^\s*[@\\](?:\{\s*$|\})/m;
+// Doxygen's maths, which stays a sign of it where the maths is lifted out
+const DOXY_MATH = /[@\\]f[$[]/;
 const ENV = { note: ['info', 'Note'], warning: ['warn', 'Warning'], todo: ['info', 'To do'], bug: ['error', 'Bug'], history: ['info', 'History'], attention: ['warn', 'Attention'], remark: ['info', 'Remark'], remarks: ['info', 'Remarks'], deprecated: ['warn', 'Deprecated'] };
 
 /**
@@ -140,7 +142,7 @@ export function renderDoc(blocks, opts = {}) {
   while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
   if (!lines.length) return empty;
   const text = lines.join('\n');
-  const style = opts.style ?? (DOXY.test(text) ? (/\\verbatim/.test(text) && /\\param\[/.test(text) ? 'lapack' : 'doxygen') : 'ford');
+  const style = opts.style ?? (isDoxygen(text) ? (/\\verbatim/.test(text) && /\\param\[/.test(text) ? 'lapack' : 'doxygen') : 'ford');
   // maths is lifted out before anything is escaped, and put back at the end
   const { text: lifted, spans } = extractMath(text, { doxygen: style !== 'ford' });
   const lifts = lifted.split('\n');
@@ -151,6 +153,16 @@ export function renderDoc(blocks, opts = {}) {
   for (const [k, v] of Object.entries(doc.params)) params[k] = back(v);
   for (const [k, v] of Object.entries(doc.paramTypes)) paramTypes[k] = mathAsText(v, spans);
   return { ...doc, summary: back(doc.summary), body: back(doc.body), returns: back(doc.returns), params, paramTypes };
+}
+
+/**
+ * Whether a doc is Doxygen's: its prose holds a command, or it has Doxygen's maths. A formula's `\arg G` is TeX, and
+ * code only shows what a comment can say.
+ */
+function isDoxygen(text) {
+  if (!DOXY.test(text)) return false;
+  const { text: prose, spans } = extractMath(text, { prose: true });
+  return DOXY.test(prose) || spans.some((s) => DOXY_MATH.test(s.src));
 }
 
 /** Removes the indentation every non-blank line shares. */

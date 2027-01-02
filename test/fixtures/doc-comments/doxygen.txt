@@ -1825,3 +1825,13 @@ Say
 - two
 
 </Callout>
+
+==== formulas between \f$ make a comment Doxygen's
+The sum \f$ \sum x \f$ of [[x]], for $5.
+---- page
+The sum $\sum x$ of \[\[x\]\], for \$5.
+
+==== and so does a command beside a formula and code that hold one
+The phase $\theta = \arg G$ of \c g, and `a \param x`.
+---- page
+The phase $\theta = \arg G$ of `g`, and `a \param x`.

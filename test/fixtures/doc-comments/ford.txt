@@ -3550,3 +3550,38 @@ x = 1
 - two
 
 </Callout>
+
+==== a command in a formula is TeX
+@note The phase $\theta = \arg G$ of [[green]]. @endnote
+Or \( \arg G \), and alone:
+$$
+\theta =
+\arg G
+$$
+---- page
+<Callout type="info" title="Note">
+
+The phase $\theta = \arg G$ of `green`.
+
+</Callout>
+
+Or $\arg G$, and alone:
+$$
+\theta =
+\arg G
+$$
+
+==== a command in code is shown
+Solves [[solve]], where Doxygen has `a \param x`:
+
+~~~fortran
+!> \brief Solves.
+!! @param x The x.
+~~~
+---- page
+Solves `solve`, where Doxygen has `a \param x`:
+
+~~~f90
+!> \brief Solves.
+!! @param x The x.
+~~~

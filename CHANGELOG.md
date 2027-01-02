@@ -7,6 +7,9 @@ the components' props, so pin the version you use. The model that `dump` prints 
 
 ## Unreleased
 
+Generated pages change where a comment or a page of FORD's has what an entry below names: after the update, run your
+reference script again and commit what it writes.
+
 ### Fixed
 
 - **Search on Fumadocs 17.0.10 and later.** In the search records of a site's own pages, a `[[link]]` is its name, as on
@@ -14,6 +17,9 @@ the components' props, so pin the version you use. The model that `dump` prints 
 - **`{!file!}` below a list or a quote.** The include ends the list and puts the file after it, also on the line right
   below an item. It stopped the build with `Could not parse expression with acorn`, and in a `.md` page it stayed as
   text. Indented as the item's text is, it belongs to the item.
+- **FORD comments with a formula such as `$\theta = \arg G$`.** They are read as FORD's, as are those that show a
+  Doxygen command in code. The command made the whole comment Doxygen's: its `[[links]]` stayed as written, and
+  `@endnote` was text.
 - **An argument whose diagram shows its source.** At the search level `arguments`, the record of such an argument has
   its text. It had the first line of the code block that the plugin made, such as fumadocs-feynman's for a diagram
   with `source`.

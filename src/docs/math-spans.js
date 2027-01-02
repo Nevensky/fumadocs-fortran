@@ -31,7 +31,8 @@ const DISPLAY_ENVS = new Set([
 /**
  * Lifts the maths out of a doc.
  * @param {string} text
- * @param {{ doxygen?: boolean }} [opts] doxygen: also skip \verbatim, \code and \htmlonly blocks
+ * @param {{ doxygen?: boolean, prose?: boolean }} [opts] doxygen: also skip \verbatim, \code and \htmlonly blocks;
+ *   prose: put a ` in the place of code too, which leaves the prose
  * @returns {{ text: string, spans: Array<{ tex: string, display: boolean, src: string }> }} src: the span as written
  */
 export function extractMath(text, opts = {}) {
@@ -80,7 +81,7 @@ export function extractMath(text, opts = {}) {
       const rows = text.slice(k).split('\n');
       const fence = fenceAt(rows, 0);
       if (fence?.end > 0) return k + rows.slice(0, fence.end + 1).join('\n').length;
-      return fence && !opts.doxygen ? n : -1;
+      return fence && !opts.doxygen && !opts.prose ? n : -1;
     }
     const block = opts.doxygen ? CODE_COMMAND.exec(line) : null;
     if (!block) return -1;
@@ -122,7 +123,7 @@ export function extractMath(text, opts = {}) {
       }
       const end = codeEnd(i, line);
       if (end >= 0) {
-        out += text.slice(i, end);
+        out += opts.prose ? '`' : text.slice(i, end);
         i = end;
         atLineStart = false;
         continue;
@@ -145,7 +146,7 @@ export function extractMath(text, opts = {}) {
       if (i >= room) room = spanRoom(text, lineStart(i));
       let end = i + spanEnd(text.slice(i, room), 0);
       if (end < i) for (end = i; text[end] === '`';) end++;
-      out += text.slice(i, end);
+      out += opts.prose ? '`' : text.slice(i, end);
       i = end;
       continue;
     }
