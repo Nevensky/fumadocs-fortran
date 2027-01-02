@@ -5,7 +5,7 @@
 // (split.js).
 
 import path from 'node:path';
-import { LINK_FALLBACK, LINK_KINDS, LINK_RANK, renderDoc } from '../docs/index.js';
+import { LINK_FALLBACK, LINK_KINDS, LINK_RANK, pageLinker, renderDoc } from '../docs/index.js';
 import { fencedLines, joinAddresses, RULE } from '../docs/markdown.js';
 import { externalIndex } from '../model/external.js';
 import { splitTop } from '../parse/text.js';
@@ -57,9 +57,10 @@ import { groupBodies, mergeArgs, orderVariants, precisionOf } from './variants.j
  *   <out>/media: an image of a doc at |media|/<file> (and, in the overview's intro, a FORD project file's text, at
  *   media/<file>) whose file is one of them is kept, from the copy; any other image with a relative path shows as its
  *   alt text, as without this list
- * @property {Array<{ file: string, title?: string }>} [pageFiles] the Markdown files of pages.dir, relative to it, with
- *   their titles: [[name(page)]] links to <pages.baseUrl>/<file without .md> (an index.md to its folder); generate
- *   lists them
+ * @property {Array<{ file: string, title?: string, ids?: (links: object) => Set<string> }>} [pageFiles] the Markdown
+ *   files of pages.dir, relative to it, with their titles: [[name(page)]] links to <pages.baseUrl>/<file without .md>
+ *   (an index.md to its folder); generate lists them. A link to another page is link-unresolved, and so is one to an id
+ *   that is not among its page's `ids`, which then leads to the page
  * @property {string} [intro] Markdown after the overview's description, read as a FORD doc with its headings kept (a
  *   FORD project file's text)
  * @property {{ version?: string, license?: string, authors?: string[], maintainers?: string[], copyright?: string,
@@ -566,7 +567,7 @@ export function buildPages(ir, opts = {}) {
     if (kind === 'page') {
       const g = guides.find((x) => [lc(path.posix.basename(x.file)), lc(path.posix.basename(x.file).replace(/\.md$/i, ''))]
         .includes(lc(name)));
-      if (!g) return { unresolved: `${written} links to nothing: ${guides.length ? `no page ${name} in` : 'no page from'} pages.dir` };
+      if (!g) return { unresolved: `${written} links to nothing: no page ${guides.length ? `${name} in` : 'from'} pages.dir` };
       return { url: g.url, label: g.title || name };
     }
     let hits = candidates(name, kind && LINK_KINDS[kind], ctx);
@@ -661,7 +662,8 @@ export function buildPages(ir, opts = {}) {
   const MEDIA = './media';
   if (opts.pages?.media) aliases.media = MEDIA;
   // what every doc is rendered with
-  const docOptions = { math: opts.math, languages: opts.languages, include: opts.include, aliases };
+  const page = opts.pageFiles && pageLinker(opts.pageFiles, pagesBase, { resolve: projectLink, aliases });
+  const docOptions = { math: opts.math, languages: opts.languages, include: opts.include, aliases, page };
   // the copied media's files, for the images kept (lifter, below)
   const mediaFiles = new Set((Array.isArray(opts.mediaFiles) ? opts.mediaFiles : [])
     .filter((f) => typeof f === 'string' && f).map((f) => f.replace(/\\/g, '/').replace(/^(?:\.\/)+/, '')));
@@ -1560,7 +1562,7 @@ export function buildPages(ir, opts = {}) {
       const lift = lifter(true);
       const lines = introLines(opts.intro.replace(/\r/g, '').split('\n'));
       head.push(lift.restore(renderDoc([{ dir: 'before', line: 1, lines: lift.lines(lines) }], {
-        ...docOptions, style: 'ford', resolve: projectLink, ns: 'intro', headings: { ids },
+        ...docOptions, style: 'ford', top: true, resolve: projectLink, ns: 'intro', headings: { ids },
         report: (d) => note({ ...d, file: 'output.intro' }),
       })).body);
     }
@@ -1577,20 +1579,13 @@ export function buildPages(ir, opts = {}) {
   }
 
   /**
-   * A FORD project file's text as the overview's intro reads it, outside code blocks: its links to FORD's pages
-   * relative to FORD's output top (`page/a/b.html`, `./page/a/b.html`) read as |page|/a/b.html, which renderDoc makes
-   * the converted page's URL, when pages.dir is set; and Python-Markdown's abbreviation definitions (`*[API]: …`),
-   * which FORD's page does not show, are left out.
+   * A FORD project file's text as the overview's intro reads it: without Python-Markdown's abbreviation definitions
+   * (`*[API]: …`) outside code blocks, which FORD's page does not show.
    */
   function introLines(written) {
     const { lines } = joinAddresses(written);
     const fenced = fencedLines(lines);
-    return lines.flatMap((line, i) => {
-      if (fenced[i]) return line;
-      if (/^ {0,3}\*\[[^\]\n]+\]:/.test(line)) return [];
-      return aliases.page === undefined ? line
-        : line.replace(/(\]\(\s*<?|\bhref\s*=\s*["'])(?:\.\/)?page\/(?=[^\s)"'<>]*\.html)/g, '$1|page|/');
-    });
+    return lines.filter((line, i) => fenced[i] || !/^ {0,3}\*\[[^\]\n]+\]:/.test(line));
   }
 
   /**

@@ -12,7 +12,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { dedent, renderDoc } from '../docs/index.js';
+import { dedent, pageHash, pageLinker, renderDoc } from '../docs/index.js';
 import { codeLines, codeSpans, inSpan, joinAddresses } from '../docs/markdown.js';
 import { toPosix } from '../source/files.js';
 import { escapeText, safeInline, yamlString } from './mdx.js';
@@ -455,36 +455,24 @@ const isFile = (p) => {
  *   paths relative to it
  * @property {'katex' | 'code'} [math]
  * @property {string[]} [languages] buildPages' languages
+ * @property {Array<{ file: string, title?: string, ids?: (links: object) => Set<string> }>} [pageFiles] guideFiles'
+ *   answer for these pages, for the links to their headings (default: read here)
  */
 
 /**
- * Converts a folder of FORD pages (pages.dir) into MDX pages under pages.out (SPEC §2.9). Each page gets front matter
- * with its metadata's title, author and date, the banner that names its file, a quiet line with the author and date,
- * and its body: includes read as FORD reads them (on every line, code included, from md_base_dir, else from the
- * page's folder, only from under the root), relative links to other pages (FORD's `other.html`, `other.md`, a folder)
- * at their URLs, FORD's links one folder up (`../index.html`, `../lists/x.html`, `../media/x`, `../module/name.html`)
- * where the reference has them, then rendered as a FORD doc (renderDoc) whose headings stay headings with ids unique
- * on the page, made as FORD makes them.
- * `metas` holds each folder's meta.json: the index page's title, and the pages and folders in ordered_subpage's order,
- * then by title. `copies` holds the files to copy to the same relative place (the files a page links to among them).
- * `diagnostics`: link-unresolved (a [[link]], or a relative link to no page or file) and alias-unknown, at the page's
- * file and line; subpage-missing (an ordered_subpage entry that is not there); copy-skipped (a file fumadocs would
- * read as content, not copied).
- * @param {{ dir: string, out?: string, baseUrl?: string, media?: string }} pages
- * @param {GuideOptions} [options]
- * @returns {{ pages: Array<{ path: string, url: string, title: string, mdx: string }>,
- *   metas: Array<{ path: string, data: { title?: string, pages: string[] } }>,
- *   copies: Array<{ path: string, from: string }>,
- *   diagnostics: Array<{ code: string, severity: 'warning' | 'info', file: string, line: number, message: string }> }}
+ * What converts the pages of a scan: `convert` gives a page's body and the ids on it, and `copies` holds the files to
+ * copy with the pages, by their path relative to pages.dir, to which `convert` adds those a page links to. `convert`
+ * takes one of scan.pages, `links` (the reference's `resolve` and the `aliases`) and `note`, called with each
+ * diagnostic. It checks the places that links to the pages name with `files`, guideFiles' answer, and `toPage`, their
+ * pageLinker, and leaves those links as they are without the two.
  */
-export function buildGuides(pages, options = {}) {
+function converter(pages, options) {
   const root = path.resolve(options.root ?? '.');
   const under = root.endsWith(path.sep) ? root : root + path.sep;
   const scan = options.scan ?? scanGuides(pages, { root, exclude: options.exclude });
   const outDir = path.resolve(root, pages.out ?? GUIDES_OUT);
   const apiBase = String(options.baseUrl ?? '/docs/api').replace(/\/$/, '') || '/';
   const media = options.media ?? null;
-  const resolve = options.resolve;
   const rel = (abs) => toPosix(path.relative(root, abs));
   const read = options.read ?? ((abs) => {
     if (!abs.startsWith(under)) return null;
@@ -495,21 +483,13 @@ export function buildGuides(pages, options = {}) {
     }
   });
   const include = options.include ?? ((file) => read(path.resolve(root, file)));
-  // the diagnostics, once each
-  const found = new Map();
-  const note = (d) => {
-    const key = `${d.code}\0${d.file}\0${d.line}\0${d.message}`;
-    if (!found.has(key)) found.set(key, d);
-  };
-  // the files to copy, by their path relative to pages.dir: the scan's, and the files a page links to
   const copies = new Map(scan.copies.map((c) => [c.path, c]));
-  for (const s of scan.skipped) note(copySkipped(rel(s.from), s.kind));
   // the pages by their file without .md, for relative links; pages.media's place in pages.dir, when it is there
   const byStem = new Map(scan.pages.map((p) => [p.file.slice(0, -3), p]));
   const mediaIn = (pages.media && within(scan.dir, path.resolve(root, pages.media))) || null;
 
-  const out = [];
-  for (const page of scan.pages) {
+  const convert = (page, { links, note, files, toPage }) => {
+    const { resolve } = links;
     const file = rel(page.abs);
     const here = path.dirname(path.join(outDir, page.path));
     const pageDir = path.dirname(page.abs);
@@ -576,7 +556,12 @@ export function buildGuides(pages, options = {}) {
       const stem = t.replace(/\.(?:html|md)$/, '');
       const folderIndex = byStem.get(join(stem, 'index'));
       const hit = (raw.endsWith('/') && folderIndex) || byStem.get(stem) || folderIndex;
-      if (hit) return hit.url + suffix;
+      if (hit) {
+        const [, query, hash] = /^([^#]*)(.*)$/.exec(suffix);
+        const to = files ? pageHash(files[scan.pages.indexOf(hit)], { hash, written, links }) : { hash };
+        if (to.unresolved) report(line, to.unresolved);
+        return hit.url + query + to.hash;
+      }
       const abs = path.join(scan.dir, ...t.split('/'));
       if (t && isFile(abs) && !(scan.exclude ?? []).some((x) => abs.startsWith(x + path.sep))) {
         if (!copies.has(t) && !contentKind(path.posix.basename(t))) copies.set(t, { path: t, from: abs });
@@ -602,7 +587,7 @@ export function buildGuides(pages, options = {}) {
     // ---- the images: renderDoc shows an image with a relative path as its alt text (in the reference, its file would
     // not import), so those whose file is copied with the page, or into the media, are lifted out while it renders
     // and put back after; an HTML image with a relative path becomes a Markdown one, which remark-image imports
-    const aliases = media ? { ...(options.aliases ?? {}), media: relativeUrl(here, media.dir) } : options.aliases ?? {};
+    const aliases = media ? { ...links.aliases, media: relativeUrl(here, media.dir) } : links.aliases;
     const shipped = (url) => {
       const abs = path.resolve(here, decoded(url.replace(/[?#].*$/, '')));
       const inPages = within(outDir, abs);
@@ -634,24 +619,85 @@ export function buildGuides(pages, options = {}) {
     const first = lines.findIndex((l) => l.trim());
     if (first >= 0 && !code[first]) lines[first] = lines[first].replace(DOC_META, '$1\\:');
     // ---- the body, a FORD doc, with |media| the path from this page to the media
+    const ids = new Set();
     const doc = renderDoc([{ dir: 'before', line: page.start, lines }], {
-      style: 'ford', resolve, aliases, math: options.math, languages: options.languages, headings: { ids: new Set() },
+      style: 'ford', resolve, aliases, math: options.math, languages: options.languages, headings: { ids },
+      // (a link to ../page/x.html that is left is one that `target` found broken)
+      page: toPage && ((at, hash, written) => (written.startsWith('|') ? toPage(at, hash, written) : { url: written })),
       report: (d) => note({ code: d.code, severity: d.severity, file,
         line: expanded.origins[d.line - page.start] ?? page.start, message: d.message }),
     });
-    doc.body = doc.body.replace(LIFTED, (m, n) => images[Number(n)] ?? '');
+    for (const [tag] of doc.body.matchAll(/<[a-z][^<>]*>/gi)) {
+      const places = /^<a\s/i.test(tag) ? /\s(?:id|name)="([^"]*)"/gi : /\sid="([^"]*)"/gi;
+      for (const m of tag.matchAll(places)) ids.add(m[1]);
+    }
+    return { body: doc.body.replace(LIFTED, (m, n) => images[Number(n)] ?? ''), ids };
+  };
+  return { scan, convert, copies, rel };
+}
+
+/**
+ * The pages as buildPages' pageFiles takes them, each with `ids`: what its headings and its HTML are anchored by, for
+ * the links that name one. It is read once, when such a link asks for it, with the `resolve` and `aliases` that the
+ * pages are rendered with, as a heading can hold a [[link]] or an alias.
+ * @param {{ dir: string, out?: string, baseUrl?: string, media?: string }} pages
+ * @param {GuideOptions} [options]
+ * @returns {Array<{ file: string, title?: string, ids: (links: object) => Set<string> }>}
+ */
+export function guideFiles(pages, options = {}) {
+  const { scan, convert } = converter(pages, options);
+  return scan.pageFiles.map((f, k) => {
+    let ids = null;
+    return { ...f, ids: (links) => (ids ??= convert(scan.pages[k], { links, note: () => {} }).ids) };
+  });
+}
+
+/**
+ * Converts a folder of FORD pages (pages.dir) into MDX pages under pages.out (SPEC §2.9). Each page gets front matter
+ * with its metadata's title, author and date, the banner that names its file, a quiet line with the author and date,
+ * and its body: includes read as FORD reads them (on every line, code included, from md_base_dir, else from the
+ * page's folder, only from under the root), relative links to other pages (FORD's `other.html`, `other.md`, a folder)
+ * at their URLs, FORD's links one folder up (`../index.html`, `../lists/x.html`, `../media/x`, `../module/name.html`)
+ * where the reference has them, then rendered as a FORD doc (renderDoc) whose headings stay headings with ids unique
+ * on the page, made as FORD makes them.
+ * `metas` holds each folder's meta.json: the index page's title, and the pages and folders in ordered_subpage's order,
+ * then by title. `copies` holds the files to copy to the same relative place (the files a page links to among them).
+ * `diagnostics`: link-unresolved (a [[link]], a relative link to no page or file, or one to a place that its page
+ * lacks, which then leads to the page) and alias-unknown, at the page's file and line; subpage-missing (an
+ * ordered_subpage entry that is not there); copy-skipped (a file fumadocs would read as content, not copied).
+ * @param {{ dir: string, out?: string, baseUrl?: string, media?: string }} pages
+ * @param {GuideOptions} [options]
+ * @returns {{ pages: Array<{ path: string, url: string, title: string, mdx: string }>,
+ *   metas: Array<{ path: string, data: { title?: string, pages: string[] } }>,
+ *   copies: Array<{ path: string, from: string }>,
+ *   diagnostics: Array<{ code: string, severity: 'warning' | 'info', file: string, line: number, message: string }> }}
+ */
+export function buildGuides(pages, options = {}) {
+  const { scan, convert, copies, rel } = converter(pages, options);
+  // the diagnostics, once each
+  const found = new Map();
+  const note = (d) => {
+    const key = `${d.code}\0${d.file}\0${d.line}\0${d.message}`;
+    if (!found.has(key)) found.set(key, d);
+  };
+  for (const s of scan.skipped) note(copySkipped(rel(s.from), s.kind));
+  const links = { resolve: options.resolve, aliases: options.aliases ?? {} };
+  const files = options.pageFiles ?? guideFiles(pages, { ...options, scan });
+  const how = { links, note, files, toPage: pageLinker(files, scan.baseUrl, links) };
+  const out = scan.pages.map((page) => {
+    const body = convert(page, how).body;
     const front = [`title: ${yamlString(page.title)}`];
     if (page.author) front.push(`author: ${yamlString(page.author)}`);
     if (page.date) front.push(`date: ${yamlString(page.date)}`);
     const byline = [page.author && `Author: ${escapeText(page.author, { links: false })}`,
       page.date && `Date: ${escapeText(page.date, { links: false })}`].filter(Boolean).join(' · ');
-    const banner = `{/* Generated by fumadocs-fortran from ${file.replace(/\*\//g, '* /')}. Do not edit. */}`;
-    const body = [byline && `<small>${byline}</small>`, doc.body].filter(Boolean).join('\n\n');
-    out.push({
+    const banner = `{/* Generated by fumadocs-fortran from ${rel(page.abs).replace(/\*\//g, '* /')}. Do not edit. */}`;
+    const text = [byline && `<small>${byline}</small>`, body].filter(Boolean).join('\n\n');
+    return {
       path: page.path, url: page.url, title: page.title,
-      mdx: `---\n${front.join('\n')}\n---\n\n${banner}\n\n${body ? `${body}\n` : ''}`,
-    });
-  }
+      mdx: `---\n${front.join('\n')}\n---\n\n${banner}\n\n${text ? `${text}\n` : ''}`,
+    };
+  });
 
   // ---- each folder's meta.json: ordered_subpage first, then the pages and folders by title
   const byFolder = new Map(scan.folders.map((f) => [f.rel, f]));

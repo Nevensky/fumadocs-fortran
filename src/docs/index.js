@@ -108,15 +108,19 @@ const ENV = { note: ['info', 'Note'], warning: ['warn', 'Warning'], todo: ['info
  * @param {{ resolve?: (name: string, child?: string, how?: { kind?: string, childKind?: string }) => LinkTarget,
  *   style?: string, name?: string, math?: 'katex'|'code', languages?: string[], ns?: string,
  *   include?: (file: string) => string|null, aliases?: Record<string, string>,
+ *   page?: (path: string, hash: string, written: string) => Exclude<LinkTarget, string | null>, top?: boolean,
  *   headings?: boolean | { ids?: Set<string> },
  *   report?: (d: { code: string, severity: 'warning'|'info', message: string, line: number }) => void }} [opts]
  *   resolve: a name's link (FORD's [[links]] pass the kinds they name, lower-case); math: 'code' shows maths as code,
  *   for a site without remark-math; languages: the code blocks a plugin of the site draws, which keep their language
  *   (codeLang); ns: a prefix, unique on the page, for the doc's footnote and link labels; include: reads a FORD
  *   {!file!} include; aliases: FORD's |name| aliases (|page|/a/b.html becomes the page's URL when `page` is one);
- *   headings: Markdown headings stay headings, each with a unique id ([#id]), instead of bold paragraphs (ids taken
- *   from `ids`, which gets them); report: a [[link]] that names nothing (link-unresolved, a warning) and an alias that
- *   is none (alias-unknown, info), at the line of the doc block that holds it
+ *   page: what a link to one of FORD's pages leads to (pageLinker), by its path, /a/b.html, its #id and the link as
+ *   written; top: the doc is a project file's text, which stands at the top of FORD's output, so that its links to
+ *   those pages are page/a/b.html, not ../page/a/b.html; headings: Markdown headings stay headings, each with a unique
+ *   id ([#id]), instead of bold paragraphs (ids taken from `ids`, which gets them); report: a [[link]] that names
+ *   nothing or a link that `page` finds broken (link-unresolved, a warning) and an alias that is none (alias-unknown,
+ *   info), at the line of the doc block that holds it
  * @returns {Doc}
  */
 export function renderDoc(blocks, opts = {}) {
@@ -176,10 +180,14 @@ export function dedent(lines) {
   return min === Infinity || min === 0 ? lines.slice() : lines.map((l) => l.slice(Math.min(min, l.length - l.trimStart().length)));
 }
 
-/** The line of the first block line that holds `text`; the first block's line when none does. */
+/**
+ * The line of the first block line that holds `text`, whose last word goes on no further there (`x.html#a` is not in
+ * `x.html#ab`); the first block's line when none does.
+ */
 function lineOf(blocks, text) {
+  const whole = new RegExp(`${text.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')}${/\w$/.test(text) ? '(?![\\w-])' : ''}`);
   for (const b of blocks) {
-    const k = b.lines.findIndex((l) => l.includes(text));
+    const k = b.lines.findIndex((l) => whole.test(l));
     if (k >= 0) return b.line + k;
   }
   return blocks[0]?.line ?? 0;
@@ -310,7 +318,7 @@ function renderFord(lines, opts) {
   }
   let rest = joinSpans(joinAddresses(lines.slice(i)).lines);
   while (rest.length && !rest[0].trim()) rest.shift();
-  if (opts.aliases) rest = fordAliases(rest, opts.aliases, opts.diag);
+  if (opts.aliases) rest = fordAliases(rest, opts);
   if (opts.ns) rest = namespaceLabels(rest, opts.ns);
   const conv = (s) => safeMarkdown(fordLinks(s, opts), { math: opts.math, languages: opts.languages });
   // with `headings`, the headings of the text (not of a note) are lifted out before it is made safe, and put back as
@@ -459,33 +467,100 @@ function fordLinks(s, opts) {
 /** A resolver's answer as a URL, or null (Doxygen's \ref, \see and \copydoc). */
 const urlOf = (r) => (typeof r === 'string' ? r : r?.url ?? null);
 
+// one of FORD's pages after page_dir's address: its path, /a/b.html, and its #id, in which parentheses pair, without
+// the punctuation after that
+const PAIR = String.raw`\([^\s|()"'<>]*\)`;
+const PAGE = String.raw`(\/[^\s|)"'<>]*?\.html(?![\w/-]))`
+  + String.raw`(#(?:(?:[^\s|()"'<>]|${PAIR})*(?:[^\s|()"'<>.,;:!?]|${PAIR}))?)?`;
+const pageLink = (up) => new RegExp(String.raw`(\]\(\s*<?|\bhref\s*=\s*["'])(${up}page${PAGE})`, 'g');
 /** A link from an entity's page to one of page_dir's: FORD's output has both one folder down, the latter in `page`. */
-const UP_TO_PAGE = /(\]\(\s*<?|\bhref\s*=\s*["'])\.\.\/+page(?=\/[^\s)"'<>]*\.html)/g;
+const UP_TO_PAGE = pageLink(String.raw`\.\.\/+`);
+/** And from a project file's text, at the top of the output. */
+const TOP_TO_PAGE = pageLink(String.raw`(?:\.\.?\/+)?`);
+const ALIAS = new RegExp(String.raw`(?<!\\)\|([^ |][^|]*?)\|(?:${PAGE})?`, 'g');
+
+/** The URL under `base` that FORD's page at `path` has: /a/b.html is a/b, and /a/index.html the folder a. */
+const pageUrl = (base, path) => `${base}${path.replace(/\.html$/, '').replace(/\/index$/, '')}` || '/';
 
 /**
  * FORD's |name| aliases, outside code. FORD's `|page|/a/b.html` becomes the page's URL, `<page>/a/b` (and
- * `|page|/a/index.html` the folder's, `<page>/a`), and so does a link to `../page/a/b.html`. A name that is no alias
- * stays as written, and is reported (alias-unknown) when it reads as a name, outside a table row.
+ * `|page|/a/index.html` the folder's, `<page>/a`), and so does a link to `../page/a/b.html` (`page/a/b.html` at the
+ * `top`), both as `page` says. A name that is no alias stays as written, and is reported (alias-unknown) when it reads
+ * as a name, outside a table row.
  */
-function fordAliases(lines, aliases, diag) {
+function fordAliases(lines, { aliases, page, top, diag }) {
   const code = codeLines(lines);
+  const toPage = (path, hash, written) => {
+    const to = page?.(path, hash, written) ?? { url: pageUrl(aliases.page, path) + hash };
+    if (to.unresolved) diag('link-unresolved', 'warning', to.unresolved, path + hash);
+    return to.url;
+  };
   return lines.map((line, i) => {
     if (code[i]) return line;
     const l = aliases.page === undefined ? line
-      : line.replace(UP_TO_PAGE, (m, open, at) => (inSpan(codeSpans(line), at) ? m : `${open}|page|`));
+      : line.replace(top ? TOP_TO_PAGE : UP_TO_PAGE, (m, open, written, path, hash = '', at) => (
+        inSpan(codeSpans(line), at) ? m : `${open}${toPage(path, hash, written)}`));
     if (!l.includes('|')) return l;
     const spans = codeSpans(l);
     const row = /^\s*\||\|\s*$/.test(l);
-    return l.replace(/(?<!\\)\|([^ |][^|]*?)\|(\/[^\s|)"'<>]*?\.html(?![\w/-]))?/g, (m, name, html, at) => {
+    return l.replace(ALIAS, (m, name, path, hash = '', at) => {
       if (inSpan(spans, at)) return m;
       if (Object.hasOwn(aliases, name)) {
-        if (html && name === 'page') return `${aliases.page}${html.replace(/\.html$/, '').replace(/\/index$/, '')}`;
-        return `${aliases[name]}${html ?? ''}`;
+        return path && name === 'page' ? toPage(path, hash, m) : `${aliases[name]}${path ?? ''}${hash}`;
       }
       if (!row && /^[A-Za-z_][\w.-]*$/.test(name)) diag('alias-unknown', 'info', `|${name}| is no alias: it stays as written`, `|${name}|`);
       return m;
     });
   });
+}
+
+/**
+ * Whether a page with these ids has the place that a link's hash names: `#` and `#top` are the top of every page.
+ * @param {Set<string>} ids
+ * @param {string} hash
+ */
+function hasPlace(ids, hash) {
+  if (/^#(?:top)?$/i.test(hash)) return true;
+  try {
+    return ids.has(decodeURIComponent(hash.slice(1)));
+  } catch {
+    return ids.has(hash.slice(1));
+  }
+}
+
+/**
+ * The hash of a link to one of FORD's pages, or, when the page lacks the place it names, none and the message.
+ * @param {{ ids?: (links: object) => Set<string> }} file the page, as buildPages' pageFiles has it
+ * @param {{ hash: string, written: string, links: object }} link `links`: what the pages' [[links]] and aliases are
+ * @returns {{ hash: string, unresolved?: string }}
+ */
+export function pageHash(file, { hash, written, links }) {
+  if (!hash || !file.ids || hasPlace(file.ids(links), hash)) return { hash };
+  return { hash: '', unresolved: `${written} links to the page, which has no ${hash}` };
+}
+
+/**
+ * renderDoc's `page` for the pages of page_dir: each at its URL under `base`. A link to a page that is not there is
+ * reported, and so is one to a place that the page lacks, which leads to the page then.
+ * @param {Array<{ file: string, ids?: (links: object) => Set<string> }>} files buildPages' pageFiles
+ * @param {string} base pages.baseUrl
+ * @param {object} links the `resolve` and `aliases` that the pages are rendered with
+ */
+export function pageLinker(files, base, links) {
+  const byPath = new Map(files.map((f) => [f.file.replace(/\.md$/i, ''), f]));
+  return (path, hash, written) => {
+    const url = pageUrl(base, path);
+    let name = path.replace(/^\/+|\.html$/g, '');
+    try {
+      name = decodeURIComponent(name);
+    } catch { /* as written */ }
+    const file = byPath.get(name);
+    if (!file) {
+      return { url: url + hash, unresolved: `${written} links to nothing: no page ${files.length ? `${name} in` : 'from'} pages.dir` };
+    }
+    const to = pageHash(file, { hash, written, links });
+    return { url: url + to.hash, unresolved: to.unresolved };
+  };
 }
 
 // ---------------------------------------------------------------- headings (the `headings` option)

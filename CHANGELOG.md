@@ -17,6 +17,10 @@ reference script again and commit what it writes.
 - **`{!file!}` below a list or a quote.** The include ends the list and puts the file after it, also on the line right
   below an item. It stopped the build with `Could not parse expression with acorn`, and in a `.md` page it stayed as
   text. Indented as the item's text is, it belongs to the item.
+- **Links to a heading of FORD's pages.** `generate` checks the links that doc comments, the overview's introduction and
+  the pages of `page_dir` have to another page. One to a heading that the page lacks leads to the page, where it kept
+  an anchor that names nothing. A `link-unresolved` warning names it at its line, and a comment's link to a page that is
+  not there too. A run with `--strict` fails on them.
 - **The ids of headings with a formula or an image.** On a page of FORD's, `## The $x^2$ norm` has the id `the-x2-norm`,
   and an image adds nothing, as in FORD, so that links to these headings hold. The ids had a number in the place of
   each.

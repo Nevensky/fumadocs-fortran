@@ -540,8 +540,9 @@ export function cliMessages(root = repo) {
  * The diagnostic codes src/ writes, each with its messages (templates) and severities: a diag('code', …) call, whose
  * message is the first argument after the code that gives one (a severity's literal passed over), or an object with
  * `code: 'code'`, whose message is its message property, or, where that is a parameter of the function the object is
- * made in (`const note = (line, message) => …({ code, message })`), the argument the function's calls give it. A
- * severity is the object's or the call's, or else the one the file's diag function gives by default.
+ * made in (`const note = (line, message) => …({ code, message })`), the argument the function's calls give it. What a
+ * link's resolver answers, `{ unresolved: '…' }`, has a message of link-unresolved. A severity is the object's or the
+ * call's, or else the one the file's diag function gives by default.
  */
 export function diagnosticCodes(root = repo) {
   const codes = new Map();
@@ -570,6 +571,10 @@ export function diagnosticCodes(root = repo) {
           break;
         }
       }
+    }
+    for (const m of src.matchAll(/\bunresolved: (?=['`])/g)) {
+      const at = m.index + m[0].length;
+      of('link-unresolved').messages.push(...messagesOf(src.slice(at, skipJs(src, at) + 1)));
     }
     for (const m of src.matchAll(/\bcode: '([\w-]+)'/g)) {
       // the object the property is in: back to its unmatched {, then to its }
