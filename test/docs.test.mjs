@@ -411,6 +411,10 @@ export default async function ({ ok, eq, out }) {
       '### Closed [#closed]', '## Below [#solve]', '## In C# [#in-c]', '### Set \\{a, b\\} [#set-a-b]', '### Ten [#ten]', '### Tag [#html]',
       '### Again [#Own_Id_1]', '### `code {#c}` [#code-c]', '### An odd one [#an-odd-one]', '### Tag [#tag]'],
     'a heading has the id that its attributes give it, which one made of a text makes way for, and does not show them');
+    const formulas = '## The $x^2$ of `f(x)`\n\n## \\(y_1 + \\alpha\\)\n\n$\\sum_{i=1}^{N} x_i$\n---';
+    eq(['katex', 'code'].map((math) => [...renderDoc(block(formulas, 'before'), { headings: true, math }).body.matchAll(/ \[#(.*)\]$/gm)]
+      .map((m) => m[1])), Array(2).fill(['the-x2-of-fx', 'y_1-alpha', 'sum_i1n-x_i']),
+    "and one with a formula has its TeX in its id, as FORD 7.0.13's has");
     eq(renderDoc(block('Text.\n\n@note\n# In a note\n@endnote', 'before'), { headings: true }).body,
       'Text.\n\n<Callout type="info" title="Note">\n\n**In a note**\n\n</Callout>', 'a note\'s heading stays bold');
   }

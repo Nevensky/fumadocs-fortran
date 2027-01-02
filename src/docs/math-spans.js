@@ -349,6 +349,9 @@ export function mathAsText(text, spans) {
   return text.replace(PLACEHOLDER, (m, a, b) => normaliseTex(spans[Number(a ?? b)]?.tex ?? '', { inline: true }).replace(/\s+/g, ' ').trim());
 }
 
+/** Puts the TeX back in the place of the maths, as written: FORD makes a heading's id from it. */
+export const mathAsWritten = (text, spans) => text.replace(PLACEHOLDER, (m, a, b) => spans[Number(a ?? b)]?.tex ?? '');
+
 function codeSpan(s) {
   let fence = '`';
   while (s.includes(fence)) fence += '`';

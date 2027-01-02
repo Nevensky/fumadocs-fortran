@@ -17,6 +17,9 @@ reference script again and commit what it writes.
 - **`{!file!}` below a list or a quote.** The include ends the list and puts the file after it, also on the line right
   below an item. It stopped the build with `Could not parse expression with acorn`, and in a `.md` page it stayed as
   text. Indented as the item's text is, it belongs to the item.
+- **The ids of headings with a formula or an image.** On a page of FORD's, `## The $x^2$ norm` has the id `the-x2-norm`,
+  and an image adds nothing, as in FORD, so that links to these headings hold. The ids had a number in the place of
+  each.
 - **FORD comments with a formula such as `$\theta = \arg G$`.** They are read as FORD's, as are those that show a
   Doxygen command in code. The command made the whole comment Doxygen's: its `[[links]]` stayed as written, and
   `@endnote` was text.

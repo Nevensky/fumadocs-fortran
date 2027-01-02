@@ -15,7 +15,7 @@ import {
   HEADING, HTML_HEADING, LIST_ITEM, RULE, TABLE_DELIM, blockTags, codeLines, codeSpans, columns, detab, escapeTicks,
   fenceAt, fenceOf, fencedLines, inSpan, joinAddresses, joinSpans, textStart,
 } from './markdown.js';
-import { extractMath, restoreMath, mathAsText, cleanControls } from './math-spans.js';
+import { extractMath, restoreMath, mathAsText, mathAsWritten, cleanControls } from './math-spans.js';
 
 /**
  * @typedef {{ dir: string, line: number, lines: string[] }} DocBlock
@@ -146,7 +146,7 @@ export function renderDoc(blocks, opts = {}) {
   // maths is lifted out before anything is escaped, and put back at the end
   const { text: lifted, spans } = extractMath(text, { doxygen: style !== 'ford' });
   const lifts = lifted.split('\n');
-  const doc = style === 'ford' ? renderFord(lifts, opts) : renderDoxygen(lifts, style, opts);
+  const doc = style === 'ford' ? renderFord(lifts, { ...opts, maths: spans }) : renderDoxygen(lifts, style, opts);
   if (!spans.length) return doc;
   const back = (s) => (typeof s === 'string' ? restoreMath(s, spans, opts.math) : s);
   const params = {}, paramTypes = {};
@@ -325,7 +325,8 @@ function renderFord(lines, opts) {
     return conv(lifted.text).replace(HEADING_MARK, (m, k) => {
       const h = lifted.heads[Number(k)];
       const inner = conv(h.text).replace(/\s*\n\s*/g, ' ').trim();
-      return `${'#'.repeat(h.depth)} ${inner} [#${h.id ?? uniqueId(headingSlug(plainText(inner)), ids)}]`;
+      const slug = () => headingSlug(mathAsWritten(plainText(inner), opts.maths));
+      return `${'#'.repeat(h.depth)} ${inner} [#${h.id ?? uniqueId(slug(), ids)}]`;
     });
   };
   // a note's callout stands where the note does, in its list item for one
@@ -489,6 +490,8 @@ function fordAliases(lines, aliases, diag) {
 
 // ---------------------------------------------------------------- headings (the `headings` option)
 
+// an image that the caller lifted out of the text, to put it back into the rendered text
+const IMAGE_MARK = /\uE050\d+\uE051/g;
 /** A lifted heading's place in the text: a line of its own, which the rendered text gets back as a heading. */
 const HEADING_MARK = /^(\d+)$/gm;
 
@@ -543,10 +546,11 @@ function liftHeadings(md) {
  * A heading's id, as FORD makes it with Python-Markdown's toc (FORD 7.0.13 with `md_extensions:
  * markdown.extensions.toc`), so that FORD's own links to it hold: NFKD, then only ASCII (an accent goes, and so do
  * Cyrillic and CJK letters and ß), what is not a word character, a space or `-` dropped, lower case, and each run of
- * `-` and spaces one `-` (`a - b` gives `a-b`). Empty for a heading with nothing left.
+ * `-` and spaces one `-` (`a - b` gives `a-b`). A formula gives its TeX, `$x^2$` x2, and an image nothing. Empty for a
+ * heading with nothing left.
  */
 function headingSlug(text) {
-  return text.normalize('NFKD').replace(/[^\x00-\x7F]/g, '').replace(/[^\w\s-]/g, '').trim().toLowerCase()
+  return text.replace(IMAGE_MARK, '').normalize('NFKD').replace(/[^\x00-\x7F]/g, '').replace(/[^\w\s-]/g, '').trim().toLowerCase()
     .replace(/[-\s]+/g, '-');
 }
 
