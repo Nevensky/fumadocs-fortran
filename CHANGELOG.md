@@ -11,6 +11,9 @@ the components' props, so pin the version you use. The model that `dump` prints 
 
 - **Search on Fumadocs 17.0.10 and later.** In the search records of a site's own pages, a `[[link]]` is its name, as on
   the page. With these versions of Fumadocs, 0.10.0 gave its address too: ``[`solve`](/docs/api/linalg#solve)``.
+- **`{!file!}` below a list or a quote.** The include ends the list and puts the file after it, also on the line right
+  below an item. It stopped the build with `Could not parse expression with acorn`, and in a `.md` page it stayed as
+  text. Indented as the item's text is, it belongs to the item.
 
 ## 0.10.0 (2026-12-27)
 

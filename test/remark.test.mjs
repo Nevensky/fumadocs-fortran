@@ -131,6 +131,14 @@ export default async function ({ ok, eq, here, out }) {
     eq(types(mdx.parse('{!x.md!}\n\n{1 + 1}\n\n<Callout>\n{!y.md!}\n</Callout>\n')), ['include x.md', 'mdxFlowExpression', 'mdxJsxFlowElement'],
       "in MDX, where {…} is an expression: an include line, MDX's expressions as they were, and an include in JSX");
     eq(types(mdx.parse('<Callout>\n{!y.md!}\n</Callout>\n').children[0]), ['include y.md'], 'the include in JSX');
+    // below a list or a quote, with blank lines between or none, it ends them, as MDX's own {…} does
+    const above = ['- a\n', '- a\n\n', '1. a\n\n\n', '- a\n  - b\n\n', '- # a\n', '-\n', '> a\n', '> a\n\n'];
+    for (const [name, of] of [['Markdown', md], ['MDX', mdx]]) {
+      eq(above.map((text) => types(of.parse(`${text}{!x.md!}\n\n{!y.md!}\n`)).join(', ')),
+        above.map((text) => `${text[0] === '>' ? 'blockquote' : 'list'}, include x.md, include y.md`), `an include below a list or a quote, in ${name}`);
+      eq(types(of.parse('- a\n  - b\n\n  {!x.md!}\n').children[0].children[0]), ['paragraph', 'list', 'include x.md'],
+        `in an item, below the list in it, in ${name}`);
+    }
   }
 
   // ---------------------------------------------------------------- through fumadocs-mdx's pipeline

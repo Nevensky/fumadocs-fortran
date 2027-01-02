@@ -13,13 +13,11 @@ const blank = (code) => code === -2 || code === -1 || code === 32;
 
 /** `{!`, a path with something other than blanks in it, `!}`, and blanks only up to the end of the line. */
 function tokenizeInclude(effects, ok, nok) {
-  const self = this;
   let size = 0;
   return start;
 
   function start(code) {
-    // a lazy line goes on with the paragraph of a container before it
-    if (code !== OPEN || self.parser.lazy[self.now().line]) return nok(code);
+    if (code !== OPEN) return nok(code);
     effects.enter('fortranInclude');
     effects.consume(code);
     return open;
