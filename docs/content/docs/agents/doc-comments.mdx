@@ -106,6 +106,7 @@ FORD's comments are Markdown as FORD's Python-Markdown reads it, made safe for M
 | an HTML comment | dropped |
 | `~` | text, as FORD has no strikethrough |
 | `<https://…>` | a link |
+| `[text](<address>)`, and so in an image or a link reference | its address is what stands between `<` and `>`, blanks as `%20` (unreleased) |
 | `{`, `}` and `$` that are not maths; `import` and `export` at a line's start | escaped |
 | `[TOC]` on a line of its own | dropped |
 | footnotes and link references | kept with their comment, even when several comments on a page use one label |
@@ -233,7 +234,7 @@ A `|name|` alias in a FORD comment is replaced outside code, as [Aliases](/docs/
 | `\copydoc`, `\copybrief`, `\copydetails name` | a line See `name`, linked when it has an entry |
 | `\b word`; `\c word`, `\p word`; `\e word`, `\em word`, `\a word` | bold; code; emphasis |
 | `<b>`, `<strong>`; `<tt>`, `<code>`; `<i>`, `<em>` | bold; code; emphasis |
-| `<a href="…">`, `[text](https://…)` | a link, except a `javascript:` one |
+| `<a href="…">`, `[text](https://…)`, also as `[text](<https://…>)` (unreleased) | a link, except a `javascript:` one |
 | `\ref name`, `\ref name "title"` | a link to the entry of `name`, else the name in code; the title stands in its place |
 | `\cite key` | `[key]` |
 | `\n` | a line break |

@@ -1015,7 +1015,7 @@ function firstSentence(md) {
 
 // the links of Doxygen's text: an <a> with its address, and Markdown's [text](https://…)
 const ANCHOR = /<a\s[^>]*?\bhref\s*=\s*(?:"(?<href>[^"]*)"|'(?<href1>[^']*)')[^>]*>(?<atext>.*?)<\/a\s*>/.source;
-const MD_LINK = /(?<![!\]\w\\])\[(?<mdtext>[^[\]]+)\]\((?<mdhref>(?:https?|ftp):\/\/[^\s()]+)\)/.source;
+const MD_LINK = /(?<![!\]\w\\])\[(?<mdtext>[^[\]]+)\]\(<?(?<mdhref>(?:https?|ftp):\/\/[^\s()<>]+)>?\)/.source;
 const LINKS = new RegExp(`${ANCHOR}|${MD_LINK}`, 'gi');
 
 /**

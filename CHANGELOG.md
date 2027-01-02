@@ -23,6 +23,9 @@ reference script again and commit what it writes.
 - **FORD comments with a formula such as `$\theta = \arg G$`.** They are read as FORD's, as are those that show a
   Doxygen command in code. The command made the whole comment Doxygen's: its `[[links]]` stayed as written, and
   `@endnote` was text.
+- **A link whose address stands in angle brackets.** `[the paper](<https://example.com/a paper.pdf>)` leads there, in
+  a FORD comment and on FORD's pages, and so do an image and a link reference with such an address. It led to an
+  address with the brackets, or with a link of its own in it. In Doxygen's style, such a link was text.
 - **An argument whose diagram shows its source.** At the search level `arguments`, the record of such an argument has
   its text. It had the first line of the code block that the plugin made, such as fumadocs-feynman's for a diagram
   with `source`.

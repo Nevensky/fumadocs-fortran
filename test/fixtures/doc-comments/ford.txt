@@ -3585,3 +3585,18 @@ Solves `solve`, where Doxygen has `a \param x`:
 !> \brief Solves.
 !! @param x The x.
 ~~~
+
+==== a link's address in angle brackets is one, its blanks as %20
+See [it](<https://a.org/x(1)>), [a file](<https://a.org/my {file}.pdf> "The file") and [[green]] in [b](<#b>).
+![A plot](<https://a.org/a plot.png>) and ![its source](<a plot.py>), as in [the paper].
+
+[the paper]: <https://a.org/p?a=1&b=2>
+
+But <https://a.org/> and [1]: <https://a.org/>, and x\](<b>) and [x](<b>y</b>).
+---- page
+See [it](https://a.org/x%281%29), [a file](https://a.org/my%20\{file\}.pdf "The file") and `green` in [b](#b).
+![A plot](https://a.org/a%20plot.png) and *its source*, as in [the paper].
+
+[the paper]: https://a.org/p?a=1&b=2
+
+But [https://a.org/](https://a.org/) and [1]: [https://a.org/](https://a.org/), and x\](&lt;b&gt;) and [x](<b>y</b>).

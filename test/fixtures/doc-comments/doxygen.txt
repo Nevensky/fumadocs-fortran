@@ -1835,3 +1835,13 @@ The sum $\sum x$ of \[\[x\]\], for \$5.
 The phase $\theta = \arg G$ of \c g, and `a \param x`.
 ---- page
 The phase $\theta = \arg G$ of `g`, and `a \param x`.
+
+==== a Markdown link's address in angle brackets is one
+\brief Solves, see [the paper](<https://a.org/p?a=1&b=2>).
+\see [the code](<https://a.org/c>)
+---- page
+Solves, see [the paper](https://a.org/p?a=1&amp;b=2).
+
+**See also:** [the code](https://a.org/c)
+---- summary
+Solves, see [the paper](https://a.org/p?a=1&amp;b=2).
