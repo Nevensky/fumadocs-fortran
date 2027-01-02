@@ -5,6 +5,13 @@ All notable changes to fumadocs-fortran are listed here, in a section for each r
 the components' props, so pin the version you use. The model that `dump` prints is IR 1.x from 0.9.0 on, which a later
 1.x only extends.
 
+## Unreleased
+
+### Fixed
+
+- **Search on Fumadocs 17.0.10 and later.** In the search records of a site's own pages, a `[[link]]` is its name, as on
+  the page. With these versions of Fumadocs, 0.10.0 gave its address too: ``[`solve`](/docs/api/linalg#solve)``.
+
 ## 0.10.0 (2026-12-27)
 
 Builds on Fumadocs 17 as well as on 16, from 16.18.4 on, so a site can stay on 16. There, update the package alone, in

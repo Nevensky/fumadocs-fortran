@@ -19,10 +19,10 @@
   },
   "dependencies": {
     "cn": "^0.5.2",
-    "fumadocs-core": "17.0.7",
+    "fumadocs-core": "17.0.10",
     "fumadocs-fortran": "file:..",
-    "fumadocs-mdx": "16.1.7",
-    "fumadocs-ui": "17.0.7",
+    "fumadocs-mdx": "16.2.0",
+    "fumadocs-ui": "17.0.10",
     "katex": "^0.16.47",
     "lucide-react": "^1.76.0",
     "next": "16.5.3",
