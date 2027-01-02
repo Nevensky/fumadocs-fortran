@@ -14,6 +14,9 @@ the components' props, so pin the version you use. The model that `dump` prints 
 - **`{!file!}` below a list or a quote.** The include ends the list and puts the file after it, also on the line right
   below an item. It stopped the build with `Could not parse expression with acorn`, and in a `.md` page it stayed as
   text. Indented as the item's text is, it belongs to the item.
+- **An argument whose diagram shows its source.** At the search level `arguments`, the record of such an argument has
+  its text. It had the first line of the code block that the plugin made, such as fumadocs-feynman's for a diagram
+  with `source`.
 
 ## 0.10.0 (2026-12-27)
 

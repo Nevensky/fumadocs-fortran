@@ -351,6 +351,14 @@ export default async function ({ ok, eq }) {
     eq(run('entities'), [[], [], [], [], [], null, null], 'entities: argument tables and rows give nothing');
     eq(run('entities', 'arguments')[0], [{ heading: 'solve', content: 'n: The order.' }], "the front matter's level beats the option's");
     eq(run('entities', 'everything')[0], [], 'a front matter level of no name: the option');
+    // the source that a plugin shows beside the diagram it draws from a block is a code block without a position
+    const code = (value, position) => ({ type: 'code', lang: 'feynman', value, position });
+    const drawn = (...children) => ({ type: 'root', children: [el('FortranArg', children, { name: 'c' })] });
+    const record = (t) => (remarkFortranSearch({ level: 'arguments' })(t, {}), t.children[0].data.structuredData.contents);
+    eq([record(drawn(el('Tabs', [code('propagator dressed')], {}, undefined), para(text('The dressed line.')))),
+      record(drawn(code('propagator dressed', at), para(text('The dressed line.')))), record(drawn(code('propagator dressed')))],
+    [[{ content: 'c: The dressed line.' }], [{ content: 'c: propagator dressed' }], []],
+    'a code block that a plugin made is no text of an argument, one in its doc comment is');
   }
 
   // ---------------------------------------------------------------- fortranPageSchema

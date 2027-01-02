@@ -410,11 +410,15 @@ function firstSentence(nodes, name) {
   return skipped;
 }
 
-/** The blocks of text of a doc, in order, as inline tokens: paragraphs and headings, and a code block's first line. */
+/**
+ * The blocks of text of a doc, in order, as inline tokens: paragraphs and headings, and a code block's first line. A
+ * code block without a position is none: a plugin made it, as the source that it shows beside a diagram.
+ */
 function* textBlocks(nodes) {
   for (const node of nodes) {
     if (node.type === 'paragraph' || node.type === 'heading') yield { block: node, tokens: inlineTokens(node.children) };
     else if (node.type === 'code') {
+      if (!node.position) continue;
       const line = String(node.value ?? '').split('\n').find((l) => l.trim()) ?? '';
       yield { block: node, tokens: [{ kind: 'text', value: line }] };
     } else if (node.children && node.type !== 'table') yield* textBlocks(node.children);
