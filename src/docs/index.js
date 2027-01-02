@@ -8,8 +8,8 @@
 // Doxygen and LAPACK text is not Markdown, so it is escaped as plain text: `B(LDB,*)` must not become emphasis.
 
 import {
-  escapeText, safeMarkdown, plainText, inlineCode, stripHtmlComments, codeLang, fenceInfo, headingParts, headingText,
-  mdLink, htmlTag, resolveTags, tidy, decodeRefs,
+  IMAGE, escapeText, safeMarkdown, plainText, inlineCode, stripHtmlComments, codeLang, fenceInfo, headingParts,
+  headingText, mdLink, htmlTag, resolveTags, tidy, decodeRefs,
 } from '../emit/mdx.js';
 import {
   HEADING, HTML_HEADING, LIST_ITEM, RULE, TABLE_DELIM, blockTags, codeLines, codeSpans, columns, detab, escapeTicks,
@@ -337,8 +337,12 @@ function renderFord(lines, opts) {
     for (const h of lifted.heads) if (h.id) h.id = uniqueId(h.id, ids);
     return conv(lifted.text).replace(HEADING_MARK, (m, k) => {
       const h = lifted.heads[Number(k)];
-      const inner = conv(h.text).replace(/\s*\n\s*/g, ' ').trim();
-      const slug = () => headingSlug(mathAsWritten(plainText(inner), opts.maths));
+      const title = (t) => conv(t).replace(/\s*\n\s*/g, ' ').trim();
+      const inner = title(h.text);
+      const slug = () => {
+        const bare = withoutImages(h.text);
+        return headingSlug(mathAsWritten(plainText(bare === h.text ? inner : title(bare)), opts.maths));
+      };
       return `${'#'.repeat(h.depth)} ${inner} [#${h.id ?? uniqueId(slug(), ids)}]`;
     });
   };
@@ -572,6 +576,13 @@ export function pageLinker(files, base, links) {
 
 // an image that the caller lifted out of the text, to put it back into the rendered text
 const IMAGE_MARK = /\uE050\d+\uE051/g;
+const ANY_IMAGE = new RegExp(`${IMAGE.source}|${/!\[(?:[^[\]\\]|\\.)*\]\[[^\]]*\]/.source}`, 'g');
+/** A heading's text with a mark in the place of each image outside code, which headingSlug passes over. */
+function withoutImages(text) {
+  if (!text.includes('![')) return text;
+  const spans = codeSpans(text);
+  return text.replace(ANY_IMAGE, (...m) => (inSpan(spans, m.at(-2)) ? m[0] : '\uE0500\uE051'));
+}
 /** A lifted heading's place in the text: a line of its own, which the rendered text gets back as a heading. */
 const HEADING_MARK = /^(\d+)$/gm;
 

@@ -415,6 +415,10 @@ export default async function ({ ok, eq, out }) {
     eq(['katex', 'code'].map((math) => [...renderDoc(block(formulas, 'before'), { headings: true, math }).body.matchAll(/ \[#(.*)\]$/gm)]
       .map((m) => m[1])), Array(2).fill(['the-x2-of-fx', 'y_1-alpha', 'sum_i1n-x_i']),
     "and one with a formula has its TeX in its id, as FORD 7.0.13's has");
+    const images = ['![Build](https://a.org/b.svg "State") status', '[![b](b(1).svg)](https://a.org) The [plan](x.html)',
+      'With ![alt](<a b.png>)', '![a][ref]Own', 'Code `![c](d)`'].map((t) => `## ${t}`).join('\n\n');
+    eq([...renderDoc(block(images, 'before'), { headings: true }).body.matchAll(/ \[#(.*)\]$/gm)].map((m) => m[1]),
+      ['status', 'the-plan', 'with', 'own', 'code-cd'], 'and nothing of an image, also of one that shows as its alt text');
     eq(renderDoc(block('Text.\n\n@note\n# In a note\n@endnote', 'before'), { headings: true }).body,
       'Text.\n\n<Callout type="info" title="Note">\n\n**In a note**\n\n</Callout>', 'a note\'s heading stays bold');
   }
