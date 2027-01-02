@@ -70,8 +70,8 @@ A commit that is not on npm yet installs from GitHub. npm needs Git for it (with
 npm install --prefix docs github:Nevensky/fumadocs-fortran --allow-git=root
 ```
 
-npm 11.12.1 refuses it even so, with `EALLOWGIT`, and `code 128` means that Git cannot read the repository.
-[Installing with npm](/docs/agents/limits#npm) gives each npm release's behaviour and fix.
+npm 11.9.0 to 11.12.1 refuse the flag (`EALLOWGIT`): leave it out. `code 128` means that Git cannot read the
+repository. [Installing with npm](/docs/agents/limits#npm) has each npm release's behaviour and fix.
 
 ### install scripts not yet covered by allowScripts [#esbuild]
 

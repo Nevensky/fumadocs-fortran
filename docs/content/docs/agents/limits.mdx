@@ -36,17 +36,18 @@ Complete rules for the versions fumadocs-fortran is tested with and the sizes it
 | npm | `npm install fumadocs-fortran` | `npm install github:Nevensky/fumadocs-fortran` |
 | --- | --- | --- |
 | 10 | installs | installs, and ignores `--allow-git=root` |
-| 11 | installs | installs without a flag; 11.12.1 refuses, even with `--allow-git=root` |
+| 11 | installs | installs without a flag; 11.9.0 to 11.12.1 refuse with `--allow-git=root`, or `allow-git=root` in `.npmrc` |
 | 12 | installs | only with `--allow-git=root`, or `allow-git=root` in the site's `.npmrc` |
 
 From GitHub, `package-lock.json` records the commit npm fetched, and `npm ci` installs it again. A commit's hash after
-`#` pins another: `github:Nevensky/fumadocs-fortran#HASH`. The GitHub column holds since 2026-11-22, when npm 10,
-11.12.1, 11.19.1 and 12 were tried.
+`#` pins another: `github:Nevensky/fumadocs-fortran#HASH`. With `all` for `root`, each npm installs it, and also lets a
+package of the site depend on one from Git. The GitHub column was tried on 2027-01-02, with npm 10.9.4, 11.7.0 to
+11.14.0, 11.19.1 and 12.2.3.
 
 | Message | Cause | Fix |
 | --- | --- | --- |
 | npm error code EALLOWGIT, Fetching packages of type "git" have been disabled | npm 12, from GitHub, without the flag | `--allow-git=root`, or `allow-git=root` in the site's `.npmrc` |
-| npm error code EALLOWGIT, Fetching non-root packages of type "git" have been disabled | npm 11.12.1, from GitHub, with or without the flag | another npm 11, such as the 11.19.1 of Node.js 24.22; or npm 10 or 12 |
+| npm error code EALLOWGIT, Fetching non-root packages of type "git" have been disabled (11.9.0: packages from git has been disabled) | npm 11.9.0 to 11.12.1, from GitHub, with the flag or the line in `.npmrc`. They come with Node.js 24.14.0 to 24.15.0, 25.6.1 to 25.9.0 and 26.0.0 | leave out the flag and the line, or write `all` for `root` |
 | npm error code ENOENT, spawn git | no Git, as in Docker's Node.js images whose name ends in `-slim` | install Git, or use an image such as `node:24-bookworm` |
 | npm error code 128, Could not read from remote repository | a mistyped name, or Git cannot reach GitHub; Git's SSH error follows, such as Permission denied (publickey) | `git ls-remote https://github.com/Nevensky/fumadocs-fortran.git` lists the tags, or prints Git's own error |
 

@@ -15,8 +15,8 @@ import path from 'node:path';
 // its check is the phase named, or the entry's below.
 export const ENTRIES = {
   'docs-exists': { message: true },
-  // the Git installs below: the page's command, npm 12 with and without --allow-git=root, npm 11.12.1, no Git on PATH
-  // and a repository Git cannot read (Limits' npm matrix, which the entry links, has the rest)
+  // the Git installs below: the page's command, npm 12 and npm 11.12.1 with and without --allow-git=root, no Git on
+  // PATH and a repository Git cannot read (Limits' npm matrix, which the entry links, has the rest)
   'github-install': {},
   // npm 11's words on a site with fumadocs-mdx 15, as 16 installs no esbuild; npm 12 says it blocked the script, and
   // npm 10 runs it and says nothing
@@ -253,10 +253,13 @@ export default {
       const n1112c = npm('11.12.1', `install ${spec} --allow-git=root`, d, 'npm 11.12.1, the install line');
       ctx.expect(n1112c.code !== 0 && !installed(d) && n1112c.out.includes('EALLOWGIT'),
         'npm 11.12.1 installed from Git with --allow-git=root, or did not say EALLOWGIT');
+      const bare = fresh('npm11-12-1-no-flag');
+      const n1112b = npm('11.12.1', `install ${spec}`, bare, 'npm 11.12.1 without --allow-git');
+      ctx.expect(n1112b.code === 0 && installed(bare), 'npm 11.12.1 failed from Git without --allow-git');
       fs.writeFileSync(path.join(d, 'package.json'), JSON.stringify({ name: 'p', version: '1.0.0', private: true,
         dependencies: { 'fumadocs-fortran': spec } }, null, 2));
-      const n1112 = npm('11.12.1', 'install --allow-git=root', d, 'npm 11.12.1 with the dependency in package.json');
-      ctx.expect(n1112.code !== 0, 'npm 11.12.1 installed a Git dependency of package.json');
+      const n1112 = npm('11.12.1', 'install --allow-git=root', d, 'npm 11.12.1 with the dependency in package.json, and the flag');
+      ctx.expect(n1112.code !== 0, 'npm 11.12.1 installed a Git dependency of package.json with --allow-git=root');
       const n11 = ctx.run('npm install --allow-git=root --no-audit --no-fund',
         { cwd: d, allowFail: true, label: 'this npm, the same' });
       ctx.expect(n11.code === 0 && installed(d), "this run's npm failed on the Git dependency of package.json");
